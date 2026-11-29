@@ -751,12 +751,22 @@ void _checkPackageGraph() {
     }
   }
 
-  // 3. The umbrella package depends on no other local package, so nothing
-  //    it re-exports can pull a capability package back into a cycle.
-  final umbrella = graph['velora'];
-  if (umbrella != null && umbrella.local.isNotEmpty) {
-    _fail('velora must not depend on ${umbrella.local.join(', ')}.');
+  // 3. Extracted capability packages must not depend back on the `velora`
+  //    umbrella package, so the umbrella can safely re-export them.
+  const extractedPackages = {
+    'velora_notifications',
+    'velora_storage',
+    'velora_fcm',
+    'velora_local_notifications',
+    'velora_ui',
+  };
+  for (final pkgName in extractedPackages) {
+    final pkg = graph[pkgName];
+    if (pkg != null && pkg.local.contains('velora')) {
+      _fail('$pkgName must not depend on the `velora` umbrella package.');
+    }
   }
+  final umbrella = graph['velora'];
 
   // 4. Every declared pub dependency of velora is actually imported.
   if (umbrella != null) {

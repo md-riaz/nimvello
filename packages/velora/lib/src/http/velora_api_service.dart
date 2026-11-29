@@ -2,14 +2,16 @@ import 'package:dio/dio.dart';
 import 'package:get/get.dart' hide FormData, MultipartFile, Response;
 
 import '../config/velora_config.dart';
-import '../storage/velora_storage_service.dart';
+
+import 'package:velora_storage/velora_storage.dart';
+
 import 'api_exception.dart';
 import 'api_response.dart';
 import 'velora_api_interceptor.dart';
 
 class VeloraApiService extends GetxService {
   final VeloraConfig config;
-  final VeloraStorageService storage;
+  final VeloraTokenStore storage;
   late final Dio dio;
   CancelToken _userCancelToken = CancelToken();
 

@@ -5,6 +5,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'velora_token_store.dart';
+
 /// Persists app data ([SharedPreferences]) and the auth token
 /// ([FlutterSecureStorage]).
 ///
@@ -19,7 +21,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Set [allowInsecureFallback] to `true` only if you knowingly accept plaintext
 /// token storage on devices where the secure enclave is unavailable (e.g. some
 /// rooted emulators). It is off by default.
-class VeloraStorageService extends GetxService {
+class VeloraStorageService extends GetxService implements VeloraTokenStore {
   static const _defaultTokenKey = 'velora.auth.token';
   static const _fallbackPrefix = '__velora_secure_fallback__.';
 

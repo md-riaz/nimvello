@@ -2,7 +2,9 @@ import 'package:get/get.dart';
 
 import '../config/velora_config.dart';
 import '../http/velora_api_service.dart';
-import '../storage/velora_storage_service.dart';
+
+import 'package:velora_storage/velora_storage.dart';
+
 import 'auth_user.dart';
 import 'logout_coordinator.dart';
 import 'session_state.dart';
@@ -12,6 +14,7 @@ class AuthService extends GetxService {
 
   final VeloraApiService api;
   final VeloraStorageService storage;
+  final VeloraTokenStore tokenStore;
   final VeloraAuthConfig config;
 
   /// Optional hook invoked after a successful login (e.g. to sync feature
@@ -23,9 +26,10 @@ class AuthService extends GetxService {
   AuthService({
     required this.api,
     required this.storage,
+    VeloraTokenStore? tokenStore,
     required this.config,
     this.onLoginSuccess,
-  }) {
+  }) : tokenStore = tokenStore ?? storage {
     ever<SessionState>(state, (value) {
       isAuthenticated.value = value == SessionState.authenticated;
     });
