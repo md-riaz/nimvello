@@ -40,11 +40,18 @@ void main() {
   });
 
   test('phoneCall exposes Android 14 manifest prerequisites', () {
-    expect(VeloraAndroidForegroundServiceType.phoneCall.manifestName, 'phoneCall');
-    expect(VeloraAndroidForegroundServiceType.phoneCall.permission,
-        'FOREGROUND_SERVICE_PHONE_CALL');
-    expect(VeloraAndroidForegroundServiceType.phoneCall.additionalPermissions,
-        contains('android.permission.MANAGE_OWN_CALLS'));
+    expect(
+      VeloraAndroidForegroundServiceType.phoneCall.manifestName,
+      'phoneCall',
+    );
+    expect(
+      VeloraAndroidForegroundServiceType.phoneCall.permission,
+      'FOREGROUND_SERVICE_PHONE_CALL',
+    );
+    expect(
+      VeloraAndroidForegroundServiceType.phoneCall.additionalPermissions,
+      contains('android.permission.MANAGE_OWN_CALLS'),
+    );
   });
 }
 

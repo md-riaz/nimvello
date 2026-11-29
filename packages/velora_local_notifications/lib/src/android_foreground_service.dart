@@ -21,7 +21,8 @@ sealed class VeloraAndroidForegroundStartResult {
   const VeloraAndroidForegroundStartResult();
 }
 
-class VeloraAndroidForegroundStarted extends VeloraAndroidForegroundStartResult {
+class VeloraAndroidForegroundStarted
+    extends VeloraAndroidForegroundStartResult {
   const VeloraAndroidForegroundStarted();
 }
 
@@ -49,7 +50,10 @@ class AndroidForegroundServiceGuard {
       await startService();
       return const VeloraAndroidForegroundStarted();
     } on PlatformException catch (error) {
-      if (_isBlocked(error.code, error.message ?? error.details?.toString() ?? '')) {
+      if (_isBlocked(
+        error.code,
+        error.message ?? error.details?.toString() ?? '',
+      )) {
         return VeloraAndroidBackgroundStartBlocked(error);
       }
       return VeloraAndroidForegroundStartFailed(error);
