@@ -1149,10 +1149,24 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  velora_notifications:
+    dependency: transitive
+    description:
+      path: "../../packages/velora_notifications"
+      relative: true
+    source: path
+    version: "0.0.1"
   velora_offline:
     dependency: "direct main"
     description:
       path: "../../packages/velora_offline"
+      relative: true
+    source: path
+    version: "0.0.1"
+  velora_storage:
+    dependency: transitive
+    description:
+      path: "../../packages/velora_storage"
       relative: true
     source: path
     version: "0.0.1"
