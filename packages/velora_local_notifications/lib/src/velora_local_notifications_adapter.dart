@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:velora/velora.dart';
+import 'package:velora_notifications/velora_notifications.dart';
 
 import 'flutter_local_notifications_client.dart';
 import 'local_notifications_client.dart';

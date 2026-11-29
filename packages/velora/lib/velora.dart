@@ -19,16 +19,12 @@ export 'src/media/velora_attachment.dart';
 export 'src/media/velora_attachments_mixin.dart';
 export 'src/media/velora_media_service.dart';
 export 'src/media/velora_upload_adapter.dart';
+
+export 'package:velora_notifications/velora_notifications.dart';
+
 export 'src/http/api_response.dart';
 export 'src/http/mock_api_service.dart';
 export 'src/http/velora_api_service.dart';
-export 'src/notifications/adapters/fcm_push_adapter.dart';
-export 'src/notifications/adapters/local_notification_adapter.dart';
-export 'src/notifications/adapters/noop_push_adapter.dart';
-export 'src/notifications/adapters/push_adapter.dart';
-export 'src/notifications/notification_config.dart';
-export 'src/notifications/notification_event.dart';
-export 'src/notifications/notification_payload.dart';
 export 'src/notifications/notification_remote_datasource.dart';
 export 'src/notifications/notification_repository.dart';
 export 'src/notifications/notification_service.dart';

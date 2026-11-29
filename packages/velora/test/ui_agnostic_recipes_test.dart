@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:velora/velora.dart';
+import 'package:velora/velora.dart' hide VeloraNotificationConfig;
+import 'package:velora_notifications/velora_notifications.dart';
 
 class _CounterController extends VeloraController {
   final count = 0.obs;

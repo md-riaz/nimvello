@@ -1,5 +1,5 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:velora/velora.dart';
+import 'package:velora_notifications/velora_notifications.dart';
 
 /// Maps a firebase_messaging [RemoteMessage] to Velora's transport-agnostic
 /// [PushMessage].

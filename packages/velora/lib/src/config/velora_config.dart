@@ -1,5 +1,6 @@
 import '../auth/auth_user.dart';
-import '../notifications/notification_config.dart';
+
+import 'package:velora_notifications/velora_notifications.dart';
 
 /// Configures how [ApiResponse.fromJson] unwraps your API's JSON envelope.
 ///

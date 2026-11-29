@@ -17,6 +17,8 @@ dependencies:
   file_picker: ^13.3.3
   image_picker: ^1.0.7
   shared_preferences: ^2.5.3
+  velora_notifications:
+    path: ../velora_notifications
 
 dev_dependencies:
   flutter_test:

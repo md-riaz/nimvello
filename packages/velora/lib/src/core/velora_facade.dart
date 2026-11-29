@@ -9,14 +9,14 @@ import '../feedback/feedback_presenter.dart';
 import '../http/velora_api_interceptor.dart';
 import '../http/velora_api_service.dart';
 import '../media/velora_media_service.dart';
-import '../notifications/adapters/local_notification_adapter.dart';
-import '../notifications/adapters/noop_push_adapter.dart';
-import '../notifications/adapters/push_adapter.dart';
+
 import '../notifications/notification_remote_datasource.dart';
-import '../notifications/notification_config.dart';
 import '../notifications/notification_repository.dart';
 import '../notifications/notification_service.dart';
 import '../notifications/velora_notify.dart';
+
+import 'package:velora_notifications/velora_notifications.dart';
+
 import '../permissions/permission_service.dart';
 import '../routing/velora_nav.dart';
 import '../routing/velora_route_guard.dart';
