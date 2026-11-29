@@ -29,6 +29,10 @@
           "file": "src/components/velora_adaptive_shell.dart"
         },
         {
+          "name": "AdaptiveCard",
+          "file": "src/components/velora_adaptive_card.dart"
+        },
+        {
           "name": "ShellBreakpoint",
           "file": "src/components/velora_adaptive_shell.dart"
         },

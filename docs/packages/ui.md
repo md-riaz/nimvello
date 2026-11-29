@@ -5,7 +5,7 @@ An optional Material theme foundation independent of core and usable alongside o
 <!-- generated:ui-layers source=packages/velora_ui/components.json — do not edit; run tool/check_docs.sh --write -->
 | Layer | Focus | Exports |
 |---|---|---|
-| 1 | Theme and components | `ThemePreset`, `DesignTokens`, `StatusTone`, `StatusColors`, `StatusColorPair`, `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion` |
+| 1 | Theme and components | `ThemePreset`, `DesignTokens`, `StatusTone`, `StatusColors`, `StatusColorPair`, `AdaptiveShell`, `AdaptiveCard`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion` |
 <!-- /generated:ui-layers -->
 
 ## Presets and native widgets

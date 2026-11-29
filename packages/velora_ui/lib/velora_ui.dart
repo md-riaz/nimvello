@@ -1,6 +1,7 @@
 library;
 
 export 'src/components/velora_adaptive_shell.dart';
+export 'src/components/velora_adaptive_card.dart';
 export 'src/components/velora_alert.dart';
 export 'src/components/velora_context_menu.dart';
 export 'src/components/velora_data_table.dart';

@@ -17,7 +17,7 @@ enum ShellBreakpoint {
   static ShellBreakpoint forWidth(
     double width, {
     double medium = 600,
-    double expanded = 1024,
+    double expanded = 840,
   }) {
     if (width >= expanded) return ShellBreakpoint.expanded;
     if (width >= medium) return ShellBreakpoint.medium;
@@ -62,6 +62,17 @@ class AdaptiveShell extends StatefulWidget {
 
   /// Optional app bar.
   final PreferredSizeWidget? appBar;
+
+  /// Active destination title shown in the compact app bar when [appBar] is
+  /// an [AppBar]. Defaults to the selected destination label.
+  final String? compactTitle;
+
+  /// Contextual actions appended to the compact [AppBar] actions.
+  final List<Widget>? compactActions;
+
+  /// Hides the inner app bar title at desktop widths when the host window
+  /// title bar already displays it.
+  final bool nativeWindowTitleBar;
 
   /// Optional strip under the app bar, e.g. an offline banner.
   final Widget? status;
@@ -110,6 +121,9 @@ class AdaptiveShell extends StatefulWidget {
     required this.onDestinationSelected,
     required this.body,
     this.appBar,
+    this.compactTitle,
+    this.compactActions,
+    this.nativeWindowTitleBar = false,
     this.status,
     this.secondaryPane,
     this.secondaryPaneWidth = 360,
@@ -126,7 +140,7 @@ class AdaptiveShell extends StatefulWidget {
     this.extendedRail = false,
     this.railLabelType,
     this.mediumBreakpoint = 600,
-    this.expandedBreakpoint = 1024,
+    this.expandedBreakpoint = 840,
   }) : assert(
          destinations.isNotEmpty,
          'AdaptiveShell requires at least one destination.',
@@ -208,12 +222,31 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           widget.statusFooter,
         );
         final showBottomBar = compact && widget.destinations.length >= 2;
+        final suppliedAppBar = widget.appBar;
+        PreferredSizeWidget? appBar = suppliedAppBar;
+        if (suppliedAppBar is AppBar) {
+          if (compact) {
+            appBar = _copyAppBar(
+              suppliedAppBar,
+              title: Text(
+                widget.compactTitle ??
+                    widget.destinations[widget.selectedIndex].label,
+              ),
+              actions: [...?suppliedAppBar.actions, ...?widget.compactActions],
+              automaticallyImplyLeading: false,
+            );
+          } else if (breakpoint == ShellBreakpoint.expanded &&
+              widget.nativeWindowTitleBar) {
+            appBar = _copyAppBar(suppliedAppBar, title: null);
+          }
+        }
 
         if (showRail) {
           content = Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               NavigationRail(
+                backgroundColor: scheme.surfaceContainerLow,
                 extended: widget.extendedRail,
                 labelType:
                     widget.railLabelType ??
@@ -239,13 +272,18 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                 leading: effectiveRailLeading,
                 trailing: effectiveRailTrailing,
               ),
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: scheme.outlineVariant,
+              ),
               Expanded(child: content),
             ],
           );
         }
 
         return Scaffold(
-          appBar: widget.appBar,
+          appBar: appBar,
           drawer: widget.drawer,
           endDrawer: widget.endDrawer,
           backgroundColor: widget.backgroundColor,
@@ -272,6 +310,42 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
       },
     );
   }
+
+  AppBar _copyAppBar(
+    AppBar source, {
+    Widget? title,
+    List<Widget>? actions,
+    bool? automaticallyImplyLeading,
+  }) => AppBar(
+    leading: source.leading,
+    automaticallyImplyLeading:
+        automaticallyImplyLeading ?? source.automaticallyImplyLeading,
+    title: title,
+    actions: actions ?? source.actions,
+    flexibleSpace: source.flexibleSpace,
+    bottom: source.bottom,
+    elevation: source.elevation,
+    scrolledUnderElevation: source.scrolledUnderElevation,
+    shadowColor: source.shadowColor,
+    surfaceTintColor: source.surfaceTintColor,
+    shape: source.shape,
+    backgroundColor: source.backgroundColor,
+    foregroundColor: source.foregroundColor,
+    iconTheme: source.iconTheme,
+    actionsIconTheme: source.actionsIconTheme,
+    primary: source.primary,
+    centerTitle: source.centerTitle,
+    excludeHeaderSemantics: source.excludeHeaderSemantics,
+    titleSpacing: source.titleSpacing,
+    toolbarOpacity: source.toolbarOpacity,
+    bottomOpacity: source.bottomOpacity,
+    toolbarHeight: source.toolbarHeight,
+    leadingWidth: source.leadingWidth,
+    toolbarTextStyle: source.toolbarTextStyle,
+    titleTextStyle: source.titleTextStyle,
+    systemOverlayStyle: source.systemOverlayStyle,
+    forceMaterialTransparency: source.forceMaterialTransparency,
+  );
 
   Widget? _combineSlots(Widget? first, Widget? second) {
     if (first == null) return second;

@@ -4,6 +4,72 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:velora_ui/velora_ui.dart';
 
 void main() {
+  group('AdaptiveCard', () {
+    for (final width in [500.0, 700.0, 900.0]) {
+      testWidgets(
+        'uses ${width < 600 ? 'edge-to-edge' : 'card'} at $width px',
+        (tester) async {
+          tester.view.physicalSize = Size(width, 700);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: AdaptiveCard(child: const Text('Card child')),
+              ),
+            ),
+          );
+          expect(
+            find.byType(SurfaceCard),
+            width < 600 ? findsNothing : findsOneWidget,
+          );
+        },
+      );
+    }
+  });
+
+  testWidgets(
+    'AdaptiveShell updates compact title and suppresses desktop title',
+    (tester) async {
+      tester.view.physicalSize = const Size(500, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Widget shell() => MaterialApp(
+        home: AdaptiveShell(
+          destinations: const [
+            ShellDestination(icon: Icons.home, label: 'Home'),
+            ShellDestination(icon: Icons.settings, label: 'Settings'),
+          ],
+          selectedIndex: 1,
+          onDestinationSelected: (_) {},
+          appBar: AppBar(
+            title: const Text('Page title'),
+            actions: const [Icon(Icons.search)],
+          ),
+          compactActions: const [Icon(Icons.add)],
+          nativeWindowTitleBar: true,
+          body: const Text('Body'),
+        ),
+      );
+      await tester.pumpWidget(shell());
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Settings'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.search), findsOneWidget);
+      expect(find.byIcon(Icons.add), findsOneWidget);
+
+      tester.view.physicalSize = const Size(900, 700);
+      await tester.pumpWidget(shell());
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.text('Page title'), findsNothing);
+      expect(find.byType(VerticalDivider), findsOneWidget);
+    },
+  );
+
   group('AdaptiveShell compactOnly', () {
     const destinations = [
       ShellDestination(icon: Icons.call, label: 'Calls'),
