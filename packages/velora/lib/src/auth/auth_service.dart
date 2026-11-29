@@ -2,7 +2,9 @@ import 'package:get/get.dart';
 
 import '../config/velora_config.dart';
 import '../http/velora_api_service.dart';
-import '../storage/velora_storage_service.dart';
+
+import 'package:velora_storage/velora_storage.dart';
+
 import 'auth_user.dart';
 import 'logout_coordinator.dart';
 import 'session_state.dart';
@@ -12,6 +14,7 @@ class AuthService extends GetxService {
 
   final VeloraApiService api;
   final VeloraStorageService storage;
+  final VeloraTokenStore tokenStore;
   final VeloraAuthConfig config;
 
   /// Optional hook invoked after a successful login (e.g. to sync feature
@@ -23,9 +26,10 @@ class AuthService extends GetxService {
   AuthService({
     required this.api,
     required this.storage,
+    VeloraTokenStore? tokenStore,
     required this.config,
     this.onLoginSuccess,
-  }) {
+  }) : tokenStore = tokenStore ?? storage {
     ever<SessionState>(state, (value) {
       isAuthenticated.value = value == SessionState.authenticated;
     });
@@ -49,7 +53,7 @@ class AuthService extends GetxService {
   }
 
   Future<AuthService> init() async {
-    final token = await storage.getToken();
+    final token = await tokenStore.getToken();
     final json = storage.getJson(_userKey);
     if (token != null && token.isNotEmpty && json != null) {
       try {
@@ -95,7 +99,7 @@ class AuthService extends GetxService {
 
       final parse = config.userParser ?? AuthUser.fromJson;
       final user = parse(rawUser);
-      await storage.setToken(token);
+      await tokenStore.setToken(token);
       await storage.setJson(_userKey, user.toJson());
       currentUser.value = user;
       state.value = SessionState.authenticated;
@@ -142,7 +146,7 @@ class AuthService extends GetxService {
   Future<void> _remoteLogout() async {
     // Nothing to revoke without a token (e.g. a mock/local-only session), so
     // skip the network round-trip that would otherwise block logout.
-    final token = await storage.getToken();
+    final token = await tokenStore.getToken();
     if (token == null || token.isEmpty) return;
     await api.post<Object?>(config.logoutEndpoint, userScoped: false);
   }
@@ -153,7 +157,7 @@ class AuthService extends GetxService {
     // propagate rather than swallow).
     currentUser.value = null;
     await storage.remove(_userKey);
-    await storage.clearToken();
+    await tokenStore.clearToken();
   }
 
   Future<VeloraUser?> me() async {
@@ -183,5 +187,5 @@ class AuthService extends GetxService {
     return user;
   }
 
-  Future<String?> token() => storage.getToken();
+  Future<String?> token() => tokenStore.getToken();
 }

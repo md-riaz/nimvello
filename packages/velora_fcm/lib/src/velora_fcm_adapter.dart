@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:velora/velora.dart';
+import 'package:velora_notifications/velora_notifications.dart';
 
 import 'fcm_client.dart';
 import 'push_message_mapper.dart';

@@ -1,5 +1,6 @@
-import 'notification_payload.dart';
 import 'notification_remote_datasource.dart';
+
+import 'package:velora_notifications/velora_notifications.dart';
 
 abstract class NotificationRepository {
   Future<List<VeloraNotification>> index();

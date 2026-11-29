@@ -7,12 +7,9 @@ import '../auth/auth_service.dart';
 import '../features/feature_service.dart';
 import '../permissions/permission_service.dart';
 import '../routing/velora_nav.dart';
-import 'adapters/local_notification_adapter.dart';
-import 'adapters/push_adapter.dart';
-import 'notification_config.dart';
-import 'notification_event.dart';
-import 'notification_payload.dart';
 import 'notification_repository.dart';
+
+import 'package:velora_notifications/velora_notifications.dart';
 
 /// Called when a notification is tapped so the presentation layer can decide
 /// where to navigate. Return without navigating to suppress the built-in

@@ -1,6 +1,7 @@
 name: velora
 description: Laravel-like productivity for Flutter apps.
 version: 0.0.1
+publish_to: none
 homepage:
 
 environment:
@@ -11,16 +12,20 @@ dependencies:
   flutter:
     sdk: flutter
   dio: ^5.9.0
-  flutter_secure_storage: ^11.2.0
   get: ^4.7.2
   logger: ^2.6.2
   file_picker: ^13.3.3
   image_picker: ^1.0.7
-  shared_preferences: ^2.5.3
+  velora_notifications:
+    path: ../velora_notifications
+  velora_storage:
+    path: ../velora_storage
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  shared_preferences: ^2.5.3
   flutter_lints: ^6.0.0
   custom_lint: ^0.6.0
   velora_lints:

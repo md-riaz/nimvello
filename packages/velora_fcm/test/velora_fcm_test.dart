@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:velora/velora.dart';
+import 'package:velora_notifications/velora_notifications.dart';
 import 'package:velora_fcm/velora_fcm.dart';
 
 void main() {

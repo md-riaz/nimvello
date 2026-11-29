@@ -1,6 +1,6 @@
-import 'notification_config.dart';
 import '../http/velora_api_service.dart';
-import 'notification_payload.dart';
+
+import 'package:velora_notifications/velora_notifications.dart';
 
 class NotificationRemoteDataSource {
   final VeloraApiService api;

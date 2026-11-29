@@ -16,18 +16,17 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 <!-- generated:core-inventory source=packages/velora/lib — do not edit; run tool/check_docs.sh --write -->
 | Folder | Files | Exported files | Pub packages | Imports from other folders |
 |---|---|---|---|---|
-| `auth` | 4 | 4 | get | config, core, http, routing, storage |
-| `config` | 1 | 1 | — | auth, notifications |
-| `core` | 3 | 3 | get | auth, config, features, feedback, http, media, notifications, permissions, routing, storage, validation |
+| `auth` | 4 | 4 | get, velora_storage | config, core, http, routing |
+| `config` | 1 | 1 | velora_notifications | auth |
+| `core` | 3 | 3 | get, velora_notifications, velora_storage | auth, config, features, feedback, http, media, notifications, permissions, routing, validation |
 | `data` | 2 | 2 | get | support, validation |
 | `features` | 1 | 1 | get | core |
 | `feedback` | 1 | 1 | — | — |
-| `http` | 5 | 5 | dio, get, logger | config, storage |
+| `http` | 5 | 5 | dio, get, logger, velora_storage | config |
 | `media` | 4 | 4 | **file_picker**, **image_picker**, dio, get | http |
-| `notifications` | 11 | 11 | flutter, get | auth, features, http, permissions, routing |
+| `notifications` | 4 | 4 | flutter, get, velora_notifications | auth, features, http, permissions, routing |
 | `permissions` | 1 | 1 | get | auth |
 | `routing` | 2 | 2 | flutter, get | auth, config |
-| `storage` | 2 | 2 | **flutter_secure_storage**, **shared_preferences**, flutter, get | — |
 | `support` | 1 | 1 | — | — |
 | `validation` | 3 | 3 | get | core |
 
@@ -41,15 +40,17 @@ Bold pub packages ship native code. Folder pairs that import each other (5): aut
 <!-- generated:package-graph source=packages/*/pubspec.yaml — do not edit; run tool/check_docs.sh --write -->
 | Package | Depends on (local) | Depends on (pub) |
 |---|---|---|
-| `velora` | — | `dio`, `file_picker`, `flutter_secure_storage`, `get`, `image_picker`, `logger`, `shared_preferences` |
+| `velora` | `velora_notifications`, `velora_storage` | `dio`, `file_picker`, `get`, `image_picker`, `logger` |
 | `velora_cli` | — | `path`, `yaml` |
 | `velora_db` | `velora` | `dio`, `drift`, `get`, `path`, `path_provider`, `sqlite3` |
 | `velora_desktop` | `velora` | `app_links`, `nativeapi`, `nativeapi_flutter`, `power_state_monitor`, `shared_preferences`, `tray_manager`, `window_manager`, `windows_single_instance` |
 | `velora_env` | `velora` | `get` |
-| `velora_fcm` | `velora` | `firebase_core`, `firebase_messaging` |
+| `velora_fcm` | `velora_notifications` | `firebase_core`, `firebase_messaging` |
 | `velora_lints` | — | `analyzer`, `custom_lint_builder` |
-| `velora_local_notifications` | `velora` | `flutter_local_notifications`, `flutter_timezone`, `timezone` |
+| `velora_local_notifications` | `velora_notifications` | `flutter_local_notifications`, `flutter_timezone`, `timezone` |
+| `velora_notifications` | — | — |
 | `velora_offline` | `velora`, `velora_db` | `connectivity_plus`, `dio`, `get` |
+| `velora_storage` | — | `flutter_secure_storage`, `get`, `shared_preferences` |
 | `velora_ui` | — | `material_ui` |
 <!-- /generated:package-graph -->
 

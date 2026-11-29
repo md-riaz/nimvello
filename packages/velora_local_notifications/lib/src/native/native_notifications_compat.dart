@@ -1,4 +1,4 @@
-import 'package:velora/velora.dart';
+import 'package:velora_notifications/velora_notifications.dart';
 
 import 'native_notification_models.dart';
 import 'velora_native_notifications.dart';
