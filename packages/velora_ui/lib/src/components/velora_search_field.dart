@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A compact, tinted pill field for searching a list or collection.
 class VeloraSearchField extends StatefulWidget {

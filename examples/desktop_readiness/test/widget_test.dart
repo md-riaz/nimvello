@@ -4,8 +4,7 @@ import 'package:desktop_readiness/src/data/readiness_database.dart';
 import 'package:desktop_readiness/src/diagnostics/diagnostics_log.dart';
 import 'package:desktop_readiness/src/services/readiness_coordinator.dart';
 import 'package:desktop_readiness/src/ui/readiness_app.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:velora_ui/velora_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velora/velora.dart';

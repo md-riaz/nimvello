@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:velora_ui/velora_ui.dart';
 
 void main() => runApp(const GalleryApp());

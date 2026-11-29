@@ -1,5 +1,3 @@
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:velora/velora.dart';
 import 'package:velora_ui/velora_ui.dart';
 

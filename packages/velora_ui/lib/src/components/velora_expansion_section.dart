@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// An expansion section with room for floating form field labels.
 class ExpansionSection extends StatelessWidget {
