@@ -1,11 +1,11 @@
 # velora_ui
 
-An optional Material theme foundation independent of core and usable alongside other UI libraries. Use Flutter's native widgets for standard controls. See [architecture](../architecture.md).
+An optional Material theme foundation independent of core and usable alongside other UI libraries. Use Flutter's native widgets for standard controls. The package re-exports `package:material_ui/material_ui.dart` from its `velora_ui.dart` entrypoint, so one `package:velora_ui/velora_ui.dart` import provides both Material widgets and Velora UI APIs. See [architecture](../architecture.md).
 
 <!-- generated:ui-layers source=packages/velora_ui/components.json — do not edit; run tool/check_docs.sh --write -->
 | Layer | Focus | Exports |
 |---|---|---|
-| 1 | Theme and components | `ThemePreset`, `DesignTokens`, `StatusTone`, `StatusColors`, `StatusColorPair`, `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion` |
+| 1 | Theme and components | `ThemePreset`, `ResponsiveDensity`, `DesignTokens`, `StatusTone`, `StatusColors`, `StatusColorPair`, `AdaptiveShell`, `AdaptiveCard`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `VeloraSearchField`, `ExpansionSection` |
 <!-- /generated:ui-layers -->
 
 ## Presets and native widgets
@@ -20,9 +20,59 @@ MaterialApp(
 
 Presets are `aurora`, `meadow`, `neutral`, and `corporate`. Their `light()` and `dark()` methods accept `colorScheme`, `seedColor`, `visualDensity`, `textTheme`, `fontFamily`, `tokens`, `statusColors`, and `extensions`; `colorScheme` takes precedence over `seedColor`. You can also derive a custom preset with `ThemePreset.aurora.copyWith(...)`. Pass overrides to the preset method rather than calling `ThemeData.copyWith(colorScheme: ...)` so component themes re-derive from the final scheme and tokens. Any `extensions` passed are merged alongside `DesignTokens` and `StatusColors`.
 
+`ResponsiveDensity` applies compact density below 600 logical pixels, standard density from 600–839, and comfortable density from 840 up (Expanded 840–1023 and Desktop 1024+). It follows available layout width, so a separate Compact Mode toggle is unnecessary. Put it below `MaterialApp`'s theme to opt in; pass `visualDensity` to override density explicitly:
+
+```dart
+MaterialApp(
+  theme: ThemePreset.aurora.light(),
+  home: ResponsiveDensity(
+    child: const HomePage(),
+    // Optional: force a density at every width.
+    // visualDensity: VisualDensity.standard,
+  ),
+);
+```
+
 `DesignTokens.of(context)` reads spacing, radius, elevation and motion. `StatusColors.of(context)` provides success, warning, info and error `StatusColorPair`s; select one with `forTone(StatusTone.warning)`. Both require a preset theme.
 
-Composite exports: `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, and `ContextMenuRegion`.
+Composite exports: `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `VeloraSearchField`, and `ExpansionSection`.
+
+## Search and form sections
+
+`VeloraSearchField` provides a themed, borderless search pill with clear and submit actions:
+
+```dart
+VeloraSearchField(
+  hintText: 'Search contacts',
+  onChanged: controller.filter,
+  onSearch: controller.search,
+)
+```
+
+Use `ExpansionSection` when a collapsible section contains floating-label form fields. Its top content inset keeps labels clear of the tile boundary, including at larger text scales:
+
+```dart
+ExpansionSection(
+  title: const Text('Filters'),
+  children: [
+    DropdownButtonFormField<String>(
+      decoration: const InputDecoration(labelText: 'Status'),
+      items: statuses,
+      onChanged: selectStatus,
+    ),
+  ],
+)
+```
+
+For a custom keypad, disable the platform keyboard with `TextInputType.none` and provide your own keypad buttons to update the controller:
+
+```dart
+TextField(
+  controller: phoneController,
+  keyboardType: TextInputType.none,
+  readOnly: false,
+)
+```
 
 ## Fonts
 

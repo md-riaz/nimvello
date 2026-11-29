@@ -1,9 +1,75 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velora_ui/velora_ui.dart';
 
 void main() {
+  group('AdaptiveCard', () {
+    for (final width in [500.0, 700.0, 900.0]) {
+      testWidgets(
+        'uses ${width < 600 ? 'edge-to-edge' : 'card'} at $width px',
+        (tester) async {
+          tester.view.physicalSize = Size(width, 700);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: AdaptiveCard(child: const Text('Card child')),
+              ),
+            ),
+          );
+          expect(
+            find.byType(SurfaceCard),
+            width < 600 ? findsNothing : findsOneWidget,
+          );
+        },
+      );
+    }
+  });
+
+  testWidgets(
+    'AdaptiveShell updates compact title and suppresses desktop title',
+    (tester) async {
+      tester.view.physicalSize = const Size(500, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Widget shell() => MaterialApp(
+        home: AdaptiveShell(
+          destinations: const [
+            ShellDestination(icon: Icons.home, label: 'Home'),
+            ShellDestination(icon: Icons.settings, label: 'Settings'),
+          ],
+          selectedIndex: 1,
+          onDestinationSelected: (_) {},
+          appBar: AppBar(
+            title: const Text('Page title'),
+            actions: const [Icon(Icons.search)],
+          ),
+          compactActions: const [Icon(Icons.add)],
+          nativeWindowTitleBar: true,
+          body: const Text('Body'),
+        ),
+      );
+      await tester.pumpWidget(shell());
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Settings'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.search), findsOneWidget);
+      expect(find.byIcon(Icons.add), findsOneWidget);
+
+      tester.view.physicalSize = const Size(900, 700);
+      await tester.pumpWidget(shell());
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.text('Page title'), findsNothing);
+      expect(find.byType(VerticalDivider), findsOneWidget);
+    },
+  );
+
   group('AdaptiveShell compactOnly', () {
     const destinations = [
       ShellDestination(icon: Icons.call, label: 'Calls'),
@@ -196,6 +262,111 @@ void main() {
       await tester.tap(find.byType(SurfaceCard));
       expect(tapped, isTrue);
     });
+  });
+
+  group('VeloraSearchField', () {
+    testWidgets('clears query and invokes clear callback', (tester) async {
+      final controller = TextEditingController(text: 'velora');
+      var cleared = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VeloraSearchField(
+              controller: controller,
+              onClear: () => cleared = true,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pump();
+      expect(controller.text, isEmpty);
+      expect(cleared, isTrue);
+      expect(find.byTooltip('Clear search'), findsNothing);
+    });
+
+    testWidgets('submits query through search action and keyboard', (
+      tester,
+    ) async {
+      final controller = TextEditingController(text: 'query');
+      final results = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VeloraSearchField(
+              controller: controller,
+              onSearch: results.add,
+              onSubmitted: results.add,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      expect(results, ['query', 'query']);
+    });
+  });
+
+  group('ExpansionSection', () {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+        'shows dropdown floating label without overflow at ${scale}x',
+        (tester) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: ListView(
+                  children: [
+                    ExpansionSection(
+                      title: const Text('Options'),
+                      initiallyExpanded: true,
+                      children: [
+                        DropdownButtonFormField<String>(
+                          decoration: const InputDecoration(
+                            labelText: 'Category',
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'one', child: Text('One')),
+                          ],
+                          onChanged: (_) {},
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.text('Category'), findsOneWidget);
+        },
+      );
+    }
+  });
+
+  testWidgets('TextInputType.none keeps custom keypad field editable', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TextField(
+            controller: controller,
+            keyboardType: TextInputType.none,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), '42');
+    expect(controller.text, '42');
+    expect(tester.takeException(), isNull);
   });
 
   group('ContextMenuRegion', () {

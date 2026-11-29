@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A single destination in a Material widget or a Material widget — an icon
 /// (with an optional distinct selected variant) and a label.

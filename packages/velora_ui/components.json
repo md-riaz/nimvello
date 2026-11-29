@@ -9,6 +9,10 @@
           "file": "src/theme/velora_theme.dart"
         },
         {
+          "name": "ResponsiveDensity",
+          "file": "src/theme/velora_theme.dart"
+        },
+        {
           "name": "DesignTokens",
           "file": "src/tokens/velora_tokens.dart"
         },
@@ -27,6 +31,10 @@
         {
           "name": "AdaptiveShell",
           "file": "src/components/velora_adaptive_shell.dart"
+        },
+        {
+          "name": "AdaptiveCard",
+          "file": "src/components/velora_adaptive_card.dart"
         },
         {
           "name": "ShellBreakpoint",
@@ -71,6 +79,14 @@
         {
           "name": "ContextMenuRegion",
           "file": "src/components/velora_context_menu.dart"
+        },
+        {
+          "name": "VeloraSearchField",
+          "file": "src/components/velora_search_field.dart"
+        },
+        {
+          "name": "ExpansionSection",
+          "file": "src/components/velora_expansion_section.dart"
         }
       ]
     }

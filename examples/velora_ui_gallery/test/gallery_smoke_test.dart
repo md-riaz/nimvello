@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velora_ui/velora_ui.dart';
 import 'package:velora_ui_gallery/main.dart';

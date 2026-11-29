@@ -275,7 +275,7 @@ void _checkGeneratedBlocks(_UiRegistry ui, {required bool write}) {
 void _checkUiRegistry(_UiRegistry ui) {
   const lib = 'packages/velora_ui/lib';
   final exports = RegExp(
-    r"^export '([^']+)';",
+    r"^export '(?!package:)([^']+)';",
     multiLine: true,
   ).allMatches(_read('$lib/velora_ui.dart')).map((m) => m.group(1)!).toSet();
 
@@ -736,11 +736,12 @@ void _checkPackageGraph() {
     if (hasCycle(name, const [])) break;
   }
 
-  // 2. velora_ui stays usable without any runtime package.
+  // 2. velora_ui may depend on Flutter and its Material UI entrypoint only.
   final ui = graph['velora_ui'];
-  if (ui != null && (ui.local.isNotEmpty || ui.pub.isNotEmpty)) {
+  if (ui != null &&
+      (ui.local.isNotEmpty || ui.pub.any((name) => name != 'material_ui'))) {
     _fail(
-      'velora_ui must depend only on flutter, found: '
+      'velora_ui may depend only on flutter and material_ui, found: '
       '${[...ui.local, ...ui.pub].join(', ')}.',
     );
   }

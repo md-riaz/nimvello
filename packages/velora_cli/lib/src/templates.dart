@@ -57,7 +57,7 @@ class VeloraTemplate {
     final parameters = slots.map((slot) => 'required this.$slot').join(', ');
     final fields = slots.map((slot) => '  final Widget $slot;').join('\n');
     final children = slots.join(', ');
-    return '''import 'package:flutter/material.dart';
+    return '''import 'package:material_ui/material_ui.dart';
 
 class ${name}Page extends StatelessWidget {
   const ${name}Page({super.key, $parameters});

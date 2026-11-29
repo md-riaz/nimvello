@@ -1,7 +1,6 @@
 import 'dart:io';
 
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:velora_ui/velora_ui.dart';
 import 'package:velora/velora.dart';
 import 'package:velora_db/velora_db.dart';
 import 'package:velora_desktop/velora_desktop.dart';
