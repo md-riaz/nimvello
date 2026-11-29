@@ -178,12 +178,13 @@ Future<void> main() async {
     expect(docData['hasVeloraDependency'], isTrue);
     expect(docData['callsVeloraBoot'], isTrue);
 
-    final unknownTool = await call(7, 'write_files');
-    expect(unknownTool['isError'], isTrue);
-    expect(
-      (unknownTool['structuredContent'] as Map)['code'],
-      'ERR_INVALID_ARGUMENT',
-    );
+    final unknownToolResp = await server.handleMessage({
+      'jsonrpc': '2.0',
+      'id': 7,
+      'method': 'tools/call',
+      'params': {'name': 'write_files', 'arguments': <String, Object?>{}},
+    });
+    expect((unknownToolResp!['error'] as Map)['code'], -32602);
   });
 
   test('serveStdio processes newline-delimited JSON-RPC messages', () async {

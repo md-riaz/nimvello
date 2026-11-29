@@ -156,18 +156,23 @@ class VeloraMcpServer {
     Map<String, Object?> message,
   ) async {
     final id = message['id'];
+    if (message['jsonrpc'] != '2.0') {
+      return _jsonRpcError(id, -32600, 'Invalid JSON-RPC version.');
+    }
     final method = message['method'];
-    if (method is! String) {
-      return id == null
-          ? null
-          : _jsonRpcError(id, -32600, 'Missing method name.');
+    if (method is! String || method.isEmpty) {
+      return _jsonRpcError(id, -32600, 'Missing method name.');
+    }
+    final rawParams = message['params'];
+    if (rawParams != null && rawParams is! Map) {
+      return _jsonRpcError(id, -32602, 'Params must be an object.');
     }
 
     // Notifications (no id) do not receive a JSON-RPC response.
     if (id == null) return null;
 
-    final params = message['params'] is Map<String, Object?>
-        ? message['params']! as Map<String, Object?>
+    final params = rawParams is Map
+        ? Map<String, Object?>.from(rawParams)
         : const <String, Object?>{};
 
     switch (method) {
@@ -188,8 +193,20 @@ class VeloraMcpServer {
         if (name is! String || name.isEmpty) {
           return _jsonRpcError(id, -32602, 'Tool name is required.');
         }
-        final args = params['arguments'] is Map<String, Object?>
-            ? params['arguments']! as Map<String, Object?>
+        final hasTool = toolDefinitions.any((t) => t['name'] == name);
+        if (!hasTool) {
+          return _jsonRpcError(id, -32602, 'Unknown tool: $name');
+        }
+        final rawArgs = params['arguments'];
+        if (rawArgs != null && rawArgs is! Map) {
+          return _jsonRpcError(
+            id,
+            -32602,
+            'Tool arguments must be a JSON object.',
+          );
+        }
+        final args = rawArgs is Map
+            ? Map<String, Object?>.from(rawArgs)
             : const <String, Object?>{};
         return _jsonRpcResult(id, _callTool(name, args));
       default:
@@ -209,10 +226,6 @@ class VeloraMcpServer {
         _ => throw VeloraCliError(
           VeloraErrorCode.invalidArgument,
           'Unknown tool: $name',
-          suggestions: suggestNames(
-            name,
-            toolDefinitions.map((t) => t['name']! as String),
-          ),
         ),
       };
       return {
@@ -227,6 +240,23 @@ class VeloraMcpServer {
       };
     } on VeloraCliError catch (error) {
       final errPayload = veloraErrorEnvelope(error);
+      return {
+        'content': [
+          {
+            'type': 'text',
+            'text': const JsonEncoder.withIndent('  ').convert(errPayload),
+          },
+        ],
+        'structuredContent': errPayload,
+        'isError': true,
+      };
+    } on FileSystemException catch (error) {
+      final errPayload = veloraErrorEnvelope(
+        VeloraCliError(
+          VeloraErrorCode.invalidArgument,
+          'File read failed: ${error.message}',
+        ),
+      );
       return {
         'content': [
           {
@@ -437,9 +467,11 @@ class VeloraMcpServer {
 
   Map<String, Object?> _doctorSummary(Map<String, Object?> args) {
     final override = args['projectPath'];
-    final targetDir = override is String && override.trim().isNotEmpty
+    final requestedDir = override is String && override.trim().isNotEmpty
         ? override
         : projectDirectory;
+    final project = VeloraProject.find(requestedDir);
+    final targetDir = project?.root ?? requestedDir;
     final pubspecFile = File(p.join(targetDir, 'pubspec.yaml'));
     if (!pubspecFile.existsSync()) {
       throw VeloraCliError(
@@ -486,7 +518,6 @@ class VeloraMcpServer {
         'AGENTS.md managed Velora section is $agentsStatus.',
     ];
 
-    final project = VeloraProject.find(targetDir);
     return veloraEnvelope('doctor.summary', {
       'projectDirectory': targetDir,
       'healthy': hasVelora && warnings.isEmpty,
