@@ -53,7 +53,7 @@ class AuthService extends GetxService {
   }
 
   Future<AuthService> init() async {
-    final token = await storage.getToken();
+    final token = await tokenStore.getToken();
     final json = storage.getJson(_userKey);
     if (token != null && token.isNotEmpty && json != null) {
       try {
@@ -99,7 +99,7 @@ class AuthService extends GetxService {
 
       final parse = config.userParser ?? AuthUser.fromJson;
       final user = parse(rawUser);
-      await storage.setToken(token);
+      await tokenStore.setToken(token);
       await storage.setJson(_userKey, user.toJson());
       currentUser.value = user;
       state.value = SessionState.authenticated;
@@ -146,7 +146,7 @@ class AuthService extends GetxService {
   Future<void> _remoteLogout() async {
     // Nothing to revoke without a token (e.g. a mock/local-only session), so
     // skip the network round-trip that would otherwise block logout.
-    final token = await storage.getToken();
+    final token = await tokenStore.getToken();
     if (token == null || token.isEmpty) return;
     await api.post<Object?>(config.logoutEndpoint, userScoped: false);
   }
@@ -157,7 +157,7 @@ class AuthService extends GetxService {
     // propagate rather than swallow).
     currentUser.value = null;
     await storage.remove(_userKey);
-    await storage.clearToken();
+    await tokenStore.clearToken();
   }
 
   Future<VeloraUser?> me() async {
@@ -187,5 +187,5 @@ class AuthService extends GetxService {
     return user;
   }
 
-  Future<String?> token() => storage.getToken();
+  Future<String?> token() => tokenStore.getToken();
 }

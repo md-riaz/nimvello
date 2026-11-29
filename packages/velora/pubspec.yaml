@@ -1,6 +1,7 @@
 name: velora
 description: Laravel-like productivity for Flutter apps.
 version: 0.0.1
+publish_to: none
 homepage:
 
 environment:
