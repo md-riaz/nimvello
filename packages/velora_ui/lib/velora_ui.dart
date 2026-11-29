@@ -10,6 +10,8 @@ export 'src/components/velora_master_detail.dart';
 export 'src/components/velora_nav_destination.dart';
 export 'src/components/velora_skeleton.dart';
 export 'src/components/velora_status.dart';
+export 'src/components/velora_search_field.dart';
+export 'src/components/velora_expansion_section.dart';
 export 'src/components/velora_surface_card.dart';
 export 'src/theme/velora_theme.dart';
 export 'src/tokens/velora_tokens.dart';

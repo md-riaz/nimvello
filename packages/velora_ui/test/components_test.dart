@@ -264,6 +264,111 @@ void main() {
     });
   });
 
+  group('VeloraSearchField', () {
+    testWidgets('clears query and invokes clear callback', (tester) async {
+      final controller = TextEditingController(text: 'velora');
+      var cleared = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VeloraSearchField(
+              controller: controller,
+              onClear: () => cleared = true,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pump();
+      expect(controller.text, isEmpty);
+      expect(cleared, isTrue);
+      expect(find.byTooltip('Clear search'), findsNothing);
+    });
+
+    testWidgets('submits query through search action and keyboard', (
+      tester,
+    ) async {
+      final controller = TextEditingController(text: 'query');
+      final results = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VeloraSearchField(
+              controller: controller,
+              onSearch: results.add,
+              onSubmitted: results.add,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      expect(results, ['query', 'query']);
+    });
+  });
+
+  group('ExpansionSection', () {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+        'shows dropdown floating label without overflow at ${scale}x',
+        (tester) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: ListView(
+                  children: [
+                    ExpansionSection(
+                      title: const Text('Options'),
+                      initiallyExpanded: true,
+                      children: [
+                        DropdownButtonFormField<String>(
+                          decoration: const InputDecoration(
+                            labelText: 'Category',
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'one', child: Text('One')),
+                          ],
+                          onChanged: (_) {},
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.text('Category'), findsOneWidget);
+        },
+      );
+    }
+  });
+
+  testWidgets('TextInputType.none keeps custom keypad field editable', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TextField(
+            controller: controller,
+            keyboardType: TextInputType.none,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), '42');
+    expect(controller.text, '42');
+    expect(tester.takeException(), isNull);
+  });
+
   group('ContextMenuRegion', () {
     testWidgets('opens menu on secondary tap and reports selection', (
       tester,

@@ -22,7 +22,44 @@ Presets are `aurora`, `meadow`, `neutral`, and `corporate`. Their `light()` and 
 
 `DesignTokens.of(context)` reads spacing, radius, elevation and motion. `StatusColors.of(context)` provides success, warning, info and error `StatusColorPair`s; select one with `forTone(StatusTone.warning)`. Both require a preset theme.
 
-Composite exports: `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, and `ContextMenuRegion`.
+Composite exports: `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `VeloraSearchField`, and `ExpansionSection`.
+
+## Search and form sections
+
+`VeloraSearchField` provides a themed, borderless search pill with clear and submit actions:
+
+```dart
+VeloraSearchField(
+  hintText: 'Search contacts',
+  onChanged: controller.filter,
+  onSearch: controller.search,
+)
+```
+
+Use `ExpansionSection` when a collapsible section contains floating-label form fields. Its top content inset keeps labels clear of the tile boundary, including at larger text scales:
+
+```dart
+ExpansionSection(
+  title: const Text('Filters'),
+  children: [
+    DropdownButtonFormField<String>(
+      decoration: const InputDecoration(labelText: 'Status'),
+      items: statuses,
+      onChanged: selectStatus,
+    ),
+  ],
+)
+```
+
+For a custom keypad, disable the platform keyboard with `TextInputType.none` and provide your own keypad buttons to update the controller:
+
+```dart
+TextField(
+  controller: phoneController,
+  keyboardType: TextInputType.none,
+  readOnly: false,
+)
+```
 
 ## Fonts
 

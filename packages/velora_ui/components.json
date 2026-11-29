@@ -75,6 +75,14 @@
         {
           "name": "ContextMenuRegion",
           "file": "src/components/velora_context_menu.dart"
+        },
+        {
+          "name": "VeloraSearchField",
+          "file": "src/components/velora_search_field.dart"
+        },
+        {
+          "name": "ExpansionSection",
+          "file": "src/components/velora_expansion_section.dart"
         }
       ]
     }
