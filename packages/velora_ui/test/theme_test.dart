@@ -1,8 +1,36 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velora_ui/velora_ui.dart';
 
 void main() {
+  test('responsive density follows width breakpoints', () {
+    expect(ResponsiveDensity.densityForWidth(599), VisualDensity.compact);
+    expect(ResponsiveDensity.densityForWidth(600), VisualDensity.standard);
+    expect(ResponsiveDensity.densityForWidth(839), VisualDensity.standard);
+    expect(ResponsiveDensity.densityForWidth(840), VisualDensity.comfortable);
+    expect(ResponsiveDensity.densityForWidth(1024), VisualDensity.comfortable);
+  });
+
+  testWidgets('responsive density can be overridden', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SizedBox(
+          width: 400,
+          child: ResponsiveDensity(
+            visualDensity: VisualDensity.comfortable,
+            child: Builder(
+              builder: (context) =>
+                  Text(Theme.of(context).visualDensity.toString()),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      Theme.of(tester.element(find.byType(Text))).visualDensity,
+      VisualDensity.comfortable,
+    );
+  });
   for (final preset in [
     ThemePreset.aurora,
     ThemePreset.meadow,

@@ -1,5 +1,7 @@
 library;
 
+export 'package:material_ui/material_ui.dart';
+
 export 'src/components/velora_adaptive_shell.dart';
 export 'src/components/velora_adaptive_card.dart';
 export 'src/components/velora_alert.dart';

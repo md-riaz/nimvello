@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A unified right-click (`onSecondaryTapDown`) and touch long-press
 /// (`onLongPressStart`) context menu wrapper.

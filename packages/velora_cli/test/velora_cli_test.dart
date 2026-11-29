@@ -150,7 +150,10 @@ void main() {
       final result = await run([]);
       expect(result.exitCode, 0, reason: result.stderr.toString());
       final content = theme.readAsStringSync();
-      expect(content, contains("import 'package:flutter/material.dart';"));
+      expect(
+        content,
+        contains("import 'package:material_ui/material_ui.dart';"),
+      );
       expect(content, contains("import 'package:velora_ui/velora_ui.dart';"));
       expect(content, contains('ThemePreset.aurora.light()'));
       expect(content, contains('ThemePreset.aurora.dark()'));

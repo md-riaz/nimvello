@@ -239,7 +239,7 @@ void _makeTheme(List<String> arguments) {
   final fontArgument = font == null
       ? ''
       : 'textTheme: ThemeData(fontFamily: ${jsonEncode(font).replaceAll(r'$', r'\$')}).textTheme';
-  _write(path, '''import 'package:flutter/material.dart';
+  _write(path, '''import 'package:material_ui/material_ui.dart';
 import 'package:velora_ui/velora_ui.dart';
 
 class AppTheme {
@@ -1567,6 +1567,7 @@ dependencies:
     sdk: flutter
   velora:
     path: $veloraPath
+  material_ui: ^1.11.1
 
 dev_dependencies:
   flutter_test:
@@ -1588,7 +1589,7 @@ linter:
 ''';
 
 String _main(String packageName, String title) =>
-    r'''import 'package:flutter/material.dart';
+    r'''import 'package:material_ui/material_ui.dart';
 import 'package:velora/velora.dart';
 
 import 'app/routes/app_router.dart';
@@ -1670,7 +1671,7 @@ String _appRoutes() => '''class AppRoutes {
 }
 ''';
 
-String _appRouter() => r'''import 'package:flutter/material.dart';
+String _appRouter() => r'''import 'package:material_ui/material_ui.dart';
 
 import '../modules/auth/auth_module.dart';
 import '../modules/auth/pages/login_page.dart';
@@ -1730,7 +1731,7 @@ class SplashModule {
 }
 ''';
 
-String _splashController() => r'''import 'package:flutter/material.dart';
+String _splashController() => r'''import 'package:material_ui/material_ui.dart';
 import 'package:velora/velora.dart';
 
 import '../../../routes/app_routes.dart';
@@ -1745,7 +1746,7 @@ class SplashController extends VeloraController {
 ''';
 
 String _splashPage(String title) =>
-    r'''import 'package:flutter/material.dart';
+    r'''import 'package:material_ui/material_ui.dart';
 
 import '../controllers/splash_controller.dart';
 
@@ -1800,7 +1801,7 @@ class AuthModule {
 }
 ''';
 
-String _loginController() => r'''import 'package:flutter/material.dart';
+String _loginController() => r'''import 'package:material_ui/material_ui.dart';
 import 'package:velora/velora.dart';
 
 import '../../../routes/app_routes.dart';
@@ -1830,7 +1831,7 @@ class LoginController extends VeloraController {
 }
 ''';
 
-String _loginPage() => r'''import 'package:flutter/material.dart';
+String _loginPage() => r'''import 'package:material_ui/material_ui.dart';
 
 import '../controllers/login_controller.dart';
 
@@ -1913,7 +1914,8 @@ class DashboardModule {
 }
 ''';
 
-String _dashboardController() => r'''import 'package:flutter/material.dart';
+String _dashboardController() =>
+    r'''import 'package:material_ui/material_ui.dart';
 import 'package:velora/velora.dart';
 
 import '../../../routes/app_routes.dart';
@@ -1936,7 +1938,7 @@ class DashboardController extends VeloraController {
 ''';
 
 String _dashboardPage(String title) =>
-    r'''import 'package:flutter/material.dart';
+    r'''import 'package:material_ui/material_ui.dart';
 
 import '../controllers/dashboard_controller.dart';
 
@@ -1993,7 +1995,7 @@ class DashboardPage extends StatelessWidget {
 '''
         .replaceAll('{{title}}', title);
 
-String _appTheme() => '''import 'package:flutter/material.dart';
+String _appTheme() => '''import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
   const AppTheme._();
@@ -2288,7 +2290,7 @@ class ${className}FormController extends VeloraFormController {
 ''';
 
 String _formPage(String name, String className, String title) =>
-    '''import 'package:flutter/material.dart';
+    '''import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import '../controllers/${name}_form_controller.dart';
 
@@ -2348,7 +2350,7 @@ String _indexPageTemplate(
   bool crud,
 ) {
   if (!crud) {
-    return r'''import 'package:flutter/material.dart';
+    return r'''import 'package:material_ui/material_ui.dart';
 
 import '../controllers/{{name}}_controller.dart';
 import '../models/{{name}}_model.dart';
@@ -2402,7 +2404,7 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
         .replaceAll('{{title}}', title);
   }
 
-  return r'''import 'package:flutter/material.dart';
+  return r'''import 'package:material_ui/material_ui.dart';
 
 import '../controllers/{{name}}_controller.dart';
 import '../models/{{name}}_model.dart';
@@ -2535,7 +2537,7 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
 String _showPage(String name, String className, String title) =>
     r'''import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../controllers/{{name}}_controller.dart';
 import '../models/{{name}}_model.dart';
@@ -2590,7 +2592,7 @@ class _{{className}}ShowPageState extends State<{{className}}ShowPage> {
         .replaceAll('{{title}}', title);
 
 String _createPage(String name, String className, String title) =>
-    r'''import 'package:flutter/material.dart';
+    r'''import 'package:material_ui/material_ui.dart';
 
 import '../controllers/{{name}}_controller.dart';
 
@@ -2649,7 +2651,7 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
         .replaceAll('{{title}}', title);
 
 String _editPage(String name, String className, String title) =>
-    r'''import 'package:flutter/material.dart';
+    r'''import 'package:material_ui/material_ui.dart';
 
 import '../controllers/{{name}}_controller.dart';
 import '../models/{{name}}_model.dart';
@@ -2785,7 +2787,8 @@ class NotificationsController {
 }
 ''';
 
-String _notificationsIndexPage() => r'''import 'package:flutter/material.dart';
+String _notificationsIndexPage() =>
+    r'''import 'package:material_ui/material_ui.dart';
 
 import '../../domain/entities/app_notification.dart';
 import '../notifications_controller.dart';
@@ -2894,7 +2897,8 @@ class _NotificationsIndexPageState extends State<NotificationsIndexPage> {
 }
 ''';
 
-String _notificationDetailsPage() => r'''import 'package:flutter/material.dart';
+String _notificationDetailsPage() =>
+    r'''import 'package:material_ui/material_ui.dart';
 
 import '../../domain/entities/app_notification.dart';
 
@@ -2924,7 +2928,7 @@ class NotificationDetailsPage extends StatelessWidget {
 }
 ''';
 
-String _notificationTile() => r'''import 'package:flutter/material.dart';
+String _notificationTile() => r'''import 'package:material_ui/material_ui.dart';
 
 import '../../domain/entities/app_notification.dart';
 
@@ -2955,7 +2959,8 @@ class NotificationTile extends StatelessWidget {
 }
 ''';
 
-String _notificationBadge() => r'''import 'package:flutter/material.dart';
+String _notificationBadge() =>
+    r'''import 'package:material_ui/material_ui.dart';
 
 class NotificationBadge extends StatelessWidget {
   final ValueListenable<int> countListenable;

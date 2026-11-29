@@ -25,5 +25,6 @@ dev_dependencies:
   custom_lint: ^0.6.0
   velora_lints:
     path: ../velora_lints
+  material_ui: ^1.11.1
 
 flutter:

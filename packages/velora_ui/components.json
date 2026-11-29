@@ -9,6 +9,10 @@
           "file": "src/theme/velora_theme.dart"
         },
         {
+          "name": "ResponsiveDensity",
+          "file": "src/theme/velora_theme.dart"
+        },
+        {
           "name": "DesignTokens",
           "file": "src/tokens/velora_tokens.dart"
         },

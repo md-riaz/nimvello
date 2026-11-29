@@ -1,7 +1,32 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../tokens/velora_tokens.dart';
 import '../components/velora_status.dart';
+
+/// Applies density based on available width: compact below 600, standard up to 839,
+/// and comfortable from 840 logical pixels. An override opts out of this behavior.
+class ResponsiveDensity extends StatelessWidget {
+  const ResponsiveDensity({super.key, required this.child, this.visualDensity});
+
+  final Widget child;
+  final VisualDensity? visualDensity;
+
+  static VisualDensity densityForWidth(double width) {
+    if (width < 600) return VisualDensity.compact;
+    if (width < 840) return VisualDensity.standard;
+    return VisualDensity.comfortable;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => Theme(
+      data: Theme.of(context).copyWith(
+        visualDensity: visualDensity ?? densityForWidth(constraints.maxWidth),
+      ),
+      child: child,
+    ),
+  );
+}
 
 @immutable
 class ThemePreset {

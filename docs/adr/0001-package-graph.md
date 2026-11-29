@@ -50,7 +50,7 @@ Bold pub packages ship native code. Folder pairs that import each other (5): aut
 | `velora_lints` | — | `analyzer`, `custom_lint_builder` |
 | `velora_local_notifications` | `velora` | `flutter_local_notifications`, `flutter_timezone`, `timezone` |
 | `velora_offline` | `velora`, `velora_db` | `connectivity_plus`, `dio`, `get` |
-| `velora_ui` | — | — |
+| `velora_ui` | — | `material_ui` |
 <!-- /generated:package-graph -->
 
 ### What downstream packages use from `velora`
