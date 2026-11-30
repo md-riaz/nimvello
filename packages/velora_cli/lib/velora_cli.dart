@@ -228,6 +228,19 @@ class VeloraPackageInstall {
 
 /// Catalog of packages installable via `velora install <package>`.
 const veloraPackageCatalog = <String, VeloraPackageInstall>{
+  'velora_realtime': VeloraPackageInstall(
+    name: 'velora_realtime',
+    summary: 'Vendor-neutral cursor polling runtime.',
+    wiring: 'Explicit host construction and lifecycle hooks',
+    docs: 'docs/packages/realtime.md',
+    constraint: '^0.0.1',
+    importLine: "import 'package:velora_realtime/velora_realtime.dart';",
+    pluginExpr: null,
+    notes: [
+      'Polling is the only supported transport in this release; select `VeloraRealtimeTransport.polling` explicitly.',
+      'Host callbacks own HTTP method, endpoint, auth, response mapping, event acceptance, and cursor persistence.',
+    ],
+  ),
   'velora_auth': VeloraPackageInstall(
     name: 'velora_auth',
     summary: 'Authentication service, user/session types, and auth settings.',
