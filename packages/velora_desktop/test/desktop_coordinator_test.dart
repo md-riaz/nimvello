@@ -8,6 +8,12 @@ import 'package:velora_desktop/src/desktop_ports.dart';
 import 'package:velora_desktop/src/desktop_service.dart';
 import 'package:velora_desktop/src/testing.dart';
 
+class _FailingDisplayWindowPort extends FakeWindowPort {
+  @override
+  Future<List<Rect>> getWorkAreas() async =>
+      throw StateError('Display enumeration unavailable');
+}
+
 class _FailingTrayMenuPort extends FakeTrayPort {
   @override
   Future<void> setMenuItems({
@@ -274,6 +280,22 @@ void main() {
       );
       await coordinator.initialize();
     }
+
+    test('restores saved bounds when display enumeration throws', () async {
+      final displayWindow = _FailingDisplayWindowPort();
+      const saved = WindowBounds(x: 30, y: 40, width: 900, height: 700);
+      final storage = FakeDesktopStoragePort()
+        ..values[VeloraDesktopCoordinator.boundsKey] = jsonEncode(saved);
+      final coordinator = VeloraDesktopCoordinator(
+        config: const VeloraDesktopConfig(appId: 'test', appName: 'Test'),
+        window: displayWindow,
+        storage: storage,
+      );
+
+      await coordinator.initialize();
+
+      expect(displayWindow.currentBounds, saved);
+    });
 
     test(
       'preserves valid bounds on a display with a negative origin',

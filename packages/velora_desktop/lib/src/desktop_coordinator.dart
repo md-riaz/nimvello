@@ -478,9 +478,13 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
         await _window.setBounds(saved);
         return;
       }
-      final areas = await (displayPort as VeloraDesktopDisplayPort)
-          .getWorkAreas();
-      final area = _bestWorkArea(rect, areas);
+      List<Rect>? areas;
+      try {
+        areas = await (displayPort as VeloraDesktopDisplayPort).getWorkAreas();
+      } on Object {
+        // Display enumeration is optional; saved bounds remain usable as-is.
+      }
+      final area = areas == null ? null : _bestWorkArea(rect, areas);
       if (area == null) {
         await _window.setBounds(saved);
         return;
