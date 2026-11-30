@@ -47,14 +47,12 @@ winrt::fire_and_forget RunStoreOperation(HWND window, bool install,
     }
 
     const auto family = Package::Current().Id().FamilyName();
-    const auto store = StoreContext::GetDefault();
-    if (install) {
-      if (window == nullptr) {
-        result->Error("store_window_unavailable");
-        co_return;
-      }
-      winrt::check_hresult(store.as<IInitializeWithWindow>()->Initialize(window));
+    if (window == nullptr) {
+      result->Error("store_window_unavailable");
+      co_return;
     }
+    const auto store = StoreContext::GetDefault();
+    winrt::check_hresult(store.as<IInitializeWithWindow>()->Initialize(window));
     const auto updates = co_await store.GetAppAndOptionalStorePackageUpdatesAsync();
     auto app_updates = winrt::single_threaded_vector<StorePackageUpdate>();
     for (const auto& update : updates) {
