@@ -1,0 +1,29 @@
+name: velora_app_updates
+description: Optional Google Play and Microsoft Store updates for Flutter apps.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  in_app_update_flutter: ^4.1.3
+  material_ui: ^1.11.1
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.velora.app_updates
+        pluginClass: VeloraAppUpdatesPlugin
+      windows:
+        pluginClass: VeloraAppUpdatesPluginCApi
