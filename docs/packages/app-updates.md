@@ -49,15 +49,104 @@ open. An update cancellation can be handled as a normal user choice.
 
 ## Background checks
 
-On Android, create an updater in your Workmanager callback and call `check()`.
-The Android check uses the application context, so the callback does not need
-an Activity. Register periodic work with a network constraint and use the
-result to record availability or send an app-owned notification. Android can
-delay periodic work. The foreground app owns update UI and installation.
+These examples keep scheduling, preferences, notifications, and update UI in the app. Add the app dependencies `workmanager`, `shared_preferences`, and your chosen notification package. The examples use `flutter_local_notifications` for app-owned notifications.
 
-Windows supports launch, resume, and manual checks, plus an app-owned timer
-while the process is running. Microsoft Store manages updates when the app is
-closed.
+### Android Workmanager
+
+Register once in `main()` after initializing Flutter. Keep the callback at the top level so Workmanager can invoke it in a background isolate. Persist the enabled flag and last notified version in preferences. Turning checks off cancels the unique work.
+
+```dart
+// update_checks.dart
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:velora_app_updates/velora_app_updates.dart';
+import 'package:workmanager/workmanager.dart';
+
+const _dailyUpdateTask = 'officialStoreDailyUpdateCheck';
+const _enabledKey = 'official_update_checks_enabled';
+const _notifiedVersionKey = 'official_update_last_notified_version';
+final _notifications = FlutterLocalNotificationsPlugin();
+
+@pragma('vm:entry-point')
+void updateCheckCallbackDispatcher() {
+  Workmanager().executeTask((task, inputData) async {
+    if (task != _dailyUpdateTask) return true;
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool(_enabledKey) ?? false)) return true;
+    final updates = VeloraAppUpdates.official(androidPackageName: 'com.example.app');
+    final offer = await updates.check();
+    final version = offer.version;
+    if (offer.status != VeloraUpdateStatus.available || version == null || version.isEmpty || prefs.getString(_notifiedVersionKey) == version) return true;
+    await _notifications.show(102, 'Update available', 'A new version is available in Google Play.', const NotificationDetails(android: AndroidNotificationDetails('official_updates', 'Official app updates', channelDescription: 'Availability of official store updates')));
+    await prefs.setString(_notifiedVersionKey, version);
+    return true;
+  });
+}
+
+Future<void> configureDailyUpdateChecks(bool enabled) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setBool(_enabledKey, enabled);
+  if (!enabled) {
+    await Workmanager().cancelByUniqueName(_dailyUpdateTask);
+    return;
+  }
+  await Workmanager().registerPeriodicTask(_dailyUpdateTask, _dailyUpdateTask, frequency: const Duration(hours: 24), constraints: Constraints(networkType: NetworkType.connected), existingWorkPolicy: ExistingWorkPolicy.keep);
+}
+```
+
+Initialize the plugins at app startup; adjust notification initialization to your icon/channel configuration:
+
+```dart
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await _notifications.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+  await Workmanager().initialize(updateCheckCallbackDispatcher);
+  runApp(const MyApp());
+}
+```
+
+Android treats 24 hours as a minimum interval and may run later under battery or system policy. Initialize the same notification plugin for background use as required by its package.
+
+### Windows foreground timer
+
+Windows checks run only while the Flutter process is alive. Start the timer from app-owned foreground lifecycle code and cancel it on dispose. The callback below records the version and invokes an app callback; it never displays a dialog itself.
+
+```dart
+import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:velora_app_updates/velora_app_updates.dart';
+
+const _enabledKey = 'official_update_checks_enabled';
+const _notifiedVersionKey = 'official_update_last_notified_version';
+
+class DailyWindowsUpdateChecks {
+  DailyWindowsUpdateChecks({required this.updates, required this.onAvailable});
+  final VeloraAppUpdates updates;
+  final void Function(VeloraUpdateCheck offer) onAvailable;
+  Timer? _timer;
+
+  Future<void> start() async {
+    await checkNow();
+    _timer ??= Timer.periodic(const Duration(hours: 24), (_) => checkNow());
+  }
+
+  Future<void> checkNow() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool(_enabledKey) ?? false)) return;
+    final offer = await updates.check();
+    final version = offer.version;
+    if (offer.status != VeloraUpdateStatus.available || version == null || version.isEmpty || prefs.getString(_notifiedVersionKey) == version) return;
+    await prefs.setString(_notifiedVersionKey, version);
+    onAvailable(offer);
+  }
+
+  void dispose() => _timer?.cancel();
+}
+```
+
+Supply an updater with `shouldDefer: () => voipCallActive`. Check `updates.isDeferred` immediately before showing a custom prompt; `showVeloraUpdateDialog` and `updates.update(offer)` also guard the action. Retain the offer while deferred and prompt again after the call ends. Background callbacks only check and notify or record availability; installation and dialogs are foreground-only.
+
+The Windows Store check currently reports availability without a version. The native Store API returns applicable updates but no stable available version identifier to this plugin. Version-based deduplication therefore works when `offer.version` is supplied (currently Android), but cannot be promised on Windows. Do not substitute the installed version or a timestamp; neither identifies the available update. An app-owned cooldown can suppress repeated Windows notices, but does not meet version-based deduplication.
 
 ## Verify store distribution
 
