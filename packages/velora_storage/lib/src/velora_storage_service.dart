@@ -53,6 +53,20 @@ class VeloraStorageService extends GetxService implements VeloraTokenStore {
     ),
   );
 
+  /// Creates and initializes storage without booting the Velora app facade.
+  ///
+  /// Use this from a background isolate and pass the same storage options used
+  /// by the foreground isolate. Each isolate owns its own service instance.
+  static Future<VeloraStorageService> initialize({
+    FlutterSecureStorage? secureStorage,
+    String tokenKey = _defaultTokenKey,
+    bool allowInsecureFallback = false,
+  }) => VeloraStorageService(
+    secureStorage: secureStorage,
+    tokenKey: tokenKey,
+    allowInsecureFallback: allowInsecureFallback,
+  ).init();
+
   Future<VeloraStorageService> init() async {
     _prefs = await SharedPreferences.getInstance();
     return this;
