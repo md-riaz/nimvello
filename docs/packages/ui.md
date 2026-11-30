@@ -37,6 +37,17 @@ MaterialApp(
 
 Composite exports: `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `VeloraSearchField`, and `ExpansionSection`.
 
+`ContextMenuRegion` opens its caller-provided menu on secondary click or touch long press. Focus a child trigger to invoke it with the platform context-menu key or Shift+F10; an optional `semanticLabel` exposes the same action to assistive technology without adding a tab stop:
+
+```dart
+ContextMenuRegion<String>(
+  semanticLabel: 'Open row actions',
+  items: const [PopupMenuItem(value: 'copy', child: Text('Copy'))],
+  onSelected: copyRow,
+  child: ListTile(title: Text(row.title)),
+)
+```
+
 ## Search and form sections
 
 `VeloraSearchField` provides a themed, borderless search pill with clear and submit actions:
