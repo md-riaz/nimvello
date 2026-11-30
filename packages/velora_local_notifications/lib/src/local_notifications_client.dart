@@ -14,8 +14,8 @@
 abstract class LocalNotificationsClient {
   /// Performs one-time plugin/platform initialization.
   ///
-  /// When [onActivation] is non-null, it is called for every notification tap
-  /// or action button press (both cold-start and live). The parameters are:
+  /// When [onActivation] is non-null, it is called for live notification taps
+  /// and action button presses. The parameters are:
   /// - [id]: the platform int notification id
   /// - [actionId]: the action button id, or `null` for a body tap
   /// - [input]: the text the user typed, when the action has a text field
@@ -65,4 +65,28 @@ abstract class LocalNotificationsClient {
 
   /// Cancels every notification (shown or scheduled).
   Future<void> cancelAll();
+}
+
+/// Optional capability for clients that can distinguish app-launch responses
+/// from taps received while the app is already running.
+abstract interface class LocalNotificationsStartupClient
+    implements LocalNotificationsClient {
+  Future<void> initializeWithStartup({
+    required void Function({
+      required int id,
+      String? actionId,
+      String? input,
+      String? payload,
+      Map<String, dynamic> data,
+    })
+    onActivation,
+    required void Function({
+      required int id,
+      String? actionId,
+      String? input,
+      String? payload,
+      Map<String, dynamic> data,
+    })
+    onStartupActivation,
+  });
 }

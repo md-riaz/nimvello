@@ -20,7 +20,7 @@ await Velora.boot(
 The package is intentionally small:
 
 - **`VeloraLocalNotificationsAdapter`** — implements `LocalNotificationAdapter`'s `show`/`schedule`/`cancel`/`cancelAll`/`init`. Since `flutter_local_notifications` needs integer ids but Velora's contract uses `String` ids, `schedule()`/`cancel()` derive the int id from the caller-supplied string id via a stable 32-bit hash — no in-memory registry is involved, so the mapping is the same on every run, including after an app restart (scheduling the same string id twice overwrites the previous notification instead of leaving a duplicate, and canceling a string id works even if it was scheduled in a previous app session). `show()` has no caller id to hash, so it draws from a separate counter seeded from the current time.
-- **`LocalNotificationsClient`** (and its real implementation `FlutterLocalNotificationsClient`) — the injectable seam between the adapter and the plugin's platform-channel-backed API, plus everything plugin-specific (Android notification channel, Darwin settings, timezone conversion via the `timezone` package).
+- **`LocalNotificationsClient`** (and its real implementation `FlutterLocalNotificationsClient`) — the injectable seam between the adapter and the plugin's platform-channel-backed API, plus everything plugin-specific (Android notification channel, Darwin settings, timezone conversion via the `timezone` package). Clients that can distinguish startup responses may also implement `LocalNotificationsStartupClient`; this optional capability keeps existing `LocalNotificationsClient` implementations source-compatible.
 
 ## Install
 
@@ -184,7 +184,9 @@ await notifications.show(VeloraNativeNotification(
 
 ### Activation stream
 
-The `activations` stream merges cold-start (app launched by a notification tap) and live (app already running) activations. Duplicate activations within a 2-second window are suppressed.
+The `activations` stream merges cold-start (app launched by a notification tap) and live (app already running) activations. A cold-start activation is retained until the first listener subscribes, so subscribe after `initialize()` is safe; an early subscriber still receives it normally. Duplicate activations within a 2-second window are suppressed. Notification ID, action ID, payload, and text input are preserved.
+
+For Android device verification, have a background worker post a local notification, terminate the app process through normal Android process termination (do not force-stop it), then tap the notification and confirm the activation handler receives it once. Repeat with an action button and text input when those are configured.
 
 ### Windows support
 
