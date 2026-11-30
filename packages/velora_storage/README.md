@@ -16,6 +16,9 @@ configuration, and fallback choice as the foreground app. Do not use
 isolate:
 
 ```dart
+import 'package:velora_storage/velora_storage.dart';
+import 'package:workmanager/workmanager.dart';
+
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
@@ -23,11 +26,14 @@ void callbackDispatcher() {
       tokenKey: 'my.app.token',
       // Pass the same FlutterSecureStorage configuration when customized.
     );
-    final value = storage.get<String>('background-value');
+    await storage.set('last-background-task', task);
     return true;
   });
 }
 ```
+
+In the app's normal startup, initialize Flutter bindings before calling
+`Workmanager().initialize(callbackDispatcher)`.
 
 The API returns a fresh service on each call; repeated or concurrent calls are
 safe to await, but are not deduplicated into one service. SharedPreferences

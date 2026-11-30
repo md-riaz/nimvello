@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:velora_storage/velora_storage.dart';
@@ -15,6 +16,21 @@ void main() {
     expect(services[0], isNot(same(services[1])));
     expect(services[0].get<String>('existing'), 'value');
     expect(services[1].get<String>('existing'), 'value');
+
+    final repeated = await VeloraStorageService.initialize();
+    expect(repeated, isNot(same(services[0])));
+    expect(repeated.get<String>('existing'), 'value');
+  });
+
+  test('initialize forwards token key and fallback configuration', () async {
+    SharedPreferences.setMockInitialValues({'custom.token': 'token'});
+    final storage = await VeloraStorageService.initialize(
+      secureStorage: _FailingSecureStorage(),
+      tokenKey: 'custom.token',
+      allowInsecureFallback: true,
+    );
+
+    expect(await storage.getToken(), 'token');
   });
 
   test(
@@ -36,4 +52,17 @@ void main() {
     await storage.removeSecure('key');
     expect(await storage.getSecure('key'), isNull);
   });
+}
+
+class _FailingSecureStorage extends FlutterSecureStorage {
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => throw StateError('secure storage unavailable');
 }
