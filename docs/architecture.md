@@ -12,6 +12,10 @@ File and image picking and attachment state live in [velora_media](packages/medi
 The umbrella re-exports those APIs and wires the default picker service into
 `Velora.boot()`.
 
+[velora_http](packages/http.md) owns the HTTP client, response types, and
+interceptors. The umbrella supplies its API configuration and token reader
+when it creates `Velora.api`.
+
 ## The stack
 
 Every Velora feature follows the same vertical slice, from a user action down to the network:

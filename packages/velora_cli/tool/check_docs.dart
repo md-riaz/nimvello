@@ -755,6 +755,7 @@ void _checkPackageGraph() {
   //    umbrella package, so the umbrella can safely re-export them.
   const extractedPackages = {
     'velora_app_updates',
+    'velora_http',
     'velora_media',
     'velora_notifications',
     'velora_storage',
