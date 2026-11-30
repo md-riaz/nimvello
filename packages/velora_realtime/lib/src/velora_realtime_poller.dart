@@ -22,6 +22,9 @@ typedef VeloraRealtimeWriteCursor = Future<void> Function(String? cursor);
 
 /// Serial cursor poller. The host owns transport, event identity, and durable storage.
 final class VeloraRealtimePoller<T> {
+  // shortcut: remembers 64 cursors; increase if a server repeats cursors after longer page cycles.
+  static const _cursorHistoryLimit = 64;
+
   VeloraRealtimePoller({
     required this.transport,
     required this.fetch,
@@ -46,6 +49,7 @@ final class VeloraRealtimePoller<T> {
   Timer? _timer;
   bool _online = true, _closed = false, _busy = false;
   int _failures = 0;
+  final _knownCursors = <String?>{};
 
   bool get isRunning => !_closed;
   bool get isPolling => _busy;
@@ -80,10 +84,19 @@ final class VeloraRealtimePoller<T> {
     if (_closed || !_online || _busy) return;
     _busy = true;
     var delay = interval;
+    final seenCursors = <String?>{};
     try {
       var cursor = await readCursor();
+      seenCursors.addAll(_knownCursors);
+      seenCursors.add(cursor);
+      _trimCursors(seenCursors);
       while (!_closed && _online) {
         final page = await fetch(cursor);
+        if (page.events.isNotEmpty &&
+            (page.nextCursor == cursor ||
+                seenCursors.contains(page.nextCursor))) {
+          throw StateError('Polling page did not advance its cursor.');
+        }
         for (final event in page.events) {
           if (_closed || !_online) return;
           await accept(event);
@@ -92,11 +105,16 @@ final class VeloraRealtimePoller<T> {
         if (page.events.isNotEmpty) {
           cursor = page.nextCursor;
           await writeCursor(cursor);
+          seenCursors.add(cursor);
+          _trimCursors(seenCursors);
         }
         if (!page.hasMore || page.events.isEmpty) break;
       }
       _failures = 0;
+      _knownCursors.clear();
     } catch (_) {
+      _knownCursors.addAll(seenCursors);
+      _trimCursors(_knownCursors);
       _failures++;
       delay = retryDelay;
     } finally {
@@ -117,5 +135,11 @@ final class VeloraRealtimePoller<T> {
       _timer = null;
       unawaited(poll());
     });
+  }
+
+  static void _trimCursors(Set<String?> cursors) {
+    while (cursors.length > _cursorHistoryLimit) {
+      cursors.remove(cursors.first);
+    }
   }
 }
