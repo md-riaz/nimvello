@@ -60,7 +60,7 @@ dependencies:
 
 ### Android Workmanager
 
-Put the worker in `lib/update_checks.dart` and register it once in `main()`. Keep the callback at the top level so Workmanager can invoke it in a background isolate. `SharedPreferencesAsync` avoids stale cached values across isolates. The worker initializes its notification plugin in the background isolate before sending a notification. Turning checks off persists the setting and cancels the unique work. The callback only checks and notifies; it does not show UI or install an update.
+Put the worker in `lib/update_checks.dart` and register it once in `main()`. Keep the callback at the top level so Workmanager can invoke it in a background isolate. `SharedPreferencesAsync` avoids stale cached values across isolates. The worker initializes its notification plugin in the background isolate before sending a notification. Add `POST_NOTIFICATIONS` to the Android manifest and request permission from foreground UI on Android 13+ before enabling checks; the worker also confirms notifications are enabled and leaves the version unrecorded if they are not. Turning checks off persists the setting and cancels the unique work. The callback only checks and notifies; it does not show UI or install an update.
 
 ```dart
 // update_checks.dart
@@ -85,6 +85,7 @@ void updateCheckCallbackDispatcher() {
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
     );
+    if (await notifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.areNotificationsEnabled() != true) return true;
     final updates = VeloraAppUpdates.official(androidPackageName: 'com.example.app');
     final offer = await updates.check();
     final version = offer.version;
@@ -140,6 +141,21 @@ Future<void> main() async {
 }
 ```
 
+Add this permission under the root `<manifest>` element in `android/app/src/main/AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+```
+
+Request notification permission from a user-facing settings action before enabling checks (after any app-specific explanation), then call `configureDailyUpdateChecks(true)` only if granted:
+
+```dart
+Future<bool> requestUpdateNotificationPermission() async =>
+    await FlutterLocalNotificationsPlugin()
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.requestNotificationsPermission() ?? false;
+```
+
 Android treats 24 hours as a minimum interval and may run later under battery or system policy. `ExistingPeriodicWorkPolicy.keep` keeps the already registered periodic job when setup runs again; it is the periodic-work policy type in current Workmanager.
 
 ### Windows foreground timer
@@ -166,14 +182,21 @@ class DailyWindowsUpdateChecks {
   final Future<bool> Function(VeloraUpdateCheck offer) onAvailable;
   Timer? _timer;
   bool _checking = false;
+  bool _pendingCheck = false;
+  bool _disposed = false;
 
   Future<void> start() async {
+    if (_disposed) return;
     await checkNow();
-    _timer ??= Timer.periodic(const Duration(hours: 24), (_) => checkNow());
+    if (!_disposed) _timer ??= Timer.periodic(const Duration(hours: 24), (_) => checkNow());
   }
 
   Future<void> checkNow() async {
-    if (_checking) return;
+    if (_disposed) return;
+    if (_checking) {
+      _pendingCheck = true;
+      return;
+    }
     _checking = true;
     try {
       final prefs = SharedPreferencesAsync();
@@ -192,6 +215,7 @@ class DailyWindowsUpdateChecks {
       }
       // Callback returns false if call-state deferral began before the prompt.
       if (!await onAvailable(offer)) return;
+      if (_disposed) return;
       if (version != null && version.isNotEmpty) {
         await prefs.setString(_notifiedVersionKey, version);
       } else {
@@ -199,14 +223,21 @@ class DailyWindowsUpdateChecks {
       }
     } finally {
       _checking = false;
+      if (_pendingCheck && !_disposed) {
+        _pendingCheck = false;
+        unawaited(checkNow());
+      }
     }
   }
 
-  void dispose() => _timer?.cancel();
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+  }
 }
 ```
 
-Wrap the Windows app page in this owner (pass the app's call-state `ValueListenable<bool>`). It starts the timer after the first frame, prompts only in foreground, retries when a call ends, and cancels the timer/listener when removed:
+Wrap the Windows app page in this owner (pass the app's call-state `ValueListenable<bool>`). It starts checks after the first frame, prompts only while the app is resumed, retries when a call ends or the app resumes, and cancels the timer/listener when removed:
 
 ```dart
 class WindowsUpdateCheckOwner extends StatefulWidget {
@@ -218,43 +249,70 @@ class WindowsUpdateCheckOwner extends StatefulWidget {
   State<WindowsUpdateCheckOwner> createState() => _WindowsUpdateCheckOwnerState();
 }
 
-class _WindowsUpdateCheckOwnerState extends State<WindowsUpdateCheckOwner> {
+class _WindowsUpdateCheckOwnerState extends State<WindowsUpdateCheckOwner> with WidgetsBindingObserver {
   late final VeloraAppUpdates updates;
   late final DailyWindowsUpdateChecks checks;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     updates = VeloraAppUpdates.official(
       microsoftProductId: 'YOUR_STORE_PRODUCT_ID',
       shouldDefer: () => widget.callActive.value,
     );
-    checks = DailyWindowsUpdateChecks(
-      updates: updates,
-      onAvailable: (offer) async {
-        if (!mounted || updates.isDeferred) return false;
-        final action = await showVeloraUpdateDialog(
-          context,
-          updates: updates,
-          offer: offer,
-          title: 'Update available',
-          updateLabel: 'Update',
-          laterLabel: 'Later',
-          storeLabel: 'Open Store',
-        );
-        return action != VeloraUpdateAction.deferred;
-      },
-    );
+    checks = DailyWindowsUpdateChecks(updates: updates, onAvailable: _showOffer);
     widget.callActive.addListener(_onCallStateChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(checks.start()));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(checks.start());
+    });
+  }
+
+  @override
+  void didUpdateWidget(WindowsUpdateCheckOwner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.callActive != widget.callActive) {
+      oldWidget.callActive.removeListener(_onCallStateChanged);
+      widget.callActive.addListener(_onCallStateChanged);
+      if (!widget.callActive.value && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(checks.checkNow());
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(checks.checkNow());
   }
 
   void _onCallStateChanged() {
-    if (!widget.callActive.value) unawaited(checks.checkNow());
+    if (!widget.callActive.value && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      unawaited(checks.checkNow());
+    }
+  }
+
+  bool get _canPrompt =>
+      mounted &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+      !widget.callActive.value;
+
+  Future<bool> _showOffer(VeloraUpdateCheck offer) async {
+    if (!_canPrompt || updates.isDeferred) return false;
+    final action = await showVeloraUpdateDialog(
+      context,
+      updates: updates,
+      offer: offer,
+      title: 'Update available',
+      updateLabel: 'Update',
+      laterLabel: 'Later',
+      storeLabel: 'Open Store',
+    );
+    return action != VeloraUpdateAction.deferred;
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.callActive.removeListener(_onCallStateChanged);
     checks.dispose();
     super.dispose();
