@@ -964,6 +964,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  velora_auth:
+    dependency: transitive
+    description:
+      path: "../../packages/velora_auth"
+      relative: true
+    source: path
+    version: "0.0.1"
   velora_db:
     dependency: "direct main"
     description:

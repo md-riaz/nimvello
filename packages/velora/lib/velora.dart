@@ -1,9 +1,8 @@
 export 'package:get/get.dart';
 
-export 'src/auth/auth_service.dart';
-export 'src/auth/auth_user.dart';
+export 'package:velora_auth/velora_auth.dart';
+
 export 'src/auth/logout_coordinator.dart';
-export 'src/auth/session_state.dart';
 export 'src/config/velora_config.dart';
 export 'src/core/velora_facade.dart';
 export 'src/core/velora_lifecycle.dart';

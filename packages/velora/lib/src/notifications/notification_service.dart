@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
-import '../auth/auth_service.dart';
+import 'package:velora_auth/velora_auth.dart';
+
 import '../features/feature_service.dart';
 import '../permissions/permission_service.dart';
 import '../routing/velora_nav.dart';

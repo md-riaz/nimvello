@@ -228,6 +228,19 @@ class VeloraPackageInstall {
 
 /// Catalog of packages installable via `velora install <package>`.
 const veloraPackageCatalog = <String, VeloraPackageInstall>{
+  'velora_auth': VeloraPackageInstall(
+    name: 'velora_auth',
+    summary: 'Authentication service, user/session types, and auth settings.',
+    wiring: 'Composed by Velora.boot() (automatic)',
+    docs: 'docs/packages/auth.md',
+    constraint: '^0.0.1',
+    importLine: "import 'package:velora_auth/velora_auth.dart';",
+    pluginExpr: null,
+    notes: [
+      'Added velora_auth and kept the umbrella auth facade compatible.',
+      'Velora.logoutCoordinator remains in the umbrella because it coordinates app routing and lifecycle participants.',
+    ],
+  ),
   'velora_offline': VeloraPackageInstall(
     name: 'velora_offline',
     summary: 'Offline-first data layer: connectivity, write outbox, optimistic repository over velora_db.',

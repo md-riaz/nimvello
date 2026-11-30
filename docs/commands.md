@@ -108,6 +108,7 @@ Installable packages:
 <!-- generated:installable-packages source=packages/velora_cli/lib/velora_cli.dart — do not edit; run tool/check_docs.sh --write -->
 | Package | What it is | Wiring | Docs |
 |---|---|---|---|
+| `velora_auth` | Authentication service, user/session types, and auth settings. | Composed by Velora.boot() (automatic) | [auth](packages/auth.md) |
 | `velora_offline` | Offline-first data layer: connectivity, write outbox, optimistic repository over velora_db. | `plugins: [VeloraOfflinePlugin()]` (automatic) | [offline](packages/offline.md) |
 | `velora_db` | Reactive local database on drift (native and web WASM SQLite). | `plugins: [VeloraDbPlugin()]` (automatic) | [db](packages/db.md) |
 | `velora_env` | `.env` config and dev/staging/prod flavors. | `plugins: [VeloraEnvPlugin()]` (automatic) | [env](packages/env.md) |

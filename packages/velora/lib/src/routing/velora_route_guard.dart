@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
-import '../auth/auth_service.dart';
+import 'package:velora_auth/velora_auth.dart';
+
 import '../config/velora_config.dart';
 
 /// Synchronous route guard. Return a redirect route to block navigation,
