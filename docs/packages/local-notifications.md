@@ -184,7 +184,9 @@ await notifications.show(VeloraNativeNotification(
 
 ### Activation stream
 
-The `activations` stream merges cold-start (app launched by a notification tap) and live (app already running) activations. Duplicate activations within a 2-second window are suppressed.
+The `activations` stream merges cold-start (app launched by a notification tap) and live (app already running) activations. A cold-start activation is retained until the first listener subscribes, so subscribe after `initialize()` is safe; an early subscriber still receives it normally. Duplicate activations within a 2-second window are suppressed. Notification ID, action ID, payload, and text input are preserved.
+
+For Android device verification, have a background worker post a local notification, terminate the app process through normal Android process termination (do not force-stop it), then tap the notification and confirm the activation handler receives it once. Repeat with an action button and text input when those are configured.
 
 ### Windows support
 

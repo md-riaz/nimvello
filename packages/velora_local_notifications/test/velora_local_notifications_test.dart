@@ -30,6 +30,77 @@ void main() {
     });
   });
 
+  group('native notification activations', () {
+    test(
+      'delivers startup activation to a listener added after initialize',
+      () async {
+        final native = FlutterLocalNotificationsNativeAdapter(client: client);
+        client.startupActivation = (
+          id: 42,
+          actionId: 'reply',
+          input: 'hello',
+          payload: '{"veloraId":"message-42","thread":"7"}',
+          data: {'reply': 'hello'},
+        );
+
+        await native.initialize();
+        final activations = <VeloraNotificationActivation>[];
+        final subscription = native.activations.listen(activations.add);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(activations, hasLength(1));
+        expect(activations.single.id, 'message-42');
+        expect(activations.single.actionId, 'reply');
+        expect(activations.single.input, 'hello');
+        expect(activations.single.payload, {'thread': '7'});
+        expect(activations.single.data, {'reply': 'hello'});
+        await subscription.cancel();
+        await native.dispose();
+      },
+    );
+
+    test(
+      'delivers startup to an early listener and deduplicates live response',
+      () async {
+        final native = FlutterLocalNotificationsNativeAdapter(client: client);
+        final activations = <VeloraNotificationActivation>[];
+        final subscription = native.activations.listen(activations.add);
+        client.startupActivation = (
+          id: 42,
+          actionId: 'open',
+          input: null,
+          payload: '{"veloraId":"message-42"}',
+          data: <String, dynamic>{},
+        );
+
+        await native.initialize();
+        client.deliverActivation(client.startupActivation!);
+        expect(activations, hasLength(1));
+        expect(activations.single.id, 'message-42');
+        await subscription.cancel();
+        await native.dispose();
+      },
+    );
+
+    test('delivers live activation to existing subscribers', () async {
+      final native = FlutterLocalNotificationsNativeAdapter(client: client);
+      final activations = <VeloraNotificationActivation>[];
+      final subscription = native.activations.listen(activations.add);
+      await native.initialize();
+      client.deliverActivation((
+        id: 9,
+        actionId: null,
+        input: null,
+        payload: '{"veloraId":"live"}',
+        data: <String, dynamic>{},
+      ));
+      await Future<void>.delayed(Duration.zero);
+      expect(activations.single.id, 'live');
+      await subscription.cancel();
+      await native.dispose();
+    });
+  });
+
   group('show', () {
     test('synthesizes an int id and forwards title/body/payload', () async {
       await adapter.show(
@@ -287,6 +358,39 @@ class _ScheduleCall {
 /// can be exercised headlessly under `flutter test`.
 class _FakeLocalNotificationsClient implements LocalNotificationsClient {
   int initializeCalls = 0;
+  void Function({
+    required int id,
+    String? actionId,
+    String? input,
+    String? payload,
+    Map<String, dynamic> data,
+  })?
+  _onActivation;
+  ({
+    int id,
+    String? actionId,
+    String? input,
+    String? payload,
+    Map<String, dynamic> data,
+  })?
+  startupActivation;
+
+  void deliverActivation(
+    ({
+      int id,
+      String? actionId,
+      String? input,
+      String? payload,
+      Map<String, dynamic> data,
+    })
+    activation,
+  ) => _onActivation?.call(
+    id: activation.id,
+    actionId: activation.actionId,
+    input: activation.input,
+    payload: activation.payload,
+    data: activation.data,
+  );
   int cancelAllCalls = 0;
   final List<_ShowCall> shown = <_ShowCall>[];
   final List<_ScheduleCall> scheduled = <_ScheduleCall>[];
@@ -304,6 +408,9 @@ class _FakeLocalNotificationsClient implements LocalNotificationsClient {
     onActivation,
   }) async {
     initializeCalls++;
+    _onActivation = onActivation;
+    final startup = startupActivation;
+    if (startup != null) deliverActivation(startup);
   }
 
   @override

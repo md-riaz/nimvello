@@ -112,6 +112,11 @@ class FlutterLocalNotificationsClient implements LocalNotificationsClient {
       settings: initializationSettings,
       onDidReceiveNotificationResponse: responseCallback,
     );
+    final launchDetails = await _plugin.getNotificationAppLaunchDetails();
+    final response = launchDetails?.notificationResponse;
+    if (launchDetails?.didNotificationLaunchApp == true && response != null) {
+      responseCallback?.call(response);
+    }
     await _requestPermissions();
   }
 
