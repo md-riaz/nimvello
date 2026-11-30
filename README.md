@@ -31,6 +31,7 @@ Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolch
 <!-- generated:installable-packages source=packages/velora_cli/lib/velora_cli.dart — do not edit; run tool/check_docs.sh --write -->
 | Package | What it is | Wiring | Docs |
 |---|---|---|---|
+| `velora_realtime` | Vendor-neutral cursor polling runtime. | Explicit host construction and lifecycle hooks | [realtime](docs/packages/realtime.md) |
 | `velora_auth` | Authentication service, user/session types, and auth settings. | Composed by Velora.boot() (automatic) | [auth](docs/packages/auth.md) |
 | `velora_offline` | Offline-first data layer: connectivity, write outbox, optimistic repository over velora_db. | `plugins: [VeloraOfflinePlugin()]` (automatic) | [offline](docs/packages/offline.md) |
 | `velora_db` | Reactive local database on drift (native and web WASM SQLite). | `plugins: [VeloraDbPlugin()]` (automatic) | [db](docs/packages/db.md) |

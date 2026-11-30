@@ -105,7 +105,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libgtk-3-dev libx11-dev libxi-dev
 
-      # Flutter packages use the flutter tool; pure Dart ones use dart.
+      # Flutter SDK dependencies in either dependencies or dev_dependencies
+      # require Flutter tooling; environment.flutter is a runtime constraint.
       - name: Install dependencies
         run: |
           if grep -qE '^\s+sdk: flutter\s*$' pubspec.yaml; then

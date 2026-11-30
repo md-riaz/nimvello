@@ -50,14 +50,11 @@ while IFS= read -r pubspec; do
   if ! grep -qE "^  sdk: *['\"]?\^${MIN_DART//./\\.}['\"]?\s*$" <<<"$env_block"; then
     fail "$pubspec: environment.sdk must be ^$MIN_DART"
   fi
-  has_flutter_constraint=0
-  grep -qE "^  flutter:" <<<"$env_block" && has_flutter_constraint=1
-  if grep -qE "^\s+sdk: flutter\s*$" "$pubspec"; then
+  runtime_deps="$(awk '/^dependencies:/{p=1;next} p&&/^[^ #]/{p=0} p' "$pubspec")"
+  if grep -qE "^\s+sdk: flutter\s*$" <<<"$runtime_deps"; then
     if ! grep -qE "^  flutter: *['\"]>=${MIN_FLUTTER//./\\.}['\"]\s*$" <<<"$env_block"; then
       fail "$pubspec: environment.flutter must be '>=$MIN_FLUTTER'"
     fi
-  elif [ "$has_flutter_constraint" = 1 ]; then
-    fail "$pubspec: pure Dart package must not declare environment.flutter"
   fi
 done < <(git ls-files 'pubspec.yaml' '*/pubspec.yaml' | grep -v '^third_party/')
 echo "✓ Checked $count pubspec.yaml files"
