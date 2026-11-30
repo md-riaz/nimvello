@@ -67,6 +67,8 @@ abstract interface class VeloraDesktopWindowPort {
 
   Future<void> setTitleBarStyle(VeloraTitleBarStyle style);
 
+  Future<void> setTitleBarTheme(VeloraTitleBarTheme? theme);
+
   Future<void> setWindowButtonVisibility(bool visible);
 
   /// Asks the window to close; [attach]'s callback still decides.

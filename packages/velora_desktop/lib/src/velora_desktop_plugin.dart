@@ -41,11 +41,11 @@ class VeloraDesktopPlugin extends VeloraPlugin {
 
   @override
   Future<void> register(VeloraContext context) async {
+    final resolved =
+        config ??
+        context.configExtension<VeloraDesktopConfigExtension>()?.config;
     final VeloraDesktopService service;
     if (_isDesktop) {
-      final resolved =
-          config ??
-          context.configExtension<VeloraDesktopConfigExtension>()?.config;
       if (resolved == null) {
         throw StateError(
           'VeloraDesktopPlugin needs a VeloraDesktopConfig, passed directly '
@@ -64,7 +64,7 @@ class VeloraDesktopPlugin extends VeloraPlugin {
         power: PowerStateMonitorAdapter(),
       );
     } else {
-      service = _InertDesktopService();
+      service = _InertDesktopService(resolved?.titleBarTheme);
     }
 
     context.put<VeloraDesktopService>(service);
@@ -79,17 +79,27 @@ class VeloraDesktopPlugin extends VeloraPlugin {
 }
 
 class _InertDesktopService implements VeloraDesktopService {
+  _InertDesktopService(this._initialTitleBarTheme);
+
+  final VeloraTitleBarTheme? _initialTitleBarTheme;
   final _events = StreamController<VeloraDesktopEvent>.broadcast();
+  VeloraDesktopCapabilities _capabilities = const VeloraDesktopCapabilities();
+  bool _initialized = false;
 
   @override
   Stream<VeloraDesktopEvent> get events => _events.stream;
 
   @override
-  VeloraDesktopCapabilities get capabilities =>
-      const VeloraDesktopCapabilities();
+  VeloraDesktopCapabilities get capabilities => _capabilities;
 
   @override
-  Future<void> initialize() async {}
+  Future<void> initialize() async {
+    if (_initialized) return;
+    _initialized = true;
+    if (_initialTitleBarTheme != null) {
+      await setTitleBarTheme(_initialTitleBarTheme);
+    }
+  }
 
   @override
   Future<void> show({bool focus = true}) async {}
@@ -111,6 +121,15 @@ class _InertDesktopService implements VeloraDesktopService {
 
   @override
   Future<void> setTitleBarStyle(VeloraTitleBarStyle style) async {}
+
+  @override
+  Future<void> setTitleBarTheme(VeloraTitleBarTheme? theme) async {
+    _capabilities = VeloraDesktopCapabilities(
+      problems: theme == null
+          ? const {}
+          : const {'titleBarTheme': 'No desktop window is attached.'},
+    );
+  }
 
   @override
   Future<void> setWindowButtonVisibility(bool visible) async {}

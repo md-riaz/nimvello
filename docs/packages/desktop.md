@@ -42,6 +42,7 @@ Each native capability has a **port interface** in `desktop_ports.dart`, impleme
 | Capability | Package | Version | Notes |
 |---|---|---|---|
 | Window | window_manager (nativeapi) | 0.7.1 | nativeapi-backed; legacy API deprecated |
+| Windows caption colors | win32 | 6.4.0 | Applies DWM attributes to the nativeapi window |
 | Tray | tray_manager (nativeapi) | 0.9.1 | Re-exports nativeapi TrayIcon |
 | Auto-start | nativeapi `LaunchAtLogin` | 0.6.2 | Not `launch_at_startup` — see below |
 | Deep links | app_links | 7.2.2 | |
@@ -89,6 +90,37 @@ Both sizes default to `null`, leaving the platform defaults unchanged. When set,
 The title bar defaults to `normal` and native window buttons default to visible. Non-default settings are applied after the window attaches. `hidden` removes the native title bar; `customTitleBar` places content under a transparent native title bar where supported. The native backend currently supports that overlay on macOS; unsupported platforms report the failure in `capabilities.problems['titleBarStyle']`. Hiding the title bar also hides its native buttons in the backend; call `setWindowButtonVisibility(true)` afterward if the platform supports showing them.
 
 At runtime use `VeloraDesktop.service.setTitleBarStyle(style)` and `VeloraDesktop.service.setWindowButtonVisibility(visible)`. Native appearance and button visibility depend on the platform. Custom `VeloraDesktopWindowPort` and `VeloraDesktopService` implementations must implement both methods.
+
+### Windows caption colors
+
+Set `VeloraDesktopConfig.titleBarTheme` to apply caption colors when the
+window attaches. Pass a new palette to
+`VeloraDesktop.service.setTitleBarTheme(theme)` when your app changes theme.
+
+```dart
+const darkCaption = VeloraTitleBarTheme(
+  background: Color(0xFF202020),
+  foreground: Color(0xFFF3F3F3),
+  border: Color(0xFF424242),
+);
+
+await VeloraDesktop.service.setTitleBarTheme(darkCaption);
+```
+
+Windows 11 (build 22000 or later) supports these colors on its native caption.
+The OS still draws the caption and handles dragging, resizing, system buttons,
+window scaling, and accessibility. Provide opaque, contrasting colors and
+restore the system defaults when the app switches to a high-contrast theme.
+An omitted color uses the system default, and `setTitleBarTheme(null)`
+restores all three defaults. On Windows 10, other platforms, or when the
+backend cannot apply a palette, check
+`VeloraDesktop.service.capabilities.problems['titleBarTheme']`.
+
+An app that already renders a custom Flutter caption can use
+`VeloraTitleBarTheme` as its palette and apply the colors to its own widgets.
+Windows native caption coloring is available with the `normal` title bar;
+the existing `customTitleBar` overlay remains macOS-only. Custom window
+ports and services implement `setTitleBarTheme` to support the native path.
 
 ## Plugin integration
 
@@ -169,6 +201,9 @@ VeloraTrayConfig(
   ],
 )
 ```
+
+If the initial custom menu cannot be applied, startup continues and records
+the error in `capabilities.problems['trayMenuItems']`.
 
 Each `VeloraTrayMenuItem` has:
 
@@ -262,7 +297,7 @@ On unsupported platforms the capability degrades gracefully: `capabilities.power
 
 Import `package:velora_desktop/velora_desktop.dart` — the barrel exports `testing.dart` with in-memory fakes of every port:
 
-- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style, and button visibility
+- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, and button visibility
 - `FakeTrayPort` — exposes `onActivate`/`onShow`/`onQuit` triggers; tracks `iconAsset`, `tooltip`, `menuItems`
 - `FakeAutoStartPort` — in-memory enabled flag
 - `FakeSingleInstancePort` — controllable claim success

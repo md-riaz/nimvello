@@ -19,6 +19,8 @@ class FakeWindowPort implements VeloraDesktopWindowPort {
   Size? minimumSize;
   Size? size;
   VeloraTitleBarStyle titleBarStyle = VeloraTitleBarStyle.normal;
+  VeloraTitleBarTheme? titleBarTheme;
+  bool titleBarThemeSupported = true;
   bool windowButtonVisibility = true;
 
   /// Set to `false` before [attach] to simulate a platform without a window.
@@ -53,6 +55,14 @@ class FakeWindowPort implements VeloraDesktopWindowPort {
   @override
   Future<void> setTitleBarStyle(VeloraTitleBarStyle style) async {
     titleBarStyle = style;
+  }
+
+  @override
+  Future<void> setTitleBarTheme(VeloraTitleBarTheme? theme) async {
+    if (!titleBarThemeSupported) {
+      throw UnsupportedError('Native title bar colors are unavailable.');
+    }
+    titleBarTheme = theme;
   }
 
   @override
