@@ -17,7 +17,8 @@ import 'local_notifications_client.dart';
 ///
 /// [initialize] also requests OS notification permission (Android 13+,
 /// iOS, macOS) -- see its dartdoc.
-class FlutterLocalNotificationsClient implements LocalNotificationsClient {
+class FlutterLocalNotificationsClient
+    implements LocalNotificationsStartupClient {
   FlutterLocalNotificationsClient({
     FlutterLocalNotificationsPlugin? plugin,
     String androidDefaultIcon = '@mipmap/ic_launcher',
@@ -63,6 +64,48 @@ class FlutterLocalNotificationsClient implements LocalNotificationsClient {
       Map<String, dynamic> data,
     })?
     onActivation,
+  }) => _initialize(onActivation: onActivation);
+
+  @override
+  Future<void> initializeWithStartup({
+    required void Function({
+      required int id,
+      String? actionId,
+      String? input,
+      String? payload,
+      Map<String, dynamic> data,
+    })
+    onActivation,
+    required void Function({
+      required int id,
+      String? actionId,
+      String? input,
+      String? payload,
+      Map<String, dynamic> data,
+    })
+    onStartupActivation,
+  }) => _initialize(
+    onActivation: onActivation,
+    onStartupActivation: onStartupActivation,
+  );
+
+  Future<void> _initialize({
+    void Function({
+      required int id,
+      String? actionId,
+      String? input,
+      String? payload,
+      Map<String, dynamic> data,
+    })?
+    onActivation,
+    void Function({
+      required int id,
+      String? actionId,
+      String? input,
+      String? payload,
+      Map<String, dynamic> data,
+    })?
+    onStartupActivation,
   }) async {
     if (!_timeZonesInitialized) {
       tz_data.initializeTimeZones();
@@ -112,6 +155,19 @@ class FlutterLocalNotificationsClient implements LocalNotificationsClient {
       settings: initializationSettings,
       onDidReceiveNotificationResponse: responseCallback,
     );
+    if (onStartupActivation != null) {
+      final launchDetails = await _plugin.getNotificationAppLaunchDetails();
+      final response = launchDetails?.notificationResponse;
+      if (launchDetails?.didNotificationLaunchApp == true && response != null) {
+        onStartupActivation(
+          id: response.id ?? 0,
+          actionId: response.actionId,
+          input: response.input,
+          payload: response.payload,
+          data: response.data,
+        );
+      }
+    }
     await _requestPermissions();
   }
 

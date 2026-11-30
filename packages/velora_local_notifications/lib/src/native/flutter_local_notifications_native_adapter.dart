@@ -18,8 +18,18 @@ class FlutterLocalNotificationsNativeAdapter
 
   final LocalNotificationsClient _client;
 
-  final StreamController<VeloraNotificationActivation> _activations =
-      StreamController<VeloraNotificationActivation>.broadcast();
+  VeloraNotificationActivation? _pendingStartupActivation;
+
+  late final StreamController<VeloraNotificationActivation> _activations =
+      StreamController<VeloraNotificationActivation>.broadcast(
+        onListen: () {
+          final pending = _pendingStartupActivation;
+          if (pending != null) {
+            _pendingStartupActivation = null;
+            _activations.add(pending);
+          }
+        },
+      );
 
   /// Reverse map: int hash → string ID, so activations can report the
   /// original string ID rather than the hashed int.
@@ -38,7 +48,14 @@ class FlutterLocalNotificationsNativeAdapter
 
   @override
   Future<void> initialize() async {
-    await _client.initialize(onActivation: _handleActivation);
+    if (_client case final LocalNotificationsStartupClient client) {
+      await client.initializeWithStartup(
+        onActivation: _handleActivation,
+        onStartupActivation: _handleStartupActivation,
+      );
+    } else {
+      await _client.initialize(onActivation: _handleActivation);
+    }
   }
 
   @override
@@ -94,6 +111,36 @@ class FlutterLocalNotificationsNativeAdapter
     String? input,
     String? payload,
     Map<String, dynamic> data = const {},
+  }) => _handleResponse(
+    id: id,
+    actionId: actionId,
+    input: input,
+    payload: payload,
+    data: data,
+  );
+
+  void _handleStartupActivation({
+    required int id,
+    String? actionId,
+    String? input,
+    String? payload,
+    Map<String, dynamic> data = const {},
+  }) => _handleResponse(
+    id: id,
+    actionId: actionId,
+    input: input,
+    payload: payload,
+    data: data,
+    isStartup: true,
+  );
+
+  void _handleResponse({
+    required int id,
+    String? actionId,
+    String? input,
+    String? payload,
+    required Map<String, dynamic> data,
+    bool isStartup = false,
   }) {
     if (_disposed) return;
 
@@ -122,22 +169,26 @@ class FlutterLocalNotificationsNativeAdapter
     if (lastSeen != null && now.difference(lastSeen) < _deduplicationWindow) {
       return;
     }
-    _recentActivations[dedupKey] = now;
-
     // Prune old entries.
     _recentActivations.removeWhere(
       (_, ts) => now.difference(ts) > _deduplicationWindow,
     );
 
-    _activations.add(
-      VeloraNotificationActivation(
-        id: stringId,
-        actionId: actionId,
-        input: input,
-        payload: payloadMap,
-        data: data,
-      ),
+    final activation = VeloraNotificationActivation(
+      id: stringId,
+      actionId: actionId,
+      input: input,
+      payload: payloadMap,
+      data: data,
     );
+    if (_activations.hasListener) {
+      _activations.add(activation);
+    } else if (isStartup) {
+      _pendingStartupActivation = activation;
+    } else {
+      return;
+    }
+    _recentActivations[dedupKey] = now;
   }
 
   /// Deterministically hashes [id] to a positive 32-bit int using FNV-1a.
