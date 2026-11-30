@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import 'package:velora_http/velora_http.dart';
 import 'package:velora_media/velora_media.dart';
 
 import '../auth/auth_service.dart';
@@ -7,7 +8,6 @@ import '../auth/logout_coordinator.dart';
 import '../config/velora_config.dart';
 import '../features/feature_service.dart';
 import '../feedback/feedback_presenter.dart';
-import '../http/velora_api_interceptor.dart';
 import '../http/velora_api_service.dart';
 import '../notifications/notification_remote_datasource.dart';
 import '../notifications/notification_repository.dart';

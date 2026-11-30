@@ -8,6 +8,9 @@
 
 `Velora.api` is a `GetxService` wrapping Dio. It applies your configured base URL, injects the stored bearer token on every request, and normalizes Laravel validation errors into `ApiException`.
 
+To use these HTTP primitives independently of `Velora.boot()`, construct a
+[`VeloraHttpClient`](packages/http.md).
+
 Never call Dio directly from a controller or service — always go through a repository → data source → `Velora.api`.
 
 ## Making requests

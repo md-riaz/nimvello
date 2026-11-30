@@ -1,7 +1,7 @@
 import 'package:get/get.dart';
+import 'package:velora_http/velora_http.dart';
 
 import '../config/velora_config.dart';
-import '../http/velora_api_interceptor.dart';
 import '../http/velora_api_service.dart';
 import 'velora_lifecycle.dart';
 

@@ -13,7 +13,8 @@ import '../desktop_service.dart';
 ///
 /// window_manager 0.6 re-exports [nativeapi.WindowManager] — we go through
 /// nativeapi directly so the adapter has no dependency on the legacy surface.
-class WindowManagerAdapter implements VeloraDesktopWindowPort {
+class WindowManagerAdapter
+    implements VeloraDesktopWindowPort, VeloraDesktopDisplayPort {
   WindowManagerAdapter();
 
   nativeapi.Window? _window;
@@ -149,6 +150,21 @@ class WindowManagerAdapter implements VeloraDesktopWindowPort {
     final b = _window?.bounds;
     if (b == null) return null;
     return WindowBounds(x: b.x, y: b.y, width: b.width, height: b.height);
+  }
+
+  @override
+  Future<List<Rect>> getWorkAreas() async {
+    final displays = nativeapi.DisplayManager.instance.getAll();
+    try {
+      return displays.map((display) {
+        final area = display.workArea;
+        return Rect.fromLTWH(area.x, area.y, area.width, area.height);
+      }).toList();
+    } finally {
+      for (final display in displays) {
+        display.dispose();
+      }
+    }
   }
 
   @override

@@ -13,7 +13,8 @@ dependencies:
     sdk: flutter
   dio: ^5.9.0
   get: ^4.7.2
-  logger: ^2.6.2
+  velora_http:
+    path: ../velora_http
   velora_media:
     path: ../velora_media
   velora_notifications:

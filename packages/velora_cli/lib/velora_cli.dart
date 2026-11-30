@@ -332,6 +332,20 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
       'Note: until velora_desktop is published to pub.dev, use a git or path dependency override.',
     ],
   ),
+  'velora_http': VeloraPackageInstall(
+    name: 'velora_http',
+    summary: 'Typed Dio requests, API errors, interceptors, and mock APIs.',
+    wiring: 'Manual — construct `VeloraHttpClient`',
+    docs: 'docs/packages/http.md',
+    constraint: '^0.0.1',
+    importLine: null,
+    pluginExpr: null,
+    notes: [
+      'Use VeloraHttpClient directly for standalone HTTP requests.',
+      'Umbrella apps can continue to use Velora.api.',
+      'See docs/packages/http.md for configuration and token injection.',
+    ],
+  ),
   'velora_media': VeloraPackageInstall(
     name: 'velora_media',
     summary:

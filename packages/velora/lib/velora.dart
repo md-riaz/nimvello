@@ -13,16 +13,13 @@ export 'src/data/repository.dart';
 export 'src/features/feature_service.dart';
 export 'src/feedback/feedback_presenter.dart'
     show FeedbackPresenter, ConfirmationRequest;
-export 'src/http/api_exception.dart';
-export 'src/http/velora_api_interceptor.dart';
+export 'src/http/velora_api_service.dart';
 export 'src/media/laravel_media_adapter.dart';
 
+export 'package:velora_http/velora_http.dart';
 export 'package:velora_media/velora_media.dart' hide FileType, ImageSource;
 export 'package:velora_notifications/velora_notifications.dart';
 
-export 'src/http/api_response.dart';
-export 'src/http/mock_api_service.dart';
-export 'src/http/velora_api_service.dart';
 export 'src/notifications/notification_remote_datasource.dart';
 export 'src/notifications/notification_repository.dart';
 export 'src/notifications/notification_service.dart';

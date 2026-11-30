@@ -10,6 +10,8 @@ abstract interface class VeloraNativeNotifications {
   ///
   /// Includes both cold-start (the app was launched by a notification tap) and
   /// live (the app was already running) activations, merged into one stream.
+  /// A cold-start activation is retained until the first listener subscribes,
+  /// so it is delivered even when listening begins after [initialize] returns.
   Stream<VeloraNotificationActivation> get activations;
 
   /// One-time platform initialization. Must be called before [show].
