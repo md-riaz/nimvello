@@ -14,6 +14,7 @@ import 'package:velora/velora.dart'
         PushProvider,
         VeloraNotificationConfig;
 import 'package:velora_notifications/velora_notifications.dart';
+import 'package:velora_media/velora_media.dart' as media;
 
 void main() {
   setUp(() {
@@ -32,6 +33,13 @@ void main() {
     expect(Velora.validator.required('ok'), isNull);
     expect(Velora.validator.email('bad'), isNotNull);
     expect(Velora.validator.email('admin@example.com'), isNull);
+  });
+
+  test('umbrella and standalone media share the same upload contract', () {
+    final media.VeloraUploadAdapter adapter = LaravelMediaAdapter();
+    expect(adapter, isA<VeloraUploadAdapter>());
+    expect(VeloraMediaService, media.VeloraMediaService);
+    expect(VeloraAttachment, media.VeloraAttachment);
   });
 
   test('api response maps Laravel validation errors', () {

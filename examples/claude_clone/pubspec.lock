@@ -915,6 +915,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  velora_media:
+    dependency: transitive
+    description:
+      path: "../../packages/velora_media"
+      relative: true
+    source: path
+    version: "0.0.1"
   velora_notifications:
     dependency: transitive
     description:

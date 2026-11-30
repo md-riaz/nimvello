@@ -52,7 +52,7 @@ Refreshed on Flutter 3.47.9 / Dart 3.13.7 with `flutter pub outdated` / `dart pu
 
 | Package | Dependency | From | To |
 |---|---|---|---|
-| `velora` | `file_picker` | ^8.0.0 | ^13.3.3 |
+| `velora_media` | `file_picker` | ^8.0.0 | ^13.3.3 |
 | `velora` | `flutter_secure_storage` | ^10.3.1 | ^11.2.0 |
 | `velora_offline` | `connectivity_plus` | ^6.0.0 | ^7.3.2 |
 | `velora_offline` | `flutter_secure_storage` | ^10.3.1 | ^11.2.0 |

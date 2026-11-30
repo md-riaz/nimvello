@@ -86,6 +86,7 @@ nav:
     - velora_ui: packages/ui.md
     - velora_desktop: packages/desktop.md
     - velora_app_updates: packages/app-updates.md
+    - velora_media: packages/media.md
   - Decisions:
     - Desktop Packages: decisions/desktop-packages.md
   - Examples:
