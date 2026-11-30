@@ -15,6 +15,15 @@ class _Attachments with VeloraAttachmentsMixin {
 }
 
 void main() {
+  test('barrel exports the picker option types', () {
+    final Future<VeloraAttachment?> Function({ImageSource source}) pickImage =
+        VeloraMediaService().pickImage;
+    final Future<VeloraAttachment?> Function({FileType type}) pickFile =
+        VeloraMediaService().pickFile;
+    expect(pickImage, isNotNull);
+    expect(pickFile, isNotNull);
+  });
+
   test(
     'standalone media can pick and upload through app-provided hooks',
     () async {

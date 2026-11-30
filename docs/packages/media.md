@@ -15,6 +15,7 @@ import 'package:velora_media/velora_media.dart';
 
 final media = VeloraMediaService();
 final document = await media.pickFile(allowedExtensions: ['pdf']);
+final photo = await media.pickImage(source: ImageSource.camera);
 ```
 
 Single-item picks return `null` when cancelled. Multiple-item picks return an
