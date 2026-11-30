@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'desktop_event.dart';
 import 'desktop_ports.dart';
@@ -58,6 +59,7 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
   bool _asleep = false;
   bool _disposed = false;
   bool _isCompactWindow = false;
+  late Size? _startupMinimumSize = config.minimumSize;
   WindowBounds? _normalBounds;
   Future<void> _compactToggle = Future<void>.value();
   Future<void> _titleBarUpdate = Future<void>.value();
@@ -265,7 +267,7 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
       if (normal == null && config.initialSize == null) {
         return;
       }
-      final minSize = config.minimumSize;
+      final minSize = _startupMinimumSize;
       if (minSize != null &&
           (compactSize.width < minSize.width ||
               compactSize.height < minSize.height)) {
@@ -282,8 +284,9 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
     } else if (config.initialSize != null) {
       await _window.setSize(config.initialSize!);
     }
-    if (config.minimumSize != null) {
-      await _window.setMinimumSize(config.minimumSize!);
+    final minimumSize = _startupMinimumSize;
+    if (minimumSize != null) {
+      await _window.setMinimumSize(minimumSize);
     }
     _normalBounds = null;
     _isCompactWindow = false;
@@ -467,10 +470,70 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
       if (raw == null) return;
       final json = jsonDecode(raw);
       if (json is! Map<String, Object?>) return;
-      await _window.setBounds(WindowBounds.fromJson(json));
+      final saved = WindowBounds.fromJson(json);
+      final rect = Rect.fromLTWH(saved.x, saved.y, saved.width, saved.height);
+      if (!rect.isFinite || rect.isEmpty) return;
+      final displayPort = _window;
+      if (displayPort is! VeloraDesktopDisplayPort) {
+        await _window.setBounds(saved);
+        return;
+      }
+      final areas = await (displayPort as VeloraDesktopDisplayPort)
+          .getWorkAreas();
+      final area = _bestWorkArea(rect, areas);
+      if (area == null) {
+        await _window.setBounds(saved);
+        return;
+      }
+
+      final minimum = config.minimumSize;
+      final minimumWidth = math.min(minimum?.width ?? 0.0, area.width);
+      final minimumHeight = math.min(minimum?.height ?? 0.0, area.height);
+      if (minimum != null &&
+          (minimumWidth < minimum.width || minimumHeight < minimum.height)) {
+        final fittedMinimum = Size(minimumWidth, minimumHeight);
+        await _window.setMinimumSize(fittedMinimum);
+        _startupMinimumSize = fittedMinimum;
+      }
+      final width = saved.width.clamp(minimumWidth, area.width);
+      final height = saved.height.clamp(minimumHeight, area.height);
+      await _window.setBounds(
+        WindowBounds(
+          x: saved.x.clamp(area.left, math.max(area.left, area.right - width)),
+          y: saved.y.clamp(area.top, math.max(area.top, area.bottom - height)),
+          width: width,
+          height: height,
+        ),
+      );
     } on Object {
       // A missing or corrupt record just means the default window size.
     }
+  }
+
+  Rect? _bestWorkArea(Rect saved, List<Rect> areas) {
+    Rect? best;
+    var bestOverlap = -1.0;
+    var bestDistance = double.infinity;
+    final center = saved.center;
+    for (final area in areas) {
+      if (!area.isFinite || area.isEmpty) continue;
+      final overlap = saved.intersect(area);
+      final overlapArea = overlap.isEmpty
+          ? 0.0
+          : overlap.width * overlap.height;
+      final closest = Offset(
+        center.dx.clamp(area.left, area.right),
+        center.dy.clamp(area.top, area.bottom),
+      );
+      final distance = (center - closest).distanceSquared;
+      if (overlapArea > bestOverlap ||
+          (overlapArea == bestOverlap && distance < bestDistance)) {
+        best = area;
+        bestOverlap = overlapArea;
+        bestDistance = distance;
+      }
+    }
+    return best;
   }
 
   Future<void> _saveBounds() async {

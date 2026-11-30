@@ -9,13 +9,15 @@ import 'desktop_ports.dart';
 import 'desktop_service.dart';
 
 /// In-memory [VeloraDesktopWindowPort].
-class FakeWindowPort implements VeloraDesktopWindowPort {
+class FakeWindowPort
+    implements VeloraDesktopWindowPort, VeloraDesktopDisplayPort {
   bool attached = false;
   bool visible = true;
   bool focused = true;
   bool closed = false;
   bool Function()? onCloseRequested;
   WindowBounds? currentBounds;
+  List<Rect> workAreas = const [];
   Size? minimumSize;
   Size? size;
   VeloraTitleBarStyle titleBarStyle = VeloraTitleBarStyle.normal;
@@ -78,6 +80,9 @@ class FakeWindowPort implements VeloraDesktopWindowPort {
 
   @override
   Future<WindowBounds?> getBounds() async => currentBounds;
+
+  @override
+  Future<List<Rect>> getWorkAreas() async => workAreas;
 
   @override
   Future<void> setBounds(WindowBounds bounds) async => currentBounds = bounds;
