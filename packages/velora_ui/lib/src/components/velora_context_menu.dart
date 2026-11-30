@@ -88,7 +88,12 @@ class _ContextMenuRegionState<T> extends State<ContextMenuRegion<T>> {
             HardwareKeyboard.instance.isShiftPressed)) {
       return KeyEventResult.ignored;
     }
-    final box = context.findRenderObject() as RenderBox?;
+    final focusedBox = FocusManager.instance.primaryFocus?.context
+        ?.findRenderObject();
+    final box =
+        focusedBox is RenderBox && focusedBox.attached && focusedBox.hasSize
+        ? focusedBox
+        : context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return KeyEventResult.ignored;
     _showAt(box.localToGlobal(box.size.center(Offset.zero)));
     return KeyEventResult.handled;
@@ -115,7 +120,7 @@ class _ContextMenuRegionState<T> extends State<ContextMenuRegion<T>> {
             },
             child: child,
           );
-    return Focus(onKeyEvent: _onKey, child: labeled);
+    return Focus(skipTraversal: true, onKeyEvent: _onKey, child: labeled);
   }
 
   Offset get _center {

@@ -371,6 +371,108 @@ void main() {
   });
 
   group('ContextMenuRegion', () {
+    testWidgets('does not add a focus traversal stop around its child', (
+      tester,
+    ) async {
+      final triggerFocus = FocusNode();
+      final followingFocus = FocusNode();
+      addTearDown(triggerFocus.dispose);
+      addTearDown(followingFocus.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                ContextMenuRegion<String>(
+                  items: const [
+                    PopupMenuItem(value: 'copy', child: Text('Copy')),
+                  ],
+                  child: TextButton(
+                    focusNode: triggerFocus,
+                    onPressed: () {},
+                    child: const Text('Row'),
+                  ),
+                ),
+                TextButton(
+                  focusNode: followingFocus,
+                  onPressed: () {},
+                  child: const Text('Next'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      expect(triggerFocus.hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      expect(followingFocus.hasFocus, isTrue);
+    });
+
+    testWidgets('anchors keyboard menu to focused descendant geometry', (
+      tester,
+    ) async {
+      final triggerFocus = FocusNode();
+      addTearDown(triggerFocus.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ContextMenuRegion<String>(
+              items: const [PopupMenuItem(value: 'copy', child: Text('Copy'))],
+              child: SizedBox(
+                width: 320,
+                height: 100,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    focusNode: triggerFocus,
+                    onPressed: () {},
+                    child: const Text('Row'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      triggerFocus.requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.f10);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.f10);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Copy')).dx, greaterThan(150));
+    });
+
+    testWidgets('disabled region ignores keyboard activation', (tester) async {
+      final triggerFocus = FocusNode();
+      addTearDown(triggerFocus.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ContextMenuRegion<String>(
+              enabled: false,
+              items: const [PopupMenuItem(value: 'copy', child: Text('Copy'))],
+              child: TextButton(
+                focusNode: triggerFocus,
+                onPressed: () {},
+                child: const Text('Row'),
+              ),
+            ),
+          ),
+        ),
+      );
+      triggerFocus.requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.f10);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.f10);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('Copy'), findsNothing);
+    });
+
     testWidgets(
       'opens from focused trigger with Shift+F10 and restores focus',
       (tester) async {
