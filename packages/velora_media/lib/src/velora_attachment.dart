@@ -3,7 +3,7 @@ import 'dart:math' as math;
 /// Upload lifecycle of a single [VeloraAttachment].
 enum AttachmentStatus { pending, uploading, done, error }
 
-/// Picker options passed to [VeloraAttachmentsMixin.showAttachmentPicker].
+/// Picker options passed to `VeloraAttachmentsMixin.showAttachmentPicker`.
 class VeloraPickerConfig {
   final bool allowCamera;
   final bool allowGallery;
@@ -12,7 +12,7 @@ class VeloraPickerConfig {
   final List<String>? allowedFileExtensions;
   final int imageQuality;
 
-  /// When true, picked files are uploaded immediately via [VeloraAttachmentsMixin.uploadAll].
+  /// When true, picked files are uploaded immediately.
   final bool uploadImmediately;
 
   const VeloraPickerConfig({
@@ -32,8 +32,8 @@ class VeloraPickerConfig {
 /// device and is pending upload.  Use [VeloraAttachment.remote] for
 /// pre-existing server attachments (e.g. loaded from an API).
 ///
-/// [VeloraAttachmentsMixin] manages a reactive list of these and drives
-/// uploads via [VeloraUploadAdapter].
+/// `VeloraAttachmentsMixin` manages a reactive list of these and drives
+/// uploads through the configured adapter.
 class VeloraAttachment {
   final String id;
   final String name;
@@ -43,7 +43,7 @@ class VeloraAttachment {
   final String? remoteUrl;
 
   /// Server-assigned numeric media ID (e.g. from Spatie Laravel Media Library).
-  /// Available after a successful upload via [LaravelMediaAdapter].
+  /// Available when the upload adapter returns a media ID.
   final String? mediaId;
 
   /// Server-assigned UUID (e.g. `uuid` field from Spatie Laravel Media Library).

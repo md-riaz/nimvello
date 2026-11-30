@@ -6,7 +6,8 @@ import 'velora_attachment.dart';
 
 /// GetxService that wraps platform file and image pickers.
 ///
-/// Available globally after [Velora.boot] via [Velora.media].
+/// Construct this service directly or access it through `Velora.media` after
+/// booting the Velora umbrella.
 ///
 /// Usage:
 /// ```dart
@@ -17,8 +18,8 @@ import 'velora_attachment.dart';
 /// final files  = await Velora.media.pickFiles();
 /// ```
 ///
-/// For the full integrated flow (bottom sheet picker + reactive attachment
-/// list + upload progress) use [VeloraAttachmentsMixin] in your controller.
+/// Use `VeloraAttachmentsMixin` in your controller for reactive attachment
+/// state and upload progress. The app presents the picker UI.
 class VeloraMediaService extends GetxService {
   /// When `true`, platform errors (permission denied, channel failure) are
   /// rethrown so callers can react, while a user cancel still returns `null`/`[]`

@@ -26,7 +26,7 @@ attachments with sensible defaults — but every default is overridable.
 - **Notifications** — push (FCM or custom adapter), local, and in-app
   notification centre with a no-op adapter for dev/testing
 - **Media attachments** — pick → upload → submit flow with progress, retry, and
-  a built-in `MultipartUploadAdapter` for any multipart endpoint
+  a built-in `LaravelMediaAdapter` for Laravel Media Library endpoints
 - **Feedback** — app-injected `FeedbackPresenter` for messages and confirmations
 - **Storage** — `VeloraStorageService` wrapping `SharedPreferences` and
   `FlutterSecureStorage` with typed JSON helpers and generic `setSecure` /
@@ -183,10 +183,13 @@ class MyInterceptor extends VeloraApiInterceptor {
 
 ## File attachments
 
+The umbrella re-exports [velora_media](../../docs/packages/media.md) and
+provides the HTTP-backed `LaravelMediaAdapter`.
+
 ```dart
 class PostController extends VeloraController with VeloraAttachmentsMixin {
   @override
-  VeloraUploadAdapter get uploadAdapter => MultipartUploadAdapter(
+  VeloraUploadAdapter get uploadAdapter => LaravelMediaAdapter(
     endpoint: '/api/uploads',
   );
 

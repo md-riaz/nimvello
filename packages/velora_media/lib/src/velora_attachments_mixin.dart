@@ -7,10 +7,11 @@ import 'velora_upload_adapter.dart';
 /// management: picking, uploading with progress, retry, and removal.
 ///
 /// ```dart
-/// class PostController extends VeloraController with VeloraAttachmentsMixin {
-///   // Override to use your real upload endpoint in production.
+/// class PostController extends GetxController with VeloraAttachmentsMixin {
+///   PostController(this.uploadAdapter);
+///
 ///   @override
-///   VeloraUploadAdapter get uploadAdapter => LaravelMediaAdapter();
+///   final VeloraUploadAdapter uploadAdapter;
 ///
 ///   Future<void> submit() async {
 ///     await uploadAll();                              // upload pending files
@@ -22,15 +23,9 @@ import 'velora_upload_adapter.dart';
 /// }
 /// ```
 ///
-/// Wire the strip in your view — no `Obx` wrapper needed:
-/// ```dart
-/// VeloraAttachmentStrip(
-///   attachments: controller.attachments,
-///   onPickTap: controller.showAttachmentPicker,
-///   onRemove: controller.removeAttachment,
-///   onRetry: controller.retryAttachment,
-/// )
-/// ```
+/// Implement [presentAttachmentPicker] to present your app's picker UI.
+/// Read a reactive property such as `attachments.isEmpty` synchronously
+/// inside an `Obx` when rendering attachment state.
 mixin VeloraAttachmentsMixin {
   final attachments = <VeloraAttachment>[].obs;
   final _uploadsInFlight = <String>{};

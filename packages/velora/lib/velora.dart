@@ -15,11 +15,9 @@ export 'src/feedback/feedback_presenter.dart'
     show FeedbackPresenter, ConfirmationRequest;
 export 'src/http/api_exception.dart';
 export 'src/http/velora_api_interceptor.dart';
-export 'src/media/velora_attachment.dart';
-export 'src/media/velora_attachments_mixin.dart';
-export 'src/media/velora_media_service.dart';
-export 'src/media/velora_upload_adapter.dart';
+export 'src/media/laravel_media_adapter.dart';
 
+export 'package:velora_media/velora_media.dart' hide FileType, ImageSource;
 export 'package:velora_notifications/velora_notifications.dart';
 
 export 'src/http/api_response.dart';

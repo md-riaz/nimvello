@@ -332,6 +332,22 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
       'Note: until velora_desktop is published to pub.dev, use a git or path dependency override.',
     ],
   ),
+  'velora_media': VeloraPackageInstall(
+    name: 'velora_media',
+    summary:
+        'File and image picking, reactive attachments, and upload contracts.',
+    wiring:
+        'Manual — construct `VeloraMediaService` and provide an upload adapter',
+    docs: 'docs/packages/media.md',
+    constraint: '^0.0.1',
+    importLine: null,
+    pluginExpr: null,
+    notes: [
+      'Use the media package directly for file and image picking.',
+      'Apps importing package:velora/velora.dart already have these exports.',
+      'See docs/packages/media.md for standalone integration.',
+    ],
+  ),
   'velora_app_updates': VeloraPackageInstall(
     name: 'velora_app_updates',
     summary: 'Official-store update checks and installation for Android and Windows.',
