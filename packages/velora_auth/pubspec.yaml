@@ -11,3 +11,7 @@ dependencies:
     path: ../velora_http
   velora_storage:
     path: ../velora_storage
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
