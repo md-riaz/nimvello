@@ -50,6 +50,13 @@ class WindowBounds {
   String toString() => 'WindowBounds($x, $y, $width x $height)';
 }
 
+/// Optional window capability for resolving saved bounds against displays.
+abstract interface class VeloraDesktopDisplayPort {
+  /// Current usable display areas in the same logical coordinates as window
+  /// bounds. An empty list means the backend has no usable display geometry.
+  Future<List<Rect>> getWorkAreas();
+}
+
 /// The app's main window.
 abstract interface class VeloraDesktopWindowPort {
   /// Starts intercepting close requests. Returns `false` when the platform has

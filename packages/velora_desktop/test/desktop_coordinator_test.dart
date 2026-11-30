@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,12 @@ import 'package:velora_desktop/src/desktop_event.dart';
 import 'package:velora_desktop/src/desktop_ports.dart';
 import 'package:velora_desktop/src/desktop_service.dart';
 import 'package:velora_desktop/src/testing.dart';
+
+class _FailingDisplayWindowPort extends FakeWindowPort {
+  @override
+  Future<List<Rect>> getWorkAreas() async =>
+      throw StateError('Display enumeration unavailable');
+}
 
 class _FailingTrayMenuPort extends FakeTrayPort {
   @override
@@ -259,6 +266,91 @@ void main() {
   });
 
   group('bounds restoration', () {
+    Future<void> restore(WindowBounds saved, {Size? minimumSize}) async {
+      final storage = FakeDesktopStoragePort();
+      storage.values[VeloraDesktopCoordinator.boundsKey] = jsonEncode(saved);
+      final coordinator = VeloraDesktopCoordinator(
+        config: VeloraDesktopConfig(
+          appId: 'test',
+          appName: 'Test',
+          minimumSize: minimumSize,
+        ),
+        window: window,
+        storage: storage,
+      );
+      await coordinator.initialize();
+    }
+
+    test('restores saved bounds when display enumeration throws', () async {
+      final displayWindow = _FailingDisplayWindowPort();
+      const saved = WindowBounds(x: 30, y: 40, width: 900, height: 700);
+      final storage = FakeDesktopStoragePort()
+        ..values[VeloraDesktopCoordinator.boundsKey] = jsonEncode(saved);
+      final coordinator = VeloraDesktopCoordinator(
+        config: const VeloraDesktopConfig(appId: 'test', appName: 'Test'),
+        window: displayWindow,
+        storage: storage,
+      );
+
+      await coordinator.initialize();
+
+      expect(displayWindow.currentBounds, saved);
+    });
+
+    test(
+      'preserves valid bounds on a display with a negative origin',
+      () async {
+        window.workAreas = const [
+          Rect.fromLTWH(-1280, 40, 1280, 760),
+          Rect.fromLTWH(0, 0, 1920, 1040),
+        ];
+        const saved = WindowBounds(x: -980, y: 56, width: 900, height: 700);
+        await restore(saved);
+        expect(window.currentBounds, saved);
+      },
+    );
+
+    test('moves a removed display window onto the nearest work area', () async {
+      window.workAreas = const [
+        Rect.fromLTWH(-1280, 0, 1280, 760),
+        Rect.fromLTWH(0, 24, 1440, 876),
+      ];
+      await restore(const WindowBounds(x: 2200, y: 0, width: 700, height: 500));
+      expect(
+        window.currentBounds,
+        const WindowBounds(x: 740, y: 24, width: 700, height: 500),
+      );
+    });
+
+    test(
+      'fits an oversized window while respecting the configured minimum',
+      () async {
+        window.workAreas = const [Rect.fromLTWH(0, 30, 1000, 700)];
+        await restore(
+          const WindowBounds(x: -45, y: 700, width: 1400, height: 320),
+          minimumSize: const Size(600, 480),
+        );
+        expect(
+          window.currentBounds,
+          const WindowBounds(x: 0, y: 250, width: 1000, height: 480),
+        );
+        expect(window.minimumSize, const Size(600, 480));
+      },
+    );
+
+    test('caps the startup minimum on a smaller work area', () async {
+      window.workAreas = const [Rect.fromLTWH(0, 0, 640, 480)];
+      await restore(
+        const WindowBounds(x: 100, y: 100, width: 900, height: 600),
+        minimumSize: const Size(800, 550),
+      );
+      expect(
+        window.currentBounds,
+        const WindowBounds(x: 0, y: 0, width: 640, height: 480),
+      );
+      expect(window.minimumSize, const Size(640, 480));
+    });
+
     test('restores saved bounds after applying initial size', () async {
       final storage = FakeDesktopStoragePort();
       storage.values[VeloraDesktopCoordinator.boundsKey] =

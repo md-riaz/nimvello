@@ -221,6 +221,15 @@ Throws `UnsupportedError` when tray is not available.
 
 The plugin automatically persists the window's position and size via `SharedPreferences` when `VeloraDesktopConfig.persistWindowBounds` is `true` (the default). Bounds are saved on close and restored on the next launch.
 
+When the backend reports display work areas, the coordinator keeps saved bounds
+that fit and adjusts other bounds to the display with the most overlap. If the
+old display is gone, it uses the nearest available work area. Position and size
+use the same logical coordinates as the window, including negative monitor
+origins and DPI-scaled sizes. The startup minimum is capped to the selected
+area when the display is smaller than the configured minimum. Custom window
+ports can implement `VeloraDesktopDisplayPort` to provide work areas. With no
+display data, valid saved coordinates are restored as supplied.
+
 - **Storage key:** `velora_desktop.window_bounds`
 - **Format:** JSON `{ "x": ..., "y": ..., "width": ..., "height": ... }`
 - Corrupt or missing storage is handled gracefully — the configured initial size, or the OS default when unset, is used
