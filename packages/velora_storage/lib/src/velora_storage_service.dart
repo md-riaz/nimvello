@@ -18,6 +18,14 @@ import 'velora_token_store.dart';
 /// error propagates so a misconfiguration surfaces instead of leaking the token
 /// to disk in cleartext.
 ///
+/// On Apple platforms the default Keychain accessibility is
+/// [KeychainAccessibility.unlocked_this_device], so secure reads require the
+/// device to be unlocked. Jobs that must read tokens while locked after the
+/// first unlock following a restart can explicitly configure
+/// [KeychainAccessibility.first_unlock_this_device] on both foreground and
+/// background [FlutterSecureStorage] instances. Such items remain unavailable
+/// before that first unlock; secure-storage failures still fail closed.
+///
 /// Set [allowInsecureFallback] to `true` only if you knowingly accept plaintext
 /// token storage on devices where the secure enclave is unavailable (e.g. some
 /// rooted emulators). It is off by default.
@@ -41,9 +49,9 @@ class VeloraStorageService extends GetxService implements VeloraTokenStore {
        _tokenKey = tokenKey;
 
   /// Hardened platform defaults: keys are AES-GCM encrypted on Android
-  /// (the v10 default) and, on Apple platforms, are marked
-  /// `unlocked_this_device` so they are excluded from iCloud/device backups and
-  /// never migrate to another device.
+  /// (the v10 default) and, on Apple platforms, use
+  /// [KeychainAccessibility.unlocked_this_device], which requires the device
+  /// to be unlocked and prevents migration to another device.
   static const _defaultSecureStorage = FlutterSecureStorage(
     iOptions: IOSOptions(
       accessibility: KeychainAccessibility.unlocked_this_device,

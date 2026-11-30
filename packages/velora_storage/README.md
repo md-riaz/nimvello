@@ -35,6 +35,31 @@ void callbackDispatcher() {
 In the app's normal startup, initialize Flutter bindings before calling
 `Workmanager().initialize(callbackDispatcher)`.
 
+The example only uses preferences, so it needs no custom Keychain options. By
+default, Apple secure tokens use `unlocked_this_device` and cannot be read while
+the device is locked. If an authenticated job must read a token while locked
+after the first unlock following a restart, configure secure storage with
+`KeychainAccessibility.first_unlock_this_device` in both foreground and
+background isolates:
+
+```dart
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+const secureStorage = FlutterSecureStorage(
+  iOptions: IOSOptions(
+    accessibility: KeychainAccessibility.first_unlock_this_device,
+  ),
+  mOptions: MacOsOptions(
+    accessibility: KeychainAccessibility.first_unlock_this_device,
+  ),
+);
+```
+
+Pass `secureStorage` to both `VeloraStorageService` and
+`VeloraStorageService.initialize`. These tokens remain unavailable before the
+first unlock after restart, and storage errors still fail closed; insecure
+fallback is not enabled. Choose this accessibility only when the job needs it.
+
 The API returns a fresh service on each call; repeated or concurrent calls are
 safe to await, but are not deduplicated into one service. SharedPreferences
 maintains an isolate-local cache: changes made by another isolate may not be
