@@ -169,8 +169,6 @@ class FlutterLocalNotificationsNativeAdapter
     if (lastSeen != null && now.difference(lastSeen) < _deduplicationWindow) {
       return;
     }
-    _recentActivations[dedupKey] = now;
-
     // Prune old entries.
     _recentActivations.removeWhere(
       (_, ts) => now.difference(ts) > _deduplicationWindow,
@@ -187,7 +185,10 @@ class FlutterLocalNotificationsNativeAdapter
       _activations.add(activation);
     } else if (isStartup) {
       _pendingStartupActivation = activation;
+    } else {
+      return;
     }
+    _recentActivations[dedupKey] = now;
   }
 
   /// Deterministically hashes [id] to a positive 32-bit int using FNV-1a.

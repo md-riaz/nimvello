@@ -32,14 +32,14 @@ void main() {
 
   group('native notification activations', () {
     test(
-      'delivers startup activation to a listener added after initialize',
+      'ignores distinct live activation before buffering startup response',
       () async {
         final native = FlutterLocalNotificationsNativeAdapter(client: client);
         client.activationDuringInitialization = (
           id: 99,
-          actionId: null,
-          input: null,
-          payload: '{"veloraId":"live-during-init"}',
+          actionId: 'reply',
+          input: 'live',
+          payload: '{"veloraId":"message-42","thread":"7"}',
           data: <String, dynamic>{},
         );
         client.startupActivation = (
