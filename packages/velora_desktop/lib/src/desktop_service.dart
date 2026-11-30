@@ -5,6 +5,15 @@ import 'desktop_event.dart';
 /// Native title bar, no title bar, or content underneath the title bar.
 enum VeloraTitleBarStyle { normal, hidden, customTitleBar }
 
+/// Caption colors. Any omitted color uses the system default.
+final class VeloraTitleBarTheme {
+  const VeloraTitleBarTheme({this.background, this.foreground, this.border});
+
+  final Color? background;
+  final Color? foreground;
+  final Color? border;
+}
+
 /// A custom entry in the tray context menu, inserted between the built-in
 /// Show and Quit items.
 final class VeloraTrayMenuItem {
@@ -67,6 +76,7 @@ final class VeloraDesktopConfig {
     this.autoStartArgument = '--autostart',
     this.deduplicationWindow = const Duration(seconds: 2),
     this.titleBarStyle = VeloraTitleBarStyle.normal,
+    this.titleBarTheme,
     this.windowButtonVisibility = true,
     this.minimumSize,
     this.initialSize,
@@ -110,6 +120,9 @@ final class VeloraDesktopConfig {
   final Duration deduplicationWindow;
 
   final VeloraTitleBarStyle titleBarStyle;
+
+  /// Initial native caption colors. Null leaves the system defaults in place.
+  final VeloraTitleBarTheme? titleBarTheme;
   final bool windowButtonVisibility;
 
   /// Minimum window size, or null to leave the platform default.
@@ -198,6 +211,10 @@ abstract interface class VeloraDesktopService {
 
   /// Updates the title bar style.
   Future<void> setTitleBarStyle(VeloraTitleBarStyle style);
+
+  /// Updates native caption colors. Null restores the system defaults.
+  /// Failures are reported in [capabilities] under `titleBarTheme`.
+  Future<void> setTitleBarTheme(VeloraTitleBarTheme? theme);
 
   /// Updates native window control button visibility.
   Future<void> setWindowButtonVisibility(bool visible);

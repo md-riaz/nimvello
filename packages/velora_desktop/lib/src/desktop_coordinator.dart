@@ -60,6 +60,7 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
   bool _isCompactWindow = false;
   WindowBounds? _normalBounds;
   Future<void> _compactToggle = Future<void>.value();
+  Future<void> _titleBarUpdate = Future<void>.value();
 
   @override
   Stream<VeloraDesktopEvent> get events => _events.stream;
@@ -136,6 +137,14 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
           return true;
         });
       }
+    }
+    final titleBarTheme = config.titleBarTheme;
+    if (titleBarTheme != null) {
+      await attempt('titleBarTheme', () async {
+        if (!window) return false;
+        await _window.setTitleBarTheme(titleBarTheme);
+        return true;
+      });
     }
 
     final trayPort = _tray;
@@ -282,6 +291,40 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
       _window.setTitleBarStyle(style);
 
   @override
+  Future<void> setTitleBarTheme(VeloraTitleBarTheme? theme) =>
+      _titleBarUpdate = _titleBarUpdate.then((_) => _applyTitleBarTheme(theme));
+
+  Future<void> _applyTitleBarTheme(VeloraTitleBarTheme? theme) async {
+    await initialize();
+    if (_disposed) return;
+    String? problem;
+    try {
+      if (!_capabilities.window) {
+        throw UnsupportedError('No desktop window is attached.');
+      }
+      await _window.setTitleBarTheme(theme);
+    } on Object catch (error) {
+      problem = '$error';
+    }
+    final current = _capabilities;
+    final problems = Map.of(current.problems);
+    if (problem == null) {
+      problems.remove('titleBarTheme');
+    } else {
+      problems['titleBarTheme'] = problem;
+    }
+    _capabilities = VeloraDesktopCapabilities(
+      window: current.window,
+      tray: current.tray,
+      autoStart: current.autoStart,
+      singleInstance: current.singleInstance,
+      protocolLinks: current.protocolLinks,
+      powerEvents: current.powerEvents,
+      problems: Map.unmodifiable(problems),
+    );
+  }
+
+  @override
   Future<void> setWindowButtonVisibility(bool visible) =>
       _window.setWindowButtonVisibility(visible);
 
@@ -370,6 +413,7 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
     // Wait for any in-flight initialization to finish before tearing down.
     try {
       await _initializing;
+      await _titleBarUpdate;
     } on Object {
       // Initialization may have failed; still clean up whatever was set up.
     }

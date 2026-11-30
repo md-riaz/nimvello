@@ -51,6 +51,7 @@ void main() {
     test('config defaults to normal title bar and visible buttons', () {
       const config = VeloraDesktopConfig(appId: 'test', appName: 'Test');
       expect(config.titleBarStyle, VeloraTitleBarStyle.normal);
+      expect(config.titleBarTheme, isNull);
       expect(config.windowButtonVisibility, isTrue);
       expect(config.minimumSize, isNull);
       expect(config.initialSize, isNull);
@@ -94,6 +95,65 @@ void main() {
       expect(window.titleBarStyle, VeloraTitleBarStyle.normal);
       expect(window.windowButtonVisibility, isTrue);
     });
+
+    test('applies, updates, and resets the native title bar theme', () async {
+      const light = VeloraTitleBarTheme(
+        background: Color(0xFFF3F3F3),
+        foreground: Color(0xFF202020),
+        border: Color(0xFFD0D0D0),
+      );
+      const dark = VeloraTitleBarTheme(
+        background: Color(0xFF202020),
+        foreground: Color(0xFFF3F3F3),
+      );
+      final coordinator = buildCoordinator(
+        config: const VeloraDesktopConfig(
+          appId: 'test',
+          appName: 'Test',
+          titleBarTheme: light,
+        ),
+      );
+      await coordinator.initialize();
+      expect(window.titleBarTheme, same(light));
+      await coordinator.setTitleBarTheme(dark);
+      expect(window.titleBarTheme, same(dark));
+      await coordinator.setTitleBarTheme(null);
+      expect(window.titleBarTheme, isNull);
+      expect(window.titleBarStyle, VeloraTitleBarStyle.normal);
+      expect(window.windowButtonVisibility, isTrue);
+    });
+
+    test(
+      'reports unsupported colors and clears the problem on success',
+      () async {
+        const theme = VeloraTitleBarTheme(background: Color(0xFF202020));
+        window.titleBarThemeSupported = false;
+        final coordinator = buildCoordinator(
+          config: const VeloraDesktopConfig(
+            appId: 'test',
+            appName: 'Test',
+            titleBarTheme: theme,
+          ),
+        );
+        await coordinator.initialize();
+        expect(coordinator.capabilities.window, isTrue);
+        expect(coordinator.capabilities.problems, contains('titleBarTheme'));
+        expect(window.titleBarTheme, isNull);
+
+        window.titleBarThemeSupported = true;
+        await coordinator.setTitleBarTheme(theme);
+        expect(
+          coordinator.capabilities.problems,
+          isNot(contains('titleBarTheme')),
+        );
+        expect(window.titleBarTheme, same(theme));
+
+        window.titleBarThemeSupported = false;
+        await coordinator.setTitleBarTheme(null);
+        expect(coordinator.capabilities.problems, contains('titleBarTheme'));
+        expect(window.titleBarTheme, same(theme));
+      },
+    );
 
     test('size changes delegate to the fake window', () async {
       final coordinator = buildCoordinator();
