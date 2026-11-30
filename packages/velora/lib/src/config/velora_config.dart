@@ -1,7 +1,7 @@
-import 'package:velora_http/velora_http.dart';
-import 'package:velora_notifications/velora_notifications.dart';
-
 import '../auth/auth_user.dart';
+
+import 'package:velora_http/velora_http.dart' show VeloraResponseConfig;
+import 'package:velora_notifications/velora_notifications.dart';
 
 /// Marker base class for typed config extensions.
 ///
