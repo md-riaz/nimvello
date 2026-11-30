@@ -78,6 +78,7 @@ nav:
     - Plugins: plugins.md
     - Web & PWA: pwa.md
   - Official Packages:
+    - velora_auth: packages/auth.md
     - velora_offline: packages/offline.md
     - velora_db: packages/db.md
     - velora_fcm: packages/fcm.md

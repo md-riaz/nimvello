@@ -1,18 +1,16 @@
 import 'package:get/get.dart';
-
-import '../config/velora_config.dart';
-import '../http/velora_api_service.dart';
-
+import 'package:velora_http/velora_http.dart';
 import 'package:velora_storage/velora_storage.dart';
 
 import 'auth_user.dart';
-import 'logout_coordinator.dart';
 import 'session_state.dart';
+import 'velora_auth_config.dart';
+import 'velora_logout_handler.dart';
 
 class AuthService extends GetxService {
   static const _userKey = 'velora.auth.user';
 
-  final VeloraApiService api;
+  final VeloraHttpClient api;
   final VeloraStorageService storage;
   final VeloraTokenStore tokenStore;
   final VeloraAuthConfig config;
@@ -21,7 +19,7 @@ class AuthService extends GetxService {
   /// entitlements or initialize notifications). A failure here must never
   /// fail login itself — see the try/catch around its invocation below.
   final Future<void> Function(VeloraUser user)? onLoginSuccess;
-  LogoutCoordinator? _logoutCoordinator;
+  VeloraLogoutHandler? _logoutCoordinator;
 
   AuthService({
     required this.api,
@@ -48,7 +46,7 @@ class AuthService extends GetxService {
   bool get check => state.value == SessionState.authenticated;
   bool get isLoggingOut => state.value == SessionState.loggingOut;
 
-  void attachLogoutCoordinator(LogoutCoordinator coordinator) {
+  void attachLogoutCoordinator(VeloraLogoutHandler coordinator) {
     _logoutCoordinator = coordinator;
   }
 

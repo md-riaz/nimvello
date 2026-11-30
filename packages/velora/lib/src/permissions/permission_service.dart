@@ -1,7 +1,6 @@
 import 'package:get/get.dart';
 
-import '../auth/auth_service.dart';
-import '../auth/auth_user.dart';
+import 'package:velora_auth/velora_auth.dart';
 
 class PermissionService extends GetxService {
   final AuthService auth;

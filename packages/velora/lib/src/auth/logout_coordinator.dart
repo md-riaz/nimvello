@@ -2,10 +2,10 @@ import 'package:get/get.dart';
 
 import '../core/velora_lifecycle.dart';
 import '../routing/velora_nav.dart';
-import 'auth_service.dart';
-import 'session_state.dart';
 
-class LogoutCoordinator extends GetxService {
+import 'package:velora_auth/velora_auth.dart';
+
+class LogoutCoordinator extends GetxService implements VeloraLogoutHandler {
   final VeloraLifecycleRegistry lifecycle;
   final AuthService auth;
   final VeloraNav nav;
@@ -21,6 +21,7 @@ class LogoutCoordinator extends GetxService {
 
   final RxBool isRunning = false.obs;
 
+  @override
   Future<void> run({
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
