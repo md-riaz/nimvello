@@ -84,6 +84,7 @@ class _InertDesktopService implements VeloraDesktopService {
   final VeloraTitleBarTheme? _initialTitleBarTheme;
   final _events = StreamController<VeloraDesktopEvent>.broadcast();
   VeloraDesktopCapabilities _capabilities = const VeloraDesktopCapabilities();
+  bool _initialized = false;
 
   @override
   Stream<VeloraDesktopEvent> get events => _events.stream;
@@ -93,6 +94,8 @@ class _InertDesktopService implements VeloraDesktopService {
 
   @override
   Future<void> initialize() async {
+    if (_initialized) return;
+    _initialized = true;
     if (_initialTitleBarTheme != null) {
       await setTitleBarTheme(_initialTitleBarTheme);
     }

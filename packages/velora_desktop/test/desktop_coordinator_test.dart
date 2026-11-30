@@ -7,6 +7,19 @@ import 'package:velora_desktop/src/desktop_ports.dart';
 import 'package:velora_desktop/src/desktop_service.dart';
 import 'package:velora_desktop/src/testing.dart';
 
+class _FailingTrayMenuPort extends FakeTrayPort {
+  @override
+  Future<void> setMenuItems({
+    required String showLabel,
+    required String quitLabel,
+    required List<VeloraTrayMenuItem> items,
+    required void Function() onShow,
+    required void Function() onQuit,
+  }) async {
+    throw StateError('Custom tray menu unavailable');
+  }
+}
+
 void main() {
   late FakeWindowPort window;
   late FakeTrayPort tray;
@@ -121,6 +134,29 @@ void main() {
       expect(window.titleBarTheme, isNull);
       expect(window.titleBarStyle, VeloraTitleBarStyle.normal);
       expect(window.windowButtonVisibility, isTrue);
+    });
+
+    test('runtime caption updates survive a startup tray menu error', () async {
+      tray = _FailingTrayMenuPort();
+      final coordinator = buildCoordinator(
+        config: const VeloraDesktopConfig(
+          appId: 'test',
+          appName: 'Test',
+          tray: VeloraTrayConfig(
+            iconAsset: 'assets/tray.ico',
+            customItems: [VeloraTrayMenuItem(id: 'status', label: 'Status')],
+          ),
+        ),
+      );
+      await coordinator.initialize();
+      expect(coordinator.capabilities.tray, isTrue);
+      expect(coordinator.capabilities.problems, contains('trayMenuItems'));
+      const theme = VeloraTitleBarTheme(background: Color(0xFF202020));
+      await coordinator.setTitleBarTheme(theme);
+      expect(window.titleBarTheme, same(theme));
+      await coordinator.setTitleBarTheme(null);
+      expect(window.titleBarTheme, isNull);
+      expect(coordinator.capabilities.problems, contains('trayMenuItems'));
     });
 
     test(

@@ -202,6 +202,9 @@ VeloraTrayConfig(
 )
 ```
 
+If the initial custom menu cannot be applied, startup continues and records
+the error in `capabilities.problems['trayMenuItems']`.
+
 Each `VeloraTrayMenuItem` has:
 
 | Field | Type | Default | Notes |

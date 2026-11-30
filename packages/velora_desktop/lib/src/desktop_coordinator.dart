@@ -163,13 +163,16 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
         );
 
     if (_trayReady && trayConfig!.customItems.isNotEmpty) {
-      await trayPort!.setMenuItems(
-        showLabel: trayConfig.showLabel,
-        quitLabel: trayConfig.quitLabel,
-        items: trayConfig.customItems,
-        onShow: () => unawaited(show()),
-        onQuit: () => unawaited(quit()),
-      );
+      await attempt('trayMenuItems', () async {
+        await trayPort!.setMenuItems(
+          showLabel: trayConfig.showLabel,
+          quitLabel: trayConfig.quitLabel,
+          items: trayConfig.customItems,
+          onShow: () => unawaited(show()),
+          onQuit: () => unawaited(quit()),
+        );
+        return true;
+      });
     }
 
     final autoStartPort = _autoStart;
@@ -295,10 +298,10 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
       _titleBarUpdate = _titleBarUpdate.then((_) => _applyTitleBarTheme(theme));
 
   Future<void> _applyTitleBarTheme(VeloraTitleBarTheme? theme) async {
-    await initialize();
-    if (_disposed) return;
     String? problem;
     try {
+      await initialize();
+      if (_disposed) return;
       if (!_capabilities.window) {
         throw UnsupportedError('No desktop window is attached.');
       }
