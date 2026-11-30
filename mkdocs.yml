@@ -87,6 +87,7 @@ nav:
     - velora_desktop: packages/desktop.md
     - velora_app_updates: packages/app-updates.md
     - velora_media: packages/media.md
+    - velora_http: packages/http.md
   - Decisions:
     - Desktop Packages: decisions/desktop-packages.md
   - Examples:

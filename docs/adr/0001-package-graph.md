@@ -17,12 +17,12 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 | Folder | Files | Exported files | Pub packages | Imports from other folders |
 |---|---|---|---|---|
 | `auth` | 4 | 4 | get, velora_storage | config, core, http, routing |
-| `config` | 1 | 1 | velora_notifications | auth |
-| `core` | 3 | 3 | get, velora_media, velora_notifications, velora_storage | auth, config, features, feedback, http, notifications, permissions, routing, validation |
+| `config` | 1 | 1 | velora_http, velora_notifications | auth |
+| `core` | 3 | 3 | get, velora_http, velora_media, velora_notifications, velora_storage | auth, config, features, feedback, http, notifications, permissions, routing, validation |
 | `data` | 2 | 2 | get | support, validation |
 | `features` | 1 | 1 | get | core |
 | `feedback` | 1 | 1 | — | — |
-| `http` | 5 | 5 | dio, get, logger, velora_storage | config |
+| `http` | 1 | 1 | velora_http, velora_storage | config |
 | `media` | 1 | 1 | dio, get, velora_media | http |
 | `notifications` | 4 | 4 | flutter, get, velora_notifications | auth, features, http, permissions, routing |
 | `permissions` | 1 | 1 | get | auth |
@@ -40,13 +40,14 @@ Bold pub packages ship native code. Folder pairs that import each other (5): aut
 <!-- generated:package-graph source=packages/*/pubspec.yaml — do not edit; run tool/check_docs.sh --write -->
 | Package | Depends on (local) | Depends on (pub) |
 |---|---|---|
-| `velora` | `velora_media`, `velora_notifications`, `velora_storage` | `dio`, `get`, `logger` |
+| `velora` | `velora_http`, `velora_media`, `velora_notifications`, `velora_storage` | `dio`, `get` |
 | `velora_app_updates` | — | `in_app_update_flutter`, `material_ui`, `url_launcher` |
 | `velora_cli` | — | `path`, `yaml` |
 | `velora_db` | `velora` | `dio`, `drift`, `get`, `path`, `path_provider`, `sqlite3` |
 | `velora_desktop` | `velora` | `app_links`, `ffi`, `nativeapi`, `nativeapi_flutter`, `power_state_monitor`, `shared_preferences`, `tray_manager`, `win32`, `window_manager`, `windows_single_instance` |
 | `velora_env` | `velora` | `get` |
 | `velora_fcm` | `velora_notifications` | `firebase_core`, `firebase_messaging` |
+| `velora_http` | — | `dio`, `get`, `logger` |
 | `velora_lints` | — | `analyzer`, `custom_lint_builder` |
 | `velora_local_notifications` | `velora_notifications` | `flutter_local_notifications`, `flutter_timezone`, `timezone` |
 | `velora_media` | — | `file_picker`, `get`, `image_picker` |
@@ -79,7 +80,7 @@ Read from each package's imports and usages:
 
 | Edge | Where | Contract that would break it |
 |---|---|---|
-| `http → storage` | `velora_api_service.dart` reads the bearer token from `VeloraStorageService` | `VeloraTokenStore` |
+| `http → storage` | The umbrella's `VeloraApiService` passes a token reader to `VeloraHttpClient` | The standalone client uses a callback and has no storage dependency |
 | `auth → storage`, `auth → http` | `auth_service.dart` | `VeloraTokenStore`; `velora_auth` depends on `velora_http` (one direction) |
 | `auth ↔ routing` | `logout_coordinator.dart` calls `VeloraNav`; `velora_route_guard.dart` calls `Get.find<AuthService>()` | a session-state reader in core; logout redirect as a callback or navigator interface |
 | `media → http` | `laravel_media_adapter.dart` in the umbrella | Move the adapter once `velora_http` can provide its upload service |
@@ -127,7 +128,7 @@ Consequence: `velora_realtime`, which must be pure Dart, cannot depend on `velor
 1. **`velora_notifications` contracts.** `push_adapter.dart`, `local_notification_adapter.dart`, `noop_push_adapter.dart`, `fcm_push_adapter.dart`, `notification_payload.dart`, `notification_config.dart`, and `notification_event.dart` import nothing outside `notifications/`. They can move first with no new contract. `notification_service.dart`, the repository, the remote data source, and `velora_notify.dart` depend on auth, HTTP, features, permissions, and routing; they stay in the umbrella until those are extracted. `velora_fcm` and `velora_local_notifications` are then repointed and stop depending on `velora`.
 2. **`velora_storage`.** `storage/` imports no other folder. Extracting it removes `flutter_secure_storage` and `shared_preferences` from core. Requires the `VeloraTokenStore` contract first, so HTTP and auth stop importing the concrete service.
 3. **`velora_media`.** The picker service, attachment model and mixin, and upload contracts and mock adapter live in `velora_media`. It owns the `file_picker` and `image_picker` dependencies. The umbrella re-exports the package and keeps `Velora.media` and the HTTP-backed `LaravelMediaAdapter`. Attachment widgets remain app-owned.
-4. **`velora_http`, then `velora_auth`.** Requires splitting `VeloraConfig` so each capability owns its config class, and narrowing `VeloraPlugin` so it no longer imports HTTP types.
+4. **`velora_http`, then `velora_auth`.** The HTTP client, response configuration, types, interceptors, and mock API live in `velora_http`. The umbrella's `VeloraApiService` connects the standalone client to `VeloraConfig` and `VeloraTokenStore`. Auth extraction still needs an independent session and logout boundary.
 5. **Repoint `velora_db`, `velora_offline`, `velora_env`**, update CLI installers and `velora doctor`, add deprecations for moved umbrella exports.
 
 Each step keeps a compatibility re-export in `velora`, so app imports do not change.

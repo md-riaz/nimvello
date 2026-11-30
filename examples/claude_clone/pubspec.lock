@@ -908,6 +908,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  velora_http:
+    dependency: transitive
+    description:
+      path: "../../packages/velora_http"
+      relative: true
+    source: path
+    version: "0.0.1"
   velora_lints:
     dependency: "direct dev"
     description:

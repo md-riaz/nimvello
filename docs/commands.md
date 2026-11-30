@@ -114,6 +114,7 @@ Installable packages:
 | `velora_fcm` | Firebase Cloud Messaging push adapter. | `pushAdapter: VeloraFcmAdapter()` (manual) | [fcm](packages/fcm.md) |
 | `velora_local_notifications` | On-device local notifications adapter. | `localAdapter: VeloraLocalNotificationsAdapter()` (manual) | [local-notifications](packages/local-notifications.md) |
 | `velora_desktop` | Desktop lifecycle: close-to-tray, single instance, protocol activation, auto-start, suspend/resume. | Manual — construct `VeloraDesktopCoordinator` in `main()` | [desktop](packages/desktop.md) |
+| `velora_http` | Typed Dio requests, API errors, interceptors, and mock APIs. | Manual — construct `VeloraHttpClient` | [http](packages/http.md) |
 | `velora_media` | File and image picking, reactive attachments, and upload contracts. | Manual — construct `VeloraMediaService` and provide an upload adapter | [media](packages/media.md) |
 | `velora_app_updates` | Official-store update checks and installation for Android and Windows. | Manual — construct `VeloraAppUpdates.official()` | [app-updates](packages/app-updates.md) |
 | `velora_ui` | Material theme presets, tokens, and composite components. | `theme: ThemePreset.aurora.light()` on your app (manual) | [ui](packages/ui.md) |

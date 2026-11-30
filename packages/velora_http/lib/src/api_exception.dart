@@ -9,7 +9,7 @@ class ApiException implements Exception {
   /// -- as opposed to a well-formed HTTP error response (e.g. a 404/500,
   /// which *did* reach the server) or any other normalized `DioException`.
   ///
-  /// [VeloraApiService] sets this from the originating `DioException`'s
+  /// `VeloraHttpClient` sets this from the originating `DioException`'s
   /// `DioExceptionType` before that type information would otherwise be
   /// discarded. Callers that need to distinguish "offline" from "server
   /// said no" (e.g. `velora_db`'s cache-fallback logic) should key off this
