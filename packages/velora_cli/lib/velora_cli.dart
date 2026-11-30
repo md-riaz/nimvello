@@ -332,6 +332,20 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
       'Note: until velora_desktop is published to pub.dev, use a git or path dependency override.',
     ],
   ),
+  'velora_app_updates': VeloraPackageInstall(
+    name: 'velora_app_updates',
+    summary: 'Official-store update checks and installation for Android and Windows.',
+    wiring: 'Manual — construct `VeloraAppUpdates.official()`',
+    docs: 'docs/packages/app-updates.md',
+    constraint: '^0.0.1',
+    importLine: null,
+    pluginExpr: null,
+    notes: [
+      'Construct VeloraAppUpdates.official() with the store listing identifiers.',
+      'Call check() on launch, resume, or from your update settings.',
+      'See docs/packages/app-updates.md for prompts, installation, and background checks.',
+    ],
+  ),
   'velora_ui': VeloraPackageInstall(
     name: 'velora_ui',
     summary: 'Material theme presets, tokens, and composite components.',

@@ -85,6 +85,7 @@ nav:
     - velora_env: packages/env.md
     - velora_ui: packages/ui.md
     - velora_desktop: packages/desktop.md
+    - velora_app_updates: packages/app-updates.md
   - Decisions:
     - Desktop Packages: decisions/desktop-packages.md
   - Examples:

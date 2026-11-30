@@ -754,6 +754,7 @@ void _checkPackageGraph() {
   // 3. Extracted capability packages must not depend back on the `velora`
   //    umbrella package, so the umbrella can safely re-export them.
   const extractedPackages = {
+    'velora_app_updates',
     'velora_notifications',
     'velora_storage',
     'velora_fcm',

@@ -41,6 +41,7 @@ Bold pub packages ship native code. Folder pairs that import each other (5): aut
 | Package | Depends on (local) | Depends on (pub) |
 |---|---|---|
 | `velora` | `velora_notifications`, `velora_storage` | `dio`, `file_picker`, `get`, `image_picker`, `logger` |
+| `velora_app_updates` | — | `in_app_update_flutter`, `material_ui`, `url_launcher` |
 | `velora_cli` | — | `path`, `yaml` |
 | `velora_db` | `velora` | `dio`, `drift`, `get`, `path`, `path_provider`, `sqlite3` |
 | `velora_desktop` | `velora` | `app_links`, `nativeapi`, `nativeapi_flutter`, `power_state_monitor`, `shared_preferences`, `tray_manager`, `window_manager`, `windows_single_instance` |
