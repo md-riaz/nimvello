@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:velora_cli/velora_cli.dart';
 import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
 
 void main() {
   test('new forwards platforms to flutter in the app directory', () async {
@@ -837,6 +838,32 @@ Future<void> main() async {
     final package = veloraPackageCatalog['velora_offline']!;
     expect(package.name, 'velora_offline');
     expect(package.pluginExpr, 'VeloraOfflinePlugin()');
+  });
+
+  test('unpublished realtime install inherits a path Velora source', () async {
+    final temp = Directory.systemTemp.createTempSync('velora_cli_realtime_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final packageRoot = Directory.current.path;
+    final veloraPath = '${Directory(packageRoot).parent.path}/velora'
+        .replaceAll('\\', '/');
+    final app = Directory('${temp.path}/app')..createSync();
+    final pubspec = File('${app.path}/pubspec.yaml')
+      ..writeAsStringSync('''name: demo
+dependencies:
+  velora:
+    path: $veloraPath
+''');
+    final result = await Process.run(Platform.resolvedExecutable, [
+      '$packageRoot/bin/velora_cli.dart',
+      'install',
+      'velora_realtime',
+    ], workingDirectory: app.path);
+    expect(result.exitCode, 0, reason: result.stderr.toString());
+    final yaml = loadYaml(pubspec.readAsStringSync()) as YamlMap;
+    final dependency =
+        (yaml['dependencies'] as YamlMap)['velora_realtime'] as YamlMap;
+    expect(dependency['path'], contains('/packages/velora_realtime'));
+    expect(result.stdout, contains('This package is unpublished'));
   });
 
   test('catalog contains velora_db', () {

@@ -48,6 +48,7 @@ final class VeloraRealtimePoller<T> {
   final Duration maxRetryDelay;
   Timer? _timer;
   bool _online = true, _closed = false, _busy = false;
+  bool _pollAgain = false;
   int _failures = 0;
   final _knownCursors = <String?>{};
 
@@ -69,6 +70,7 @@ final class VeloraRealtimePoller<T> {
 
   void offline() {
     _online = false;
+    _pollAgain = false;
     _timer?.cancel();
     _timer = null;
   }
@@ -76,6 +78,10 @@ final class VeloraRealtimePoller<T> {
   void resume() {
     if (!_closed) {
       _online = true;
+      if (_busy) {
+        _pollAgain = true;
+        return;
+      }
       _schedule(Duration.zero);
     }
   }
@@ -92,7 +98,7 @@ final class VeloraRealtimePoller<T> {
       _trimCursors(seenCursors);
       while (!_closed && _online) {
         final page = await fetch(cursor);
-        if (page.events.isNotEmpty &&
+        if (page.hasMore &&
             (page.nextCursor == cursor ||
                 seenCursors.contains(page.nextCursor))) {
           throw StateError('Polling page did not advance its cursor.');
@@ -102,7 +108,7 @@ final class VeloraRealtimePoller<T> {
           await accept(event);
         }
         if (_closed || !_online) return;
-        if (page.events.isNotEmpty) {
+        if (page.events.isNotEmpty || page.nextCursor != cursor) {
           cursor = page.nextCursor;
           await writeCursor(cursor);
           seenCursors.add(cursor);
@@ -111,7 +117,8 @@ final class VeloraRealtimePoller<T> {
         if (!page.hasMore || page.events.isEmpty) break;
       }
       _failures = 0;
-      _knownCursors.clear();
+      _knownCursors.addAll(seenCursors);
+      _trimCursors(_knownCursors);
     } catch (_) {
       _knownCursors.addAll(seenCursors);
       _trimCursors(_knownCursors);
@@ -119,7 +126,10 @@ final class VeloraRealtimePoller<T> {
       delay = retryDelay;
     } finally {
       _busy = false;
-      if (!_closed && _online) _schedule(delay);
+      if (!_closed && _online) {
+        _schedule(_pollAgain ? Duration.zero : delay);
+      }
+      _pollAgain = false;
     }
   }
 

@@ -239,6 +239,7 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
     notes: [
       'Polling is the only supported transport in this release; select `VeloraRealtimeTransport.polling` explicitly.',
       'Host callbacks own HTTP method, endpoint, auth, response mapping, event acceptance, and cursor persistence.',
+      'This package is unpublished. With a path or git `velora` dependency, the CLI derives this sibling package source automatically. With hosted `velora`, run `velora install --no-pub-get velora_realtime`, replace its version entry with a path or git source, then run `flutter pub get`.',
     ],
   ),
   'velora_auth': VeloraPackageInstall(

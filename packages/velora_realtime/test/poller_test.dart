@@ -35,6 +35,82 @@ void main() {
   );
 
   test(
+    'checkpoints an empty advancing page and continues on the next poll',
+    () async {
+      String? cursor;
+      var fetches = 0;
+      final accepted = <int>[];
+      final poller = VeloraRealtimePoller<int>(
+        transport: VeloraRealtimeTransport.polling,
+        fetch: (value) async {
+          fetches++;
+          return value == null
+              ? const VeloraRealtimePage(
+                  events: [],
+                  nextCursor: 'filtered/1',
+                  hasMore: true,
+                )
+              : const VeloraRealtimePage(events: [1], nextCursor: 'event/1');
+        },
+        accept: (event) async => accepted.add(event),
+        readCursor: () async => cursor,
+        writeCursor: (value) async => cursor = value,
+      );
+      await poller.poll();
+      expect(fetches, 1);
+      expect(cursor, 'filtered/1');
+      expect(accepted, isEmpty);
+      await poller.poll();
+      poller.close();
+      expect(fetches, 2);
+      expect(cursor, 'event/1');
+      expect(accepted, [1]);
+    },
+  );
+
+  test(
+    'empty unchanged continuation retries; terminal unchanged pages stay valid',
+    () async {
+      var fetches = 0, checkpoints = 0, accepts = 0;
+      final unchanged = VeloraRealtimePoller<int>(
+        transport: VeloraRealtimeTransport.polling,
+        fetch: (_) async {
+          fetches++;
+          return const VeloraRealtimePage(
+            events: [],
+            nextCursor: null,
+            hasMore: true,
+          );
+        },
+        accept: (_) async => accepts++,
+        readCursor: () async => null,
+        writeCursor: (_) async => checkpoints++,
+      );
+      await unchanged.poll();
+      expect(fetches, 1);
+      expect(checkpoints, 0);
+      expect(accepts, 0);
+      await unchanged.poll();
+      expect(fetches, 2);
+      expect(unchanged.retryDelay, greaterThan(unchanged.interval));
+      unchanged.close();
+
+      final terminal = VeloraRealtimePoller<int>(
+        transport: VeloraRealtimeTransport.polling,
+        fetch: (_) async =>
+            const VeloraRealtimePage(events: [1], nextCursor: null),
+        accept: (_) async => accepts++,
+        readCursor: () async => null,
+        writeCursor: (_) async => checkpoints++,
+      );
+      await terminal.poll();
+      terminal.close();
+      expect(accepts, 1);
+      expect(checkpoints, 1);
+    },
+  );
+
+  test(
     'failure retries with bounded backoff and offline/close stop scheduling',
     () async {
       var attempts = 0;
@@ -193,6 +269,32 @@ void main() {
       expect(fetches, 1);
       expect(accepts, 1);
       expect(checkpoints, 1);
+    },
+  );
+
+  test(
+    'resume while busy schedules a poll after the in-flight poll settles',
+    () async {
+      final first = Completer<VeloraRealtimePage<int>>();
+      final second = Completer<VeloraRealtimePage<int>>();
+      var fetches = 0;
+      final poller = VeloraRealtimePoller<int>(
+        transport: VeloraRealtimeTransport.polling,
+        fetch: (_) => fetches++ == 0 ? first.future : second.future,
+        accept: (_) async {},
+        readCursor: () async => null,
+        writeCursor: (_) async {},
+      );
+      final polling = poller.poll();
+      await Future<void>.delayed(Duration.zero);
+      poller.offline();
+      poller.resume();
+      first.complete(const VeloraRealtimePage(events: [], nextCursor: null));
+      await polling;
+      await Future<void>.delayed(Duration.zero);
+      expect(fetches, 2);
+      poller.close();
+      second.complete(const VeloraRealtimePage(events: [], nextCursor: null));
     },
   );
 }
