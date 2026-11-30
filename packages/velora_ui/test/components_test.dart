@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velora_ui/velora_ui.dart';
@@ -370,6 +371,42 @@ void main() {
   });
 
   group('ContextMenuRegion', () {
+    testWidgets(
+      'opens from focused trigger with Shift+F10 and restores focus',
+      (tester) async {
+        final triggerFocus = FocusNode();
+        addTearDown(triggerFocus.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ContextMenuRegion<String>(
+                semanticLabel: 'Open row actions',
+                items: const [
+                  PopupMenuItem(value: 'copy', child: Text('Copy')),
+                ],
+                child: TextButton(
+                  focusNode: triggerFocus,
+                  onPressed: () {},
+                  child: const Text('Row'),
+                ),
+              ),
+            ),
+          ),
+        );
+        triggerFocus.requestFocus();
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.f10);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.f10);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pumpAndSettle();
+        expect(find.text('Copy'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(triggerFocus.hasFocus, isTrue);
+      },
+    );
+
     testWidgets('opens menu on secondary tap and reports selection', (
       tester,
     ) async {
