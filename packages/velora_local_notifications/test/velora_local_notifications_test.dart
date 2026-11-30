@@ -35,6 +35,13 @@ void main() {
       'delivers startup activation to a listener added after initialize',
       () async {
         final native = FlutterLocalNotificationsNativeAdapter(client: client);
+        client.activationDuringInitialization = (
+          id: 99,
+          actionId: null,
+          input: null,
+          payload: '{"veloraId":"live-during-init"}',
+          data: <String, dynamic>{},
+        );
         client.startupActivation = (
           id: 42,
           actionId: 'reply',
@@ -75,6 +82,7 @@ void main() {
 
         await native.initialize();
         client.deliverActivation(client.startupActivation!);
+        await Future<void>.delayed(Duration.zero);
         expect(activations, hasLength(1));
         expect(activations.single.id, 'message-42');
         await subscription.cancel();
@@ -325,6 +333,44 @@ void main() {
       );
     });
 
+    test('forwards launch details through the startup callback', () async {
+      final plugin = _LaunchDetailsPlugin();
+      final client = FlutterLocalNotificationsClient(plugin: plugin);
+      final activations = <String>[];
+
+      await client.initializeWithStartup(
+        onActivation: ({
+          required int id,
+          String? actionId,
+          String? input,
+          String? payload,
+          Map<String, dynamic> data = const {},
+        }) {},
+        onStartupActivation:
+            ({
+              required int id,
+              String? actionId,
+              String? input,
+              String? payload,
+              Map<String, dynamic> data = const {},
+            }) {
+              activations.add('$id:$actionId:$input:$payload');
+            },
+      );
+
+      expect(plugin.launchDetailsCalls, 1);
+      expect(activations, ['31:reply:hello:{"route":"/home"}']);
+    });
+
+    test(
+      'skips launch-details lookup when activations are not requested',
+      () async {
+        final plugin = _LaunchDetailsPlugin();
+        await FlutterLocalNotificationsClient(plugin: plugin).initialize();
+        expect(plugin.launchDetailsCalls, 0);
+      },
+    );
+
     test('defaults androidScheduleMode to the safe, inexact mode', () {
       // No platform call is made; this only checks that constructing with
       // no explicit androidScheduleMode doesn't throw, i.e. the safe
@@ -353,10 +399,40 @@ class _ScheduleCall {
   final String? payload;
 }
 
-/// A fake [LocalNotificationsClient] that records every call instead of
-/// touching a real platform channel, so [VeloraLocalNotificationsAdapter]
-/// can be exercised headlessly under `flutter test`.
-class _FakeLocalNotificationsClient implements LocalNotificationsClient {
+class _LaunchDetailsPlugin implements FlutterLocalNotificationsPlugin {
+  int launchDetailsCalls = 0;
+
+  @override
+  Future<bool?> initialize({
+    required InitializationSettings settings,
+    DidReceiveNotificationResponseCallback? onDidReceiveNotificationResponse,
+    DidReceiveBackgroundNotificationResponseCallback?
+    onDidReceiveBackgroundNotificationResponse,
+  }) async => true;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+
+  @override
+  Future<NotificationAppLaunchDetails?>
+  getNotificationAppLaunchDetails() async {
+    launchDetailsCalls++;
+    return const NotificationAppLaunchDetails(
+      true,
+      notificationResponse: NotificationResponse(
+        notificationResponseType:
+            NotificationResponseType.selectedNotificationAction,
+        id: 31,
+        actionId: 'reply',
+        input: 'hello',
+        payload: '{"route":"/home"}',
+      ),
+    );
+  }
+}
+
+/// Fake client for the adapter tests; no platform channels are involved.
+class _FakeLocalNotificationsClient implements LocalNotificationsStartupClient {
   int initializeCalls = 0;
   void Function({
     required int id,
@@ -374,6 +450,14 @@ class _FakeLocalNotificationsClient implements LocalNotificationsClient {
     Map<String, dynamic> data,
   })?
   startupActivation;
+  ({
+    int id,
+    String? actionId,
+    String? input,
+    String? payload,
+    Map<String, dynamic> data,
+  })?
+  activationDuringInitialization;
 
   void deliverActivation(
     ({
@@ -409,8 +493,40 @@ class _FakeLocalNotificationsClient implements LocalNotificationsClient {
   }) async {
     initializeCalls++;
     _onActivation = onActivation;
+  }
+
+  @override
+  Future<void> initializeWithStartup({
+    required void Function({
+      required int id,
+      String? actionId,
+      String? input,
+      String? payload,
+      Map<String, dynamic> data,
+    })
+    onActivation,
+    required void Function({
+      required int id,
+      String? actionId,
+      String? input,
+      String? payload,
+      Map<String, dynamic> data,
+    })
+    onStartupActivation,
+  }) async {
+    await initialize(onActivation: onActivation);
+    final live = activationDuringInitialization;
+    if (live != null) deliverActivation(live);
     final startup = startupActivation;
-    if (startup != null) deliverActivation(startup);
+    if (startup != null) {
+      onStartupActivation(
+        id: startup.id,
+        actionId: startup.actionId,
+        input: startup.input,
+        payload: startup.payload,
+        data: startup.data,
+      );
+    }
   }
 
   @override

@@ -19,7 +19,6 @@ class FlutterLocalNotificationsNativeAdapter
   final LocalNotificationsClient _client;
 
   VeloraNotificationActivation? _pendingStartupActivation;
-  bool _initializing = false;
 
   late final StreamController<VeloraNotificationActivation> _activations =
       StreamController<VeloraNotificationActivation>.broadcast(
@@ -49,11 +48,13 @@ class FlutterLocalNotificationsNativeAdapter
 
   @override
   Future<void> initialize() async {
-    _initializing = true;
-    try {
+    if (_client case final LocalNotificationsStartupClient client) {
+      await client.initializeWithStartup(
+        onActivation: _handleActivation,
+        onStartupActivation: _handleStartupActivation,
+      );
+    } else {
       await _client.initialize(onActivation: _handleActivation);
-    } finally {
-      _initializing = false;
     }
   }
 
@@ -110,6 +111,36 @@ class FlutterLocalNotificationsNativeAdapter
     String? input,
     String? payload,
     Map<String, dynamic> data = const {},
+  }) => _handleResponse(
+    id: id,
+    actionId: actionId,
+    input: input,
+    payload: payload,
+    data: data,
+  );
+
+  void _handleStartupActivation({
+    required int id,
+    String? actionId,
+    String? input,
+    String? payload,
+    Map<String, dynamic> data = const {},
+  }) => _handleResponse(
+    id: id,
+    actionId: actionId,
+    input: input,
+    payload: payload,
+    data: data,
+    isStartup: true,
+  );
+
+  void _handleResponse({
+    required int id,
+    String? actionId,
+    String? input,
+    String? payload,
+    required Map<String, dynamic> data,
+    bool isStartup = false,
   }) {
     if (_disposed) return;
 
@@ -154,7 +185,7 @@ class FlutterLocalNotificationsNativeAdapter
     );
     if (_activations.hasListener) {
       _activations.add(activation);
-    } else if (_initializing) {
+    } else if (isStartup) {
       _pendingStartupActivation = activation;
     }
   }
