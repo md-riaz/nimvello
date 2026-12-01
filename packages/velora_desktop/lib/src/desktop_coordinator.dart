@@ -1,8 +1,9 @@
-import 'dart:ui';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
 
 import 'desktop_event.dart';
 import 'desktop_ports.dart';
@@ -63,12 +64,22 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
   WindowBounds? _normalBounds;
   Future<void> _compactToggle = Future<void>.value();
   Future<void> _titleBarUpdate = Future<void>.value();
+  VeloraTitleBarTheme? _titleBarTheme;
+  VeloraTitleBarCaptionMode _titleBarCaptionMode =
+      VeloraTitleBarCaptionMode.system;
+  final ValueNotifier<int> _titleBarNotifier = ValueNotifier<int>(0);
 
   @override
   Stream<VeloraDesktopEvent> get events => _events.stream;
 
   @override
   VeloraDesktopCapabilities get capabilities => _capabilities;
+
+  @override
+  VeloraTitleBarTheme? get titleBarTheme => _titleBarTheme;
+
+  @override
+  Listenable get titleBarListenable => _titleBarNotifier;
 
   @override
   Future<void> initialize() => _initializing ??= _initialize();
@@ -142,11 +153,11 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
     }
     final titleBarTheme = config.titleBarTheme;
     if (titleBarTheme != null) {
-      await attempt('titleBarTheme', () async {
-        if (!window) return false;
-        await _window.setTitleBarTheme(titleBarTheme);
-        return true;
-      });
+      await _resolveTitleBarTheme(
+        titleBarTheme,
+        windowAttached: window,
+        problems: problems,
+      );
     }
 
     final trayPort = _tray;
@@ -235,8 +246,10 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
       singleInstance: singleInstance,
       protocolLinks: links,
       powerEvents: power,
+      titleBarCaptionMode: _titleBarCaptionMode,
       problems: Map.unmodifiable(problems),
     );
+    _notifyTitleBarListeners();
   }
 
   @override
@@ -301,24 +314,15 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
       _titleBarUpdate = _titleBarUpdate.then((_) => _applyTitleBarTheme(theme));
 
   Future<void> _applyTitleBarTheme(VeloraTitleBarTheme? theme) async {
-    String? problem;
-    try {
-      await initialize();
-      if (_disposed) return;
-      if (!_capabilities.window) {
-        throw UnsupportedError('No desktop window is attached.');
-      }
-      await _window.setTitleBarTheme(theme);
-    } on Object catch (error) {
-      problem = '$error';
-    }
+    await initialize();
+    if (_disposed) return;
     final current = _capabilities;
     final problems = Map.of(current.problems);
-    if (problem == null) {
-      problems.remove('titleBarTheme');
-    } else {
-      problems['titleBarTheme'] = problem;
-    }
+    await _resolveTitleBarTheme(
+      theme,
+      windowAttached: current.window,
+      problems: problems,
+    );
     _capabilities = VeloraDesktopCapabilities(
       window: current.window,
       tray: current.tray,
@@ -326,8 +330,81 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
       singleInstance: current.singleInstance,
       protocolLinks: current.protocolLinks,
       powerEvents: current.powerEvents,
+      titleBarCaptionMode: _titleBarCaptionMode,
       problems: Map.unmodifiable(problems),
     );
+    _notifyTitleBarListeners();
+  }
+
+  Future<void> _resolveTitleBarTheme(
+    VeloraTitleBarTheme? theme, {
+    required bool windowAttached,
+    required Map<String, String> problems,
+  }) async {
+    if (!windowAttached) {
+      problems['titleBarTheme'] = 'No desktop window is attached.';
+      _titleBarCaptionMode = VeloraTitleBarCaptionMode.system;
+      return;
+    }
+
+    if (theme == null) {
+      if (_titleBarCaptionMode == VeloraTitleBarCaptionMode.flutterFallback) {
+        try {
+          if (config.titleBarStyle != VeloraTitleBarStyle.hidden) {
+            await _window.setTitleBarStyle(config.titleBarStyle);
+          }
+          _titleBarTheme = null;
+          _titleBarCaptionMode = VeloraTitleBarCaptionMode.system;
+          problems.remove('titleBarTheme');
+        } on Object catch (error) {
+          problems['titleBarTheme'] = '$error';
+        }
+        return;
+      }
+      try {
+        await _window.setTitleBarTheme(null);
+        _titleBarTheme = null;
+        _titleBarCaptionMode = VeloraTitleBarCaptionMode.system;
+        problems.remove('titleBarTheme');
+      } on Object catch (error) {
+        problems['titleBarTheme'] = '$error';
+      }
+      return;
+    }
+
+    try {
+      await _window.setTitleBarTheme(theme);
+      if (_titleBarCaptionMode == VeloraTitleBarCaptionMode.flutterFallback &&
+          config.titleBarStyle != VeloraTitleBarStyle.hidden) {
+        await _window.setTitleBarStyle(config.titleBarStyle);
+      }
+      _titleBarTheme = theme;
+      _titleBarCaptionMode = VeloraTitleBarCaptionMode.native;
+      problems.remove('titleBarTheme');
+    } on Object catch (error) {
+      if (!config.titleBarFallback) {
+        problems['titleBarTheme'] = '$error';
+        _titleBarCaptionMode = VeloraTitleBarCaptionMode.system;
+        return;
+      }
+      try {
+        if (_titleBarCaptionMode != VeloraTitleBarCaptionMode.flutterFallback &&
+            config.titleBarStyle != VeloraTitleBarStyle.hidden) {
+          await _window.setTitleBarStyle(VeloraTitleBarStyle.hidden);
+        }
+        _titleBarTheme = theme;
+        _titleBarCaptionMode = VeloraTitleBarCaptionMode.flutterFallback;
+        problems.remove('titleBarTheme');
+      } on Object catch (fallbackError) {
+        problems['titleBarTheme'] = '$fallbackError';
+        _titleBarCaptionMode = VeloraTitleBarCaptionMode.system;
+      }
+    }
+  }
+
+  void _notifyTitleBarListeners() {
+    if (_disposed) return;
+    _titleBarNotifier.value++;
   }
 
   @override
@@ -431,6 +508,7 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
     await _ignoreErrors(() async => _tray?.dispose());
     await _ignoreErrors(_window.detach);
     _trayReady = false;
+    _titleBarNotifier.dispose();
     await _events.close();
   }
 

@@ -72,6 +72,7 @@ void main() {
       const config = VeloraDesktopConfig(appId: 'test', appName: 'Test');
       expect(config.titleBarStyle, VeloraTitleBarStyle.normal);
       expect(config.titleBarTheme, isNull);
+      expect(config.titleBarFallback, isFalse);
       expect(config.windowButtonVisibility, isTrue);
       expect(config.minimumSize, isNull);
       expect(config.initialSize, isNull);
@@ -195,6 +196,85 @@ void main() {
         await coordinator.setTitleBarTheme(null);
         expect(coordinator.capabilities.problems, contains('titleBarTheme'));
         expect(window.titleBarTheme, same(theme));
+      },
+    );
+
+    test(
+      'keeps native mode on supported platforms even with titleBarFallback',
+      () async {
+        const theme = VeloraTitleBarTheme(background: Color(0xFFF1F3F4));
+        final coordinator = buildCoordinator(
+          config: const VeloraDesktopConfig(
+            appId: 'test',
+            appName: 'Test',
+            titleBarTheme: theme,
+            titleBarFallback: true,
+          ),
+        );
+        await coordinator.initialize();
+        expect(
+          coordinator.capabilities.titleBarCaptionMode,
+          VeloraTitleBarCaptionMode.native,
+        );
+        expect(window.titleBarStyle, VeloraTitleBarStyle.normal);
+        expect(window.titleBarTheme, same(theme));
+        expect(coordinator.capabilities.problems, isEmpty);
+      },
+    );
+
+    test(
+      'switches to flutterFallback on unsupported platforms when opted in',
+      () async {
+        const light = VeloraTitleBarTheme(
+          background: Color(0xFFF1F3F4),
+          foreground: Color(0xFF202124),
+          border: Color(0xFFE2E5E9),
+        );
+        const dark = VeloraTitleBarTheme(
+          background: Color(0xFF202020),
+          foreground: Color(0xFFF3F3F3),
+        );
+        window.titleBarThemeSupported = false;
+        final coordinator = buildCoordinator(
+          config: const VeloraDesktopConfig(
+            appId: 'test',
+            appName: 'Test',
+            titleBarTheme: light,
+            titleBarFallback: true,
+          ),
+        );
+        var notifications = 0;
+        coordinator.titleBarListenable.addListener(() => notifications++);
+
+        await coordinator.initialize();
+        expect(
+          coordinator.capabilities.titleBarCaptionMode,
+          VeloraTitleBarCaptionMode.flutterFallback,
+        );
+        expect(window.titleBarStyle, VeloraTitleBarStyle.hidden);
+        expect(coordinator.titleBarTheme, same(light));
+        expect(
+          coordinator.capabilities.problems,
+          isNot(contains('titleBarTheme')),
+        );
+        expect(notifications, 1);
+
+        await coordinator.setTitleBarTheme(dark);
+        expect(
+          coordinator.capabilities.titleBarCaptionMode,
+          VeloraTitleBarCaptionMode.flutterFallback,
+        );
+        expect(coordinator.titleBarTheme, same(dark));
+        expect(notifications, 2);
+
+        await coordinator.setTitleBarTheme(null);
+        expect(
+          coordinator.capabilities.titleBarCaptionMode,
+          VeloraTitleBarCaptionMode.system,
+        );
+        expect(window.titleBarStyle, VeloraTitleBarStyle.normal);
+        expect(coordinator.titleBarTheme, isNull);
+        expect(notifications, 3);
       },
     );
 

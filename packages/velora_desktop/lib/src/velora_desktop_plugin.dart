@@ -1,8 +1,8 @@
-import 'dart:ui';
-
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:velora/velora.dart';
 
@@ -83,7 +83,9 @@ class _InertDesktopService implements VeloraDesktopService {
 
   final VeloraTitleBarTheme? _initialTitleBarTheme;
   final _events = StreamController<VeloraDesktopEvent>.broadcast();
+  final _titleBarNotifier = ValueNotifier<int>(0);
   VeloraDesktopCapabilities _capabilities = const VeloraDesktopCapabilities();
+  VeloraTitleBarTheme? _titleBarTheme;
   bool _initialized = false;
 
   @override
@@ -91,6 +93,12 @@ class _InertDesktopService implements VeloraDesktopService {
 
   @override
   VeloraDesktopCapabilities get capabilities => _capabilities;
+
+  @override
+  VeloraTitleBarTheme? get titleBarTheme => _titleBarTheme;
+
+  @override
+  Listenable get titleBarListenable => _titleBarNotifier;
 
   @override
   Future<void> initialize() async {
@@ -124,11 +132,13 @@ class _InertDesktopService implements VeloraDesktopService {
 
   @override
   Future<void> setTitleBarTheme(VeloraTitleBarTheme? theme) async {
+    _titleBarTheme = null;
     _capabilities = VeloraDesktopCapabilities(
       problems: theme == null
           ? const {}
           : const {'titleBarTheme': 'No desktop window is attached.'},
     );
+    _titleBarNotifier.value++;
   }
 
   @override
@@ -169,5 +179,8 @@ class _InertDesktopService implements VeloraDesktopService {
   }
 
   @override
-  Future<void> dispose() => _events.close();
+  Future<void> dispose() async {
+    _titleBarNotifier.dispose();
+    await _events.close();
+  }
 }

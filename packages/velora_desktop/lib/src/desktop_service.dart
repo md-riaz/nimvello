@@ -1,9 +1,25 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
+
 import 'desktop_event.dart';
 
 /// Native title bar, no title bar, or content underneath the title bar.
 enum VeloraTitleBarStyle { normal, hidden, customTitleBar }
+
+/// Active caption coloring implementation reported in [VeloraDesktopCapabilities].
+enum VeloraTitleBarCaptionMode {
+  /// OS default caption is active (no custom caption colors applied).
+  system,
+
+  /// Native OS caption coloring is active (e.g. Windows 11 DWM attributes).
+  native,
+
+  /// Flutter-rendered caption fallback is active (e.g. Windows 10 when native
+  /// caption colors are unsupported and [VeloraDesktopConfig.titleBarFallback]
+  /// is enabled).
+  flutterFallback,
+}
 
 /// Caption colors. Any omitted color uses the system default.
 final class VeloraTitleBarTheme {
@@ -77,6 +93,7 @@ final class VeloraDesktopConfig {
     this.deduplicationWindow = const Duration(seconds: 2),
     this.titleBarStyle = VeloraTitleBarStyle.normal,
     this.titleBarTheme,
+    this.titleBarFallback = false,
     this.windowButtonVisibility = true,
     this.minimumSize,
     this.initialSize,
@@ -123,6 +140,16 @@ final class VeloraDesktopConfig {
 
   /// Initial native caption colors. Null leaves the system defaults in place.
   final VeloraTitleBarTheme? titleBarTheme;
+
+  /// Whether to switch to a Flutter-rendered caption fallback when native
+  /// caption colors are unsupported (e.g. Windows 10) and [titleBarTheme] is
+  /// set.
+  ///
+  /// Apps enabling this must wrap their UI in [VeloraTitleBarFrame] so the
+  /// fallback caption and window controls render when
+  /// [VeloraDesktopCapabilities.titleBarCaptionMode] is
+  /// [VeloraTitleBarCaptionMode.flutterFallback].
+  final bool titleBarFallback;
   final bool windowButtonVisibility;
 
   /// Minimum window size, or null to leave the platform default.
@@ -148,6 +175,7 @@ final class VeloraDesktopCapabilities {
     this.singleInstance = false,
     this.protocolLinks = false,
     this.powerEvents = false,
+    this.titleBarCaptionMode = VeloraTitleBarCaptionMode.system,
     this.problems = const {},
   });
 
@@ -161,6 +189,9 @@ final class VeloraDesktopCapabilities {
   /// Suspend and resume.
   final bool powerEvents;
 
+  /// Active caption coloring implementation.
+  final VeloraTitleBarCaptionMode titleBarCaptionMode;
+
   /// Session lock and unlock. Not provided by any selected package, so it is
   /// reported as unsupported instead of being implemented natively.
   bool get lockEvents => false;
@@ -173,6 +204,7 @@ final class VeloraDesktopCapabilities {
       'VeloraDesktopCapabilities(window: $window, tray: $tray, '
       'autoStart: $autoStart, singleInstance: $singleInstance, '
       'protocolLinks: $protocolLinks, powerEvents: $powerEvents, '
+      'titleBarCaptionMode: $titleBarCaptionMode, '
       'lockEvents: $lockEvents, problems: $problems)';
 }
 
@@ -212,8 +244,16 @@ abstract interface class VeloraDesktopService {
   /// Updates the title bar style.
   Future<void> setTitleBarStyle(VeloraTitleBarStyle style);
 
-  /// Updates native caption colors. Null restores the system defaults.
-  /// Failures are reported in [capabilities] under `titleBarTheme`.
+  /// Active title bar theme, if any.
+  VeloraTitleBarTheme? get titleBarTheme;
+
+  /// Notifies listeners when [titleBarTheme] or
+  /// [VeloraDesktopCapabilities.titleBarCaptionMode] changes.
+  Listenable get titleBarListenable;
+
+  /// Updates native caption colors (or the Flutter caption fallback when
+  /// enabled). Null restores the system defaults. Failures are reported in
+  /// [capabilities] under `titleBarTheme`.
   Future<void> setTitleBarTheme(VeloraTitleBarTheme? theme);
 
   /// Updates native window control button visibility.
