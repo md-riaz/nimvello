@@ -1,6 +1,6 @@
 # velora_realtime
 
-Vendor-neutral cursor polling and raw live WebSocket connections. The host owns backend protocols, authentication, reconciliation and persistence. See the [package guide](../../docs/packages/realtime.md) and [dependency decision](../../docs/decisions/realtime-package.md).
+Vendor-neutral cursor polling, raw live WebSocket connections, and missed-event recovery coordination. The host injects backend protocols, authentication, history, acceptance and persistence. See the [package guide](../../docs/packages/realtime.md) and [dependency decision](../../docs/decisions/realtime-package.md).
 
 ```yaml
 dependencies:
@@ -14,6 +14,8 @@ Cursor checkpointing occurs after all events in a page have been accepted. Pages
 
 For live native connections, construct `VeloraRealtimeConnection(endpoint: uri, tokenProvider: readCurrentToken)`, listen to `states`, `messages` and `errors`, then call `connect()`. `resilient_ws 0.1.0` owns sockets and automatic bounded retries; Velora maps state and safe error categories, pauses offline, forces a fresh socket on resume, and refreshes bearer credentials before each attempt. `send` accepts text or binary frames only while connected and never queues. Explicit close and terminal failures require a new instance.
 
-This is a transport slice of #56, not completion of #59: subscription protocols, live reconciliation/deduplication, heartbeat configuration, endpoint replacement and real Windows sleep/resume evidence remain outside this release. Header authentication is native-only. Unknown handshake failures (including HTTP 401/403) receive at most `maxAttempts` consecutive attempts (default 5); structured authentication rejection is supported through the credential provider and post-upgrade 4401/4403 close codes. The selected dependency is recently maintained but young; see the decision record for audit evidence and limitations.
+For missed-event recovery, construct `VeloraRealtimeClient` with an exclusively owned connection, immutable scope, `VeloraRealtimeCheckpointStore`, `VeloraRealtimeReconciler`, frame decoder and awaited `accept` callback. It reconciles after each connection, buffers live frames behind history, and suppresses recently accepted stable IDs. Only ordered history advances checkpoints, after acceptance; live delivery alone cannot prove contiguous coverage. The host supplies durable ID uniqueness, pagination and retention handling. Recovery/delivery/backlog failures stop delivery until the next connection; explicit `reconnect()` retries without adding a timer. See the guide for bounds, lifecycle fencing, and crash semantics.
+
+This is a recovery slice of #56, not completion of #59: subscription protocols, heartbeat configuration, endpoint replacement and real Windows sleep/resume evidence remain outside this release. Header authentication is native-only. Unknown handshake failures (including HTTP 401/403) receive at most `maxAttempts` consecutive attempts (default 5); structured authentication rejection is supported through the credential provider and post-upgrade 4401/4403 close codes. The selected dependency is recently maintained but young; see the decision record for audit evidence and limitations.
 
 Run `dart analyze` and `flutter test` here. Live unit tests use fake time and the dependency's connector seam; socket and HTTP integration tests use loopback only. The polling implementation and contract remain unchanged.

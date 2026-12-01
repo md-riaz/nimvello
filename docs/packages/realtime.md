@@ -64,8 +64,83 @@ Credentials are optional native bearer headers. Use `wss` for authenticated remo
 
 `errors` exposes only `VeloraRealtimeFailure.connection`, `.unauthorized`, `.retryLimit`, or `.protocol`. Endpoint, token, raw error, stack trace and close reason are never included. Application frames deliberately contain application data; do not log them as diagnostics.
 
+## Missed-event recovery client
+
+`VeloraRealtimeClient` exclusively owns an injected `VeloraRealtimeConnection`
+and serializes ordered history and live delivery for one immutable `scope`.
+Construct it before connecting; use its lifecycle methods and close it on logout.
+Use a separate scope and client for each account/tenant/history cursor domain.
+Do not share the connection or checkpoint scope with another active client.
+
+```dart
+final client = VeloraRealtimeClient(
+  connection: VeloraRealtimeConnection(endpoint: endpoint),
+  scope: sessionScope,
+  checkpoints: checkpointStore, // implements VeloraRealtimeCheckpointStore
+  reconciler: historyAdapter, // implements VeloraRealtimeReconciler
+  decode: decodeFrame, // Object -> VeloraRealtimeMessage?; null for control frames
+  accept: persistEvent, // Future<void>; completes after durable acceptance
+);
+client.errors.listen(onSafeClientFailure);
+client.connect();
+// Connectivity: client.offline(); client.online();
+// OS resume: client.resume(); credentials changed: client.reconnect();
+// Logout/quit: await client.close();
+```
+
+The dependency-free message envelope carries `id`, `topic`, `data`, and optional
+`cursor`. IDs must be nonempty, stable, and unique across topics within the scope;
+topics must be nonempty. The host owns payload validation and must not mutate
+messages during delivery. The decoder owns wire formats and control frames.
+Application delivery uses the awaited `accept` callback, not a broadcast stream:
+stream listeners cannot acknowledge durable acceptance.
+
+Each transition to `connected`, including initial connect, reconnect and resume,
+reads `checkpoints.read(scope)` and calls `reconciler.fetchAfter(scope:, cursor:)`.
+The reconciler must return complete ordered history after that cursor, supply a
+non-null advancing cursor per event, and handle pagination, retention gaps, and
+any protocol subscription readiness in the adapter. Opaque cursors are compared
+only for equality; null or repeated history cursors fail before that event is
+accepted. A thrown retention error stops recovery rather than skipping history.
+`connected` still describes the transport, not completion of reconciliation.
+
+Live frames received during recovery wait behind history. A bounded ID cache
+suppresses duplicate history/live acceptance (default `deduplicationCapacity:
+1024`). History checkpoints are written after acceptance, including when the ID
+was already accepted live. **Live frames never advance the checkpoint**: live
+arrival does not establish contiguous history coverage. This intentionally
+replays history on the next connection. Durable application ID uniqueness remains
+required for cache eviction, restarts, and crashes between acceptance and cursor
+persistence; this is not an exactly-once guarantee. `accept` must successfully
+complete for an already durably applied ID too.
+
+Read, fetch, acceptance, and checkpoint work is serial even across reconnects.
+Lifecycle transitions invalidate stale work; an already running callback cannot
+be cancelled. No later callback or checkpoint starts for that stale session.
+`close()` is terminal and idempotent, detaches listeners and closes the owned
+connection without waiting for host callbacks; a callback already in flight can
+still finish, so the host must bound callbacks and scope their storage safely.
+
+Client `errors` carries only `transport`, `recovery`, `delivery`, or `overflow`
+categories, never callback errors, payloads or credentials. A history failure,
+live decode/accept failure, or inbound backlog exceeding `maxPendingFrames`
+(default 256) stops delivery for that connection session. No cursor skips the
+failed event. Fix the host failure, then explicitly `reconnect()` to retry from
+the durable checkpoint, or let the next transport connection trigger recovery.
+There is no client retry timer, heartbeat, outgoing queue, or subscription engine.
+All limits must be positive. The host must bound history response size.
+
 ## Evidence and remaining scope
 
 `dart analyze` and `flutter test` in `packages/velora_realtime` cover the polling regressions, eleven deterministic live-contract cases using fake time, and public native socket send/receive, bearer replacement and resume against loopback. Unit tests do not access the network or sleep; integration tests wait on events, not timing assumptions.
 
-This slice establishes the transport/lifecycle/credential seam needed by #59. It does not ship the larger `VeloraRealtimeClient` protocol API proposed in #56, subscription restoration, a heartbeat policy, live reconciliation/checkpoints/deduplication, or desktop-readiness sample integration. No Windows hardware sleep/resume claim is made. Those release gates remain open; polling remains independently available. Dependency selection and reused historical spike results are recorded in the [ADR](../decisions/realtime-package.md).
+Client tests additionally use fake transports, completers and microtask flushing
+to cover history/live overlap, acceptance/checkpoint failures, stale recovery,
+serialized reconnect, bounded backlog, cursor validation and terminal close.
+
+These slices establish transport/lifecycle/credential and missed-event recovery
+seams needed by #59. Subscription restoration, a heartbeat policy, the broader
+#56 protocol API and desktop-readiness sample integration remain open. No Windows
+hardware sleep/resume claim is made. Polling remains independently available.
+Dependency selection and reused historical spike results are recorded in the
+[ADR](../decisions/realtime-package.md).
