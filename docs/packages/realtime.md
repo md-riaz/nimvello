@@ -16,11 +16,9 @@ Then replace the generated version entry in `pubspec.yaml` with a Git source and
 velora_realtime:
   git:
     url: https://github.com/md-riaz/velora-flutter.git
-    ref: 9ee019d8ce942853fa08c27b0d6380bc41ae0ad1
+    ref: 63bcb8da65c2aad8a9fac4d7427cd03609dcad62
     path: packages/velora_realtime
 ```
-
-This immutable ref installs the currently GitHub-published package from merge #113. It does not include the terminal cursor replay fix described below; that behavior becomes available only after these local follow-up commits are published.
 
 Run `flutter pub get` after adding the source. A local checkout can use a path relative to the app, such as `../../packages/velora_realtime` for an app under `examples/`.
 
