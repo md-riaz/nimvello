@@ -15,6 +15,72 @@ VeloraRealtimeMessage event(String id) => VeloraRealtimeMessage(
 );
 
 void main() {
+  for (final signal in ['offline', 'reconnect', 'close']) {
+    test('decoder-triggered $signal fences acceptance and queued frames', () {
+      fakeAsync((time) {
+        late final Harness harness;
+        final decoded = <Object>[];
+        harness = Harness(
+          decode: (frame) {
+            decoded.add(frame);
+            switch (signal) {
+              case 'offline':
+                harness.client.offline();
+              case 'reconnect':
+                harness.client.reconnect();
+                harness.socket.open();
+              case 'close':
+                unawaited(harness.client.close());
+            }
+            return event(frame as String);
+          },
+        );
+        harness.client.connect();
+        time.flushMicrotasks();
+        harness.socket.frames.add('1');
+        harness.socket.frames.add('2');
+        time.flushMicrotasks();
+        expect(decoded, ['1']);
+        expect(harness.accepted, isEmpty);
+        expect(harness.store.writes, isEmpty);
+        expect(harness.errors, isEmpty);
+        if (signal != 'close') {
+          harness.history.events = [event('1'), event('2')];
+          harness.client.reconnect();
+          harness.socket.open();
+          time.flushMicrotasks();
+          expect(harness.accepted, ['1', '2']);
+          expect(harness.store.writes, ['cursor/1', 'cursor/2']);
+        }
+        harness.close(time);
+      });
+    });
+  }
+
+  test(
+    'close shares its completion during synchronous cancellation reentry',
+    () async {
+      final harness = Harness();
+      Future<void>? reentrant;
+      harness.socket.changes.onCancel = () {
+        reentrant = harness.client.close();
+      };
+      final listener = harness.client.errors.listen((_) {});
+      listener.pause();
+      final first = harness.client.close();
+      expect(identical(first, reentrant), isTrue);
+      expect(identical(first, harness.client.close()), isTrue);
+      expect(harness.socket.closes, 1);
+      listener.resume();
+      await first.timeout(const Duration(seconds: 5));
+      expect(identical(first, harness.client.close()), isTrue);
+      expect(harness.socket.closes, 1);
+      expect(harness.socket.frames.hasListener, isFalse);
+      expect(harness.socket.changes.hasListener, isFalse);
+      expect(harness.socket.failures.hasListener, isFalse);
+    },
+  );
+
   test('live acceptance failure cannot skip history on reconnect', () {
     fakeAsync((time) {
       var reject = true;
@@ -377,6 +443,7 @@ void main() {
 
 class Harness {
   Harness({
+    VeloraRealtimeMessage? Function(Object)? decode,
     Future<void> Function(VeloraRealtimeMessage)? accept,
     int maxPendingFrames = 256,
     int deduplicationCapacity = 1024,
@@ -386,11 +453,13 @@ class Harness {
       scope: 'session/tenant',
       checkpoints: store,
       reconciler: history,
-      decode: (frame) {
-        if (frame == 'control') return null;
-        if (frame == 'bad') throw StateError('secret token and payload');
-        return event(frame as String);
-      },
+      decode:
+          decode ??
+          (frame) {
+            if (frame == 'control') return null;
+            if (frame == 'bad') throw StateError('secret token and payload');
+            return event(frame as String);
+          },
       accept:
           accept ??
           (message) async {

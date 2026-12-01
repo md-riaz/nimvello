@@ -150,6 +150,7 @@ class VeloraRealtimeClient {
       try {
         if (!_active(generation)) return;
         final message = decode(frame);
+        if (!_active(generation)) return;
         if (message != null) await _deliver(message);
       } catch (_) {
         _fail(generation, VeloraRealtimeClientFailure.delivery);
@@ -188,9 +189,13 @@ class VeloraRealtimeClient {
   /// Stops new callbacks immediately and closes the owned transport/listeners.
   /// In-flight callbacks cannot be cancelled and may settle after this returns.
   Future<void> close() {
+    if (_closing != null) return _closing!;
+    final completion = Completer<void>();
+    _closing = completion.future;
     _closed = true;
     _generation++;
-    return _closing ??= _close();
+    completion.complete(_close());
+    return completion.future;
   }
 
   Future<void> _close() async {
