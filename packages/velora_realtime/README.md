@@ -1,6 +1,6 @@
 # velora_realtime
 
-Vendor-neutral HTTP cursor polling runtime. The host app maps endpoint, authentication, and response bodies in `fetch`, and persists cursor state in `readCursor`/`writeCursor`.
+Vendor-neutral cursor polling and raw live WebSocket connections. The host owns backend protocols, authentication, reconciliation and persistence. See the [package guide](../../docs/packages/realtime.md) and [dependency decision](../../docs/decisions/realtime-package.md).
 
 ```yaml
 dependencies:
@@ -8,8 +8,12 @@ dependencies:
     path: packages/velora_realtime
 ```
 
-Select polling explicitly when constructing `VeloraRealtimePoller(transport: VeloraRealtimeTransport.polling, ...)`; this release supports polling only. GET or POST is chosen inside the host `fetch` callback using `VeloraHttpClient`; the core has no HTTP dependency. Call `start()`, `offline()`, `resume()`, and `close()` from the host lifecycle; resume during an in-flight poll triggers another poll after it settles. Polling uses one timer, serial requests, drains pages, and retries with exponential delay bounded by `maxRetryDelay`. An advancing empty-page cursor is checkpointed before the drain stops so filtered records do not stall the next poll.
+Select polling explicitly when constructing `VeloraRealtimePoller(transport: VeloraRealtimeTransport.polling, ...)`. GET or POST is chosen inside the host `fetch` callback using `VeloraHttpClient`; the poller has no HTTP dependency. Call `start()`, `offline()`, `resume()`, and `close()` from the host lifecycle; resume during an in-flight poll triggers another poll after it settles. Polling uses one timer, serial requests, drains pages, and retries with exponential delay bounded by `maxRetryDelay`. An advancing empty-page cursor is checkpointed before the drain stops so filtered records do not stall the next poll.
 
 Cursor checkpointing occurs after all events in a page have been accepted. Pages containing events must advance the server-owned cursor, including terminal pages; an unchanged terminal empty page is valid. Stalled continuations and cycles within a 64-cursor history are rejected before that page is accepted or checkpointed; cursors are compared only for equality. If acceptance succeeds but the checkpoint write fails or the process crashes before it, events can be delivered again. Closing cannot cancel a fetch or cursor checkpoint callback that is already in flight; it prevents any further page work after that callback settles. Persist stable event IDs with app data and checkpoint atomically where possible; exactly-once effects across storage boundaries are not guaranteed. Cursor ordering and retention are server contracts.
 
-`flutter test test/poller_test.dart test/http_integration_test.dart` covers deterministic lifecycle/failure behavior and real local HTTP GET/POST integration through `velora_http`.
+For live native connections, construct `VeloraRealtimeConnection(endpoint: uri, tokenProvider: readCurrentToken)`, listen to `states`, `messages` and `errors`, then call `connect()`. `resilient_ws 0.1.0` owns sockets and automatic bounded retries; Velora maps state and safe error categories, pauses offline, forces a fresh socket on resume, and refreshes bearer credentials before each attempt. `send` accepts text or binary frames only while connected and never queues. Explicit close and terminal failures require a new instance.
+
+This is a transport slice of #56, not completion of #59: subscription protocols, live reconciliation/deduplication, heartbeat configuration, endpoint replacement and real Windows sleep/resume evidence remain outside this release. Header authentication is native-only. Unknown handshake failures (including HTTP 401/403) receive at most `maxAttempts` consecutive attempts (default 5); structured authentication rejection is supported through the credential provider and post-upgrade 4401/4403 close codes. The selected dependency is recently maintained but young; see the decision record for audit evidence and limitations.
+
+Run `dart analyze` and `flutter test` here. Live unit tests use fake time and the dependency's connector seam; socket and HTTP integration tests use loopback only. The polling implementation and contract remain unchanged.
