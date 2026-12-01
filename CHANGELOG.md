@@ -24,6 +24,8 @@
 
 ### Added
 
+- `velora_realtime` adds an injected recovery client with ordered history delivery, bounded stable-ID deduplication, lifecycle fencing, and checkpoints after accepted history events; the existing connection remains the sole transport/retry owner.
+
 - `velora_desktop` supports title bar style and native window button visibility configuration and runtime updates.
 
 - `velora search`, `velora component`, `velora docs`, and `velora manifest`: look up components, guides, packages, and commands from the versions a project has installed. Each takes `--json` and prints a versioned envelope; failures carry stable `ERR_*` codes. See `docs/agent-tooling.md`.
