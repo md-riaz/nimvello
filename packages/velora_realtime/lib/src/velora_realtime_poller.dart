@@ -98,7 +98,7 @@ final class VeloraRealtimePoller<T> {
       _trimCursors(seenCursors);
       while (!_closed && _online) {
         final page = await fetch(cursor);
-        if (page.hasMore &&
+        if ((page.hasMore || page.events.isNotEmpty) &&
             (page.nextCursor == cursor ||
                 seenCursors.contains(page.nextCursor))) {
           throw StateError('Polling page did not advance its cursor.');
