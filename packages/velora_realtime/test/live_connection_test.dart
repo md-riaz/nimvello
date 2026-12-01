@@ -8,6 +8,55 @@ import 'package:velora_realtime/velora_realtime.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 void main() {
+  test(
+    'reconnect stays lazy until explicit connect, then replaces the socket',
+    () {
+      fakeAsync((clock) {
+        var credentials = 0;
+        final channels = <FakeChannel>[];
+        final connection = LiveConnection(
+          endpoint: endpoint,
+          tokenProvider: () {
+            credentials++;
+            return null;
+          },
+          connector: (uri, {required headers, protocols}) {
+            final channel = FakeChannel();
+            channels.add(channel);
+            return channel;
+          },
+        );
+        connection.reconnect();
+        clock.flushMicrotasks();
+        expect(connection.state, VeloraRealtimeState.disconnected);
+        expect(credentials, 0);
+        expect(channels, isEmpty);
+        expect(clock.nonPeriodicTimerCount + clock.periodicTimerCount, 0);
+
+        connection.offline();
+        connection.reconnect();
+        connection.online();
+        clock.flushMicrotasks();
+        expect(connection.state, VeloraRealtimeState.disconnected);
+        expect(credentials, 0);
+        expect(channels, isEmpty);
+
+        connection.connect();
+        clock.flushMicrotasks();
+        expect(connection.state, VeloraRealtimeState.connected);
+        expect(credentials, 1);
+        connection.reconnect();
+        clock.flushMicrotasks();
+        expect(credentials, 2);
+        expect(channels, hasLength(2));
+        expect(channels.first.sink.closed, isTrue);
+        connection.close();
+        clock.flushMicrotasks();
+        expect(clock.nonPeriodicTimerCount + clock.periodicTimerCount, 0);
+      });
+    },
+  );
+
   test('public factory validates endpoint without leaking it', () {
     expect(
       () =>

@@ -42,6 +42,7 @@ abstract interface class VeloraRealtimeConnection {
   void connect();
 
   /// Forces fresh credentials and a fresh socket, including during an attempt.
+  /// Does nothing until the first explicit [connect].
   void reconnect();
 
   /// Invalidates the socket and pauses attempts until [online].

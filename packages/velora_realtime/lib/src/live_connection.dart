@@ -107,8 +107,7 @@ final class LiveConnection implements VeloraRealtimeConnection {
 
   @override
   void reconnect() {
-    if (_terminal) return;
-    _started = true;
+    if (_terminal || !_started) return;
     _setState(
       _online ? VeloraRealtimeState.reconnecting : VeloraRealtimeState.paused,
     );
