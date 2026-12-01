@@ -54,7 +54,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `velora_media` | — | `file_picker`, `get`, `image_picker` |
 | `velora_notifications` | — | — |
 | `velora_offline` | `velora`, `velora_db` | `connectivity_plus`, `dio`, `get` |
-| `velora_realtime` | — | — |
+| `velora_realtime` | — | `resilient_ws` |
 | `velora_storage` | — | `flutter_secure_storage`, `get`, `shared_preferences` |
 | `velora_ui` | — | `material_ui` |
 <!-- /generated:package-graph -->
