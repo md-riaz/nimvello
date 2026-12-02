@@ -74,11 +74,13 @@ class WindowManagerAdapter
     if (style != VeloraTitleBarStyle.customTitleBar) {
       window.setContentUnderTitleBar(false);
     }
+    final previousStyle = window.titleBarStyle;
     window.titleBarStyle = style == VeloraTitleBarStyle.hidden
         ? nativeapi.TitleBarStyle.hidden
         : nativeapi.TitleBarStyle.normal;
     if (style == VeloraTitleBarStyle.customTitleBar &&
         !window.setContentUnderTitleBar(true)) {
+      window.titleBarStyle = previousStyle;
       throw UnsupportedError('Custom title bar is not available');
     }
   }

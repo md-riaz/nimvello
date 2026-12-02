@@ -4,7 +4,7 @@
 
 ### Breaking
 
-- Custom `VeloraDesktopWindowPort` and `VeloraDesktopService` implementations must implement title bar style and window button visibility setters.
+- Custom `VeloraDesktopWindowPort` and `VeloraDesktopService` implementations must implement title bar style and window button visibility setters; custom `VeloraDesktopService` implementations must also implement `titleBarTheme` and `titleBarListenable`.
 
 - Core visual APIs, feedback renderers, theme service, permission widgets, responsive helper and attachment widgets were removed; `run(showErrorToast:)` is now `run(reportError:)` and `showLoader` was removed. Apps own presentation through `FeedbackPresenter`. `velora_ui` now uses native widgets, `ThemePreset`, `DesignTokens`, `StatusColors`, and renamed composite components. The complete removed and renamed API list and replacements are in [the migration guide](docs/migration/v-next.md).
 - Removed `VeloraApp`, `ThemeService`, core `VeloraTheme`, `Velora.toast`, `Velora.dialog`, `Velora.loader`, `VeloraToast`, `VeloraDialog`, `VeloraLoader`, `Can`, `Responsive`, `VeloraResponsive`, `VeloraResponsiveContext`, `VeloraEmptyState`, `VeloraErrorView`, `VeloraFormField`, `VeloraLoadingButton`, `VeloraLoadingOutlinedButton`, `VeloraAttachmentChip`, `VeloraAttachmentStrip`, and `VeloraAttachmentPickerSheet`.
@@ -26,7 +26,7 @@
 
 - `velora_realtime` adds an injected recovery client with ordered history delivery, bounded stable-ID deduplication, lifecycle fencing, and checkpoints after accepted history events; the existing connection remains the sole transport/retry owner.
 
-- `velora_desktop` supports title bar style and native window button visibility configuration and runtime updates.
+- `velora_desktop` supports title bar style and native window button visibility configuration and runtime updates, plus an opt-in Windows 10 Flutter-rendered caption fallback (`VeloraDesktopConfig.titleBarFallback`, `VeloraTitleBarFrame`, and `VeloraDesktopCapabilities.titleBarCaptionMode`) when native `DWMWA_CAPTION_COLOR` is unsupported.
 
 - `velora search`, `velora component`, `velora docs`, and `velora manifest`: look up components, guides, packages, and commands from the versions a project has installed. Each takes `--json` and prints a versioned envelope; failures carry stable `ERR_*` codes. See `docs/agent-tooling.md`.
 - `velora make:agents` writes a managed lookup section into `AGENTS.md`; `velora new` includes it, and `velora doctor` warns when it is out of date.

@@ -17,3 +17,4 @@ export 'src/desktop_service.dart';
 export 'src/testing.dart';
 export 'src/velora_desktop_facade.dart';
 export 'src/velora_desktop_plugin.dart';
+export 'src/widgets/velora_title_bar_frame.dart';

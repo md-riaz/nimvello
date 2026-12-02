@@ -120,7 +120,50 @@ An app that already renders a custom Flutter caption can use
 `VeloraTitleBarTheme` as its palette and apply the colors to its own widgets.
 Windows native caption coloring is available with the `normal` title bar;
 the existing `customTitleBar` overlay remains macOS-only. Custom window
-ports and services implement `setTitleBarTheme` to support the native path.
+ports implement `setTitleBarTheme` to support the native path, and custom
+`VeloraDesktopService` implementations expose `titleBarTheme` and
+`titleBarListenable`.
+
+#### Windows 10 caption color fallback
+
+On Windows 10 (where `DWMWA_CAPTION_COLOR` is unsupported), apps can opt into a
+reusable Flutter-rendered caption fallback by setting `titleBarFallback: true`
+on `VeloraDesktopConfig` and wrapping their root UI in `VeloraTitleBarFrame`:
+
+```dart
+const desktopConfig = VeloraDesktopConfig(
+  appId: 'com.example.myapp',
+  appName: 'My App',
+  titleBarTheme: VeloraTitleBarTheme(
+    background: Color(0xFFF1F3F4),
+    foreground: Color(0xFF202124),
+    border: Color(0xFFE2E5E9),
+  ),
+  titleBarFallback: true,
+);
+
+// Inside MaterialApp.builder or around your root page:
+VeloraTitleBarFrame(
+  title: const Text('My App'),
+  child: child,
+)
+```
+
+When native caption colors succeed (Windows 11), `VeloraTitleBarFrame` renders
+`child` directly with the native OS caption and reports
+`VeloraDesktopCapabilities.titleBarCaptionMode == VeloraTitleBarCaptionMode.native`.
+When native caption colors are unsupported (Windows 10) and `titleBarFallback`
+is `true`, the coordinator hides the OS caption bar, activates the Flutter
+caption fallback with dragging, edge resizing, double-click maximize/restore,
+keyboard-accessible minimize/maximize/close buttons, and high-DPI scaling, and
+reports `VeloraTitleBarCaptionMode.flutterFallback`. When `titleBarFallback` is
+`false` (the default), unsupported platforms keep the OS default caption
+(`VeloraTitleBarCaptionMode.system`) and report the error in
+`capabilities.problems['titleBarTheme']`.
+
+While the fallback is active, setting a non-hidden title bar style exits the
+fallback and shows the requested native style. A later theme update can enable
+the fallback again; clearing the theme restores the latest requested style.
 
 ## Plugin integration
 
