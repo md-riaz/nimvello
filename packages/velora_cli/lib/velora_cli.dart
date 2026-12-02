@@ -228,6 +228,18 @@ class VeloraPackageInstall {
 
 /// Catalog of packages installable via `velora install <package>`.
 const veloraPackageCatalog = <String, VeloraPackageInstall>{
+  'velora_core': VeloraPackageInstall(
+    name: 'velora_core',
+    summary: 'Shared plugin and logout lifecycle contracts.',
+    wiring: 'Re-exported by the Velora umbrella',
+    docs: 'docs/packages/core.md',
+    constraint: '^0.0.1',
+    importLine: null,
+    pluginExpr: null,
+    notes: [
+      'The Velora umbrella already includes velora_core.',
+    ],
+  ),
   'velora_realtime': VeloraPackageInstall(
     name: 'velora_realtime',
     summary: 'Vendor-neutral cursor polling runtime.',

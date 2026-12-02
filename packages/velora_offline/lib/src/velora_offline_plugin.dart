@@ -52,7 +52,7 @@ class VeloraOfflinePlugin extends VeloraPlugin {
     ).load();
     context.put<OfflineRequestQueue>(queue);
 
-    final auth = context.config.auth;
+    final VeloraAuthConfig auth = context.config.auth;
     context.addInterceptor(
       OfflineQueueInterceptor(
         queue,

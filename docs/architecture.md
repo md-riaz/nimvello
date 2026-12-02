@@ -8,6 +8,9 @@
 
 Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Velora.boot. Without a presenter, messages are no-ops and confirmation throws. velora_ui is an optional Material theme foundation; see [velora_ui](packages/ui.md).
 
+[velora_core](packages/core.md) owns the shared plugin and logout lifecycle
+contracts. The umbrella composes configuration and HTTP integration.
+
 File and image picking and attachment state live in [velora_media](packages/media.md).
 The umbrella re-exports those APIs and wires the default picker service into
 `Velora.boot()`.
