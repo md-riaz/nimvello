@@ -329,6 +329,74 @@ void main() {
       });
     },
   );
+
+  test('heartbeat emits pings, consumes pongs, resets on traffic, and reconnects when idle', () {
+    fakeAsync((clock) {
+      final channels = <FakeChannel>[];
+      final messages = <Object>[];
+      final errors = <VeloraRealtimeFailure>[];
+      final connection = LiveConnection(
+        endpoint: endpoint,
+        heartbeat: VeloraRealtimeHeartbeat(
+          interval: const Duration(seconds: 10),
+          timeout: const Duration(seconds: 4),
+        ),
+        connector: (uri, {required headers, protocols}) {
+          final channel = FakeChannel();
+          channels.add(channel);
+          return channel;
+        },
+      );
+      connection.messages.listen(messages.add);
+      connection.errors.listen(errors.add);
+      connection.connect();
+      clock.flushMicrotasks();
+      expect(connection.state, VeloraRealtimeState.connected);
+
+      // Ping sent at 10s; pong before 14s is consumed and keeps connection alive.
+      clock.elapse(const Duration(seconds: 10));
+      expect(channels[0].sink.sent, ['{"type":"ping"}']);
+      channels[0].incoming.add('{"type":"pong"}');
+      clock.elapse(const Duration(seconds: 5));
+      expect(messages, isEmpty);
+      expect(channels.length, 1);
+
+      // Non-pong inbound frame also proves liveness and reaches messages.
+      clock.elapse(const Duration(seconds: 5));
+      expect(channels[0].sink.sent.length, 2);
+      channels[0].incoming.add('{"type":"data"}');
+      clock.elapse(const Duration(seconds: 5));
+      expect(messages, ['{"type":"data"}']);
+      expect(channels.length, 1);
+
+      // Silence past timeout triggers reconnect with a fresh socket.
+      clock.elapse(const Duration(seconds: 5));
+      expect(channels[0].sink.sent.length, 3);
+      clock.elapse(const Duration(seconds: 4));
+      expect(errors, [VeloraRealtimeFailure.connection]);
+      clock.elapse(const Duration(seconds: 5));
+      expect(channels.length, 2);
+      expect(connection.state, VeloraRealtimeState.connected);
+
+      connection.offline();
+      clock.elapse(const Duration(seconds: 30));
+      expect(channels[1].sink.sent, isEmpty);
+      connection.close();
+      clock.flushMicrotasks();
+      expect(clock.nonPeriodicTimerCount + clock.periodicTimerCount, 0);
+    });
+  });
+
+  test('heartbeat rejects non-positive durations', () {
+    expect(
+      () => VeloraRealtimeHeartbeat(interval: Duration.zero),
+      throwsArgumentError,
+    );
+    expect(
+      () => VeloraRealtimeHeartbeat(timeout: const Duration(seconds: -1)),
+      throwsArgumentError,
+    );
+  });
 }
 
 final endpoint = Uri.parse('ws://localhost/unused');

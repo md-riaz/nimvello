@@ -147,7 +147,11 @@ live decode/accept failure, or inbound backlog exceeding `maxPendingFrames`
 (default 256) stops delivery for that connection session. No cursor skips the
 failed event. Fix the host failure, then explicitly `reconnect()` to retry from
 the durable checkpoint, or let the next transport connection trigger recovery.
-There is no client retry timer, heartbeat, or outgoing mutation queue.
+There is no client retry timer or outgoing mutation queue. Pass an optional
+`VeloraRealtimeHeartbeat` to `VeloraRealtimeConnection(...)` to enable
+application-level ping/pong idle-dead-connection detection (defaulting to
+`{"type":"ping"}` every 25s and a 10s timeout; any inbound frame proves
+liveness and `isPong` frames are consumed without reaching `messages`).
 All limits must be positive. The host must bound history response size.
 
 ## Evidence and remaining scope
