@@ -24,7 +24,7 @@ abstract interface class VeloraRealtimeCheckpointStore {
 
 abstract interface class VeloraRealtimeReconciler {
   /// Returns complete, ordered history after [cursor], with a cursor per event.
-  /// The adapter owns pagination, retention, and subscription readiness.
+  /// The adapter owns pagination and retention.
   Future<List<VeloraRealtimeMessage>> fetchAfter({
     required String scope,
     required String? cursor,
@@ -32,7 +32,13 @@ abstract interface class VeloraRealtimeReconciler {
 }
 
 /// Safe categories only; callback exceptions and application data are omitted.
-enum VeloraRealtimeClientFailure { transport, recovery, delivery, overflow }
+enum VeloraRealtimeClientFailure {
+  transport,
+  subscription,
+  recovery,
+  delivery,
+  overflow,
+}
 
 /// Serial history/live delivery over one exclusively owned connection.
 ///
@@ -49,6 +55,8 @@ class VeloraRealtimeClient {
     required this.reconciler,
     required this.decode,
     required this.accept,
+    this.onSubscribe,
+    this.onUnsubscribe,
     this.deduplicationCapacity = 1024,
     this.maxPendingFrames = 256,
   }) {
@@ -69,39 +77,83 @@ class VeloraRealtimeClient {
   final VeloraRealtimeReconciler reconciler;
   final VeloraRealtimeMessage? Function(Object frame) decode;
   final Future<void> Function(VeloraRealtimeMessage message) accept;
+
+  /// Completes when the server has accepted the subscription, if applicable.
+  final Future<void> Function(String topic, Map<String, Object?> parameters)?
+  onSubscribe;
+  final Future<void> Function(String topic)? onUnsubscribe;
   final int deduplicationCapacity;
   final int maxPendingFrames;
   final _accepted = <String>{};
+  final _subscriptions = <String, Map<String, Object?>>{};
   final _errors = StreamController<VeloraRealtimeClientFailure>.broadcast();
   late final StreamSubscription<VeloraRealtimeState> _stateSubscription;
   late final StreamSubscription<Object> _frameSubscription;
   late final StreamSubscription<VeloraRealtimeFailure> _errorSubscription;
   Future<void> _work = Future.value();
+  Future<void> _subscriptionQueue = Future.value();
   Future<void>? _closing;
   VeloraRealtimeState? _observedState;
   int _generation = 0, _pending = 0;
+  int _subscriptionVersion = 0;
   bool _closed = false, _failed = false;
 
   VeloraRealtimeState get state => connection.state;
   Stream<VeloraRealtimeState> get states => connection.states;
   Stream<VeloraRealtimeClientFailure> get errors => _errors.stream;
 
+  /// Registers a topic immediately. Parameters are copied shallowly.
+  Future<void> subscribe(
+    String topic, {
+    Map<String, Object?> parameters = const {},
+  }) {
+    if (_closed) throw StateError('Realtime client is closed.');
+    if (topic.isEmpty) throw ArgumentError.value(topic, 'topic');
+    if (onSubscribe == null || onUnsubscribe == null) {
+      throw StateError('Subscription callbacks are required.');
+    }
+    if (_subscriptions.containsKey(topic)) {
+      throw StateError('Topic is already subscribed.');
+    }
+    final copy = Map<String, Object?>.unmodifiable(parameters);
+    _subscriptions[topic] = copy;
+    _subscriptionVersion++;
+    return _subscriptionWork(() => onSubscribe!(topic, copy));
+  }
+
+  /// Removes a topic immediately so it will not be restored on reconnect.
+  Future<void> unsubscribe(String topic) {
+    if (_closed) throw StateError('Realtime client is closed.');
+    if (topic.isEmpty) throw ArgumentError.value(topic, 'topic');
+    if (_subscriptions.remove(topic) == null) return Future.value();
+    _subscriptionVersion++;
+    return _subscriptionWork(() => onUnsubscribe!(topic));
+  }
+
+  Future<void> _subscriptionWork(Future<void> Function() callback) {
+    if (_observedState != VeloraRealtimeState.connected) {
+      return Future.value();
+    }
+    final generation = _generation;
+    if (!_active(generation)) return Future.value();
+    final result = Completer<void>();
+    _subscriptionQueue = _subscriptionQueue.then((_) async {
+      try {
+        if (_active(generation)) await callback();
+        result.complete();
+      } catch (error, stack) {
+        _fail(generation, VeloraRealtimeClientFailure.subscription);
+        result.completeError(error, stack);
+      }
+    });
+    return result.future;
+  }
+
   void connect() => connection.connect();
-  void reconnect() {
-    connection.reconnect();
-    _onState(connection.state);
-  }
-
-  void offline() {
-    connection.offline();
-    _onState(connection.state);
-  }
-
+  void reconnect() => connection.reconnect();
+  void offline() => connection.offline();
   void online() => connection.online();
-  void resume() {
-    connection.resume();
-    _onState(connection.state);
-  }
+  void resume() => connection.resume();
 
   void _onState(VeloraRealtimeState state) {
     if (_closed || state == _observedState) return;
@@ -109,31 +161,60 @@ class VeloraRealtimeClient {
     final generation = ++_generation;
     _failed = false;
     if (state == VeloraRealtimeState.connected) {
+      final subscriptions = Map.of(_subscriptions);
+      _subscriptionQueue = _subscriptionQueue.then((_) async {
+        if (!_active(generation)) return;
+        try {
+          for (final entry in subscriptions.entries) {
+            if (!_active(generation)) return;
+            await onSubscribe!(entry.key, entry.value);
+          }
+        } catch (_) {
+          _fail(generation, VeloraRealtimeClientFailure.subscription);
+        }
+      });
       _work = _work.then((_) async {
+        await _subscriptionsReady();
         if (!_active(generation)) return;
         try {
           final cursor = await checkpoints.read(scope);
-          if (!_active(generation)) return;
-          final history = await reconciler.fetchAfter(
-            scope: scope,
-            cursor: cursor,
-          );
-          if (!_active(generation)) return;
-          final cursors = <String?>{cursor};
-          for (final message in history) {
+          while (_active(generation)) {
+            await _subscriptionsReady();
             if (!_active(generation)) return;
-            if (message.cursor == null || !cursors.add(message.cursor)) {
-              throw const FormatException('History must advance its cursor.');
+            final version = _subscriptionVersion;
+            final history = await reconciler.fetchAfter(
+              scope: scope,
+              cursor: cursor,
+            );
+            if (!_active(generation)) return;
+            if (version != _subscriptionVersion) continue;
+            final cursors = <String?>{cursor};
+            for (final message in history) {
+              if (!_active(generation)) return;
+              if (version != _subscriptionVersion) break;
+              if (message.cursor == null || !cursors.add(message.cursor)) {
+                throw const FormatException('History must advance its cursor.');
+              }
+              await _deliver(message);
+              if (!_active(generation)) return;
+              if (version != _subscriptionVersion) break;
+              await checkpoints.write(scope, message.cursor!);
             }
-            await _deliver(message);
-            if (!_active(generation)) return;
-            await checkpoints.write(scope, message.cursor!);
+            if (version == _subscriptionVersion) break;
           }
         } catch (_) {
           _fail(generation, VeloraRealtimeClientFailure.recovery);
         }
       });
     }
+  }
+
+  Future<void> _subscriptionsReady() async {
+    Future<void> pending;
+    do {
+      pending = _subscriptionQueue;
+      await pending;
+    } while (!identical(pending, _subscriptionQueue));
   }
 
   void _onFrame(Object frame) {
@@ -148,6 +229,7 @@ class VeloraRealtimeClient {
     _pending++;
     _work = _work.then((_) async {
       try {
+        await _subscriptionsReady();
         if (!_active(generation)) return;
         final message = decode(frame);
         if (!_active(generation)) return;

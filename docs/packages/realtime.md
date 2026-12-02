@@ -80,8 +80,11 @@ final client = VeloraRealtimeClient(
   reconciler: historyAdapter, // implements VeloraRealtimeReconciler
   decode: decodeFrame, // Object -> VeloraRealtimeMessage?; null for control frames
   accept: persistEvent, // Future<void>; completes after durable acceptance
+  onSubscribe: subscribeOnServer, // completes when subscription is ready
+  onUnsubscribe: unsubscribeOnServer,
 );
 client.errors.listen(onSafeClientFailure);
+await client.subscribe('orders', parameters: {'region': 'west'});
 client.connect();
 // Connectivity: client.offline(); client.online();
 // OS resume: client.resume(); credentials changed: client.reconnect();
@@ -99,7 +102,7 @@ Each transition to `connected`, including initial connect, reconnect and resume,
 reads `checkpoints.read(scope)` and calls `reconciler.fetchAfter(scope:, cursor:)`.
 The reconciler must return complete ordered history after that cursor, supply a
 non-null advancing cursor per event, and handle pagination, retention gaps, and
-any protocol subscription readiness in the adapter. Opaque cursors are compared
+retention errors. Opaque cursors are compared
 only for equality; null or repeated history cursors fail before that event is
 accepted. A thrown retention error stops recovery rather than skipping history.
 `connected` still describes the transport, not completion of reconciliation.
@@ -121,13 +124,30 @@ be cancelled. No later callback or checkpoint starts for that stale session.
 connection without waiting for host callbacks; a callback already in flight can
 still finish, so the host must bound callbacks and scope their storage safely.
 
-Client `errors` carries only `transport`, `recovery`, `delivery`, or `overflow`
+The optional `onSubscribe(topic, parameters)` and `onUnsubscribe(topic)` callbacks
+own the backend protocol. Provide both to use `subscribe` and `unsubscribe`;
+they may use the owned connection to send frames. The subscribe callback must
+complete only when the subscription is ready, including any server acknowledgement
+needed to avoid a history/live gap. Handle acknowledgements directly from the
+connection stream: client delivery waits for readiness. The client tracks topics
+in memory, restores them once on each connection, and waits for restoration before
+fetching history. Calls made while connected are serialized with restoration;
+disconnected changes take effect on the next connection. Parameters are shallowly
+copied. Topics must be nonempty and unique; unsubscribe before replacing one.
+Unsubscribing an unknown topic is a no-op. An in-flight callback cannot be cancelled.
+Subscription callback failures stop delivery for that session and emit a safe
+`subscription` error; explicit calls also complete with the original exception.
+The desired topic set remains in effect for the next connection. A completed call
+while disconnected, or invalidated by a connection change, does not acknowledge a
+server operation.
+
+Client `errors` carries only `transport`, `subscription`, `recovery`, `delivery`, or `overflow`
 categories, never callback errors, payloads or credentials. A history failure,
 live decode/accept failure, or inbound backlog exceeding `maxPendingFrames`
 (default 256) stops delivery for that connection session. No cursor skips the
 failed event. Fix the host failure, then explicitly `reconnect()` to retry from
 the durable checkpoint, or let the next transport connection trigger recovery.
-There is no client retry timer, heartbeat, outgoing queue, or subscription engine.
+There is no client retry timer, heartbeat, or outgoing mutation queue.
 All limits must be positive. The host must bound history response size.
 
 ## Evidence and remaining scope
@@ -139,7 +159,7 @@ to cover history/live overlap, acceptance/checkpoint failures, stale recovery,
 serialized reconnect, bounded backlog, cursor validation and terminal close.
 
 These slices establish transport/lifecycle/credential and missed-event recovery
-seams needed by #59. Subscription restoration, a heartbeat policy, the broader
+seams needed by #59. A heartbeat policy, the broader
 #56 protocol API and desktop-readiness sample integration remain open. No Windows
 hardware sleep/resume claim is made. Polling remains independently available.
 Dependency selection and reused historical spike results are recorded in the
