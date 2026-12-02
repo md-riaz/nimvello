@@ -136,6 +136,12 @@ Consequence: `velora_realtime`, which must be pure Dart, cannot depend on `velor
 
 Each step keeps a compatibility re-export in `velora`, so app imports do not change.
 
+### Compatibility exports and deprecation timeline
+
+- **`0.x` series (current):** `package:velora/velora.dart` re-exports `velora_core`, `velora_storage`, `velora_http`, `velora_auth`, `velora_media`, and `velora_notifications` for full backward compatibility. No existing app import breaks.
+- **`0.x` → `1.0.0`:** Capability packages (`velora_env`, `velora_db`, `velora_offline`, `velora_desktop`, `velora_realtime`, `velora_fcm`, `velora_local_notifications`, `velora_app_updates`) depend directly on `velora_core` and sibling focused packages, never on `velora`.
+- **`1.0.0` (planned):** Standalone consumers import the focused packages directly; umbrella convenience re-exports remain documented in [v-next migration](../migration/v-next.md) before any removal.
+
 ### Contracts to define before moving code
 
 Only where a verified import edge needs breaking:
