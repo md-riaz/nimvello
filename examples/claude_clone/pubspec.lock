@@ -915,6 +915,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  velora_core:
+    dependency: transitive
+    description:
+      path: "../../packages/velora_core"
+      relative: true
+    source: path
+    version: "0.0.1"
   velora_http:
     dependency: transitive
     description:

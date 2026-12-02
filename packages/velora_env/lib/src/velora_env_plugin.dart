@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/services.dart' show AssetBundle;
-import 'package:velora/velora.dart';
+import 'package:velora_core/velora_core.dart';
 
 import 'velora_env.dart';
 import 'velora_env_service.dart';

@@ -108,6 +108,7 @@ Installable packages:
 <!-- generated:installable-packages source=packages/velora_cli/lib/velora_cli.dart — do not edit; run tool/check_docs.sh --write -->
 | Package | What it is | Wiring | Docs |
 |---|---|---|---|
+| `velora_core` | Shared plugin and logout lifecycle contracts. | Re-exported by the Velora umbrella | [core](packages/core.md) |
 | `velora_realtime` | Vendor-neutral cursor polling runtime. | Explicit host construction and lifecycle hooks | [realtime](packages/realtime.md) |
 | `velora_auth` | Authentication service, user/session types, and auth settings. | Composed by Velora.boot() (automatic) | [auth](packages/auth.md) |
 | `velora_offline` | Offline-first data layer: connectivity, write outbox, optimistic repository over velora_db. | `plugins: [VeloraOfflinePlugin()]` (automatic) | [offline](packages/offline.md) |

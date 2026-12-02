@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:velora/velora.dart';
+import 'package:get/get.dart';
+import 'package:velora_core/velora_core.dart';
 import 'package:velora_env/velora_env.dart';
 
 void main() {
@@ -435,10 +436,7 @@ FOO=bar
         'assets/env/.env.staging': 'API_URL=https://staging.example.test',
       });
 
-      const config = VeloraConfig(
-        appName: 'Test',
-        apiBaseUrl: 'https://example.test',
-      );
+      const config = _Config();
       final context = VeloraContext(config);
 
       final plugin = VeloraEnvPlugin(
@@ -455,10 +453,7 @@ FOO=bar
 
     test('register() does not throw when loadIfNeeded is true and no assets '
         'exist -- boot continues without crashing', () async {
-      const config = VeloraConfig(
-        appName: 'Test',
-        apiBaseUrl: 'https://example.test',
-      );
+      const config = _Config();
       final context = VeloraContext(config);
 
       final plugin = VeloraEnvPlugin(asset: 'assets/definitely-missing.env');
@@ -470,10 +465,7 @@ FOO=bar
 
     test('register() with loadIfNeeded: false does not call load, but still '
         'registers the service', () async {
-      const config = VeloraConfig(
-        appName: 'Test',
-        apiBaseUrl: 'https://example.test',
-      );
+      const config = _Config();
       final context = VeloraContext(config);
 
       final plugin = VeloraEnvPlugin(loadIfNeeded: false);
@@ -486,10 +478,7 @@ FOO=bar
     test('register() skips loading when VeloraEnv is already loaded', () async {
       VeloraEnv.loadFromMap({'ALREADY': 'loaded'});
 
-      const config = VeloraConfig(
-        appName: 'Test',
-        apiBaseUrl: 'https://example.test',
-      );
+      const config = _Config();
       final context = VeloraContext(config);
 
       final plugin = VeloraEnvPlugin(asset: 'assets/definitely-missing.env');
@@ -528,4 +517,11 @@ class _FakeAssetBundle extends AssetBundle {
     }
     return content;
   }
+}
+
+class _Config implements VeloraCoreConfig {
+  const _Config();
+
+  @override
+  T? extension<T extends VeloraConfigExtension>() => null;
 }

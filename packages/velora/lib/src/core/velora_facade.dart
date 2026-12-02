@@ -23,7 +23,6 @@ import '../routing/velora_route_guard.dart';
 import 'package:velora_storage/velora_storage.dart';
 
 import '../validation/velora_validator.dart';
-import 'velora_lifecycle.dart';
 import 'velora_plugin.dart';
 
 class Velora {

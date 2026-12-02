@@ -10,8 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  velora:
-    path: ../velora
+  velora_core:
+    path: ../velora_core
   get: ^4.7.2
 
 dev_dependencies:

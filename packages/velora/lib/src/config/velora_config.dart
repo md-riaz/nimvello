@@ -1,35 +1,14 @@
+import 'package:velora_core/velora_core.dart';
+
 import 'package:velora_http/velora_http.dart';
 import 'package:velora_notifications/velora_notifications.dart';
 
 import 'package:velora_auth/velora_auth.dart';
 
 export 'package:velora_auth/velora_auth.dart' show VeloraAuthConfig;
+export 'package:velora_core/velora_core.dart' show VeloraConfigExtension;
 
-/// Marker base class for typed config extensions.
-///
-/// Create a subclass to attach custom configuration to [VeloraConfig] without
-/// reaching for an untyped `Map`:
-///
-/// ```dart
-/// class AnalyticsConfig extends VeloraConfigExtension {
-///   final String apiKey;
-///   const AnalyticsConfig({required this.apiKey});
-/// }
-///
-/// final config = VeloraConfig(
-///   appName: 'My App',
-///   apiBaseUrl: 'https://api.example.com',
-///   extensions: [const AnalyticsConfig(apiKey: 'xyz')],
-/// );
-///
-/// // Access anywhere:
-/// final analytics = Velora.config.extension<AnalyticsConfig>();
-/// ```
-abstract class VeloraConfigExtension {
-  const VeloraConfigExtension();
-}
-
-class VeloraConfig {
+class VeloraConfig implements VeloraCoreConfig {
   final String appName;
   final String apiBaseUrl;
   final VeloraAuthConfig auth;
@@ -57,6 +36,7 @@ class VeloraConfig {
   });
 
   /// Returns the first registered extension of type [T], or null if none.
+  @override
   T? extension<T extends VeloraConfigExtension>() {
     for (final ext in extensions) {
       if (ext is T) return ext;
