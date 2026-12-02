@@ -1,3 +1,6 @@
+import 'package:pub_semver/pub_semver.dart';
+import 'package:yaml/yaml.dart';
+
 export 'src/discovery.dart';
 export 'src/mcp_server.dart';
 export 'src/source_scan.dart';
@@ -488,6 +491,102 @@ bool pubspecDeclaresDependency(String content, String name) {
   return depPattern.hasMatch(block.body);
 }
 
+/// Read-only diagnostics for split packages and their app wiring.
+List<String> doctorPackageWarnings(String pubspec, {String? mainContent}) {
+  bool installed(String name) => pubspecDeclaresDependency(pubspec, name);
+  final warnings = <String>[];
+  if (installed('velora_notifications') &&
+      !installed('velora_fcm') &&
+      !installed('velora_local_notifications')) {
+    warnings.add(
+      'velora_notifications has no concrete adapter; add velora_fcm or velora_local_notifications if needed.',
+    );
+  }
+  if (installed('velora_offline') && !installed('velora_db')) {
+    warnings.add(
+      'velora_offline includes velora_db transitively; declare velora_db directly and wire VeloraDbPlugin() for offline-first database access.',
+    );
+  }
+
+  // Path and git sources do not expose their versions in the app pubspec.
+  try {
+    final doc = loadYaml(pubspec);
+    final dependencies = doc is Map ? doc['dependencies'] : null;
+    if (dependencies is Map) {
+      for (final name in [
+        'velora',
+        'velora_notifications',
+        ...veloraPackageCatalog.keys,
+      ]) {
+        final entry = dependencies[name];
+        final constraint = entry is String
+            ? entry
+            : entry is Map
+            ? entry['version']
+            : null;
+        if (constraint is! String) continue;
+        try {
+          if (!VersionConstraint.parse(constraint)
+              .allowsAny(VersionConstraint.parse('^0.0.1'))) {
+            warnings.add(
+              '$name constraint $constraint is incompatible with this CLI release (expected ^0.0.1).',
+            );
+          }
+        } on FormatException {
+          warnings.add(
+            'Could not interpret $name version constraint: $constraint.',
+          );
+        }
+      }
+    }
+  } on YamlException {
+    warnings.add('Could not parse pubspec.yaml to check package constraints.');
+  }
+
+  if (mainContent == null) return warnings;
+  for (final package in veloraPackageCatalog.values) {
+    if (package.wiresPlugin &&
+        installed(package.name) &&
+        !bootWiresPlugin(mainContent, package.pluginExpr!)) {
+      warnings.add(
+        '${package.name} is declared but ${package.pluginExpr} is not wired into Velora.boot(); add it to plugins.',
+      );
+    }
+  }
+  final mask = _maskNonCode(mainContent);
+  final call = _findVeloraBootCall(mask);
+  final body = call == null ? '' : mask.substring(call.argsStart, call.argsEnd);
+  if (installed('velora_fcm') &&
+      !RegExp(r'\bFirebase\.initializeApp\s*\(').hasMatch(mask)) {
+    warnings.add(
+      'velora_fcm requires Firebase.initializeApp() before Velora.boot().',
+    );
+  }
+  for (final adapter in {
+    'velora_fcm': ('pushAdapter', 'VeloraFcmAdapter'),
+    'velora_local_notifications': (
+      'localAdapter',
+      'VeloraLocalNotificationsAdapter',
+    ),
+  }.entries) {
+    final (argument, type) = adapter.value;
+    if (installed(adapter.key) &&
+        !RegExp('\\b$argument\\s*:\\s*(?:const\\s+)?$type\\s*\\(')
+            .hasMatch(body)) {
+      warnings.add(
+        '${adapter.key} is declared but $argument: $type(...) is not wired into Velora.boot().',
+      );
+    }
+  }
+  if (installed('velora_desktop') &&
+      !RegExp(r'\bVeloraDesktopCoordinator\s*\(').hasMatch(mask)) {
+    warnings.add(
+      'velora_desktop is declared but VeloraDesktopCoordinator is not constructed in lib/main.dart.',
+    );
+  }
+  return warnings;
+}
+
 /// Inserts `name: constraint` as the first entry under a top-level
 /// `dependencies:` block in a `pubspec.yaml` [content] string. If [name] is
 /// already declared as a dependency *within the `dependencies:` block*
@@ -586,15 +685,15 @@ bool bootWiresPlugin(String mainContent, String pluginExpr) {
   final pluginsMatch = pluginsListPattern.firstMatch(maskedCallBody);
   if (pluginsMatch == null) return false;
 
-  final callBody = mainContent.substring(call.argsStart, call.argsEnd);
   final wholeMatchText = maskedCallBody.substring(
     pluginsMatch.start,
     pluginsMatch.end,
   );
   final listStart = pluginsMatch.start + wholeMatchText.indexOf('[') + 1;
   final listEnd = pluginsMatch.end - 1;
-  final listContent = callBody.substring(listStart, listEnd);
-  return listContent.contains(pluginExpr);
+  final listContent = maskedCallBody.substring(listStart, listEnd);
+  final type = pluginExpr.split('(').first;
+  return RegExp('\\b${RegExp.escape(type)}\\s*\\(').hasMatch(listContent);
 }
 
 /// Result of attempting to wire a plugin into `Velora.boot(...)`.
