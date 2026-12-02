@@ -38,6 +38,12 @@ void main() {
       'package:velora_ui/',
       '/ui/',
       'package:flutter/material.dart',
+      'package:dio/',
+      'package:drift/',
+      'package:resilient_ws/',
+      'package:nativeapi/',
+      'package:window_manager/',
+      'package:tray_manager/',
     ];
 
     for (final entity
