@@ -500,6 +500,7 @@ void main() {
 
         Get.put<VeloraStorageService>(storage);
         Get.put<VeloraApiService>(api);
+        Get.put<VeloraHttpClient>(api);
         Get.put<VeloraLifecycleRegistry>(lifecycle);
 
         const config = VeloraConfig(
@@ -584,6 +585,7 @@ void main() {
       final lifecycle = VeloraLifecycleRegistry();
       Get.put<VeloraStorageService>(storage);
       Get.put<VeloraApiService>(api);
+      Get.put<VeloraHttpClient>(api);
       Get.put<VeloraLifecycleRegistry>(lifecycle);
 
       const config = VeloraConfig(

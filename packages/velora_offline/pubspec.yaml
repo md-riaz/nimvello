@@ -10,8 +10,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  velora:
-    path: ../velora
+  velora_core:
+    path: ../velora_core
+  velora_http:
+    path: ../velora_http
+  velora_auth:
+    path: ../velora_auth
+  velora_storage:
+    path: ../velora_storage
   velora_db:
     path: ../velora_db
   connectivity_plus: ^7.3.2
@@ -19,6 +25,8 @@ dependencies:
   get: ^4.7.2
 
 dev_dependencies:
+  velora:
+    path: ../velora
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

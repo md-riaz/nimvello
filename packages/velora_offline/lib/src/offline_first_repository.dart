@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:velora/velora.dart';
+import 'package:velora_core/velora_core.dart';
 import 'package:velora_db/velora_db.dart';
 
 import 'connectivity_service.dart';

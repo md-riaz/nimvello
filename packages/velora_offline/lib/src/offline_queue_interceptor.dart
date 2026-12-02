@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:velora/velora.dart';
+import 'package:velora_http/velora_http.dart';
 
 import 'offline_request.dart';
 import 'offline_request_queue.dart';
