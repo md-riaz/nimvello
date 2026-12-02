@@ -40,13 +40,14 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 <!-- generated:package-graph source=packages/*/pubspec.yaml — do not edit; run tool/check_docs.sh --write -->
 | Package | Depends on (local) | Depends on (pub) |
 |---|---|---|
-| `velora` | `velora_auth`, `velora_http`, `velora_media`, `velora_notifications`, `velora_storage` | `dio`, `get`, `velora_core` |
+| `velora` | `velora_auth`, `velora_core`, `velora_http`, `velora_media`, `velora_notifications`, `velora_storage` | `dio`, `get` |
 | `velora_app_updates` | — | `in_app_update_flutter`, `material_ui`, `url_launcher` |
 | `velora_auth` | `velora_http`, `velora_storage` | `get` |
 | `velora_cli` | — | `path`, `yaml` |
+| `velora_core` | — | `get` |
 | `velora_db` | `velora` | `dio`, `drift`, `get`, `path`, `path_provider`, `sqlite3` |
 | `velora_desktop` | `velora` | `app_links`, `ffi`, `nativeapi`, `nativeapi_flutter`, `power_state_monitor`, `shared_preferences`, `tray_manager`, `win32`, `window_manager`, `windows_single_instance` |
-| `velora_env` | — | `get`, `velora_core` |
+| `velora_env` | `velora_core` | `get` |
 | `velora_fcm` | `velora_notifications` | `firebase_core`, `firebase_messaging` |
 | `velora_http` | — | `dio`, `get`, `logger` |
 | `velora_lints` | — | `analyzer`, `custom_lint_builder` |
