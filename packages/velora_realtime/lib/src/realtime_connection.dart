@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'live_connection.dart';
 
@@ -20,6 +21,37 @@ final class VeloraRealtimeUnauthorized implements Exception {
   const VeloraRealtimeUnauthorized();
 }
 
+/// Application-level ping/pong settings for idle-dead-connection detection.
+final class VeloraRealtimeHeartbeat {
+  VeloraRealtimeHeartbeat({
+    this.interval = const Duration(seconds: 25),
+    this.timeout = const Duration(seconds: 10),
+    this.ping = defaultPing,
+    this.isPong = defaultIsPong,
+  }) {
+    if (interval <= Duration.zero || timeout <= Duration.zero) {
+      throw ArgumentError('Heartbeat interval and timeout must be positive.');
+    }
+  }
+
+  final Duration interval;
+  final Duration timeout;
+  final Object Function() ping;
+  final bool Function(Object? frame) isPong;
+
+  static Object defaultPing() => '{"type":"ping"}';
+
+  static bool defaultIsPong(Object? frame) {
+    if (frame is! String || !frame.contains('pong')) return false;
+    try {
+      final decoded = jsonDecode(frame);
+      return decoded is Map && decoded['type'] == 'pong';
+    } on FormatException {
+      return false;
+    }
+  }
+}
+
 /// Raw WebSocket transport; application protocols and recovery stay in the host.
 abstract interface class VeloraRealtimeConnection {
   /// Nothing connects until [connect]. Bearer headers require a native platform.
@@ -28,6 +60,7 @@ abstract interface class VeloraRealtimeConnection {
     required Uri endpoint,
     FutureOr<String?> Function()? tokenProvider,
     int maxAttempts,
+    VeloraRealtimeHeartbeat? heartbeat,
   }) = LiveConnection;
 
   VeloraRealtimeState get state;

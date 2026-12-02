@@ -10,6 +10,7 @@ final class LiveConnection implements VeloraRealtimeConnection {
     required Uri endpoint,
     FutureOr<String?> Function()? tokenProvider,
     int maxAttempts = 5,
+    VeloraRealtimeHeartbeat? heartbeat,
     ws.WebSocketConnector? connector,
   }) {
     if (!{'ws', 'wss'}.contains(endpoint.scheme) ||
@@ -28,6 +29,14 @@ final class LiveConnection implements VeloraRealtimeConnection {
       tokenAuth: const ws.TokenAuth.header(),
       maxAttempts: maxAttempts,
       outboxCapacity: 0,
+      heartbeat: heartbeat == null
+          ? null
+          : ws.Heartbeat(
+              interval: heartbeat.interval,
+              timeout: heartbeat.timeout,
+              ping: () => const _Frames().encode(heartbeat.ping()),
+              isPong: heartbeat.isPong,
+            ),
       networkAvailable: _network.stream,
       connector: connector,
     );
