@@ -751,26 +751,12 @@ void _checkPackageGraph() {
     }
   }
 
-  // 3. Extracted capability packages must not depend back on the `velora`
-  //    umbrella package, so the umbrella can safely re-export them.
-  const extractedPackages = {
-    'velora_app_updates',
-    'velora_core',
-    'velora_desktop',
-    'velora_env',
-    'velora_http',
-    'velora_media',
-    'velora_notifications',
-    'velora_offline',
-    'velora_storage',
-    'velora_fcm',
-    'velora_local_notifications',
-    'velora_ui',
-  };
-  for (final pkgName in extractedPackages) {
-    final pkg = graph[pkgName];
-    if (pkg != null && pkg.local.contains('velora')) {
-      _fail('$pkgName must not depend on the `velora` umbrella package.');
+  // 3. No capability package below the `velora` umbrella may depend back on
+  //    `velora`, so the umbrella can safely compose and re-export them.
+  for (final entry in graph.entries) {
+    if (entry.key == 'velora') continue;
+    if (entry.value.local.contains('velora')) {
+      _fail('${entry.key} must not depend on the `velora` umbrella package.');
     }
   }
   final umbrella = graph['velora'];

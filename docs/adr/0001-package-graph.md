@@ -118,7 +118,7 @@ Rules:
 3. `velora_ui` depends only on `flutter`.
 4. The `Velora` facade, `Velora.boot`, and `VeloraConfig` stay in the umbrella, because they compose every capability.
 
-Rules 2 and 3 already hold and are enforced by `tool/check_docs.sh` from this change on, along with "`velora` depends on no local package" and "every pub dependency `velora` declares is imported". Rule 1 does not hold yet (five packages depend on `velora`); it becomes enforceable per package as each one is repointed.
+Rules 1, 2, and 3 all hold and are enforced by `tool/check_docs.sh`, along with "`velora` depends on no unpublished local cycle" and "every pub dependency `velora` declares is imported". Every capability package below `velora` has been repointed away from the umbrella package.
 
 ### GetX stays in the umbrella and in core for now
 
