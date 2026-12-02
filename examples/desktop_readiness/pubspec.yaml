@@ -22,6 +22,8 @@ dependencies:
     path: ../../packages/velora_local_notifications
   velora_offline:
     path: ../../packages/velora_offline
+  velora_realtime:
+    path: ../../packages/velora_realtime
   velora_ui:
     path: ../../packages/velora_ui
 
