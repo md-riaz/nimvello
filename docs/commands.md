@@ -33,8 +33,9 @@ Run commands from the package or generated app directory they target. No project
 `velora doctor` also reports missing notification adapters, direct database
 setup for offline-first use, incompatible declared package constraints, and
 missing FCM configuration files in the standard Android and iOS locations.
-It checks desktop coordinator and notification adapter wiring using the usual
-inline forms in `lib/main.dart`; custom or indirect wiring may need manual review.
+It scans Dart files under `lib/` for supported plugin, desktop coordinator,
+notification adapter, and direct package usage. This is a text-based check;
+custom wiring may need manual review.
 
 ## Runtime package
 

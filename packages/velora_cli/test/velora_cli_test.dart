@@ -1294,6 +1294,65 @@ Future<void> main() async {
   });
 
   group('doctor', () {
+    test('accepts desktop readiness package usage across lib', () {
+      final root = Directory('../../examples/desktop_readiness');
+      final pubspec = File('${root.path}/pubspec.yaml').readAsStringSync();
+      final files = Directory('${root.path}/lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.dart'))
+          .map((file) => file.readAsStringSync())
+          .toList();
+      final main = File('${root.path}/lib/main.dart').readAsStringSync();
+      expect(
+        doctorPackageWarnings(
+          pubspec,
+          mainContent: main,
+          libDartContents: files,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('scans split wiring and still reports missing packages', () {
+      const pubspec = '''
+dependencies:
+  velora_db: ^0.0.1
+  velora_offline: ^0.0.1
+  velora_env: ^0.0.1
+  velora_desktop: ^0.0.1
+  velora_local_notifications: ^0.0.1
+  velora_fcm: ^0.0.1
+''';
+      const main = 'void main() => startApp();';
+      final warnings = doctorPackageWarnings(
+        pubspec,
+        mainContent: main,
+        libDartContents: [
+          main,
+          '''
+void startApp() {
+  Velora.boot(plugins: [VeloraDbPlugin.fromSchema(schema)]);
+  VeloraDesktopCoordinator();
+  FlutterLocalNotificationsNativeAdapter();
+  ToggleConnectivitySource();
+  // VeloraEnvPlugin(); VeloraFcmAdapter(); Firebase.initializeApp();
+}
+''',
+        ],
+      ).join('\n');
+      expect(warnings, contains('VeloraEnvPlugin()'));
+      expect(warnings, contains('pushAdapter'));
+      expect(warnings, contains('Firebase.initializeApp()'));
+      expect(warnings, isNot(contains('velora_db is declared')));
+      expect(warnings, isNot(contains('velora_offline is declared')));
+      expect(warnings, isNot(contains('velora_desktop is declared')));
+      expect(
+        warnings,
+        isNot(contains('velora_local_notifications is declared')),
+      );
+    });
+
     test(
       'reports missing adapters, database access and incompatible constraints',
       () {
@@ -1368,6 +1427,16 @@ void main() {
         'doctor',
       ], workingDirectory: workingDirectory);
     }
+
+    test('doctor scans the desktop readiness example', () async {
+      final result = await runDoctor(
+        Directory('../../examples/desktop_readiness').absolute.path,
+      );
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      final output = result.stdout.toString();
+      expect(output, isNot(contains('is declared but')));
+      expect(output, isNot(contains('no concrete adapter')));
+    });
 
     test(
       'doctor prints package diagnostics and missing platform files',
