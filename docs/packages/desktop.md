@@ -161,6 +161,10 @@ reports `VeloraTitleBarCaptionMode.flutterFallback`. When `titleBarFallback` is
 (`VeloraTitleBarCaptionMode.system`) and report the error in
 `capabilities.problems['titleBarTheme']`.
 
+While the fallback is active, setting a non-hidden title bar style exits the
+fallback and shows the requested native style. A later theme update can enable
+the fallback again; clearing the theme restores the latest requested style.
+
 ## Plugin integration
 
 Wire `VeloraDesktopPlugin` into your app's boot sequence:

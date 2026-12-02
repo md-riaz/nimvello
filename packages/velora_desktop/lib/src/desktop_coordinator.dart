@@ -64,6 +64,7 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
   WindowBounds? _normalBounds;
   Future<void> _compactToggle = Future<void>.value();
   Future<void> _titleBarUpdate = Future<void>.value();
+  late VeloraTitleBarStyle _titleBarStyle = config.titleBarStyle;
   VeloraTitleBarTheme? _titleBarTheme;
   VeloraTitleBarCaptionMode _titleBarCaptionMode =
       VeloraTitleBarCaptionMode.system;
@@ -306,8 +307,30 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
   }
 
   @override
-  Future<void> setTitleBarStyle(VeloraTitleBarStyle style) =>
-      _window.setTitleBarStyle(style);
+  Future<void> setTitleBarStyle(VeloraTitleBarStyle style) {
+    final next = _titleBarUpdate.then((_) async {
+      await initialize();
+      if (_disposed) return;
+      try {
+        await _window.setTitleBarStyle(style);
+      } catch (_) {
+        if (_titleBarCaptionMode == VeloraTitleBarCaptionMode.flutterFallback) {
+          try {
+            await _window.setTitleBarStyle(VeloraTitleBarStyle.hidden);
+          } catch (_) {}
+        }
+        rethrow;
+      }
+      _titleBarStyle = style;
+      if (_titleBarCaptionMode == VeloraTitleBarCaptionMode.flutterFallback &&
+          style != VeloraTitleBarStyle.hidden) {
+        _titleBarCaptionMode = VeloraTitleBarCaptionMode.system;
+        _updateTitleBarCapabilities(Map.of(_capabilities.problems));
+      }
+    });
+    _titleBarUpdate = next.catchError((_) {});
+    return next;
+  }
 
   @override
   Future<void> setTitleBarTheme(VeloraTitleBarTheme? theme) =>
@@ -323,6 +346,11 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
       windowAttached: current.window,
       problems: problems,
     );
+    _updateTitleBarCapabilities(problems);
+  }
+
+  void _updateTitleBarCapabilities(Map<String, String> problems) {
+    final current = _capabilities;
     _capabilities = VeloraDesktopCapabilities(
       window: current.window,
       tray: current.tray,
@@ -350,8 +378,8 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
     if (theme == null) {
       if (_titleBarCaptionMode == VeloraTitleBarCaptionMode.flutterFallback) {
         try {
-          if (config.titleBarStyle != VeloraTitleBarStyle.hidden) {
-            await _window.setTitleBarStyle(config.titleBarStyle);
+          if (_titleBarStyle != VeloraTitleBarStyle.hidden) {
+            await _window.setTitleBarStyle(_titleBarStyle);
           }
           _titleBarTheme = null;
           _titleBarCaptionMode = VeloraTitleBarCaptionMode.system;
@@ -375,8 +403,8 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
     try {
       await _window.setTitleBarTheme(theme);
       if (_titleBarCaptionMode == VeloraTitleBarCaptionMode.flutterFallback &&
-          config.titleBarStyle != VeloraTitleBarStyle.hidden) {
-        await _window.setTitleBarStyle(config.titleBarStyle);
+          _titleBarStyle != VeloraTitleBarStyle.hidden) {
+        await _window.setTitleBarStyle(_titleBarStyle);
       }
       _titleBarTheme = theme;
       _titleBarCaptionMode = VeloraTitleBarCaptionMode.native;
@@ -389,7 +417,7 @@ class VeloraDesktopCoordinator implements VeloraDesktopService {
       }
       try {
         if (_titleBarCaptionMode != VeloraTitleBarCaptionMode.flutterFallback &&
-            config.titleBarStyle != VeloraTitleBarStyle.hidden) {
+            _titleBarStyle != VeloraTitleBarStyle.hidden) {
           await _window.setTitleBarStyle(VeloraTitleBarStyle.hidden);
         }
         _titleBarTheme = theme;

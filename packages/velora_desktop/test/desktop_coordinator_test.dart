@@ -14,6 +14,17 @@ class _FailingDisplayWindowPort extends FakeWindowPort {
       throw StateError('Display enumeration unavailable');
 }
 
+class _FailingCustomTitleBarWindowPort extends FakeWindowPort {
+  @override
+  Future<void> setTitleBarStyle(VeloraTitleBarStyle style) async {
+    if (style == VeloraTitleBarStyle.customTitleBar) {
+      await super.setTitleBarStyle(VeloraTitleBarStyle.normal);
+      throw UnsupportedError('Custom title bar is not available');
+    }
+    await super.setTitleBarStyle(style);
+  }
+}
+
 class _FailingTrayMenuPort extends FakeTrayPort {
   @override
   Future<void> setMenuItems({
@@ -277,6 +288,84 @@ void main() {
         expect(notifications, 3);
       },
     );
+
+    test('runtime styles exit and restore the caption fallback', () async {
+      const theme = VeloraTitleBarTheme(background: Color(0xFF202020));
+      window.titleBarThemeSupported = false;
+      final coordinator = buildCoordinator(
+        config: const VeloraDesktopConfig(
+          appId: 'test',
+          appName: 'Test',
+          titleBarStyle: VeloraTitleBarStyle.hidden,
+          titleBarTheme: theme,
+          titleBarFallback: true,
+        ),
+      );
+      await coordinator.initialize();
+      var notifications = 0;
+      coordinator.titleBarListenable.addListener(() => notifications++);
+
+      await coordinator.setTitleBarStyle(VeloraTitleBarStyle.normal);
+      expect(window.titleBarStyle, VeloraTitleBarStyle.normal);
+      expect(
+        coordinator.capabilities.titleBarCaptionMode,
+        VeloraTitleBarCaptionMode.system,
+      );
+      expect(notifications, 1);
+
+      await coordinator.setTitleBarTheme(theme);
+      expect(window.titleBarStyle, VeloraTitleBarStyle.hidden);
+      expect(
+        coordinator.capabilities.titleBarCaptionMode,
+        VeloraTitleBarCaptionMode.flutterFallback,
+      );
+      await coordinator.setTitleBarTheme(null);
+      expect(window.titleBarStyle, VeloraTitleBarStyle.normal);
+      expect(
+        coordinator.capabilities.titleBarCaptionMode,
+        VeloraTitleBarCaptionMode.system,
+      );
+
+      await coordinator.setTitleBarStyle(VeloraTitleBarStyle.hidden);
+      await coordinator.setTitleBarTheme(theme);
+      expect(window.titleBarStyle, VeloraTitleBarStyle.hidden);
+      expect(
+        coordinator.capabilities.titleBarCaptionMode,
+        VeloraTitleBarCaptionMode.flutterFallback,
+      );
+      await coordinator.setTitleBarTheme(null);
+      expect(window.titleBarStyle, VeloraTitleBarStyle.hidden);
+    });
+
+    test('failed customTitleBar keeps fallback hidden and active', () async {
+      const theme = VeloraTitleBarTheme(background: Color(0xFF202020));
+      window = _FailingCustomTitleBarWindowPort()
+        ..titleBarThemeSupported = false;
+      final coordinator = buildCoordinator(
+        config: const VeloraDesktopConfig(
+          appId: 'test',
+          appName: 'Test',
+          titleBarStyle: VeloraTitleBarStyle.hidden,
+          titleBarTheme: theme,
+          titleBarFallback: true,
+        ),
+      );
+      await coordinator.initialize();
+      expect(
+        coordinator.capabilities.titleBarCaptionMode,
+        VeloraTitleBarCaptionMode.flutterFallback,
+      );
+
+      await expectLater(
+        coordinator.setTitleBarStyle(VeloraTitleBarStyle.customTitleBar),
+        throwsUnsupportedError,
+      );
+      expect(window.titleBarStyle, VeloraTitleBarStyle.hidden);
+      expect(
+        coordinator.capabilities.titleBarCaptionMode,
+        VeloraTitleBarCaptionMode.flutterFallback,
+      );
+    });
 
     test('size changes delegate to the fake window', () async {
       final coordinator = buildCoordinator();
