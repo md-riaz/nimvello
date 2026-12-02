@@ -6,6 +6,7 @@ import 'package:desktop_readiness/src/data/readiness_database.dart';
 import 'package:desktop_readiness/src/diagnostics/diagnostics_log.dart';
 import 'package:desktop_readiness/src/models/work_item.dart';
 import 'package:desktop_readiness/src/services/readiness_coordinator.dart';
+import 'package:desktop_readiness/src/services/realtime_readiness_scenario.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velora/velora.dart';
@@ -13,6 +14,7 @@ import 'package:velora_db/velora_db.dart';
 import 'package:velora_desktop/velora_desktop.dart';
 import 'package:velora_local_notifications/velora_local_notifications.dart';
 import 'package:velora_offline/velora_offline.dart';
+import 'package:velora_realtime/velora_realtime.dart';
 
 class _TestHarness {
   final FakeWindowPort window;
@@ -28,6 +30,7 @@ class _TestHarness {
   final ReadinessWorkStore store;
   final ReadinessCoordinator coordinator;
   final ReadinessController controller;
+  final RealtimeReadinessScenario realtimeScenario;
 
   _TestHarness._({
     required this.window,
@@ -43,6 +46,7 @@ class _TestHarness {
     required this.store,
     required this.coordinator,
     required this.controller,
+    required this.realtimeScenario,
   });
 
   static Future<_TestHarness> create({
@@ -78,6 +82,12 @@ class _TestHarness {
     final realtime = SimulatedRealtimeAdapter(networkAvailable: online);
     final gateway = SimulatedRemoteGateway(networkAvailable: online);
     final diagnostics = ReadinessDiagnosticsLog();
+    final realtimeScenario = RealtimeReadinessScenario(
+      connection: SimulatedPackageConnection(),
+      diagnostics: diagnostics,
+      subscribe: (topic, parameters) async {},
+      unsubscribe: (topic) async {},
+    );
 
     final database =
         existingDatabase ??
@@ -98,6 +108,7 @@ class _TestHarness {
       store: store,
       connectivity: connectivity,
       diagnostics: diagnostics,
+      realtimeScenario: realtimeScenario,
     );
     await coordinator.initialize();
 
@@ -123,6 +134,7 @@ class _TestHarness {
       store: store,
       coordinator: coordinator,
       controller: controller,
+      realtimeScenario: realtimeScenario,
     );
   }
 
@@ -333,6 +345,32 @@ void main() {
   });
 
   group('Scenario 3: Sleep & resume', () {
+    test('forwards connectivity and resume to the package client', () async {
+      final h = await _TestHarness.create();
+      addTearDown(h.dispose);
+      await h.coordinator.setNetworkOnline(false);
+      expect(h.realtimeScenario.client.state.name, 'paused');
+      h.realtimeScenario.history.add(
+        const VeloraRealtimeMessage(
+          id: 'offline',
+          topic: 'work-items',
+          cursor: 'offline',
+          data: {},
+        ),
+      );
+      await h.coordinator.setNetworkOnline(true);
+      expect(h.realtimeScenario.client.state.name, 'connected');
+      for (var i = 0; i < 30; i++) {
+        await Future<void>.value();
+      }
+      expect(h.realtimeScenario.acceptedIds, contains('offline'));
+      h.power.add(VeloraPowerSignal.suspending);
+      h.power.add(VeloraPowerSignal.resumed);
+      for (var i = 0; i < 30; i++) {
+        await Future<void>.value();
+      }
+      expect(h.realtimeScenario.client.state.name, 'connected');
+    });
     test('coalesces duplicate suspend/resume signals, invalidates old connection, reconciles once with event deduplication, and preserves unsaved wizard state', () async {
       final h = await _TestHarness.create();
       addTearDown(h.dispose);

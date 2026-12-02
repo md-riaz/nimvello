@@ -7,6 +7,7 @@ import 'package:velora_offline/velora_offline.dart';
 import '../contracts/realtime_port.dart';
 import '../data/readiness_database.dart';
 import '../diagnostics/diagnostics_log.dart';
+import 'realtime_readiness_scenario.dart';
 
 /// Plain Dart coordinator (constructor-injected, not a `GetxService`) that
 /// orchestrates desktop lifecycle, native notification activations,
@@ -19,6 +20,7 @@ class ReadinessCoordinator {
   final ReadinessWorkStore store;
   final ToggleConnectivitySource connectivity;
   final ReadinessDiagnosticsLog diagnostics;
+  final RealtimeReadinessScenario? realtimeScenario;
 
   final List<StreamSubscription<Object?>> _subscriptions = [];
   final Set<String> _seenActivationIds = <String>{};
@@ -48,6 +50,7 @@ class ReadinessCoordinator {
     required this.store,
     required this.connectivity,
     required this.diagnostics,
+    this.realtimeScenario,
   });
 
   bool get isHiddenToTray => _isHiddenToTray;
@@ -91,6 +94,7 @@ class ReadinessCoordinator {
       connectivity.onConnectivityChanged.listen(_handleConnectivityChanged),
     );
 
+    await realtimeScenario?.start(online: connectivity.isOnline);
     await store.seedDefaultsIfEmpty();
     final cursor = await store.loadCursor();
     await realtime.connect(sinceCursor: cursor);
@@ -126,6 +130,11 @@ class ReadinessCoordinator {
   /// Updates simulated network connectivity and triggers recovery if online.
   Future<void> setNetworkOnline(bool online) async {
     connectivity.setOnline(online);
+    if (online) {
+      realtimeScenario?.client.online();
+    } else {
+      realtimeScenario?.client.offline();
+    }
     if (realtime case final SimulatedRealtimeAdapter sim) {
       sim.networkAvailable = online;
     }
@@ -236,6 +245,11 @@ class ReadinessCoordinator {
   }
 
   Future<void> _handleConnectivityChanged(bool online) async {
+    if (online) {
+      realtimeScenario?.client.online();
+    } else {
+      realtimeScenario?.client.offline();
+    }
     if (!_onlineController.isClosed) {
       _onlineController.add(online);
     }
@@ -307,6 +321,7 @@ class ReadinessCoordinator {
 
   Future<void> _performResumeRecovery() async {
     diagnostics.record('power', 'System resumed; revalidating and reconciling');
+    realtimeScenario?.client.resume();
     final cursor = await store.loadCursor();
     await realtime.connect(sinceCursor: cursor);
     await reconcileAndFlush();
@@ -393,6 +408,7 @@ class ReadinessCoordinator {
       await sub.cancel();
     }
     _subscriptions.clear();
+    await realtimeScenario?.client.close();
     await _hiddenController.close();
     await _onlineController.close();
     await _reachableController.close();

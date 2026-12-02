@@ -162,9 +162,15 @@ Client tests additionally use fake transports, completers and microtask flushing
 to cover history/live overlap, acceptance/checkpoint failures, stale recovery,
 serialized reconnect, bounded backlog, cursor validation and terminal close.
 
+The `examples/desktop_readiness` app runs an isolated, in-memory client scenario
+alongside its existing simulated work-item transport. Its simulation controls
+stage events and forward connectivity and resume signals to the client; the
+diagnostics view records subscription restoration and accepted events. Tests
+exercise recovery and subscription restoration without a network. The scenario's
+checkpoint and event history are in memory and are not the work-item store.
+
 These slices establish transport/lifecycle/credential and missed-event recovery
-seams needed by #59. A heartbeat policy, the broader
-#56 protocol API and desktop-readiness sample integration remain open. No Windows
-hardware sleep/resume claim is made. Polling remains independently available.
+seams needed by #59. A heartbeat policy and the broader #56 protocol API remain
+open. No Windows hardware sleep/resume claim is made. Polling remains independently available.
 Dependency selection and reused historical spike results are recorded in the
 [ADR](../decisions/realtime-package.md).

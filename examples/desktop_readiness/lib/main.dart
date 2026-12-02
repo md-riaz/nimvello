@@ -6,6 +6,7 @@ import 'package:velora_db/velora_db.dart';
 import 'package:velora_desktop/velora_desktop.dart';
 import 'package:velora_local_notifications/velora_local_notifications.dart';
 import 'package:velora_offline/velora_offline.dart';
+import 'package:velora_realtime/velora_realtime.dart';
 
 import 'src/contracts/realtime_port.dart';
 import 'src/controllers/readiness_controller.dart';
@@ -13,6 +14,7 @@ import 'src/data/readiness_database.dart';
 import 'src/diagnostics/diagnostics_log.dart';
 import 'src/models/work_item.dart';
 import 'src/services/readiness_coordinator.dart';
+import 'src/services/realtime_readiness_scenario.dart';
 import 'src/ui/readiness_app.dart';
 
 Future<void> main(List<String> args) async {
@@ -47,6 +49,15 @@ Future<void> main(List<String> args) async {
   final connectivity = ToggleConnectivitySource(online: true);
   final realtime = SimulatedRealtimeAdapter();
   final gateway = SimulatedRemoteGateway();
+  final packageConnection = SimulatedPackageConnection();
+  final realtimeScenario = RealtimeReadinessScenario(
+    connection: packageConnection,
+    diagnostics: diagnostics,
+    subscribe: (topic, parameters) async {
+      diagnostics.record('realtime-client', 'Subscription restored');
+    },
+    unsubscribe: (topic) async {},
+  );
   final database = Get.find<VeloraDatabase>();
   final desktop = Get.find<VeloraDesktopService>();
 
@@ -76,6 +87,7 @@ Future<void> main(List<String> args) async {
     store: store,
     connectivity: connectivity,
     diagnostics: diagnostics,
+    realtimeScenario: realtimeScenario,
   );
   await coordinator.initialize();
   try {
@@ -104,6 +116,14 @@ Future<void> main(List<String> args) async {
       },
       onEmitRemoteEvent: () {
         final seq = remoteCounter++;
+        final message = VeloraRealtimeMessage(
+          id: 'evt-sim-$seq',
+          topic: 'work-items',
+          cursor: 'cur-sim-$seq',
+          data: const {},
+        );
+        realtimeScenario.history.add(message);
+        packageConnection.emit(message);
         realtime.emitRemoteEvent(
           ReadinessRealtimeEvent(
             id: 'evt-sim-$seq',
