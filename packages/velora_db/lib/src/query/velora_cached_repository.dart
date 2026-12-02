@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
-import 'package:velora/velora.dart';
+import 'package:velora_core/velora_core.dart';
+import 'package:velora_http/velora_http.dart';
 
 import 'socket_error.dart';
 import 'sql_identifier.dart';

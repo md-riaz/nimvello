@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
-import 'package:velora/velora.dart';
+import 'package:get/get.dart';
+import 'package:velora_core/velora_core.dart';
 
 import 'migration/velora_migration.dart';
 import 'query/sql_identifier.dart';
