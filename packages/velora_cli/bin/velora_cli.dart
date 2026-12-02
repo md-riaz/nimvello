@@ -1334,22 +1334,36 @@ void _doctor() {
     stdout.writeln('⚠ $message');
   }
 
-  // Check 2: lib/main.dart exists and calls Velora.boot().
+  final libDirectory = Directory(p.join(Directory.current.path, 'lib'));
+  final libDartContents = libDirectory.existsSync()
+      ? libDirectory
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((file) => file.path.endsWith('.dart'))
+            .map((file) => file.readAsStringSync())
+            .toList()
+      : <String>[];
+  // Check 2: lib/main.dart exists and the app calls Velora.boot().
   final mainFile = File(p.join(Directory.current.path, 'lib', 'main.dart'));
   var mainContent = '';
   if (!mainFile.existsSync()) {
     warn('lib/main.dart not found.');
   } else {
     mainContent = mainFile.readAsStringSync();
-    if (!mainCallsVeloraBoot(mainContent)) {
-      warn('lib/main.dart does not call Velora.boot()');
+    if (!libDartContents.any(mainCallsVeloraBoot)) {
+      warn('lib/ does not call Velora.boot()');
     } else {
-      stdout.writeln('✓ lib/main.dart calls Velora.boot().');
+      stdout.writeln(
+        mainCallsVeloraBoot(mainContent)
+            ? '✓ lib/main.dart calls Velora.boot().'
+            : '✓ lib/ calls Velora.boot().',
+      );
     }
   }
 
   for (final warning in doctorPackageWarnings(
     pubspecContent,
+    libDartContents: libDartContents,
     mainContent: mainFile.existsSync() ? mainContent : null,
   )) {
     warn(warning);
@@ -1407,7 +1421,9 @@ void _doctor() {
   String? flutterOutput;
   String flutterProblem = 'not found on PATH';
   try {
-    final result = Process.runSync('flutter', <String>['--version']);
+    final result = Process.runSync('flutter', <String>[
+      '--version',
+    ], runInShell: Platform.isWindows);
     if (result.exitCode == 0) {
       flutterOutput = result.stdout.toString();
     } else {

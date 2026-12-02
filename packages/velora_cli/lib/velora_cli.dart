@@ -492,7 +492,11 @@ bool pubspecDeclaresDependency(String content, String name) {
 }
 
 /// Read-only diagnostics for split packages and their app wiring.
-List<String> doctorPackageWarnings(String pubspec, {String? mainContent}) {
+List<String> doctorPackageWarnings(
+  String pubspec, {
+  String? mainContent,
+  Iterable<String>? libDartContents,
+}) {
   bool installed(String name) => pubspecDeclaresDependency(pubspec, name);
   final warnings = <String>[];
   if (installed('velora_notifications') &&
@@ -544,16 +548,28 @@ List<String> doctorPackageWarnings(String pubspec, {String? mainContent}) {
   }
 
   if (mainContent == null) return warnings;
+  final libMask = libDartContents?.map(_maskNonCode).join('\n');
+  bool constructed(String type) =>
+      libMask != null &&
+      RegExp(
+        '\\b${RegExp.escape(type)}(?:\\.[a-zA-Z_][a-zA-Z0-9_]*)?(?:\\s*<[^;()]*>)?\\s*\\(',
+      ).hasMatch(libMask);
   for (final package in veloraPackageCatalog.values) {
     if (package.wiresPlugin &&
         installed(package.name) &&
-        !bootWiresPlugin(mainContent, package.pluginExpr!)) {
+        !bootWiresPlugin(mainContent, package.pluginExpr!) &&
+        !constructed(package.pluginExpr!.split('(').first) &&
+        !(package.name == 'velora_db' && constructed('VeloraDatabase')) &&
+        !(package.name == 'velora_offline' &&
+            (constructed('VeloraOfflineFirstRepository') ||
+                constructed('ToggleConnectivitySource') ||
+                constructed('ConnectivityPlusSource')))) {
       warnings.add(
         '${package.name} is declared but ${package.pluginExpr} is not wired into Velora.boot(); add it to plugins.',
       );
     }
   }
-  final mask = _maskNonCode(mainContent);
+  final mask = libMask ?? _maskNonCode(mainContent);
   final call = _findVeloraBootCall(mask);
   final body = call == null ? '' : mask.substring(call.argsStart, call.argsEnd);
   if (installed('velora_fcm') &&
@@ -572,16 +588,20 @@ List<String> doctorPackageWarnings(String pubspec, {String? mainContent}) {
     final (argument, type) = adapter.value;
     if (installed(adapter.key) &&
         !RegExp('\\b$argument\\s*:\\s*(?:const\\s+)?$type\\s*\\(')
-            .hasMatch(body)) {
+            .hasMatch(body) &&
+        !constructed(type) &&
+        !(adapter.key == 'velora_local_notifications' &&
+            constructed('FlutterLocalNotificationsNativeAdapter'))) {
       warnings.add(
         '${adapter.key} is declared but $argument: $type(...) is not wired into Velora.boot().',
       );
     }
   }
   if (installed('velora_desktop') &&
-      !RegExp(r'\bVeloraDesktopCoordinator\s*\(').hasMatch(mask)) {
+      !RegExp(r'\bVeloraDesktopCoordinator\s*\(').hasMatch(mask) &&
+      !constructed('VeloraDesktopPlugin')) {
     warnings.add(
-      'velora_desktop is declared but VeloraDesktopCoordinator is not constructed in lib/main.dart.',
+      'velora_desktop is declared but VeloraDesktopCoordinator or VeloraDesktopPlugin is not constructed in lib/.',
     );
   }
   return warnings;
