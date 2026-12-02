@@ -171,7 +171,7 @@ void main() {
 
   group('VeloraDesktopConfigExtension', () {
     test('carries config and optional Windows fields', () {
-      // Importing from barrel would pull VeloraPlugin which needs velora/Get.
+      // Importing from barrel would pull VeloraPlugin and GetX.
       // The config extension is a plain data class.
     });
   });

@@ -4,7 +4,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:velora/velora.dart';
+import 'package:velora_core/velora_core.dart';
 
 import 'adapters/auto_start_adapter.dart';
 import 'adapters/link_adapter.dart';

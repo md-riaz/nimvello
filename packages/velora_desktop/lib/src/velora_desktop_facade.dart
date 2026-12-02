@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:velora/velora.dart';
+import 'package:get/get.dart';
 
 import 'desktop_event.dart';
 import 'desktop_service.dart';
