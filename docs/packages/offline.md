@@ -1,5 +1,9 @@
 # velora_offline
 
+The queue accepts a `VeloraHttpClient`, including the umbrella's
+`VeloraApiService`, and uses `VeloraStorageService` for persistence. The
+plugin resolves the shared HTTP client registered by `Velora.boot`.
+
 **What you'll do:** Install the first official Velora package, wire it into `Velora.boot`, and use it to detect connectivity and queue writes made while offline.
 
 ---

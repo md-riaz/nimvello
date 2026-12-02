@@ -181,6 +181,7 @@ class Velora {
       interceptors: interceptors,
     );
     Get.put<VeloraApiService>(api, permanent: true);
+    Get.put<VeloraHttpClient>(api, permanent: true);
 
     final lifecycle = VeloraLifecycleRegistry();
     Get.put<VeloraLifecycleRegistry>(lifecycle, permanent: true);

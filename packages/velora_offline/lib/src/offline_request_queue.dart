@@ -1,4 +1,6 @@
-import 'package:velora/velora.dart';
+import 'package:get/get.dart';
+import 'package:velora_http/velora_http.dart';
+import 'package:velora_storage/velora_storage.dart';
 
 import 'offline_request.dart';
 
@@ -8,7 +10,7 @@ class OfflineRequestQueue {
   static const _storageKey = 'velora.offline.queue';
 
   final VeloraStorageService storage;
-  final VeloraApiService api;
+  final VeloraHttpClient api;
 
   final RxList<OfflineRequest> pending = <OfflineRequest>[].obs;
 

@@ -54,7 +54,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `velora_local_notifications` | `velora_notifications` | `flutter_local_notifications`, `flutter_timezone`, `timezone` |
 | `velora_media` | — | `file_picker`, `get`, `image_picker` |
 | `velora_notifications` | — | — |
-| `velora_offline` | `velora`, `velora_db` | `connectivity_plus`, `dio`, `get` |
+| `velora_offline` | `velora_auth`, `velora_core`, `velora_db`, `velora_http`, `velora_storage` | `connectivity_plus`, `dio`, `get` |
 | `velora_realtime` | — | `resilient_ws` |
 | `velora_storage` | — | `flutter_secure_storage`, `get`, `shared_preferences` |
 | `velora_ui` | — | `material_ui` |
@@ -70,7 +70,7 @@ Read from each package's imports and usages:
 | `velora_local_notifications` | `LocalNotificationAdapter` | `velora_notifications` |
 | `velora_env` | `VeloraPlugin`, `VeloraContext`, `VeloraConfig` | `velora_core` |
 | `velora_db` | `VeloraPlugin`, `VeloraContext`, `VeloraRepository`, `VeloraRemoteDataSource`, `ApiException`, `VeloraApiService`, `VeloraStorageService` | `velora_core`, `velora_http`, `velora_storage` |
-| `velora_offline` | the above plus `VeloraAuthConfig`, `VeloraApiInterceptor` | `velora_core`, `velora_http`, `velora_storage`, `velora_db` |
+| `velora_offline` | `VeloraRepository`, `VeloraPlugin`, `VeloraContext`, `VeloraHttpClient`, `VeloraApiInterceptor`, `ApiException`, `VeloraStorageService`, `VeloraAuthConfig` | `velora_core`, `velora_http`, `velora_storage`, `velora_auth`, `velora_db` |
 | `velora_ui` | nothing | unchanged |
 
 ## What blocks a split today
@@ -132,7 +132,7 @@ Consequence: `velora_realtime`, which must be pure Dart, cannot depend on `velor
 2. **`velora_storage`.** `storage/` imports no other folder. Extracting it removes `flutter_secure_storage` and `shared_preferences` from core. Requires the `VeloraTokenStore` contract first, so HTTP and auth stop importing the concrete service.
 3. **`velora_media`.** The picker service, attachment model and mixin, and upload contracts and mock adapter live in `velora_media`. It owns the `file_picker` and `image_picker` dependencies. The umbrella re-exports the package and keeps `Velora.media` and the HTTP-backed `LaravelMediaAdapter`. Attachment widgets remain app-owned.
 4. **`velora_http`, then `velora_auth`.** The HTTP client, response configuration, types, interceptors, and mock API live in `velora_http`. The umbrella's `VeloraApiService` connects the standalone client to `VeloraConfig` and `VeloraTokenStore`. `velora_auth` now owns auth settings, user/session types, and `AuthService`, depending on `velora_http` and `velora_storage`; the umbrella-owned `LogoutCoordinator` implements its logout-handler contract because routing and lifecycle teardown still compose there.
-5. **Extract `velora_core` and repoint `velora_env` and `velora_db`.** The umbrella re-exports plugin, lifecycle, and repository contracts. `velora_offline` still depends on the umbrella.
+5. **Extract `velora_core` and repoint `velora_env`, `velora_db`, and `velora_offline`.** The umbrella re-exports plugin, lifecycle, and repository contracts.
 
 Each step keeps a compatibility re-export in `velora`, so app imports do not change.
 

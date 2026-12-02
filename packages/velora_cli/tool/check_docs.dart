@@ -760,6 +760,7 @@ void _checkPackageGraph() {
     'velora_http',
     'velora_media',
     'velora_notifications',
+    'velora_offline',
     'velora_storage',
     'velora_fcm',
     'velora_local_notifications',

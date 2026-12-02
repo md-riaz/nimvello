@@ -1,8 +1,12 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:velora/velora.dart';
+import 'package:get/get.dart' hide FormData, MultipartFile, Response;
+import 'package:velora_auth/velora_auth.dart';
+import 'package:velora_core/velora_core.dart';
 import 'package:velora_db/velora_db.dart';
+import 'package:velora_http/velora_http.dart';
+import 'package:velora_storage/velora_storage.dart';
 
 import 'connectivity_service.dart';
 import 'connectivity_source.dart';
@@ -48,12 +52,12 @@ class VeloraOfflinePlugin extends VeloraPlugin {
 
     final queue = await OfflineRequestQueue(
       storage: context.find<VeloraStorageService>(),
-      api: context.find<VeloraApiService>(),
+      api: context.find<VeloraHttpClient>(),
     ).load();
     context.put<OfflineRequestQueue>(queue);
 
     final VeloraAuthConfig auth = context.config.auth;
-    context.addInterceptor(
+    context.find<VeloraHttpClient>().addInterceptor(
       OfflineQueueInterceptor(
         queue,
         excludedPaths: {
