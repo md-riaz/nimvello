@@ -15,6 +15,224 @@ VeloraRealtimeMessage event(String id) => VeloraRealtimeMessage(
 );
 
 void main() {
+  test('subscriptions restore once per connection and removal persists', () {
+    fakeAsync((time) {
+      final calls = <String>[];
+      final harness = Harness(
+        onSubscribe: (topic, parameters) async =>
+            calls.add('$topic:$parameters'),
+        onUnsubscribe: (topic) async => calls.add('remove:$topic'),
+      );
+      final parameters = <String, Object?>{'key': 1};
+      unawaited(harness.client.subscribe('a', parameters: parameters));
+      parameters['key'] = 2;
+      harness.client.connect();
+      time.flushMicrotasks();
+      expect(calls, ['a:{key: 1}']);
+      harness.socket.emit(VeloraRealtimeState.connected);
+      unawaited(harness.client.subscribe('b'));
+      time.flushMicrotasks();
+      expect(calls, ['a:{key: 1}', 'b:{}']);
+      unawaited(harness.client.unsubscribe('a'));
+      time.flushMicrotasks();
+      harness.client.reconnect();
+      harness.socket.open();
+      time.flushMicrotasks();
+      expect(calls, ['a:{key: 1}', 'b:{}', 'remove:a', 'b:{}']);
+      harness.client.offline();
+      unawaited(harness.client.unsubscribe('b'));
+      harness.client.online();
+      harness.socket.open();
+      time.flushMicrotasks();
+      expect(calls, hasLength(4));
+      harness.close(time);
+    });
+  });
+
+  test('restoration readiness gates recovery and live frames', () {
+    fakeAsync((time) {
+      final gate = Completer<void>();
+      final harness = Harness(
+        onSubscribe: (_, _) => gate.future,
+        onUnsubscribe: (_) async {},
+      );
+      unawaited(harness.client.subscribe('a'));
+      harness.client.connect();
+      time.flushMicrotasks();
+      harness.socket.frames.add('1');
+      time.flushMicrotasks();
+      expect(harness.history.calls, isEmpty);
+      expect(harness.accepted, isEmpty);
+      gate.complete();
+      time.flushMicrotasks();
+      expect(harness.history.calls, [null]);
+      expect(harness.accepted, ['1']);
+      harness.close(time);
+    });
+  });
+
+  test('a topic added during restoration also gates recovery', () {
+    fakeAsync((time) {
+      final first = Completer<void>();
+      final second = Completer<void>();
+      final harness = Harness(
+        onSubscribe: (topic, _) => topic == 'a' ? first.future : second.future,
+        onUnsubscribe: (_) async {},
+      );
+      unawaited(harness.client.subscribe('a'));
+      harness.client.connect();
+      time.flushMicrotasks();
+      unawaited(harness.client.subscribe('b'));
+      first.complete();
+      time.flushMicrotasks();
+      expect(harness.history.calls, isEmpty);
+      second.complete();
+      time.flushMicrotasks();
+      expect(harness.history.calls, [null]);
+      harness.close(time);
+    });
+  });
+
+  test('a topic added during history fetch restarts recovery', () {
+    fakeAsync((time) {
+      final gate = Completer<List<VeloraRealtimeMessage>>();
+      final harness = Harness(
+        onSubscribe: (_, _) async {},
+        onUnsubscribe: (_) async {},
+      );
+      harness.history.fetch = (_) => harness.history.calls.length == 1
+          ? gate.future
+          : Future.value([event('history')]);
+      harness.client.connect();
+      time.flushMicrotasks();
+      unawaited(harness.client.subscribe('new'));
+      harness.socket.frames.add('live');
+      time.flushMicrotasks();
+      gate.complete([]);
+      time.flushMicrotasks();
+      expect(harness.history.calls, [null, null]);
+      expect(harness.accepted, ['history', 'live']);
+      harness.close(time);
+    });
+  });
+
+  test('live frames wait for a connected subscription', () {
+    fakeAsync((time) {
+      final gate = Completer<void>();
+      final harness = Harness(
+        onSubscribe: (_, _) => gate.future,
+        onUnsubscribe: (_) async {},
+      );
+      harness.client.connect();
+      time.flushMicrotasks();
+      unawaited(harness.client.subscribe('new'));
+      harness.socket.frames.add('live');
+      time.flushMicrotasks();
+      expect(harness.accepted, isEmpty);
+      gate.complete();
+      time.flushMicrotasks();
+      expect(harness.accepted, ['live']);
+      harness.close(time);
+    });
+  });
+
+  test('delayed state events do not duplicate or skip subscriptions', () {
+    fakeAsync((time) {
+      final socket = FakeConnection(sync: false);
+      final calls = <String>[];
+      final history = History();
+      final client = VeloraRealtimeClient(
+        connection: socket,
+        scope: 'session',
+        checkpoints: Store(),
+        reconciler: history,
+        decode: (_) => null,
+        accept: (_) async {},
+        onSubscribe: (topic, _) async => calls.add(topic),
+        onUnsubscribe: (_) async {},
+      );
+      unawaited(client.subscribe('restored'));
+      socket.emit(VeloraRealtimeState.reconnecting);
+      socket.state = VeloraRealtimeState.connected;
+      unawaited(client.subscribe('explicit'));
+      socket.emit(VeloraRealtimeState.connected);
+      time.flushMicrotasks();
+      expect(calls, ['restored', 'explicit']);
+      expect(history.calls, [null]);
+      unawaited(client.close());
+      time.flushMicrotasks();
+    });
+  });
+
+  test('fast async reconnect does not collapse connected transitions', () {
+    fakeAsync((time) {
+      final socket = FakeConnection(sync: false);
+      final calls = <String>[];
+      final history = History();
+      final client = VeloraRealtimeClient(
+        connection: socket,
+        scope: 'session',
+        checkpoints: Store(),
+        reconciler: history,
+        decode: (_) => null,
+        accept: (_) async {},
+        onSubscribe: (topic, _) async => calls.add(topic),
+        onUnsubscribe: (_) async {},
+      );
+      unawaited(client.subscribe('room'));
+      socket.emit(VeloraRealtimeState.connected);
+      time.flushMicrotasks();
+      expect(calls, ['room']);
+      expect(history.calls, [null]);
+
+      // Emit reconnecting then connected before async events flush.
+      socket.emit(VeloraRealtimeState.reconnecting);
+      socket.emit(VeloraRealtimeState.connected);
+      time.flushMicrotasks();
+      expect(calls, ['room', 'room']);
+      expect(history.calls, [null, null]);
+
+      unawaited(client.close());
+      time.flushMicrotasks();
+    });
+  });
+
+  test('failed restoration stops recovery and retries on reconnect', () {
+    fakeAsync((time) {
+      var fail = true;
+      final harness = Harness(
+        onSubscribe: (_, _) async {
+          if (fail) throw StateError('private');
+        },
+        onUnsubscribe: (_) async {},
+      );
+      unawaited(harness.client.subscribe('a'));
+      harness.client.connect();
+      time.flushMicrotasks();
+      expect(harness.history.calls, isEmpty);
+      expect(harness.errors, [VeloraRealtimeClientFailure.subscription]);
+      fail = false;
+      harness.client.reconnect();
+      harness.socket.open();
+      time.flushMicrotasks();
+      expect(harness.history.calls, [null]);
+      harness.close(time);
+    });
+  });
+
+  test('subscription input and duplicate topics are validated', () {
+    fakeAsync((time) {
+      final harness = Harness(
+        onSubscribe: (_, _) async {},
+        onUnsubscribe: (_) async {},
+      );
+      expect(() => harness.client.subscribe(''), throwsArgumentError);
+      unawaited(harness.client.subscribe('a'));
+      expect(() => harness.client.subscribe('a'), throwsStateError);
+      harness.close(time);
+      expect(() => harness.client.subscribe('b'), throwsStateError);
+    });
+  });
   for (final signal in ['offline', 'reconnect', 'close']) {
     test('decoder-triggered $signal fences acceptance and queued frames', () {
       fakeAsync((time) {
@@ -447,9 +665,13 @@ class Harness {
     Future<void> Function(VeloraRealtimeMessage)? accept,
     int maxPendingFrames = 256,
     int deduplicationCapacity = 1024,
+    Future<void> Function(String, Map<String, Object?>)? onSubscribe,
+    Future<void> Function(String)? onUnsubscribe,
   }) {
     client = VeloraRealtimeClient(
       connection: socket,
+      onSubscribe: onSubscribe,
+      onUnsubscribe: onUnsubscribe,
       scope: 'session/tenant',
       checkpoints: store,
       reconciler: history,
@@ -513,7 +735,9 @@ class History implements VeloraRealtimeReconciler {
 }
 
 class FakeConnection implements VeloraRealtimeConnection {
-  final changes = StreamController<VeloraRealtimeState>.broadcast(sync: true);
+  FakeConnection({bool sync = true})
+    : changes = StreamController<VeloraRealtimeState>.broadcast(sync: sync);
+  final StreamController<VeloraRealtimeState> changes;
   final frames = StreamController<Object>.broadcast(sync: true);
   final failures = StreamController<VeloraRealtimeFailure>.broadcast(
     sync: true,
