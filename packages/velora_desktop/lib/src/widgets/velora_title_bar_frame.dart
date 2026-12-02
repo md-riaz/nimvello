@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:get/get.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:nativeapi_flutter/nativeapi_flutter.dart'
     show DragToMoveArea, DragToResizeArea;
-import 'package:velora/velora.dart';
 
 import '../desktop_service.dart';
 import '../velora_desktop_facade.dart';

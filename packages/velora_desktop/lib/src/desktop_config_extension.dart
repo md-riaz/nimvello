@@ -1,4 +1,4 @@
-import 'package:velora/velora.dart';
+import 'package:velora_core/velora_core.dart';
 
 import 'desktop_service.dart';
 

@@ -756,6 +756,7 @@ void _checkPackageGraph() {
   const extractedPackages = {
     'velora_app_updates',
     'velora_core',
+    'velora_desktop',
     'velora_env',
     'velora_http',
     'velora_media',
