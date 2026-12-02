@@ -236,9 +236,7 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
     constraint: '^0.0.1',
     importLine: null,
     pluginExpr: null,
-    notes: [
-      'The Velora umbrella already includes velora_core.',
-    ],
+    notes: ['The Velora umbrella already includes velora_core.'],
   ),
   'velora_realtime': VeloraPackageInstall(
     name: 'velora_realtime',
