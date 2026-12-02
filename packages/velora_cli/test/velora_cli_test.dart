@@ -1294,6 +1294,73 @@ Future<void> main() async {
   });
 
   group('doctor', () {
+    test(
+      'reports missing adapters, database access and incompatible constraints',
+      () {
+        final warnings = doctorPackageWarnings('''
+dependencies:
+  velora: ^0.0.1
+  velora_notifications: ^0.0.1
+  velora_offline: ^0.0.1
+  velora_db: ^2.0.0
+''');
+        expect(warnings.join('\n'), contains('no concrete adapter'));
+        expect(warnings.join('\n'), contains('velora_db constraint'));
+        expect(
+          doctorPackageWarnings('dependencies:\n  velora_offline: ^0.0.1\n')
+              .join('\n'),
+          contains('transitively'),
+        );
+      },
+    );
+
+    test('reports unwired plugins and manual adapters, ignoring comments', () {
+      final warnings = doctorPackageWarnings(
+        '''
+dependencies:
+  velora_env: ^0.0.1
+  velora_fcm: ^0.0.1
+  velora_local_notifications: ^0.0.1
+  velora_desktop: ^0.0.1
+''',
+        mainContent: '''
+// VeloraDesktopCoordinator()
+void main() => Velora.boot(plugins: [/* VeloraEnvPlugin() */]);
+// pushAdapter: VeloraFcmAdapter()
+''',
+      );
+      final output = warnings.join('\n');
+      expect(output, contains('VeloraEnvPlugin()'));
+      expect(output, contains('pushAdapter'));
+      expect(output, contains('localAdapter'));
+      expect(output, contains('VeloraDesktopCoordinator'));
+    });
+
+    test('accepts configured plugins and both notification adapters', () {
+      final warnings = doctorPackageWarnings(
+        '''
+dependencies:
+  velora: ^0.0.1
+  velora_notifications: ^0.0.1
+  velora_env: ^0.0.1
+  velora_db: ^0.0.1
+  velora_offline: ^0.0.1
+  velora_fcm: ^0.0.1
+  velora_local_notifications: ^0.0.1
+  velora_desktop: ^0.0.1
+''',
+        mainContent: '''
+void main() {
+  final desktop = VeloraDesktopCoordinator();
+  Firebase.initializeApp();
+  Velora.boot(plugins: [VeloraEnvPlugin(), VeloraDbPlugin(databaseName: 'app'), VeloraOfflinePlugin()],
+    pushAdapter: VeloraFcmAdapter(), localAdapter: VeloraLocalNotificationsAdapter());
+}
+''',
+      );
+      expect(warnings, isEmpty);
+    });
+
     Future<ProcessResult> runDoctor(String workingDirectory) {
       final packageRoot = Directory.current.path;
       return Process.run(Platform.resolvedExecutable, <String>[
@@ -1301,6 +1368,31 @@ Future<void> main() async {
         'doctor',
       ], workingDirectory: workingDirectory);
     }
+
+    test(
+      'doctor prints package diagnostics and missing platform files',
+      () async {
+        final app = Directory.systemTemp.createTempSync(
+          'velora_doctor_packages_',
+        );
+        addTearDown(() => app.deleteSync(recursive: true));
+        File('${app.path}/pubspec.yaml').writeAsStringSync('''
+name: demo
+dependencies:
+  velora: ^0.0.1
+  velora_fcm: ^0.0.1
+''');
+        Directory('${app.path}/lib').createSync();
+        Directory('${app.path}/android').createSync();
+        File('${app.path}/lib/main.dart')
+            .writeAsStringSync('void main() => Velora.boot();');
+        final result = await runDoctor(app.path);
+        expect(result.exitCode, 0);
+        expect(result.stdout.toString(), contains('pushAdapter'));
+        expect(result.stdout.toString(), contains('google-services.json'));
+        expect(result.stdout.toString(), contains('finished with warnings'));
+      },
+    );
 
     test(
       'passes in a valid Velora project and reports the passing checks',

@@ -30,6 +30,12 @@ Run commands from the package or generated app directory they target. No project
 | `velora mcp [--project <path>]` | Run the local read-only MCP stdio server. |
 <!-- /generated:cli-commands -->
 
+`velora doctor` also reports missing notification adapters, direct database
+setup for offline-first use, incompatible declared package constraints, and
+missing FCM configuration files in the standard Android and iOS locations.
+It checks desktop coordinator and notification adapter wiring using the usual
+inline forms in `lib/main.dart`; custom or indirect wiring may need manual review.
+
 ## Runtime package
 
 ```bash

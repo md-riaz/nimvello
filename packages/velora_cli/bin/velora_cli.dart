@@ -1348,23 +1348,24 @@ void _doctor() {
     }
   }
 
-  // Check 3: every installable package that IS a dependency and wires via
-  // plugins: [...] should also be wired into Velora.boot(). Packages that
-  // wire via a named boot argument instead (package.wiresPlugin == false,
-  // e.g. velora_fcm's pushAdapter:, velora_local_notifications's
-  // localAdapter:) can't be detected this way — bootWiresPlugin only looks
-  // inside the plugins: list — so they're skipped here entirely. Read-only —
-  // never modifies main.dart.
-  for (final package in veloraPackageCatalog.values) {
-    if (!package.wiresPlugin) continue;
-    if (!pubspecDeclaresDependency(pubspecContent, package.name)) continue;
-    if (bootWiresPlugin(mainContent, package.pluginExpr!)) {
-      stdout.writeln('✓ ${package.name} is wired into Velora.boot().');
-    } else {
+  for (final warning in doctorPackageWarnings(
+    pubspecContent,
+    mainContent: mainFile.existsSync() ? mainContent : null,
+  )) {
+    warn(warning);
+  }
+  if (pubspecDeclaresDependency(pubspecContent, 'velora_fcm')) {
+    if (Directory('android').existsSync() &&
+        !File(p.join('android', 'app', 'google-services.json')).existsSync()) {
       warn(
-        '${package.name} is declared in pubspec.yaml but ${package.pluginExpr} '
-        'is not wired into Velora.boot(). Wire `plugins: [${package.pluginExpr}]` '
-        'into Velora.boot(...) or re-run `velora install ${package.name}`.',
+        'Android FCM configuration not found at android/app/google-services.json; check your Firebase setup.',
+      );
+    }
+    if (Directory('ios').existsSync() &&
+        !File(p.join('ios', 'Runner', 'GoogleService-Info.plist'))
+            .existsSync()) {
+      warn(
+        'iOS FCM configuration not found at ios/Runner/GoogleService-Info.plist; check your Firebase setup.',
       );
     }
   }

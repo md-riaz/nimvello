@@ -43,7 +43,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `velora` | `velora_auth`, `velora_core`, `velora_http`, `velora_media`, `velora_notifications`, `velora_storage` | `dio`, `get` |
 | `velora_app_updates` | — | `in_app_update_flutter`, `material_ui`, `url_launcher` |
 | `velora_auth` | `velora_http`, `velora_storage` | `get` |
-| `velora_cli` | — | `path`, `yaml` |
+| `velora_cli` | — | `path`, `pub_semver`, `yaml` |
 | `velora_core` | — | `get` |
 | `velora_db` | `velora_core`, `velora_http` | `dio`, `drift`, `get`, `path`, `path_provider`, `sqlite3` |
 | `velora_desktop` | `velora_core` | `app_links`, `ffi`, `get`, `nativeapi`, `nativeapi_flutter`, `power_state_monitor`, `shared_preferences`, `tray_manager`, `win32`, `window_manager`, `windows_single_instance` |
