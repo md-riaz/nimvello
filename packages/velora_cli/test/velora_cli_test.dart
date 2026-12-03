@@ -499,6 +499,36 @@ void main() {
     );
     final dependencies = loadYaml(pubspec.readAsStringSync())['dependencies'];
     expect(dependencies['velora_ui']['path'], '../packages/velora_ui');
+
+    final index = File(
+      '${app.path}/lib/app/modules/posts/pages/posts_index_page.dart',
+    )..deleteSync();
+    final customRoutes = '$originalRoutes// Customized routes\n';
+    routes.writeAsStringSync(customRoutes);
+    final skipped = await run(['make:module', 'posts', '--crud']);
+    expect(skipped.exitCode, 0, reason: skipped.stderr.toString());
+    expect(skipped.stdout, contains('PostsRoutes.create'));
+    expect(skipped.stdout, contains('show(int id)'));
+    expect(skipped.stdout, contains('edit(int id)'));
+    expect(skipped.stdout, contains('under a different name'));
+    expect(routes.readAsStringSync(), customRoutes);
+    expect(index.existsSync(), isFalse);
+
+    routes.writeAsStringSync(originalRoutes);
+    final upgraded = await run(['make:module', 'posts', '--crud']);
+    expect(upgraded.exitCode, 0, reason: upgraded.stderr.toString());
+    expect(upgraded.stdout, contains('Updated'));
+    final crudRoutes = routes.readAsStringSync();
+    expect(crudRoutes, contains('static const create'));
+    expect(crudRoutes, contains('static String show(int id)'));
+    expect(crudRoutes, contains('static String edit(int id)'));
+    expect(index.readAsStringSync(), contains('PostsRoutes.create'));
+
+    index.deleteSync();
+    final restored = await run(['make:module', 'posts', '--crud']);
+    expect(restored.exitCode, 0, reason: restored.stderr.toString());
+    expect(index.existsSync(), isTrue);
+    expect(routes.readAsStringSync(), crudRoutes);
   });
 
   test('exposes CLI metadata', () {

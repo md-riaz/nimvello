@@ -690,7 +690,7 @@ void _makeModule(List<String> args) {
       controllerFile.existsSync() &&
       controllerFile.readAsStringSync().replaceAll('\r\n', '\n') !=
           controllerSource &&
-      ['show', 'create', 'edit'].any(
+      ['index', 'show', 'create', 'edit'].any(
         (page) =>
             !File(p.join(base, 'pages', '${name}_${page}_page.dart'))
                 .existsSync(),
@@ -699,6 +699,30 @@ void _makeModule(List<String> args) {
       'Kept existing module $name. Generate a CRUD scaffold under '
       'a different name, or adapt the CRUD pages to your existing controller '
       'and register them manually.',
+    );
+    return;
+  }
+  final routesPath = '${name}_routes.dart';
+  final routesSource = _moduleRoutes(name, className, crud);
+  final indexPath = p.join('pages', '${name}_index_page.dart');
+  final routesFile = p.join(base, routesPath);
+  if (crud &&
+      FileSystemEntity.typeSync(p.join(base, indexPath), followLinks: false) ==
+          FileSystemEntityType.notFound &&
+      FileSystemEntity.typeSync(routesFile, followLinks: false) !=
+          FileSystemEntityType.notFound &&
+      !_writeModuleFile(
+        routesFile,
+        routesSource,
+        replaceExact: _moduleRoutes(name, className, false),
+      )) {
+    stdout.writeln(
+      'Skipped CRUD scaffolding for $name because the CLI could not verify '
+      'the existing route helpers. The new index needs '
+      '${className}Routes.create (a static String), show(int id) and '
+      'edit(int id) (static methods returning String). Generate a CRUD '
+      'scaffold under a different name, then adapt its index to your '
+      'route helpers and register its routes manually.',
     );
     return;
   }
@@ -711,10 +735,9 @@ void _makeModule(List<String> args) {
       ? 'package:$appName/app/modules/$name'
       : '../../../lib/app/modules/$name';
 
-  final indexPath = p.join('pages', '${name}_index_page.dart');
   final files = {
     '${name}_module.dart': _moduleFactory(name, className),
-    '${name}_routes.dart': _moduleRoutes(name, className, crud),
+    routesPath: routesSource,
     'models/${name}_model.dart': _model(className),
     'data/${name}_remote_data_source.dart': _remoteDataSource(name, className),
     'data/${name}_repository.dart': _repository(name, className),
@@ -802,7 +825,7 @@ bool _writeModuleFile(String path, String content, {String? replaceExact}) {
       if (actual.length == expected.length &&
           expected.indexed.every((entry) => actual[entry.$1] == entry.$2)) {
         file.writeAsStringSync(content);
-        stdout.writeln('Updated $path with the Open form action.');
+        stdout.writeln('Updated $path.');
         return true;
       }
     }
@@ -2543,6 +2566,7 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
   }
 
   return r'''import 'package:material_ui/material_ui.dart';
+import 'package:velora/velora.dart' show Obx;
 import 'package:velora_ui/velora_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
 
@@ -2576,6 +2600,7 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
   }
 
   Future<void> _open(String route) async {
+    if (widget.controller.loading.value) return;
     await Navigator.of(context).pushNamed<void>(route);
     if (mounted) _refresh();
   }
@@ -2611,11 +2636,13 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
         title: const Text('{{title}}'),
         actions: <Widget>[
           IconButton(tooltip: 'Refresh', onPressed: _refresh, icon: const Icon(Icons.refresh)),
-          IconButton(
+          Obx(() => IconButton(
             tooltip: 'Create',
-            onPressed: () => _open({{className}}Routes.create),
+            onPressed: widget.controller.loading.value
+                ? null
+                : () => _open({{className}}Routes.create),
             icon: const Icon(Icons.add),
-          ),
+          )),
         ],
       ),
       body: FutureBuilder<List<{{className}}Model>>(

@@ -16,6 +16,7 @@ import 'package:velora_ui/velora_ui.dart' show AdaptiveShell, ResponsiveDataTabl
 class PostsBackend implements HttpClientAdapter {
   final requests = <(String, String)>[];
   final names = {7: 'Sample post'};
+  Completer<void>? initialIndex;
 
   @override
   Future<ResponseBody> fetch(
@@ -30,6 +31,10 @@ class PostsBackend implements HttpClientAdapter {
     switch (request) {
       case ('GET', '/posts'):
         result = names.keys.map(record).toList();
+        if (initialIndex case final pending?) {
+          initialIndex = null;
+          await pending.future;
+        }
       case ('GET', '/posts/7'):
         result = record(7);
       case ('POST', '/posts'):
@@ -95,14 +100,25 @@ void main() {
   testWidgets('the app shell opens the CRUD index and its child routes', (
     tester,
   ) async {
-    final api = PostsBackend();
+    final firstGet = Completer<void>();
+    final api = PostsBackend()..initialIndex = firstGet;
     Velora.api.dio.httpClientAdapter = api;
     await tester.pumpWidget(const SampleApp());
     await tester.pumpAndSettle();
     expect(find.byType(AdaptiveShell), findsOneWidget);
     expect(find.byType(NavigationRail), findsOneWidget);
     await tester.tap(find.text('Posts'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final create = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == 'Create',
+    );
+    expect(api.requests, [('GET', '/posts')]);
+    expect(tester.widget<IconButton>(create).onPressed, isNull);
+    expect(find.text('Create Posts'), findsNothing);
+    firstGet.complete();
     await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(create).onPressed, isNotNull);
     expect(
       find.byWidgetPredicate((widget) => widget is ResponsiveDataTable),
       findsOneWidget,
@@ -136,7 +152,8 @@ void main() {
     expect(find.text('Updated post'), findsOneWidget);
     expect(api.requests, contains(('PUT', '/posts/7')));
 
-    await tester.tap(find.byTooltip('Create'));
+    final requestsBeforeCreate = api.requests.length;
+    await tester.tap(create);
     await tester.pumpAndSettle();
     expect(find.text('Create Posts'), findsOneWidget);
     expect(
@@ -147,7 +164,10 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('New post'), findsOneWidget);
-    expect(api.requests, contains(('POST', '/posts')));
+    expect(api.requests.skip(requestsBeforeCreate), [
+      ('POST', '/posts'),
+      ('GET', '/posts'),
+    ]);
 
     await tester.tap(find.byTooltip('Delete').last);
     await tester.pumpAndSettle();
