@@ -616,6 +616,7 @@ void _new(List<String> args) {
     p.join(root.path, 'test', 'widget_test.dart'),
     '''import 'package:flutter_test/flutter_test.dart';
 import 'package:velora/velora.dart';
+import 'package:$packageName/app/modules/dashboard/pages/dashboard_page.dart';
 import 'package:$packageName/main.dart';
 
 void main() {
@@ -624,7 +625,7 @@ void main() {
   testWidgets('app starts', (tester) async {
     await tester.pumpWidget(const ${_pascal(packageName)}App());
     await tester.pumpAndSettle();
-    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.byType(DashboardPage), findsOneWidget);
   });
 }
 ''',
@@ -682,65 +683,116 @@ void _makeModule(List<String> args) {
   final className = _pascal(name);
   final title = _title(name);
   final base = p.join('lib', 'app', 'modules', name);
+  final controllerPath = 'controllers/${name}_controller.dart';
+  final controllerSource = _controller(name, className);
+  final controllerFile = File(p.join(base, controllerPath));
+  if (crud &&
+      controllerFile.existsSync() &&
+      controllerFile.readAsStringSync().replaceAll('\r\n', '\n') !=
+          controllerSource &&
+      ['index', 'show', 'create', 'edit'].any(
+        (page) =>
+            !File(p.join(base, 'pages', '${name}_${page}_page.dart'))
+                .existsSync(),
+      )) {
+    stdout.writeln(
+      'Kept existing module $name. Generate a CRUD scaffold under '
+      'a different name, or adapt the CRUD pages to your existing controller '
+      'and register them manually.',
+    );
+    return;
+  }
+  final routesPath = '${name}_routes.dart';
+  final routesSource = _moduleRoutes(name, className, crud);
+  final indexPath = p.join('pages', '${name}_index_page.dart');
+  final routesFile = p.join(base, routesPath);
+  if (crud &&
+      FileSystemEntity.typeSync(p.join(base, indexPath), followLinks: false) ==
+          FileSystemEntityType.notFound &&
+      FileSystemEntity.typeSync(routesFile, followLinks: false) !=
+          FileSystemEntityType.notFound &&
+      !_writeModuleFile(
+        routesFile,
+        routesSource,
+        replaceExact: _moduleRoutes(name, className, false),
+      )) {
+    stdout.writeln(
+      'Skipped CRUD scaffolding for $name because the CLI could not verify '
+      'the existing route helpers. The new index needs '
+      '${className}Routes.create (a static String), show(int id) and '
+      'edit(int id) (static methods returning String). Generate a CRUD '
+      'scaffold under a different name, then adapt its index to your '
+      'route helpers and register its routes manually.',
+    );
+    return;
+  }
+  final pubspec = File('pubspec.yaml');
+  final pubspecSource = pubspec.existsSync() ? pubspec.readAsStringSync() : '';
+  final pubspecDoc = _parseModulePubspec(pubspecSource);
+  final appName = pubspecDoc?['name'];
+  final testImportBase =
+      appName is String && RegExp(r'^[a-z_][a-z0-9_]*$').hasMatch(appName)
+      ? 'package:$appName/app/modules/$name'
+      : '../../../lib/app/modules/$name';
 
-  _write(p.join(base, '${name}_module.dart'), _moduleFactory(name, className));
-  _write(
-    p.join(base, '${name}_routes.dart'),
-    _moduleRoutes(name, className, crud),
-  );
-  _write(p.join(base, 'models', '${name}_model.dart'), _model(className));
-  _write(
-    p.join(base, 'data', '${name}_remote_data_source.dart'),
-    _remoteDataSource(name, className),
-  );
-  _write(
-    p.join(base, 'data', '${name}_repository.dart'),
-    _repository(name, className),
-  );
-  _write(
-    p.join(base, 'services', '${name}_service.dart'),
-    _service(name, className),
-  );
-  _write(
-    p.join(base, 'controllers', '${name}_controller.dart'),
-    _controller(name, className),
-  );
-  _write(
-    p.join(base, 'pages', '${name}_index_page.dart'),
-    _indexPage(name, className, title, crud, form),
+  final files = {
+    '${name}_module.dart': _moduleFactory(name, className),
+    routesPath: routesSource,
+    'models/${name}_model.dart': _model(className),
+    'data/${name}_remote_data_source.dart': _remoteDataSource(name, className),
+    'data/${name}_repository.dart': _repository(name, className),
+    'services/${name}_service.dart': _service(name, className),
+    controllerPath: controllerSource,
+    if (form) ...{
+      'controllers/${name}_form_controller.dart': _formController(className),
+      'pages/${name}_form_page.dart': _formPage(name, className, title),
+    },
+    indexPath: _indexPage(name, className, title, crud, form),
+    if (crud) ...{
+      'pages/${name}_show_page.dart': _showPage(name, className, title),
+      'pages/${name}_create_page.dart': _createPage(name, className, title),
+      'pages/${name}_edit_page.dart': _editPage(name, className, title),
+    },
+  };
+  final testBase = p.join('test', 'modules', name);
+  _writeModuleFile(
+    p.join(testBase, '${name}_controller_test.dart'),
+    _controllerTest(name, className, testImportBase),
   );
   if (form) {
-    _write(
-      p.join(base, 'controllers', '${name}_form_controller.dart'),
-      _formController(className),
+    _writeModuleFile(
+      p.join(testBase, '${name}_form_controller_test.dart'),
+      _formControllerTest(name, className, testImportBase),
     );
-    _write(
-      p.join(base, 'pages', '${name}_form_page.dart'),
-      _formPage(name, className, title),
-    );
-    _write(
-      p.join('test', 'modules', name, '${name}_form_controller_test.dart'),
-      _formControllerTest(name, className),
-    );
+  }
+  var retainedSource = false;
+  for (final entry in files.entries) {
+    final path = p.join(base, entry.key);
+    final wireForm = form && entry.key == indexPath;
+    if (!_writeModuleFile(
+      path,
+      entry.value,
+      replaceExact: wireForm
+          ? _indexPageTemplate(name, className, title, crud)
+          : null,
+    )) {
+      retainedSource = true;
+      if (wireForm) {
+        stdout.writeln(
+          'If the form is not already linked, add this import to $path:\n'
+          "import '${name}_form_page.dart';\n"
+          'Then add an Open form button to AppBar.actions and use this '
+          'as its onPressed callback:\n'
+          '() => Navigator.of(context).push(MaterialPageRoute<void>('
+          'builder: (_) => const ${className}FormPage()))',
+        );
+      }
+    }
   }
   if (crud) {
-    _write(
-      p.join(base, 'pages', '${name}_show_page.dart'),
-      _showPage(name, className, title),
-    );
-    _write(
-      p.join(base, 'pages', '${name}_create_page.dart'),
-      _createPage(name, className, title),
-    );
-    _write(
-      p.join(base, 'pages', '${name}_edit_page.dart'),
-      _editPage(name, className, title),
-    );
+    _ensureCrudUiDependency(pubspec, pubspecSource, pubspecDoc);
+    _wireCrudRoutes(name, className, title, retainedSource: retainedSource);
   }
-  _write(
-    p.join('test', 'modules', name, '${name}_controller_test.dart'),
-    _controllerTest(name, className),
-  );
   final moduleMap = File(p.join('.ai', 'module-map.json'));
   if (moduleMap.existsSync()) {
     final map =
@@ -754,6 +806,174 @@ void _makeModule(List<String> args) {
     }
   }
   stdout.writeln('Created ${crud ? 'CRUD ' : ''}module: $name');
+}
+
+bool _writeModuleFile(String path, String content, {String? replaceExact}) {
+  final type = FileSystemEntity.typeSync(path, followLinks: false);
+  if (type == FileSystemEntityType.notFound) {
+    _write(path, content);
+    return true;
+  }
+  if (type == FileSystemEntityType.file) {
+    final file = File(path);
+    if (file.readAsStringSync().replaceAll('\r\n', '\n') == content) {
+      return true;
+    }
+    if (replaceExact != null) {
+      final expected = utf8.encode(replaceExact);
+      final actual = file.readAsBytesSync();
+      if (actual.length == expected.length &&
+          expected.indexed.every((entry) => actual[entry.$1] == entry.$2)) {
+        file.writeAsStringSync(content);
+        stdout.writeln('Updated $path.');
+        return true;
+      }
+    }
+  }
+  stdout.writeln('Kept existing $path.');
+  return false;
+}
+
+YamlMap? _parseModulePubspec(String source) {
+  try {
+    final doc = loadYaml(source);
+    return doc is YamlMap ? doc : null;
+  } on YamlException {
+    return null;
+  }
+}
+
+void _ensureCrudUiDependency(File file, String source, YamlMap? doc) {
+  const name = 'velora_ui';
+  if (doc?['dependencies'] case final Map dependencies) {
+    if (dependencies.containsKey(name)) return;
+    final devDependencies = doc?['dev_dependencies'];
+    if (dependencies.containsKey('velora') &&
+        !(devDependencies is Map && devDependencies.containsKey(name))) {
+      final constraint = _siblingConstraint(
+        source,
+        name,
+        veloraPackageCatalog[name]!.constraint,
+      );
+      final updated = addDependencyToPubspec(source, name, constraint);
+      if (_parseModulePubspec(updated)?['dependencies'] case {name: _}) {
+        file.writeAsStringSync(updated);
+        stdout.writeln('Added $name to pubspec.yaml. Run flutter pub get.');
+        return;
+      }
+    }
+  }
+  stdout.writeln(
+    'Declare $name under dependencies in pubspec.yaml and run '
+    'flutter pub get. Use the same path or Git source as velora if applicable.',
+  );
+}
+
+const _crudImportsMarker = '// velora:crud-imports';
+const _crudRoutesMarker = '      // velora:crud-routes';
+const _crudDestinationsMarker = '    // velora:crud-destinations';
+
+void _wireCrudRoutes(
+  String name,
+  String className,
+  String title, {
+  required bool retainedSource,
+}) {
+  final path = p.join('lib', 'app', 'routes', 'app_router.dart');
+  final file = File(path);
+  final source =
+      FileSystemEntity.typeSync(path, followLinks: false) ==
+          FileSystemEntityType.file
+      ? file.readAsStringSync()
+      : '';
+  final moduleImport = '../modules/$name/${name}_module.dart';
+  final indexRoute = '${className}Routes.index';
+  final indexCase = "(['', '$name'], _)";
+  final createCase = "(['', '$name', 'create'], _)";
+  final showCase = "(['', '$name', _], final int id)";
+  final editCase = "(['', '$name', _, 'edit'], final int id)";
+  final imports =
+      """import '$moduleImport';
+import '../modules/$name/${name}_routes.dart';
+import '../modules/$name/pages/${name}_index_page.dart';
+import '../modules/$name/pages/${name}_create_page.dart';
+import '../modules/$name/pages/${name}_show_page.dart';
+import '../modules/$name/pages/${name}_edit_page.dart';""";
+  final routes =
+      '''      $indexCase => page(
+        settings,
+        create: ${className}Module.controller,
+        builder: (controller) => _shell(
+          $indexRoute,
+          ${className}IndexPage(controller: controller),
+        ),
+      ),
+      $createCase => page(
+        settings,
+        create: ${className}Module.controller,
+        builder: (controller) => ${className}CreatePage(controller: controller),
+      ),
+      $showCase => page(
+        settings,
+        create: ${className}Module.controller,
+        builder: (controller) => ${className}ShowPage(controller: controller, id: id),
+      ),
+      $editCase => page(
+        settings,
+        create: ${className}Module.controller,
+        builder: (controller) => ${className}EditPage(controller: controller, id: id),
+      ),''';
+  final destination =
+      '''    $indexRoute: ShellDestination(
+      icon: Icons.folder_outlined,
+      label: '$title',
+    ),''';
+  if (source.contains(moduleImport) &&
+      [indexCase, createCase, showCase, editCase].every(source.contains) &&
+      source.contains('$indexRoute: ShellDestination(')) {
+    stdout.writeln('CRUD routes for /$name are already registered.');
+    return;
+  }
+
+  final appRoutes = File(p.join('lib', 'app', 'routes', 'app_routes.dart'));
+  final reservedPath = RegExp('''["']/$name(?:["'/])''');
+  final inserts = {
+    _crudImportsMarker: imports,
+    _crudRoutesMarker: routes,
+    _crudDestinationsMarker: destination,
+  };
+  final markers = {
+    for (final marker in inserts.keys)
+      marker: RegExp('^${RegExp.escape(marker)}(?=\\r?\$)', multiLine: true),
+  };
+  if (retainedSource ||
+      source.contains(moduleImport) ||
+      source.contains('${className}Routes') ||
+      !source.contains('return switch ((segments, id)) {') ||
+      !source.contains('static const _destinations = {') ||
+      !source.contains('static Widget _shell(String route, Widget body)') ||
+      reservedPath.hasMatch(source) ||
+      (appRoutes.existsSync() &&
+          reservedPath.hasMatch(appRoutes.readAsStringSync())) ||
+      markers.values.any((pattern) => pattern.allMatches(source).length != 1)) {
+    stdout.writeln(
+      'Register /$name, /$name/create, /$name/<id> and '
+      '/$name/<id>/edit in your app router using ${className}Module.controller. '
+      'See the manual routing steps in the Velora scaffolding docs.',
+    );
+    return;
+  }
+
+  final newline = source.contains('\r\n') ? '\r\n' : '\n';
+  var updated = source;
+  for (final entry in inserts.entries) {
+    updated = updated.replaceFirst(
+      markers[entry.key]!,
+      '${entry.value.replaceAll('\n', newline)}$newline${entry.key}',
+    );
+  }
+  file.writeAsStringSync(updated);
+  stdout.writeln('Registered /$name in $path and the app navigation.');
 }
 
 void _makeAuth(List<String> args) {
@@ -1485,7 +1705,7 @@ CRUD modules expect RESTful resources:
   _write(p.join(dir, 'tasks.md'), '''# Tasks
 
 - Set `apiBaseUrl` in `lib/main.dart`.
-- Add feature routes to `AppRoutes` and `AppRouter` as modules are created.
+- Add feature routes to `AppRoutes` and `AppRouter` as modules are created. `make:module --crud` registers routes in the generated router's marked insertion points.
 ''');
   _write(p.join(dir, 'notifications.md'), '''# Notification Architecture
 
@@ -1512,6 +1732,7 @@ String _pubspec(String name, String root) {
   // The CLI ships next to `velora`. As a dev dependency, `dart run velora_cli`
   // works from the app root and answers for the versions the app resolves.
   final cliPath = p.posix.join(p.posix.dirname(veloraPath), 'velora_cli');
+  final uiPath = p.posix.join(p.posix.dirname(veloraPath), 'velora_ui');
   return '''name: $name
 description: Velora generated app.
 publish_to: 'none'
@@ -1526,6 +1747,8 @@ dependencies:
     sdk: flutter
   velora:
     path: $veloraPath
+  velora_ui:
+    path: $uiPath
   material_ui: ^1.11.1
 
 dev_dependencies:
@@ -1643,9 +1866,11 @@ String _appRoutes() => '''class AppRoutes {
 
 String _appRouter() => r'''import 'package:material_ui/material_ui.dart';
 import 'package:velora/velora.dart';
+import 'package:velora_ui/velora_ui.dart' show AdaptiveShell, ShellDestination;
 
 import '../modules/dashboard/dashboard_module.dart';
 import '../modules/dashboard/pages/dashboard_page.dart';
+// velora:crud-imports
 import 'app_routes.dart';
 
 class AppRouter {
@@ -1656,13 +1881,51 @@ class AppRouter {
       AppRoutes.dashboard => page(
           settings,
           create: DashboardModule.controller,
-          builder: (controller) => DashboardPage(controller: controller),
+          builder: (controller) => _shell(
+            AppRoutes.dashboard,
+            DashboardPage(controller: controller),
+          ),
         ),
-      _ => MaterialPageRoute<void>(
+      _ => _crudRoute(settings) ?? MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => UnknownRoutePage(routeName: settings.name),
         ),
     };
+  }
+
+  static Route<dynamic>? _crudRoute(RouteSettings settings) {
+    final uri = Uri.tryParse(settings.name ?? '');
+    if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
+    final segments = uri.path.split('/');
+    final record = segments.length >= 3 ? segments[2] : '';
+    final parsedId = int.tryParse(record, radix: 10);
+    final id = parsedId?.toString() == record ? parsedId : null;
+    return switch ((segments, id)) {
+      // velora:crud-routes
+      _ => null,
+    };
+  }
+
+  static const _destinations = {
+    AppRoutes.dashboard: ShellDestination(icon: Icons.dashboard_outlined, label: 'Dashboard'),
+    // velora:crud-destinations
+  };
+
+  static Widget _shell(String route, Widget body) {
+    if (_destinations.length < 2) return body;
+    final routes = _destinations.keys.toList();
+    final selected = routes.indexOf(route);
+    return Builder(
+      builder: (context) => AdaptiveShell(
+        destinations: _destinations.values.toList(),
+        selectedIndex: selected,
+        onDestinationSelected: (index) {
+          if (index == selected) return;
+          Navigator.of(context).pushNamedAndRemoveUntil<void>(routes[index], (_) => false);
+        },
+        body: body,
+      ),
+    );
   }
 
   static MaterialPageRoute<void> page<C extends VeloraController>(
@@ -1882,7 +2145,7 @@ class DashboardPage extends StatelessWidget {
             child: ListTile(
               leading: Icon(Icons.extension),
               title: Text('Next step'),
-              subtitle: Text('Run velora make:module posts --crud, then add its route to AppRouter.'),
+              subtitle: Text('Run velora make:module posts --crud to add a feature to the app navigation.'),
             ),
           ),
         ],
@@ -1913,7 +2176,7 @@ class ${className}Module {
   const ${className}Module._();
 
   static ${className}Controller controller() {
-    final dataSource = ${className}RemoteDataSource();
+    final dataSource = const ${className}RemoteDataSource();
     final repository = ${className}Repository(dataSource);
     final service = ${className}Service(repository);
     return ${className}Controller(service);
@@ -2117,7 +2380,7 @@ class {{className}}Controller extends VeloraController {
     );
   }
 
-  Future<{{className}}Model?> update(int id, Map<String, dynamic> data) {
+  Future<{{className}}Model?> updateRecord(int id, Map<String, dynamic> data) {
     return run<{{className}}Model>(
       () => service.update(id, data),
       successMessage: '{{className}} updated',
@@ -2139,11 +2402,11 @@ class {{className}}Controller extends VeloraController {
         .replaceAll('{{name}}', name)
         .replaceAll('{{className}}', className);
 
-String _controllerTest(String name, String className) =>
+String _controllerTest(String name, String className, String importBase) =>
     '''
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../lib/app/modules/$name/${name}_module.dart';
+import '$importBase/${name}_module.dart';
 
 void main() {
   test('$className controller starts idle without an error', () {
@@ -2189,7 +2452,7 @@ class ${className}FormController extends VeloraFormController {
 
 String _formPage(String name, String className, String title) =>
     '''import 'package:material_ui/material_ui.dart';
-import 'package:get/get.dart';
+import 'package:velora/velora.dart' show Obx;
 import '../controllers/${name}_form_controller.dart';
 
 class ${className}FormPage extends StatefulWidget {
@@ -2225,9 +2488,9 @@ class _${className}FormPageState extends State<${className}FormPage> {
 }
 ''';
 
-String _formControllerTest(String name, String className) =>
+String _formControllerTest(String name, String className, String importBase) =>
     '''import 'package:flutter_test/flutter_test.dart';
-import '../../../lib/app/modules/$name/controllers/${name}_form_controller.dart';
+import '$importBase/controllers/${name}_form_controller.dart';
 
 void main() {
   test('validates the name field', () {
@@ -2285,7 +2548,7 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
           if (items.isEmpty) return const Center(child: Text('No records found.'));
           return ListView.separated(
             itemCount: items.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final item = items[index];
               return ListTile(title: Text(item.name.isEmpty ? 'Untitled' : item.name));
@@ -2303,12 +2566,13 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
   }
 
   return r'''import 'package:material_ui/material_ui.dart';
+import 'package:velora/velora.dart' show Obx;
+import 'package:velora_ui/velora_ui.dart'
+    show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
 
 import '../controllers/{{name}}_controller.dart';
 import '../models/{{name}}_model.dart';
-import '{{name}}_create_page.dart';
-import '{{name}}_edit_page.dart';
-import '{{name}}_show_page.dart';
+import '../{{name}}_routes.dart';
 
 class {{className}}IndexPage extends StatefulWidget {
   final {{className}}Controller controller;
@@ -2329,97 +2593,109 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
   }
 
   void _refresh() {
+    if (widget.controller.loading.value) return;
     setState(() {
       _items = widget.controller.load();
     });
   }
 
-  Future<void> _openCreate() async {
-    final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => {{className}}CreatePage(controller: widget.controller),
-      ),
-    );
-    if (created == true && mounted) _refresh();
+  Future<void> _open(String route) async {
+    if (widget.controller.loading.value) return;
+    await Navigator.of(context).pushNamed<void>(route);
+    if (mounted) _refresh();
   }
 
-  Future<void> _openEdit({{className}}Model item) async {
-    final updated = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => {{className}}EditPage(controller: widget.controller, item: item),
+  Future<void> _delete(int id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this record?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+        ],
       ),
     );
-    if (updated == true && mounted) _refresh();
-  }
-
-  Future<void> _openShow({{className}}Model item) async {
-    final id = item.id;
-    if (id == null) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => {{className}}ShowPage(controller: widget.controller, id: id),
-      ),
-    );
-  }
-
-  Future<void> _delete({{className}}Model item) async {
-    final id = item.id;
-    if (id == null) return;
+    if (confirmed != true || !mounted || widget.controller.loading.value) return;
     final deleted = await widget.controller.destroy(id);
+    if (widget.controller.error.value.isNotEmpty) return;
     if (deleted && mounted) _refresh();
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tableTheme = theme.extension<DesignTokens>() == null
+        ? theme.copyWith(extensions: [
+            ...theme.extensions.values,
+            theme.brightness == Brightness.dark ? DesignTokens.dark : DesignTokens.light,
+          ])
+        : theme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('{{title}}'),
         actions: <Widget>[
-          IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
+          IconButton(tooltip: 'Refresh', onPressed: _refresh, icon: const Icon(Icons.refresh)),
+          Obx(() => IconButton(
+            tooltip: 'Create',
+            onPressed: widget.controller.loading.value
+                ? null
+                : () => _open({{className}}Routes.create),
+            icon: const Icon(Icons.add),
+          )),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openCreate,
-        icon: const Icon(Icons.add),
-        label: const Text('Create'),
       ),
       body: FutureBuilder<List<{{className}}Model>>(
         future: _items,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(child: Text(snapshot.error.toString()));
-          }
-          final items = snapshot.data ?? <{{className}}Model>[];
-          if (items.isEmpty) return const Center(child: Text('No records found.'));
-          return ListView.separated(
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return ListTile(
-                title: Text(item.name.isEmpty ? 'Untitled' : item.name),
-                subtitle: item.id == null ? null : Text('ID: ${item.id}'),
-                onTap: () => _openShow(item),
-                trailing: Wrap(
-                  spacing: 4,
-                  children: <Widget>[
-                    IconButton(
-                      tooltip: 'Edit',
-                      onPressed: () => _openEdit(item),
-                      icon: const Icon(Icons.edit),
-                    ),
-                    IconButton(
-                      tooltip: 'Delete',
-                      onPressed: () => _delete(item),
-                      icon: const Icon(Icons.delete_outline),
-                    ),
-                  ],
-                ),
+          final waiting = snapshot.connectionState == ConnectionState.waiting;
+          final error = waiting ? null : widget.controller.errorMessage;
+          final table = ResponsiveDataTable<{{className}}Model>(
+            rows: snapshot.data ?? const [],
+            columns: [
+              ResponsiveDataColumn(
+                id: 'name',
+                label: 'Name',
+                cell: (item) => Text(item.name.isEmpty ? 'Untitled' : item.name),
+              ),
+              ResponsiveDataColumn(
+                id: 'id',
+                label: 'ID',
+                numeric: true,
+                cell: (item) => Text(item.id?.toString() ?? '—'),
+              ),
+            ],
+            loading: waiting,
+            error: error == null ? null : Text(error),
+            empty: const Text('No records found.'),
+            rowLabel: (item) => item.name,
+            onRowTap: (item) {
+              final id = item.id;
+              if (id != null) _open({{className}}Routes.show(id));
+            },
+            rowActions: (item) {
+              final id = item.id;
+              if (id == null) return const SizedBox.shrink();
+              return Wrap(
+                spacing: 4,
+                children: <Widget>[
+                  IconButton(
+                    tooltip: 'Edit',
+                    onPressed: () => _open({{className}}Routes.edit(id)),
+                    icon: const Icon(Icons.edit),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete',
+                    onPressed: () => _delete(id),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ],
               );
             },
+          );
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Theme(data: tableTheme, child: table),
           );
         },
       ),
@@ -2451,7 +2727,7 @@ class {{className}}ShowPage extends StatefulWidget {
 }
 
 class _{{className}}ShowPageState extends State<{{className}}ShowPage> {
-  late Future<{{className}}Model?> _item;
+  late final Future<{{className}}Model?> _item;
 
   @override
   void initState() {
@@ -2470,7 +2746,9 @@ class _{{className}}ShowPageState extends State<{{className}}ShowPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final item = snapshot.data;
-          if (item == null) return const Center(child: Text('Record not found.'));
+          if (item == null) {
+            return Center(child: Text(widget.controller.errorMessage ?? 'Record not found.'));
+          }
           return ListView(
             padding: const EdgeInsets.all(16),
             children: <Widget>[
@@ -2491,8 +2769,10 @@ class _{{className}}ShowPageState extends State<{{className}}ShowPage> {
 
 String _createPage(String name, String className, String title) =>
     r'''import 'package:material_ui/material_ui.dart';
+import 'package:velora/velora.dart' show Obx;
 
 import '../controllers/{{name}}_controller.dart';
+import '../{{name}}_routes.dart';
 
 class {{className}}CreatePage extends StatefulWidget {
   final {{className}}Controller controller;
@@ -2514,11 +2794,18 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
   }
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (widget.controller.loading.value || !(_formKey.currentState?.validate() ?? false)) return;
     final created = await widget.controller.create(<String, dynamic>{
       'name': _nameController.text.trim(),
     });
-    if (created != null && mounted) Navigator.of(context).pop(true);
+    if (widget.controller.error.value.isNotEmpty || created == null || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacementNamed<void, void>({{className}}Routes.index);
+    }
   }
 
   @override
@@ -2536,7 +2823,10 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
               validator: (value) => value == null || value.trim().isEmpty ? 'Name is required' : null,
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _save, child: const Text('Save')),
+            Obx(() => FilledButton(
+              onPressed: widget.controller.loading.value ? null : _save,
+              child: const Text('Save'),
+            )),
           ],
         ),
       ),
@@ -2550,15 +2840,17 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
 
 String _editPage(String name, String className, String title) =>
     r'''import 'package:material_ui/material_ui.dart';
+import 'package:velora/velora.dart' show Obx;
 
 import '../controllers/{{name}}_controller.dart';
 import '../models/{{name}}_model.dart';
+import '../{{name}}_routes.dart';
 
 class {{className}}EditPage extends StatefulWidget {
   final {{className}}Controller controller;
-  final {{className}}Model item;
+  final int id;
 
-  const {{className}}EditPage({required this.controller, required this.item, super.key});
+  const {{className}}EditPage({required this.controller, required this.id, super.key});
 
   @override
   State<{{className}}EditPage> createState() => _{{className}}EditPageState();
@@ -2566,49 +2858,67 @@ class {{className}}EditPage extends StatefulWidget {
 
 class _{{className}}EditPageState extends State<{{className}}EditPage> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameController;
+  late final Future<{{className}}Model?> _item;
+  String? _name;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.item.name);
+    _item = widget.controller.show(widget.id);
   }
 
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    final id = widget.item.id;
-    if (id == null) return;
-    final updated = await widget.controller.update(id, <String, dynamic>{
-      ...widget.item.toJson(),
-      'name': _nameController.text.trim(),
+  Future<void> _save({{className}}Model item) async {
+    final form = _formKey.currentState;
+    if (form == null || widget.controller.loading.value || !form.validate()) return;
+    form.save();
+    final updated = await widget.controller.updateRecord(widget.id, <String, dynamic>{
+      ...item.toJson(),
+      'name': _name,
     });
-    if (updated != null && mounted) Navigator.of(context).pop(true);
+    if (widget.controller.error.value.isNotEmpty || updated == null || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacementNamed<void, void>({{className}}Routes.index);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Edit {{title}}')),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: <Widget>[
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Name'),
-              validator: (value) => value == null || value.trim().isEmpty ? 'Name is required' : null,
+      body: FutureBuilder<{{className}}Model?>(
+        future: _item,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final item = snapshot.data;
+          if (item == null) {
+            return Center(child: Text(widget.controller.errorMessage ?? 'Record not found.'));
+          }
+          return Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: <Widget>[
+                TextFormField(
+                  initialValue: item.name,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  validator: (value) => value == null || value.trim().isEmpty ? 'Name is required' : null,
+                  onSaved: (value) => _name = value?.trim(),
+                ),
+                const SizedBox(height: 16),
+                Obx(() => FilledButton(
+                  onPressed: widget.controller.loading.value ? null : () => _save(item),
+                  child: const Text('Save'),
+                )),
+              ],
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: _save, child: const Text('Save')),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

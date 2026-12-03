@@ -137,41 +137,60 @@ void main() {
     expect(login, isNot(contains('showLoader')));
   });
 
-  test(
-    'generated app runs with route-owned controllers and Material feedback',
-    () async {
-      try {
-        await Process.run('flutter', [
-          '--version',
-        ], runInShell: Platform.isWindows);
-      } on ProcessException {
-        markTestSkipped(
-          'Flutter is required to run the generated widget tests.',
-        );
-        return;
-      }
-      final temp = Directory.systemTemp.createTempSync('velora_scaffold_');
-      addTearDown(() => temp.deleteSync(recursive: true));
-      final generated = await Process.run(Platform.resolvedExecutable, [
-        '${Directory.current.path}/bin/velora_cli.dart',
-        'new',
-        'sample',
-      ], workingDirectory: temp.path);
-      expect(generated.exitCode, 0, reason: generated.stderr.toString());
+  test('generated app runs with CRUD routes, route-owned controllers and Material feedback', () async {
+    try {
+      await Process.run('flutter', [
+        '--version',
+      ], runInShell: Platform.isWindows);
+    } on ProcessException {
+      markTestSkipped('Flutter is required to run the generated widget tests.');
+      return;
+    }
+    final temp = Directory.systemTemp.createTempSync('velora_scaffold_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final generated = await Process.run(Platform.resolvedExecutable, [
+      '${Directory.current.path}/bin/velora_cli.dart',
+      'new',
+      'sample',
+    ], workingDirectory: temp.path);
+    expect(generated.exitCode, 0, reason: generated.stderr.toString());
 
-      final app = '${temp.path}/sample';
-      File('test/fixtures/scaffold_widget_checks.dart.txt')
-          .copySync('$app/test/scaffold_widget_checks_test.dart');
-      final result = await Process.run(
-        'flutter',
-        ['test'],
-        workingDirectory: app,
-        runInShell: Platform.isWindows,
-      );
-      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
-    },
-    timeout: const Timeout(Duration(minutes: 5)),
-  );
+    final app = '${temp.path}/sample';
+    Future<ProcessResult> flutter(List<String> args) => Process.run(
+      'flutter',
+      args,
+      workingDirectory: app,
+      runInShell: Platform.isWindows,
+    );
+    final resolved = await flutter(['pub', 'get']);
+    expect(
+      resolved.exitCode,
+      0,
+      reason: '${resolved.stdout}\n${resolved.stderr}',
+    );
+    Future<ProcessResult> makeModule(String name, List<String> flags) =>
+        Process.run(Platform.resolvedExecutable, [
+          'run',
+          'velora_cli',
+          'make:module',
+          name,
+          ...flags,
+        ], workingDirectory: app);
+    final crud = await makeModule('posts', ['--crud']);
+    expect(crud.exitCode, 0, reason: crud.stderr.toString());
+    expect(crud.stdout, contains('Registered /posts'));
+    final upgraded = await makeModule('posts', ['--crud', '--form']);
+    expect(upgraded.exitCode, 0, reason: upgraded.stderr.toString());
+    final form = await makeModule('labels', ['--form']);
+    expect(form.exitCode, 0, reason: form.stderr.toString());
+    expect(form.stdout, isNot(contains('Registered /labels')));
+    File('test/fixtures/scaffold_widget_checks.dart.txt')
+        .copySync('$app/test/scaffold_widget_checks_test.dart');
+    final result = await flutter(['test', '--no-pub']);
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+    final analyze = await flutter(['analyze', '--no-pub']);
+    expect(analyze.exitCode, 0, reason: '${analyze.stdout}\n${analyze.stderr}');
+  }, timeout: const Timeout(Duration(minutes: 5)));
   group('make:theme', () {
     late Directory app;
     late File theme;
@@ -316,6 +335,200 @@ void main() {
         contains("validate('Example')"),
       );
     }
+  });
+
+  test(
+    'adding --form wires generated indexes and preserves custom indexes',
+    () async {
+      final app = Directory.systemTemp.createTempSync('velora_module_form_');
+      addTearDown(() => app.deleteSync(recursive: true));
+      final cli = '${Directory.current.path}/bin/velora_cli.dart';
+      Future<String> generate(String name, List<String> flags) async {
+        final result = await Process.run(Platform.resolvedExecutable, [
+          cli,
+          'make:module',
+          name,
+          ...flags,
+        ], workingDirectory: app.path);
+        expect(result.exitCode, 0, reason: result.stderr.toString());
+        return result.stdout.toString();
+      }
+
+      for (final (name, flags) in [
+        ('posts', ['--crud']),
+        ('labels', <String>[]),
+      ]) {
+        final pages = '${app.path}/lib/app/modules/$name/pages';
+        final index = File('$pages/${name}_index_page.dart');
+        await generate(name, flags);
+        expect(index.readAsStringSync(), isNot(contains('Open form')));
+
+        expect(await generate(name, [...flags, '--form']), contains('Updated'));
+        final wired = index.readAsStringSync();
+        expect(wired, contains("import '${name}_form_page.dart';"));
+        expect(wired, contains('Open form'));
+        expect(File('$pages/${name}_form_page.dart').existsSync(), isTrue);
+        expect(
+          await generate(name, [...flags, '--form']),
+          isNot(contains('Updated')),
+        );
+        await generate(name, flags);
+        expect(index.readAsStringSync(), wired);
+      }
+
+      await generate('teams', ['--crud']);
+      final pages = '${app.path}/lib/app/modules/teams/pages';
+      final index = File('$pages/teams_index_page.dart');
+      final custom = '${index.readAsStringSync()}// Customized index\n';
+      index.writeAsStringSync(custom);
+      final output = await generate('teams', ['--crud', '--form']);
+      expect(index.readAsStringSync(), custom);
+      expect(File('$pages/teams_form_page.dart').existsSync(), isTrue);
+      expect(output, contains("import 'teams_form_page.dart';"));
+      expect(output, contains('AppBar.actions'));
+      expect(output, contains('const TeamsFormPage()'));
+    },
+  );
+
+  test(
+    'CRUD route insertion preserves app changes and is idempotent',
+    () async {
+      final temp = Directory.systemTemp.createTempSync('velora_module_routes_');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final cli = '${Directory.current.path}/bin/velora_cli.dart';
+      Future<ProcessResult> run(String directory, List<String> args) =>
+          Process.run(Platform.resolvedExecutable, [
+            cli,
+            ...args,
+          ], workingDirectory: directory);
+
+      expect((await run(temp.path, ['new', 'sample'])).exitCode, 0);
+      final app = '${temp.path}/sample';
+      final router = File('$app/lib/app/routes/app_router.dart');
+      const customImport = "import 'other.dart';";
+      const customRoute = "      '/manual' => customRoute(settings),";
+      const customShell =
+          "    '/manual': ShellDestination(icon: Icons.star, label: 'Manual'),";
+      router.writeAsStringSync(
+        router
+            .readAsStringSync()
+            .replaceFirst(
+              "import 'app_routes.dart';",
+              "import 'app_routes.dart';\n$customImport",
+            )
+            .replaceFirst(
+              'return switch (settings.name) {',
+              'return switch (settings.name) {\n$customRoute',
+            )
+            .replaceFirst(
+              '  static const _destinations = {',
+              '  static const _destinations = {\n$customShell',
+            ),
+      );
+      final entry = File('$app/lib/main.dart').readAsStringSync();
+      final args = ['make:module', 'posts', '--crud'];
+      final added = await run(app, args);
+      expect(added.stdout, contains('Registered /posts'));
+      final wired = router.readAsStringSync();
+      for (final custom in [customImport, customRoute, customShell]) {
+        expect(wired, contains(custom));
+      }
+      expect(File('$app/lib/main.dart').readAsStringSync(), entry);
+
+      final page = File(
+        '$app/lib/app/modules/posts/pages/posts_index_page.dart',
+      );
+      page.writeAsStringSync(
+        '${page.readAsStringSync()}\n// Customized index\n',
+      );
+      final repeated = await run(app, args);
+      expect(repeated.stdout, contains('already registered'));
+      expect(page.readAsStringSync(), endsWith('// Customized index\n'));
+      expect(router.readAsStringSync(), wired);
+
+      final sibling = await run(app, ['make:module', 'teams', '--crud']);
+      expect(sibling.stdout, contains('Registered /teams'));
+      expect(router.readAsStringSync(), contains('PostsRoutes.index:'));
+      expect(router.readAsStringSync(), contains('TeamsRoutes.index:'));
+
+      final beforeConflict = router.readAsStringSync();
+      final conflict = await run(app, ['make:module', 'manual', '--crud']);
+      expect(conflict.stdout, contains('Register /manual, /manual/create'));
+      expect(router.readAsStringSync(), beforeConflict);
+
+      final dashboard = await run(app, ['make:module', 'dashboard', '--crud']);
+      expect(dashboard.stdout, contains('Kept existing module dashboard'));
+      expect(router.readAsStringSync(), beforeConflict);
+      expect(
+        File('$app/lib/app/modules/dashboard/pages/dashboard_edit_page.dart')
+            .existsSync(),
+        isFalse,
+      );
+    },
+  );
+
+  test('CRUD preserves legacy router and module files and explains manual wiring', () async {
+    final app = Directory.systemTemp.createTempSync('velora_custom_router_');
+    addTearDown(() => app.deleteSync(recursive: true));
+    final cli = '${Directory.current.path}/bin/velora_cli.dart';
+    Future<ProcessResult> run(List<String> args) => Process.run(
+      Platform.resolvedExecutable,
+      [cli, ...args],
+      workingDirectory: app.path,
+    );
+
+    expect((await run(['make:module', 'posts'])).exitCode, 0);
+    final pubspec = File('${app.path}/pubspec.yaml');
+    pubspec.writeAsStringSync(
+      'name: sample\ndependencies:\n  velora:\n    path: ../packages/velora\n',
+    );
+    final router = File('${app.path}/lib/app/routes/app_router.dart');
+    router.parent.createSync(recursive: true);
+    router.writeAsStringSync('// Existing custom router\n');
+    final routes = File('${app.path}/lib/app/modules/posts/posts_routes.dart');
+    final originalRoutes = routes.readAsStringSync();
+    final result = await run(['make:module', 'posts', '--crud']);
+    expect(result.exitCode, 0, reason: result.stderr.toString());
+    expect(result.stdout, contains('Register /posts, /posts/create'));
+    expect(router.readAsStringSync(), '// Existing custom router\n');
+    expect(routes.readAsStringSync(), originalRoutes);
+    expect(
+      File('${app.path}/lib/app/modules/posts/pages/posts_edit_page.dart')
+          .existsSync(),
+      isTrue,
+    );
+    final dependencies = loadYaml(pubspec.readAsStringSync())['dependencies'];
+    expect(dependencies['velora_ui']['path'], '../packages/velora_ui');
+
+    final index = File(
+      '${app.path}/lib/app/modules/posts/pages/posts_index_page.dart',
+    )..deleteSync();
+    final customRoutes = '$originalRoutes// Customized routes\n';
+    routes.writeAsStringSync(customRoutes);
+    final skipped = await run(['make:module', 'posts', '--crud']);
+    expect(skipped.exitCode, 0, reason: skipped.stderr.toString());
+    expect(skipped.stdout, contains('PostsRoutes.create'));
+    expect(skipped.stdout, contains('show(int id)'));
+    expect(skipped.stdout, contains('edit(int id)'));
+    expect(skipped.stdout, contains('under a different name'));
+    expect(routes.readAsStringSync(), customRoutes);
+    expect(index.existsSync(), isFalse);
+
+    routes.writeAsStringSync(originalRoutes);
+    final upgraded = await run(['make:module', 'posts', '--crud']);
+    expect(upgraded.exitCode, 0, reason: upgraded.stderr.toString());
+    expect(upgraded.stdout, contains('Updated'));
+    final crudRoutes = routes.readAsStringSync();
+    expect(crudRoutes, contains('static const create'));
+    expect(crudRoutes, contains('static String show(int id)'));
+    expect(crudRoutes, contains('static String edit(int id)'));
+    expect(index.readAsStringSync(), contains('PostsRoutes.create'));
+
+    index.deleteSync();
+    final restored = await run(['make:module', 'posts', '--crud']);
+    expect(restored.exitCode, 0, reason: restored.stderr.toString());
+    expect(index.existsSync(), isTrue);
+    expect(routes.readAsStringSync(), crudRoutes);
   });
 
   test('exposes CLI metadata', () {

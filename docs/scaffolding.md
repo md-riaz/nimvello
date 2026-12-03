@@ -12,7 +12,7 @@ Create a brand new Velora-powered Flutter app:
 dart run velora_cli new my_app
 ```
 
-Pass `--platforms=android,windows` to run `flutter create` for those platforms in the generated directory. Without it, the command writes the app skeleton only. The skeleton includes a constructor-injected dashboard, a theme file, `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` lists `velora_cli` under `dev_dependencies`.
+Pass `--platforms=android,windows` to run `flutter create` for those platforms in the generated directory. Without it, the command writes the app skeleton only. The skeleton includes a constructor-injected dashboard, a theme file, `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `velora_ui` for the app's adaptive navigation and `velora_cli` as a dev dependency.
 
 In `main()`, initialize Flutter before loading any configuration that needs platform bindings. Await `Velora.boot()`, then do any app-specific setup that needs Velora (such as registering feature flags or restoring app state). Resolve the startup route after its dependencies are ready, and pass it as `initialRoute` to the app widget in `runApp`. The default is `/dashboard` and the route starts directly after bootstrap. The app's `material_ui` `MaterialApp` uses `Get.key` so that `Velora.nav` and the generated `AppRouter.onGenerateRoute` use the same navigator.
 
@@ -78,17 +78,54 @@ name and index route while preserving existing entries.
 
 There is no `bindings/` directory and no `Bindings` subclass: `${ClassName}Module` is a plain class with a static `controller()` factory method that constructs the data source, repository, service, and controller by hand with constructor injection — the same pattern `velora new` uses for its generated modules. `data/` is flat (no `sources/`/`repositories/` split) and there is no generated mock data source; swap implementations by changing what `${ClassName}Module.controller()` constructs. Services are plain classes, not `GetxService`.
 
-`users_routes.dart` declares the module's route names, including `show`, `create`, and `edit` helpers for `--crud`. Add a case to the generated `AppRouter.onGenerateRoute` for each page that needs a route:
+In a fresh `velora new` app, open **Users** from the dashboard's navigation or start the app at `/users`. The CLI registers the CRUD routes and the Users destination at the marked insertion points in `lib/app/routes/app_router.dart`. The app owns its `AdaptiveShell`, which draws bottom navigation on phones and a rail on wider screens. The index uses `ResponsiveDataTable` with named routes for its row and toolbar actions. The create and edit pages use Material forms. The edit route loads the record identified by the URL, so a direct link works without visiting the index first.
+
+The index enables **Create** once its current request finishes. Returning from a CRUD route refreshes the list.
+
+| Path | Route helper |
+|---|---|
+| `/users` | `UsersRoutes.index` |
+| `/users/create` | `UsersRoutes.create` |
+| `/users/42` | `UsersRoutes.show(42)` |
+| `/users/42/edit` | `UsersRoutes.edit(42)` |
+
+`AppRouter.page` creates and starts one controller from `UsersModule.controller` for each mounted route. It retains that instance while the route is covered and closes it when Flutter disposes the route. Record routes expect the decimal spelling produced by `UsersRoutes.show` and `UsersRoutes.edit`. Unrecognized paths and invalid IDs reach the app's unknown-route page. See [Architecture](architecture.md#wiring-plain-constructor-injection-the-default).
+
+The pages call the resource endpoint through the generated data source. Set the app's API base URL and adapt the endpoint, fields, and response parsing to your backend. Run `flutter pub get` after the CLI adds `velora_ui` to an existing app's pubspec. The CLI uses the same sibling path or Git source as `velora`, or the package catalog's hosted constraint. `velora_ui` remains a separate dependency for apps that use its widgets.
+
+Add `--form` to generate a validation example accessible from the index's **Open form** action. To add it to an existing module, rerun the generator with `--form` and keep `--crud` if the module was generated with it. The CLI adds the action to an existing index if its contents exactly match the current template generated without `--form`.
+
+For a customized or older index, the CLI preserves the file and prints manual wiring steps. For example, in `lib/app/modules/users/pages/users_index_page.dart`, import `users_form_page.dart` and add an **Open form** button to `AppBar.actions`. In the button's `onPressed`, call `Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UsersFormPage()))`.
+
+If a module already has a customized controller and is missing CRUD pages, generate a reference scaffold under a different name and adapt the pages to that controller. If an older controller declares a resource `update` method, rename that method and its callers to `updateRecord` to avoid overriding GetX's controller method.
+
+When generating a missing CRUD index, the CLI upgrades an exact copy of the generated non-CRUD route helper. If the route helper is customized, the CLI preserves it and skips scaffolding. Generate a reference CRUD module under a different name, adapt its index to your route helpers, and register the routes manually. The generated index expects `create` as a static string and `show(int id)` and `edit(int id)` as static methods returning strings.
+
+### Wire a custom or older router
+
+When the router lacks the generated insertion points, a route conflicts, or the generator retains a customized module, the CLI prints the paths to register manually. Import the module factory, route helpers, and pages. Keep existing route cases first and use the generated `AppRouter.page` helper for controller ownership. For example, call this from the existing router before its unknown-route fallback:
 
 ```dart
-UsersRoutes.index => AppRouter.page(
-  settings,
-  create: UsersModule.controller,
-  builder: (controller) => UsersIndexPage(controller: controller),
-),
+Route<dynamic>? usersRoute(RouteSettings settings) {
+  final uri = Uri.tryParse(settings.name ?? '');
+  if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
+  final segments = uri.path.split('/');
+  final record = segments.length >= 3 ? segments[2] : '';
+  final parsedId = int.tryParse(record, radix: 10);
+  final id = parsedId?.toString() == record ? parsedId : null;
+  final page = switch ((segments, id)) {
+    (['', 'users'], _) => (UsersController c) => UsersIndexPage(controller: c),
+    (['', 'users', 'create'], _) => (UsersController c) => UsersCreatePage(controller: c),
+    (['', 'users', _], final int id) => (UsersController c) => UsersShowPage(controller: c, id: id),
+    (['', 'users', _, 'edit'], final int id) => (UsersController c) => UsersEditPage(controller: c, id: id),
+    _ => null,
+  };
+  if (page == null) return null;
+  return AppRouter.page(settings, create: UsersModule.controller, builder: page);
+}
 ```
 
-The route creates and starts its controller when mounted, retains it while the route is covered, and closes it when Flutter disposes the route. Each route owns its own instance. See [Architecture](architecture.md#wiring-plain-constructor-injection-the-default).
+Import `UsersController` for this example and add `UsersRoutes.index` to your app's navigation. If your app uses another router, use its route lifecycle to own controllers created by the same factory. When the CLI cannot edit your pubspec safely, add `velora_ui` to `dependencies` and fetch it before running the generated pages. Without `--crud`, `make:module` generates an index that you can register with the same `AppRouter.page` helper.
 
 ## Run a health check
 
