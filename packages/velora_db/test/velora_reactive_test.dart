@@ -38,6 +38,46 @@ void main() {
   Future<void> settle() => Future<void>.delayed(Duration.zero);
 
   group('VeloraTable.watchAll', () {
+    test('bulk deletes emit once when rows change', () async {
+      const title = "it's safe?";
+      await table.insert({'title': title});
+      await table.insert({'title': title});
+      await table.insert({'title': 'keep'});
+      final emissions = <List<TodoModel>>[];
+      final sub = table.watchAll().listen(emissions.add);
+      addTearDown(sub.cancel);
+      await settle();
+      expect(emissions.single, hasLength(3));
+
+      expect(() => table.deleteWhere('id OR 1=1', 1), throwsArgumentError);
+      await expectLater(
+        table.deleteWhere('missing', 'missing'),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(await table.deleteWhere('title', null), 0);
+      await settle();
+      expect(emissions, hasLength(1));
+
+      expect(await table.deleteWhere('title', title), 2);
+      await settle();
+      expect(emissions, hasLength(2));
+      expect(emissions.last.single.title, 'keep');
+
+      expect(await table.deleteAll(), 1);
+      expect(await table.deleteAll(), 0);
+      await settle();
+      expect(emissions, hasLength(3));
+      expect(emissions.last, isEmpty);
+    });
+
+    test('deleteWhere with null matches only rows with SQL NULL', () async {
+      await table.insert({'title': 'untagged'});
+      await table.insert({'title': 'tagged', 'tag': 'work'});
+
+      expect(await table.deleteWhere('tag', null), 1);
+      expect((await table.all()).single.title, 'tagged');
+    });
+
     test('emits the current rows immediately, then re-emits after insert, '
         'update, and delete', () async {
       final emissions = <List<TodoModel>>[];
@@ -202,7 +242,8 @@ class _CreateTodosTable extends VeloraMigration {
       CREATE TABLE todos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL,
-        done INTEGER NOT NULL DEFAULT 0
+        done INTEGER NOT NULL DEFAULT 0,
+        tag TEXT
       )
     ''');
   }

@@ -14,8 +14,7 @@ import 'sql_identifier.dart';
 /// already present it's returned as-is (the `String` case), otherwise the
 /// sqlite-assigned rowid is returned (the `int` autoincrement case).
 ///
-/// Every write ([insert] / [update] / [delete]) calls
-/// `db.notifyUpdates({TableUpdate(table)})` after it completes, which is what
+/// Writes that change rows call `db.notifyUpdates({TableUpdate(table)})`, which
 /// drives [watchAll] / [watchQuery] / [watchFind] (and any other listener on
 /// `db.tableUpdates(...)`) to re-emit.
 class VeloraTable<T, ID> {
@@ -173,10 +172,36 @@ class VeloraTable<T, ID> {
 
   /// Deletes the row identified by [id]. Returns the number of rows affected
   /// (`0` or `1`).
-  Future<int> delete(ID id) async {
+  Future<int> delete(ID id) => _deleteRows(
+    'DELETE FROM $table WHERE $primaryKey = ?',
+    [Variable<Object>(id)],
+  );
+
+  /// Deletes every row in [table] and returns the number of rows deleted.
+  Future<int> deleteAll() {
+    validateSqlIdentifier(table, argumentName: 'table');
+    return _deleteRows('DELETE FROM "$table"');
+  }
+
+  /// Deletes rows where [column] equals [value] and returns the number deleted.
+  /// A `null` value matches SQL `NULL`.
+  Future<int> deleteWhere(String column, Object? value) {
+    validateSqlIdentifier(table, argumentName: 'table');
+    validateSqlIdentifier(column, argumentName: 'column');
+    final sql = 'DELETE FROM "$table" WHERE "$table"."$column"';
+    if (value == null) {
+      return _deleteRows('$sql IS NULL');
+    }
+    return _deleteRows('$sql = ?', [Variable<Object>(value)]);
+  }
+
+  Future<int> _deleteRows(
+    String sql, [
+    List<Variable> variables = const [],
+  ]) async {
     final affected = await db.customUpdate(
-      'DELETE FROM $table WHERE $primaryKey = ?',
-      variables: [Variable<Object>(id)],
+      sql,
+      variables: variables,
       updateKind: UpdateKind.delete,
     );
     if (affected > 0) {
