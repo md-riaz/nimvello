@@ -7,7 +7,7 @@
 | `.ai/project-context.md` | `velora new` | Entry points: `lib/main.dart`, `lib/app/routes`, `lib/app/modules`. |
 | `.ai/architecture.md` | `velora new` | The `Page -> Controller -> Service -> Repository -> RemoteDataSource -> Velora.api` flow and what each layer may do. |
 | `.ai/conventions.md` | `velora new` | Module directory layout and file naming. |
-| `.ai/api-contract.md` | `velora new` | Default auth and RESTful CRUD endpoint shapes. |
+| `.ai/api-contract.md` | `velora new` | Optional Sanctum auth and RESTful CRUD endpoint shapes. |
 | `.ai/module-map.json` | `velora new` | Modules and their routes. |
 | `.ai/agent-rules.md` | `velora new` | Rules an assistant must follow when editing the app. |
 | `.ai/tasks.md` | `velora new` | Suggested next tasks. |

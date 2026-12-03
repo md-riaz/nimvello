@@ -1,0 +1,162 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sample/app/routes/app_router.dart';
+import 'package:sample/main.dart';
+import 'package:velora/velora.dart';
+
+class ProbeController extends VeloraController {
+  final events = StreamController<int>.broadcast();
+  int starts = 0;
+  int readies = 0;
+  int closes = 0;
+
+  @override
+  void onInit() {
+    super.onInit();
+    starts++;
+    listenStream(events.stream, (_) {});
+  }
+
+  @override
+  void onReady() => readies++;
+
+  @override
+  void onClose() {
+    closes++;
+    super.onClose();
+  }
+}
+
+void main() {
+  setUp(() => Velora.testBoot(feedback: const MaterialFeedback()));
+  tearDown(Velora.reset);
+
+  testWidgets('the app accepts an initial route chosen after boot', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SampleApp(initialRoute: '/custom/start'));
+    expect(find.text('Unknown route: /custom/start'), findsOneWidget);
+    expect(Get.key.currentState!.canPop(), isFalse);
+  });
+
+  testWidgets(
+    'each mounted route owns its controller through pop or replacement',
+    (tester) async {
+      await tester.pumpWidget(const SampleApp());
+      expect(Get.key.currentState!.canPop(), isFalse);
+
+      final created = <ProbeController>[];
+      addTearDown(() async {
+        for (final controller in created) {
+          await controller.events.close();
+        }
+      });
+      MaterialPageRoute<void> probeRoute() => AppRouter.page(
+        const RouteSettings(name: '/probe'),
+        create: () {
+          final controller = ProbeController();
+          created.add(controller);
+          return controller;
+        },
+        builder: (controller) => const Scaffold(body: Text('Probe')),
+      );
+
+      final route = probeRoute();
+      expect(created, isEmpty);
+      Get.key.currentState!.push(route);
+      await tester.pumpAndSettle();
+      final first = created.single;
+      expect(first.initialized, isTrue);
+      expect(first.starts, 1);
+      expect(first.readies, 1);
+      expect(first.events.hasListener, isTrue);
+      expect(Get.isRegistered<ProbeController>(), isFalse);
+
+      Velora.nav.to<void>('/dashboard');
+      await tester.pumpAndSettle();
+      expect(find.text('Dashboard'), findsOneWidget);
+      Velora.nav.back<void>();
+      await tester.pumpAndSettle();
+      expect(find.text('Probe'), findsOneWidget);
+      expect(created, [first]);
+      expect(first.closes, 0);
+
+      Velora.nav.back<void>();
+      await tester.pumpAndSettle();
+      expect(first.closes, 1);
+      expect(first.isClosed, isTrue);
+      expect(first.events.hasListener, isFalse);
+
+      Get.key.currentState!.push(probeRoute());
+      await tester.pumpAndSettle();
+      expect(created, hasLength(2));
+      final second = created.last;
+      expect(second.starts, 1);
+      Velora.nav.off<void>('/dashboard');
+      await tester.pumpAndSettle();
+      expect(second.closes, 1);
+      expect(second.events.hasListener, isFalse);
+    },
+  );
+
+  testWidgets('feedback honors dialog copy, destructive style and dismissal', (
+    tester,
+  ) async {
+    Future<bool> confirm({required bool destructive}) =>
+        Velora.feedback.confirm(
+          ConfirmationRequest(
+            title: 'Remove this record?',
+            message: 'Its history will also be removed.',
+            confirmLabel: 'Remove',
+            cancelLabel: 'Keep it',
+            destructive: destructive,
+          ),
+        );
+
+    expect(await confirm(destructive: true), isFalse);
+    await tester.pumpWidget(const SampleApp());
+
+    final destructive = confirm(destructive: true);
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(TextButton, 'Remove');
+    final dialog = tester.element(find.byType(AlertDialog));
+    expect(find.text('Remove this record?'), findsOneWidget);
+    expect(find.text('Its history will also be removed.'), findsOneWidget);
+    expect(
+      tester.widget<TextButton>(button).style!.foregroundColor!.resolve({}),
+      Theme.of(dialog).colorScheme.error,
+    );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(await destructive, isTrue);
+
+    final normal = confirm(destructive: false);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextButton>(button).style, isNull);
+    await tester.tap(find.text('Keep it'));
+    await tester.pumpAndSettle();
+    expect(await normal, isFalse);
+
+    final dismissed = confirm(destructive: true);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(await dismissed, isFalse);
+  });
+
+  testWidgets('success and error share the Material snackbar queue', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SampleApp());
+    Velora.feedback.success('Saved');
+    Velora.feedback.error('Try again');
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    messengerKey.currentState!.hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+  });
+}
