@@ -25,12 +25,12 @@
 - Source-owned page templates through `velora template` and a read-only stdio server through `velora mcp` — see [Commands](commands.md) and [Agent Tooling](agent-tooling.md).
 - Standalone realtime package with cursor polling, raw WebSocket connections, and missed-event recovery — see [velora_realtime](packages/realtime.md).
 - Provider-neutral native notifications (`VeloraNativeNotifications`) with action buttons, text inputs, activation tracking, and Windows toast support via `flutter_local_notifications 23.0.1`.
+- CRUD scaffolding with an adaptive app shell, a responsive data table, and Material detail and form pages. `velora make:module <name> --crud` registers the index and child routes in a generated app's router. See [Scaffolding](scaffolding.md#scaffold-a-crud-module).
 
 ## Later
 
 Not shipped. Tracked as GitHub issues, and subject to change.
 
-- CRUD page templates in `velora make:module` built on native widgets, `ResponsiveDataTable`, and `AdaptiveShell`.
 - Structured accessibility and theme metadata per component.
 - Durable outgoing realtime mutations and backend-specific realtime protocols.
 - More backend presets.
