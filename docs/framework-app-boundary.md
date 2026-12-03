@@ -31,7 +31,7 @@ These categories live in `packages/velora/lib/src/` and are re-exported through 
 | **Storage** | `VeloraStorageService` | Key-value persistence abstraction — apps choose what to store, not how |
 | **Pagination** | `PaginatedData<T>`, `CursorPage<T,C>`, `VeloraPaginatedController`, `VeloraCursorController` | Generic data-loading contracts; zero knowledge of what `T` is |
 | **Feature flags** | `FeatureService`, `VeloraFeature` | Infrastructure for toggling capabilities; apps register and read flags, framework does not know their names |
-| **Permissions** | `PermissionService`, `VeloraPermission` | Role/permission evaluation logic is domain-agnostic enforcement |
+| **Permissions** | `PermissionService` | Evaluates app-defined permission and role strings. See [Permissions](permissions.md). |
 | **Notifications** | `VeloraNotify`, `PushAdapter`, `NotificationEvent` | Infrastructure for delivery channels; payload content is app-defined |
 | **Media / uploads** | `VeloraMediaService`, `VeloraAttachment`, `VeloraAttachmentsMixin`, `VeloraUploadAdapter` | File-picking and upload normalization; apps plug in their own backend adapter |
 | **Controller bases** | `VeloraController`, `VeloraFormController` | Standardize `loading`/`error`/`run()` patterns; no domain methods |

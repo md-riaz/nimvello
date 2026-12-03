@@ -1,7 +1,9 @@
 # Planning note: `velora_ui` design-system reference
 
-> **Status:** planning / not implemented. This is a reference for a future
-> `velora_ui` kit, captured so the direction isn't lost. Nothing here ships yet.
+> **Status:** historical design reference. The proposals and open questions
+> below record the original direction. The shipped `velora_ui` package has
+> theme presets, `DesignTokens`, and composite components. See the
+> [current package guide](../packages/ui.md) for supported APIs.
 
 ## Inspiration: Meta's Astryx
 
@@ -64,6 +66,4 @@ We **adapt the architecture and principles**, we do **not** clone it. Build an
 
 ## Related
 
-- Tracked as a future item in the example/kit roadmap (after the example suite:
-  velora_chat → velora_db cached-repo demo → …).
 - Existing theming reference in-repo: `examples/claude_clone/lib/resources/theme/`.

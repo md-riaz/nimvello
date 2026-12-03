@@ -22,6 +22,12 @@ velora_realtime:
 
 Run `flutter pub get` after adding the source. Pin a reviewed commit when deploying. A local checkout can use a path relative to the app, such as `../../packages/velora_realtime` for an app under `examples/`.
 
+## App integration
+
+Realtime deliberately ships as a standalone Dart package with explicit host wiring. `velora install velora_realtime` adds the dependency. There is no `VeloraPlugin` or automatic `Velora.boot()` registration.
+
+Import `package:velora_realtime/velora_realtime.dart`, construct the poller, connection, or client in the app, and inject it where needed through [constructor injection](../architecture.md). The app forwards connectivity and resume signals and calls `close()` on logout or quit. Await `close()` for the live connection or client. An app-owned plugin can register this teardown with `context.onBeforeLogout(...)`. See the [plugin lifecycle API](../plugins.md#veloracontext-api).
+
 ## Cursor polling
 
 Construct `VeloraRealtimePoller(transport: VeloraRealtimeTransport.polling, ...)` explicitly.
@@ -52,7 +58,7 @@ connection.connect();
 // On logout/quit: await connection.close(); then cancel host subscriptions.
 ```
 
-Inject the `VeloraRealtimeConnection` interface into an app service or data source using the existing [constructor injection architecture](../architecture.md). The host owns lifecycle registration and logout teardown; the package imports no desktop plugin, GetX, or umbrella package. Hiding a window does not call `offline()` or close the connection.
+Hiding a window does not call `offline()` or close the connection.
 
 The factory is lazy. `connect()` starts once; control methods return immediately, so observe `state`/`states` for completion. Streams are broadcast and do not replay prior values. States are `disconnected`, `connecting`, `connected`, `reconnecting`, `paused`, `unauthorized`, and `closed`. `connected` means the WebSocket upgrade succeeded, not that an application session or subscription has been accepted. `messages` carries `String` or immutable `List<int>` frames, without JSON decoding or vendor types. `send(frame)` throws if disconnected or the frame is invalid, never queues, and provides no delivery acknowledgement. There is no automatic switch between polling and live transport.
 
