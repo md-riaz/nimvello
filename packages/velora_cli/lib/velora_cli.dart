@@ -243,15 +243,15 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
   ),
   'velora_realtime': VeloraPackageInstall(
     name: 'velora_realtime',
-    summary: 'Vendor-neutral cursor polling runtime.',
+    summary: 'Cursor polling, raw WebSockets, and missed-event recovery.',
     wiring: 'Explicit host construction and lifecycle hooks',
     docs: 'docs/packages/realtime.md',
     constraint: '^0.0.1',
     importLine: "import 'package:velora_realtime/velora_realtime.dart';",
     pluginExpr: null,
     notes: [
-      'Polling is the only supported transport in this release; select `VeloraRealtimeTransport.polling` explicitly.',
-      'Host callbacks own HTTP method, endpoint, auth, response mapping, event acceptance, and cursor persistence.',
+      'Select `VeloraRealtimeTransport.polling` for cursor polling, or construct `VeloraRealtimeConnection` for raw WebSockets. `VeloraRealtimeClient` adds missed-event recovery to a live connection.',
+      'The app owns lifecycle wiring, backend requests and protocols, event acceptance, and checkpoint persistence.',
       'This package is unpublished. With a path or git `velora` dependency, the CLI derives this sibling package source automatically. With hosted `velora`, run `velora install --no-pub-get velora_realtime`, replace its version entry with a path or git source, then run `flutter pub get`.',
     ],
   ),

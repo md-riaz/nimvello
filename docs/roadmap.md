@@ -12,6 +12,7 @@
 ## Shipped
 
 - Package split into `velora`, `velora_cli`, `velora_lints`, `velora_offline`, `velora_db`, `velora_env`, `velora_fcm`, `velora_local_notifications`, and `velora_ui`.
+- Shared runtime contracts, auth, HTTP, media, notification contracts, and storage extracted into focused packages. The `velora` umbrella re-exports them — see the [package graph ADR](adr/0001-package-graph.md).
 - Optional Material theme foundation (`velora_ui`): presets, tokens, and composite components — see [velora_ui](packages/ui.md) for the component list.
 - Push and on-device notifications through the optional `velora_fcm` and `velora_local_notifications` adapters.
 - `.env` config and flavors (`velora_env`).
@@ -31,6 +32,5 @@ Not shipped. Tracked as GitHub issues, and subject to change.
 
 - CRUD page templates in `velora make:module` built on native widgets, `ResponsiveDataTable`, and `AdaptiveShell`.
 - Structured accessibility and theme metadata per component.
-- Splitting optional core capabilities into focused packages.
 - Durable outgoing realtime mutations and backend-specific realtime protocols.
 - More backend presets.
