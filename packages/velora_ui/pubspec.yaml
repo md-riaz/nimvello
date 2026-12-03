@@ -1,5 +1,5 @@
 name: velora_ui
-description: "Token-first design system for Velora apps: a VeloraTokens ThemeExtension plus original Velora theme presets (Layer 1 — components come in a later layer)."
+description: Material theme presets, design tokens, and composite UI components for Flutter apps.
 version: 0.0.1
 publish_to: none
 

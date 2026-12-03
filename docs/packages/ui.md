@@ -48,6 +48,12 @@ ContextMenuRegion<String>(
 )
 ```
 
+## Adaptive shell layout
+
+`AdaptiveShell` chooses navigation from its available width. Apps that want the same three tiers elsewhere can call `ShellBreakpoint.forWidth(constraints.maxWidth)` inside a `LayoutBuilder`. The shell defaults to 600 and 840 logical pixels. If the app needs different thresholds, define them once in the app and pass them to both the shell and the classifier.
+
+The shell preserves its `body` subtree across width changes. To keep each tab mounted when changing destinations, pass an `IndexedStack` as `body` and use the same selected index for the stack and shell. Keep the children in destination order, as in the `examples/desktop_readiness` app.
+
 ## Search and form sections
 
 `VeloraSearchField` provides a themed, borderless search pill with clear and submit actions:

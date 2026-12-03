@@ -72,7 +72,7 @@ class UsersModule {
 }
 ```
 
-A page gets its controller straight from the module factory (`UsersModule.controller()`). There's no runtime lookup by type, so a missing or mistyped dependency is a compile error, not a "controller not found" crash at runtime.
+A page receives its controller from the module factory (`UsersModule.controller()`) as a constructor argument. In the default app scaffold, `AppRouter.page` calls that factory once per mounted route and invokes the controller's GetX lifecycle. When Flutter disposes the route, the controller's `onClose()` runs, including cleanup such as canceling subscriptions registered via `listenStream`. See [Scaffolding](scaffolding.md#scaffold-a-crud-module) for the route wiring.
 
 Services in this pattern are **plain Dart classes — not `GetxService`** — that hold business logic and delegate to a repository. A service is not an app-wide singleton by default, but it *is* where shared/business data belongs: if two screens need the same data, share a repository/data-source instance (or a plain service wrapping it) across the module factories that need it. Controllers stay screen-local — they hold their own UI state and delegate everything else, never the other way around. App **business/module** services stay plain classes; the one place app code legitimately reaches for a `GetxService` is genuinely app-wide *session* state (current org, current user, ...), the same tier the framework's own `AuthService`/`LogoutCoordinator` occupy — see [Where shared state lives](#where-shared-state-lives).
 

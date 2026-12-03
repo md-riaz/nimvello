@@ -107,15 +107,16 @@ velora_core            plugin contract, lifecycle/logout registry, base config,
 
 velora                 umbrella: the `Velora` facade, `VeloraConfig` composition,
                        `Velora.boot`, GetX-based controllers, guards, permissions,
-                       features, theme, generic UI; re-exports the packages above
-velora_ui              depends on flutter only
+                       and features; re-exports the focused core packages
+velora_ui              Flutter SDK + material_ui; no Velora package dependencies
+velora_realtime        standalone Dart runtime; see the realtime dependency ADR
 ```
 
 Rules:
 
 1. No package below the umbrella depends on `velora`.
 2. Local package dependencies are acyclic.
-3. `velora_ui` depends only on `flutter`.
+3. `velora_ui` may depend on the Flutter SDK and `material_ui`. It has no local Velora dependencies or direct GetX dependency.
 4. The `Velora` facade, `Velora.boot`, and `VeloraConfig` stay in the umbrella, because they compose every capability.
 
 Rules 1, 2, and 3 all hold and are enforced by `tool/check_docs.sh`, along with "`velora` depends on no unpublished local cycle" and "every pub dependency `velora` declares is imported". Every capability package below `velora` has been repointed away from the umbrella package.
@@ -124,7 +125,7 @@ Rules 1, 2, and 3 all hold and are enforced by `tool/check_docs.sh`, along with 
 
 Extracting GetX is not part of this plan. Controllers, routing, guards, and service registration are built on it, and `docs/architecture.md` documents that as deliberate. `velora_core` will depend on `get` and `flutter`.
 
-Consequence: `velora_realtime`, which must be pure Dart, cannot depend on `velora_core` as drawn. Either it stands alone with its own lifecycle signal type, or `velora_core` is split into a pure-Dart contracts library and a Flutter/GetX binding. That choice is deferred to the realtime work and should be made with a spike, not here.
+`velora_realtime` ships as a standalone Dart package. The app owns lifecycle wiring. See the [realtime dependency decision](../decisions/realtime-package.md) and [integration guide](../packages/realtime.md#app-integration).
 
 ### Extraction order
 
@@ -139,7 +140,7 @@ Each step keeps a compatibility re-export in `velora`, so app imports do not cha
 ### Compatibility exports and deprecation timeline
 
 - **`0.x` series (current):** `package:velora/velora.dart` re-exports `velora_core`, `velora_storage`, `velora_http`, `velora_auth`, `velora_media`, and `velora_notifications` for full backward compatibility. No existing app import breaks.
-- **`0.x` → `1.0.0`:** Capability packages (`velora_env`, `velora_db`, `velora_offline`, `velora_desktop`, `velora_realtime`, `velora_fcm`, `velora_local_notifications`, `velora_app_updates`) depend directly on `velora_core` and sibling focused packages, never on `velora`.
+- **`0.x` → `1.0.0`:** Capability packages depend on `velora_core` and sibling focused packages where needed. `velora_realtime` and `velora_ui` remain independent of the Velora runtime.
 - **`1.0.0` (planned):** Standalone consumers import the focused packages directly; umbrella convenience re-exports remain documented in [v-next migration](../migration/v-next.md) before any removal.
 
 ### Contracts to define before moving code
@@ -162,6 +163,5 @@ Not proposed: a `VeloraHttpClient` abstraction. Nothing in the inventory needs i
 
 ## Open questions for approval
 
-1. Is `velora_core` allowed to depend on `get` and `flutter`, with realtime handled separately as described?
-2. Synchronized versions across all packages are assumed. Confirm how `velora doctor` should check compatibility.
-3. No size or build-time claim is made. Measuring one needs a baseline build.
+1. Synchronized versions across all packages are assumed. Confirm how `velora doctor` should check compatibility.
+2. No size or build-time claim is made. Measuring one needs a baseline build.

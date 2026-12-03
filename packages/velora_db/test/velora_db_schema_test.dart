@@ -35,15 +35,32 @@ void main() {
       expect(schema.migrations, same(migrations));
       expect(schema.clearOnLogout, ['todos', 'sessions']);
     });
+
+    test('derives version 1 for an empty migration list', () {
+      expect(VeloraDbSchema.fromMigrations(migrations: []).version, 1);
+    });
+
+    test('rejects duplicate versions when deriving a schema', () {
+      expect(
+        () => VeloraDbSchema.fromMigrations(
+          migrations: [_CreateTodosMigration(), _CreateTodosMigration()],
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 
   group('VeloraDatabase.inMemory', () {
     test('opens, runs migrations, and supports reading and writing', () async {
-      final schema = VeloraDbSchema(
+      final migrations = [
+        _AddDoneColumnMigration(version: 7),
+        _CreateTodosMigration(),
+      ];
+      final schema = VeloraDbSchema.fromMigrations(
         databaseName: 'test.db',
-        version: 2,
-        migrations: [_CreateTodosMigration(), _AddDoneColumnMigration()],
+        migrations: migrations,
       );
+      migrations.clear();
 
       final database = await VeloraDatabase.inMemory(schema).open();
       addTearDown(database.close);
@@ -51,7 +68,7 @@ void main() {
       final versionRows = await database.db
           .customSelect('PRAGMA user_version')
           .get();
-      expect(versionRows.single.read<int>('user_version'), 2);
+      expect(versionRows.single.read<int>('user_version'), 7);
 
       await database.db.customStatement(
         'INSERT INTO todos (title, done) VALUES (?, ?)',
@@ -77,9 +94,8 @@ void main() {
       final lifecycle = VeloraLifecycleRegistry();
       Get.put<VeloraLifecycleRegistry>(lifecycle);
 
-      final schema = VeloraDbSchema(
+      final schema = VeloraDbSchema.fromMigrations(
         databaseName: 'plugin_test.db',
-        version: 2,
         migrations: [_CreateTodosMigration(), _AddDoneColumnMigration()],
         clearOnLogout: const ['todos'],
       );
@@ -134,7 +150,9 @@ class _CreateTodosMigration extends VeloraMigration {
 
 class _AddDoneColumnMigration extends VeloraMigration {
   @override
-  int get version => 2;
+  final int version;
+
+  _AddDoneColumnMigration({this.version = 2});
 
   @override
   Future<void> up(VeloraMigrationContext db) async {

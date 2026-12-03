@@ -12,6 +12,7 @@
 ## Shipped
 
 - Package split into `velora`, `velora_cli`, `velora_lints`, `velora_offline`, `velora_db`, `velora_env`, `velora_fcm`, `velora_local_notifications`, and `velora_ui`.
+- Shared runtime contracts, auth, HTTP, media, notification contracts, and storage extracted into focused packages. The `velora` umbrella re-exports them — see the [package graph ADR](adr/0001-package-graph.md).
 - Optional Material theme foundation (`velora_ui`): presets, tokens, and composite components — see [velora_ui](packages/ui.md) for the component list.
 - Push and on-device notifications through the optional `velora_fcm` and `velora_local_notifications` adapters.
 - `.env` config and flavors (`velora_env`).
@@ -21,6 +22,8 @@
 - Offline-first data layer (`velora_offline`) — connectivity awareness, an offline outbox for writes that replays on reconnect, and a reactive, optimistic offline-first repository layered over `velora_db`.
 - Installable, offline-capable web (PWA): `velora make:pwa` scaffolds a manifest and a service worker that caches the app shell and `velora_db`'s WASM assets.
 - Version-aware lookup in the CLI: `velora search`, `component`, `docs`, and `manifest` answer from a project's installed packages, with JSON envelopes and stable error codes — see [Agent Tooling](agent-tooling.md).
+- Source-owned page templates through `velora template` and a read-only stdio server through `velora mcp` — see [Commands](commands.md) and [Agent Tooling](agent-tooling.md).
+- Standalone realtime package with cursor polling, raw WebSocket connections, and missed-event recovery — see [velora_realtime](packages/realtime.md).
 - Provider-neutral native notifications (`VeloraNativeNotifications`) with action buttons, text inputs, activation tracking, and Windows toast support via `flutter_local_notifications 23.0.1`.
 
 ## Later
@@ -28,7 +31,6 @@
 Not shipped. Tracked as GitHub issues, and subject to change.
 
 - CRUD page templates in `velora make:module` built on native widgets, `ResponsiveDataTable`, and `AdaptiveShell`.
-- Page templates (`velora template`), structured accessibility/theme metadata per component, and an MCP wrapper over the same lookup commands.
-- Splitting optional core capabilities into focused packages.
-- Realtime support.
+- Structured accessibility and theme metadata per component.
+- Durable outgoing realtime mutations and backend-specific realtime protocols.
 - More backend presets.

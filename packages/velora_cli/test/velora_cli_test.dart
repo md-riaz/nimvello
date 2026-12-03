@@ -117,18 +117,61 @@ void main() {
     expect(created.exitCode, 0, reason: created.stderr.toString());
     final main = File('${app.path}/sample/lib/main.dart').readAsStringSync();
     expect(main, contains('scaffoldMessengerKey: messengerKey'));
-    expect(main, contains('navigatorKey: navigatorKey'));
+    expect(main, contains('navigatorKey: Get.key'));
     expect(
       File('${app.path}/sample/test/widget_test.dart').readAsStringSync(),
       contains('Velora.testBoot()'),
     );
-    expect(
-      File(
-        '${app.path}/sample/lib/app/modules/auth/controllers/login_controller.dart',
-      ).readAsStringSync(),
-      contains("'email': emailController.text.trim()"),
+    final authController = File(
+      '${app.path}/sample/lib/app/modules/auth/controllers/login_controller.dart',
     );
+    expect(authController.existsSync(), isFalse);
+    final auth = await Process.run(Platform.resolvedExecutable, [
+      cli,
+      'make:auth',
+      '--sanctum',
+    ], workingDirectory: '${app.path}/sample');
+    expect(auth.exitCode, 0, reason: auth.stderr.toString());
+    final login = authController.readAsStringSync();
+    expect(login, contains("'email': emailController.text.trim()"));
+    expect(login, isNot(contains('showLoader')));
   });
+
+  test(
+    'generated app runs with route-owned controllers and Material feedback',
+    () async {
+      try {
+        await Process.run('flutter', [
+          '--version',
+        ], runInShell: Platform.isWindows);
+      } on ProcessException {
+        markTestSkipped(
+          'Flutter is required to run the generated widget tests.',
+        );
+        return;
+      }
+      final temp = Directory.systemTemp.createTempSync('velora_scaffold_');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final generated = await Process.run(Platform.resolvedExecutable, [
+        '${Directory.current.path}/bin/velora_cli.dart',
+        'new',
+        'sample',
+      ], workingDirectory: temp.path);
+      expect(generated.exitCode, 0, reason: generated.stderr.toString());
+
+      final app = '${temp.path}/sample';
+      File('test/fixtures/scaffold_widget_checks.dart.txt')
+          .copySync('$app/test/scaffold_widget_checks_test.dart');
+      final result = await Process.run(
+        'flutter',
+        ['test'],
+        workingDirectory: app,
+        runInShell: Platform.isWindows,
+      );
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+    },
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
   group('make:theme', () {
     late Directory app;
     late File theme;

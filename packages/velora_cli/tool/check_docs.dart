@@ -51,6 +51,7 @@ void main(List<String> args) {
   _checkPackages();
   _checkDocsTopics();
   _checkStaleClaims(ui);
+  _checkPermissionExports();
   _checkLinksAndPaths(markdown);
   _checkBaselineAndHistory();
   _checkPackageGraph();
@@ -402,10 +403,12 @@ void _checkStaleClaims(_UiRegistry ui) {
     'docs/roadmap.md',
     'examples/velora_ui_gallery/README.md',
     'packages/velora_ui/README.md',
+    'packages/velora_ui/pubspec.yaml',
     'packages/velora_cli/lib/velora_cli.dart',
   ];
   final stale = RegExp(
-    r'up next|future layer|not shipped yet|layer 1 only|layers? \d-\d\b',
+    r'up next|future layer|not shipped yet|layer 1 only|layers? \d-\d\b'
+    '|components come in a later layer',
     caseSensitive: false,
   );
   final layerRef = RegExp(r'\bLayers? (\d+)');
@@ -432,6 +435,33 @@ void _checkStaleClaims(_UiRegistry ui) {
         'examples/velora_ui_gallery/README.md: '
         'does not describe Layer ${layer.number} (${layer.title}).',
       );
+    }
+  }
+}
+
+// The permissions row lists classes exported from the permissions library.
+void _checkPermissionExports() {
+  const docs = 'docs/framework-app-boundary.md';
+  const lib = 'packages/velora/lib';
+  const service = 'src/permissions/permission_service.dart';
+  final row = RegExp(
+    r'^\| \*\*Permissions\*\* \| ([^|]+) \|',
+    multiLine: true,
+  ).firstMatch(_read(docs))?.group(1);
+  if (row == null) {
+    _fail('$docs: missing Permissions row.');
+    return;
+  }
+  final exported = _read('$lib/velora.dart').contains("export '$service';");
+  final declarations = exported ? _read('$lib/$service') : '';
+  for (final match in RegExp(r'`([^`]+)`').allMatches(row)) {
+    final name = match.group(1)!;
+    final declaration = RegExp(
+      '^class ${RegExp.escape(name)}\\b',
+      multiLine: true,
+    );
+    if (!declaration.hasMatch(declarations)) {
+      _fail('$docs: `$name` is not an exported permission class.');
     }
   }
 }

@@ -10,7 +10,7 @@
 
 - **`VeloraDatabase`** — opens and owns a versioned, reactive drift database, applying a list of `VeloraMigration`s deterministically on create/upgrade.
 - **`QueryBuilder`** — an immutable, fluent, allowlisted query builder (`where`, `whereOp`, `orderBy`, `limit`, `offset`) that always binds values as parameters, never interpolates them. Its terminal `watch()` method turns any compiled query into a live stream.
-- **`VeloraTable<T, ID>`** — maps rows of a single table to/from a model type, with `all`/`find`/`where`/`insert`/`create`/`update`/`delete`/`count`, plus the reactive `watchAll`/`watchQuery`/`watchFind`.
+- **`VeloraTable<T, ID>`** — maps rows of a single table to/from a model type, with `all`/`find`/`where`/`insert`/`create`/`update`/`delete`/`deleteWhere`/`deleteAll`/`count`, plus the reactive `watchAll`/`watchQuery`/`watchFind`.
 - **`VeloraDbRepository<T, ID>`** — adapts a `VeloraTable` to Velora's `VeloraRepository` contract, so a local table is a drop-in repository alongside remote-backed ones.
 - **`VeloraCachedRepository<T, ID>`** — a network-first, read-through cache: wraps a remote data source with a `VeloraTable` cache so reads still work offline. See [Offline reads](#offline-reads-read-through-cache) below.
 
@@ -64,9 +64,8 @@ class CreateTodosTable extends VeloraMigration {
   }
 }
 
-final appDbSchema = VeloraDbSchema(
+final appDbSchema = VeloraDbSchema.fromMigrations(
   databaseName: 'app.db',
-  version: 1,
   migrations: [CreateTodosTable()],
 );
 
@@ -78,7 +77,9 @@ await Velora.boot(
 
 `VeloraDatabase.inMemory(appDbSchema)` opens an isolated in-memory SQLite database on native platforms (Dart VM / Flutter tests) with the same version and migrations; on Web it throws `UnsupportedError`.
 
-`databaseName`, `version`, and `migrations` all default (`'app.db'`, `1`, `const []`), so a bare `VeloraDbPlugin()` — what `velora install velora_db` wires in — is valid and opens an empty database. Add real migrations as soon as you know what tables you need; each `VeloraMigration.version` must be unique, and migrations run in ascending version order (`up()` for every migration on create, and only the migrations whose version falls in `(oldVersion, newVersion]` on upgrade).
+`VeloraDbSchema.fromMigrations(...)` derives the schema version from the highest migration version, with a minimum of 1. Use `VeloraDbSchema(version: ..., migrations: ...)` to retain an existing database version that was set independently of its migration list. Switching to a different version on an existing database can trigger an upgrade or downgrade.
+
+The direct `VeloraDbPlugin()` constructor defaults to `'app.db'`, version `1`, and an empty migration list. Each `VeloraMigration.version` must be unique. Migrations run in ascending version order (`up()` for every migration on create, and only the migrations whose version falls in `(oldVersion, newVersion]` on upgrade).
 
 `VeloraMigration.up`/`down` receive a `VeloraMigrationContext` rather than a raw database handle — a thin, engine-agnostic wrapper exposing `execute(sql, [args])`. Migrations are always plain SQL strings; they never need to know they're running on drift.
 
@@ -123,6 +124,8 @@ await todos.delete(created.id!);
 
 For finer-grained filtering than `where`'s single equality check, drop down to `todos.query()`, which returns a `QueryBuilder` supporting `whereOp` (comparison operators like `>`, `LIKE`, `IS NOT`), `orderBy`, `limit`, and `offset`.
 
+Use `await todos.deleteWhere('done', 1)` to delete matching rows or `await todos.deleteAll()` to empty the table. Both return the number of rows deleted and refresh watchers on that table when rows are removed. Pass `null` to `deleteWhere` to match SQL `NULL`.
+
 Wrap the table in a `VeloraDbRepository` to use it anywhere a `VeloraRepository<T, ID>` is expected (`index`/`show`/`store`/`update`/`destroy`):
 
 ```dart
@@ -133,7 +136,7 @@ final created = await todoRepository.store(const Todo(title: 'Walk dog').toMap()
 
 ## Reactive queries (live data)
 
-Every write through `VeloraTable` (`insert`/`update`/`delete`, and `VeloraCachedRepository`'s batched cache refresh) marks its table as changed. Three methods on `VeloraTable` turn that into a live stream, Dexie-`liveQuery`-style: subscribe once, and the stream re-emits the current result set every time something writes to that table — whether that write came from the user tapping a button, a background sync, or a websocket handler somewhere else in your app.
+Writes through `VeloraTable` and `VeloraCachedRepository`'s batched cache refresh mark their table as changed when they affect rows. Subscribe to one of the three `VeloraTable` watch methods and it re-emits the current result set when the table changes.
 
 ```dart
 final todos = VeloraDb.table<Todo, int>(

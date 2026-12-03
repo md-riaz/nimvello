@@ -15,8 +15,8 @@ import 'migration/velora_migration.dart';
 /// typed Dart query builder.
 ///
 /// Schema changes are still driven by drift's own `PRAGMA user_version`
-/// machinery: [schemaVersion] is the highest [VeloraMigration.version] known
-/// to the [VeloraMigrationRunner], and [migration] wires `onCreate` /
+/// machinery: [schemaVersion] is the configured database version,
+/// and [migration] wires `onCreate` /
 /// `onUpgrade` to the runner. Notably, drift's `onUpgrade` fires for *both*
 /// upgrades and downgrades (`from`/`to` in either order), so a single wire-up
 /// covers what sqflite needed a separate `onDowngrade` hook for.

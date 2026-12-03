@@ -35,6 +35,26 @@ void callbackDispatcher() {
 In the app's normal startup, initialize Flutter bindings before calling
 `Workmanager().initialize(callbackDispatcher)`.
 
+The foreground and Workmanager isolates in the same process use the same
+preferences store. Await the write in the writer and call `reload()` on the
+reader before reading. For example, after the callback above completes, the
+foreground can read its result without rebooting Velora.
+
+```dart
+await Velora.storage.reload();
+final lastTask = Velora.storage.get<String>('last-background-task');
+```
+
+Do the same inside the callback before reading foreground-written preferences
+when you need a fresh snapshot. `get` and `getJson` read synchronously from that
+snapshot, and `reload()` provides no atomic read-modify-write guarantee.
+If you opted into plaintext secure-storage fallback, reload before reading
+values written by the other isolate through that fallback.
+
+On Android, Velora uses the legacy `SharedPreferences` file and key prefix.
+Use `VeloraStorageService` on both sides for shared keys. The default Android
+`SharedPreferencesAsync` backend is DataStore and reads a separate store.
+
 The example only uses preferences, so it needs no custom Keychain options. By
 default, Apple secure tokens use `unlocked_this_device` and cannot be read while
 the device is locked. If an authenticated job must read a token while locked
@@ -60,9 +80,5 @@ Pass `secureStorage` to both `VeloraStorageService` and
 first unlock after restart, and storage errors still fail closed; insecure
 fallback is not enabled. Choose this accessibility only when the job needs it.
 
-The API returns a fresh service on each call; repeated or concurrent calls are
-safe to await, but are not deduplicated into one service. SharedPreferences
-maintains an isolate-local cache: changes made by another isolate may not be
-visible to an already initialized service. This API does not provide cross-
-isolate synchronization or atomic read-modify-write operations. Secure token
-fallback remains disabled unless explicitly enabled.
+Each call to `initialize()` returns a separate service. Repeated and concurrent
+calls are safe to await. Services in the same isolate share the plugin's cache.
