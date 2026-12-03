@@ -711,6 +711,7 @@ void _makeModule(List<String> args) {
       ? 'package:$appName/app/modules/$name'
       : '../../../lib/app/modules/$name';
 
+  final indexPath = p.join('pages', '${name}_index_page.dart');
   final files = {
     '${name}_module.dart': _moduleFactory(name, className),
     '${name}_routes.dart': _moduleRoutes(name, className, crud),
@@ -719,17 +720,11 @@ void _makeModule(List<String> args) {
     'data/${name}_repository.dart': _repository(name, className),
     'services/${name}_service.dart': _service(name, className),
     controllerPath: controllerSource,
-    'pages/${name}_index_page.dart': _indexPage(
-      name,
-      className,
-      title,
-      crud,
-      form,
-    ),
     if (form) ...{
       'controllers/${name}_form_controller.dart': _formController(className),
       'pages/${name}_form_page.dart': _formPage(name, className, title),
     },
+    indexPath: _indexPage(name, className, title, crud, form),
     if (crud) ...{
       'pages/${name}_show_page.dart': _showPage(name, className, title),
       'pages/${name}_create_page.dart': _createPage(name, className, title),
@@ -749,8 +744,26 @@ void _makeModule(List<String> args) {
   }
   var retainedSource = false;
   for (final entry in files.entries) {
-    if (!_writeModuleFile(p.join(base, entry.key), entry.value)) {
+    final path = p.join(base, entry.key);
+    final wireForm = form && entry.key == indexPath;
+    if (!_writeModuleFile(
+      path,
+      entry.value,
+      replaceExact: wireForm
+          ? _indexPageTemplate(name, className, title, crud)
+          : null,
+    )) {
       retainedSource = true;
+      if (wireForm) {
+        stdout.writeln(
+          'If the form is not already linked, add this import to $path:\n'
+          "import '${name}_form_page.dart';\n"
+          'Then add an Open form button to AppBar.actions and use this '
+          'as its onPressed callback:\n'
+          '() => Navigator.of(context).push(MaterialPageRoute<void>('
+          'builder: (_) => const ${className}FormPage()))',
+        );
+      }
     }
   }
   if (crud) {
@@ -772,15 +785,27 @@ void _makeModule(List<String> args) {
   stdout.writeln('Created ${crud ? 'CRUD ' : ''}module: $name');
 }
 
-bool _writeModuleFile(String path, String content) {
+bool _writeModuleFile(String path, String content, {String? replaceExact}) {
   final type = FileSystemEntity.typeSync(path, followLinks: false);
   if (type == FileSystemEntityType.notFound) {
     _write(path, content);
     return true;
   }
-  if (type == FileSystemEntityType.file &&
-      File(path).readAsStringSync().replaceAll('\r\n', '\n') == content) {
-    return true;
+  if (type == FileSystemEntityType.file) {
+    final file = File(path);
+    if (file.readAsStringSync().replaceAll('\r\n', '\n') == content) {
+      return true;
+    }
+    if (replaceExact != null) {
+      final expected = utf8.encode(replaceExact);
+      final actual = file.readAsBytesSync();
+      if (actual.length == expected.length &&
+          expected.indexed.every((entry) => actual[entry.$1] == entry.$2)) {
+        file.writeAsStringSync(content);
+        stdout.writeln('Updated $path with the Open form action.');
+        return true;
+      }
+    }
   }
   stdout.writeln('Kept existing $path.');
   return false;

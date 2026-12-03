@@ -176,9 +176,11 @@ void main() {
           name,
           ...flags,
         ], workingDirectory: app);
-    final crud = await makeModule('posts', ['--crud', '--form']);
+    final crud = await makeModule('posts', ['--crud']);
     expect(crud.exitCode, 0, reason: crud.stderr.toString());
     expect(crud.stdout, contains('Registered /posts'));
+    final upgraded = await makeModule('posts', ['--crud', '--form']);
+    expect(upgraded.exitCode, 0, reason: upgraded.stderr.toString());
     final form = await makeModule('labels', ['--form']);
     expect(form.exitCode, 0, reason: form.stderr.toString());
     expect(form.stdout, isNot(contains('Registered /labels')));
@@ -334,6 +336,59 @@ void main() {
       );
     }
   });
+
+  test(
+    'adding --form wires generated indexes and preserves custom indexes',
+    () async {
+      final app = Directory.systemTemp.createTempSync('velora_module_form_');
+      addTearDown(() => app.deleteSync(recursive: true));
+      final cli = '${Directory.current.path}/bin/velora_cli.dart';
+      Future<String> generate(String name, List<String> flags) async {
+        final result = await Process.run(Platform.resolvedExecutable, [
+          cli,
+          'make:module',
+          name,
+          ...flags,
+        ], workingDirectory: app.path);
+        expect(result.exitCode, 0, reason: result.stderr.toString());
+        return result.stdout.toString();
+      }
+
+      for (final (name, flags) in [
+        ('posts', ['--crud']),
+        ('labels', <String>[]),
+      ]) {
+        final pages = '${app.path}/lib/app/modules/$name/pages';
+        final index = File('$pages/${name}_index_page.dart');
+        await generate(name, flags);
+        expect(index.readAsStringSync(), isNot(contains('Open form')));
+
+        expect(await generate(name, [...flags, '--form']), contains('Updated'));
+        final wired = index.readAsStringSync();
+        expect(wired, contains("import '${name}_form_page.dart';"));
+        expect(wired, contains('Open form'));
+        expect(File('$pages/${name}_form_page.dart').existsSync(), isTrue);
+        expect(
+          await generate(name, [...flags, '--form']),
+          isNot(contains('Updated')),
+        );
+        await generate(name, flags);
+        expect(index.readAsStringSync(), wired);
+      }
+
+      await generate('teams', ['--crud']);
+      final pages = '${app.path}/lib/app/modules/teams/pages';
+      final index = File('$pages/teams_index_page.dart');
+      final custom = '${index.readAsStringSync()}// Customized index\n';
+      index.writeAsStringSync(custom);
+      final output = await generate('teams', ['--crud', '--form']);
+      expect(index.readAsStringSync(), custom);
+      expect(File('$pages/teams_form_page.dart').existsSync(), isTrue);
+      expect(output, contains("import 'teams_form_page.dart';"));
+      expect(output, contains('AppBar.actions'));
+      expect(output, contains('const TeamsFormPage()'));
+    },
+  );
 
   test(
     'CRUD route insertion preserves app changes and is idempotent',

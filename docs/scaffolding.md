@@ -91,7 +91,11 @@ In a fresh `velora new` app, open **Users** from the dashboard's navigation or s
 
 The pages call the resource endpoint through the generated data source. Set the app's API base URL and adapt the endpoint, fields, and response parsing to your backend. Run `flutter pub get` after the CLI adds `velora_ui` to an existing app's pubspec. The CLI uses the same sibling path or Git source as `velora`, or the package catalog's hosted constraint. `velora_ui` remains a separate dependency for apps that use its widgets.
 
-Add `--form` to also generate a validation example accessible from the index's **Open form** action. Existing files are preserved when rerunning the generator. If a module already has a customized controller and is missing CRUD pages, generate a reference scaffold under a different name and adapt the pages to that controller. If an older controller declares a resource `update` method, rename that method and its callers to `updateRecord` to avoid overriding GetX's controller method.
+Add `--form` to generate a validation example accessible from the index's **Open form** action. To add it to an existing module, rerun the generator with `--form` and keep `--crud` if the module was generated with it. The CLI adds the action to an existing index if its contents exactly match the current template generated without `--form`.
+
+For a customized or older index, the CLI preserves the file and prints manual wiring steps. For example, in `lib/app/modules/users/pages/users_index_page.dart`, import `users_form_page.dart` and add an **Open form** button to `AppBar.actions`. In the button's `onPressed`, call `Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UsersFormPage()))`.
+
+If a module already has a customized controller and is missing CRUD pages, generate a reference scaffold under a different name and adapt the pages to that controller. If an older controller declares a resource `update` method, rename that method and its callers to `updateRecord` to avoid overriding GetX's controller method.
 
 ### Wire a custom or older router
 
