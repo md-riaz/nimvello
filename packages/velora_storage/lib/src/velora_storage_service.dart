@@ -80,6 +80,12 @@ class VeloraStorageService extends GetxService implements VeloraTokenStore {
     return this;
   }
 
+  /// Refreshes this isolate's preferences cache from [SharedPreferences].
+  ///
+  /// Await this before reading values written by another isolate. Subsequent
+  /// [get] and [getJson] calls read the refreshed snapshot.
+  Future<void> reload() => _prefs.reload();
+
   Future<void> set(String key, Object value) async {
     switch (value) {
       case String():

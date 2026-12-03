@@ -60,7 +60,9 @@ dependencies:
 
 ### Android Workmanager
 
-Put the worker in `lib/update_checks.dart` and register it once in `main()`. Keep the callback at the top level so Workmanager can invoke it in a background isolate. `SharedPreferencesAsync` avoids stale cached values across isolates. The worker initializes its notification plugin in the background isolate before sending a notification. Add `POST_NOTIFICATIONS` to the Android manifest and request permission from foreground UI on Android 13+ before enabling checks; the worker also confirms notifications are enabled and leaves the version unrecorded if they are not. Turning checks off persists the setting and cancels the unique work. The callback only checks and notifies; it does not show UI or install an update.
+Put the worker in `lib/update_checks.dart` and register it once in `main()`. Keep the callback at the top level so Workmanager can invoke it in a background isolate. The worker initializes its notification plugin in the background isolate before sending a notification. Add `POST_NOTIFICATIONS` to the Android manifest and request permission from foreground UI on Android 13+ before enabling checks; the worker also confirms notifications are enabled and leaves the version unrecorded if they are not. Turning checks off persists the setting and cancels the unique work. The callback only checks and notifies; it does not show UI or install an update.
+
+This recipe uses `SharedPreferencesAsync` for fresh reads and writes in both the foreground and worker. Its default Android backend is DataStore. If your app already keeps these settings in `Velora.storage`, use `VeloraStorageService.initialize()` in the callback so both sides use the legacy Android preferences file. Await `reload()` before reading settings written by the other isolate, as shown in the [storage background recipe](https://github.com/md-riaz/velora-flutter/tree/main/packages/velora_storage#background-isolates).
 
 ```dart
 // update_checks.dart

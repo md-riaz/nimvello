@@ -47,7 +47,10 @@ void main() {
 
   test('InMemoryStorage handles secure values', () async {
     final storage = await InMemoryStorage().init();
+    await storage.set('preference', 'value');
     await storage.setSecure('key', 'value');
+    await storage.reload();
+    expect(storage.get<String>('preference'), 'value');
     expect(await storage.getSecure('key'), 'value');
     await storage.removeSecure('key');
     expect(await storage.getSecure('key'), isNull);

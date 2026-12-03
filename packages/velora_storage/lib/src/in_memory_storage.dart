@@ -11,6 +11,9 @@ class InMemoryStorage extends VeloraStorageService {
   Future<InMemoryStorage> init() async => this;
 
   @override
+  Future<void> reload() async {}
+
+  @override
   Future<void> set(String key, Object value) async {
     if (value is String || value is int || value is double || value is bool) {
       _values[key] = value;
