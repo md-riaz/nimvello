@@ -294,6 +294,12 @@ Custom setups can pass any `VeloraDesktopStoragePort` implementation to the coor
 
 The `app_links` package handles incoming URIs once the scheme is registered. Cold-start links are delivered as the first event; links received while running arrive on the stream. Both are de-duplicated within the configured `deduplicationWindow`.
 
+Treat every activation URI as untrusted input. Your app owns mobile link
+registration and parsing for its own schemes. Validate the scheme, route, and
+parameters against what your app supports, and handle parser failures by
+discarding the link. Ask the user to confirm before taking a sensitive action
+such as replacing the signed-in account.
+
 ## Notification activation
 
 When the user taps a desktop notification, report the activation so it joins the same ordered, de-duplicated event stream as protocol activations and secondary launches:
