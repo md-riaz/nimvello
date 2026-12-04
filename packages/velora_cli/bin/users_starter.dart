@@ -1,9 +1,15 @@
 const usersRoute = '''      AppRoutes.users => page(
           settings,
           create: UsersModule.controller,
-          builder: (controller) => UsersPage(controller: controller),
+          builder: (controller) => _shell(
+            AppRoutes.users,
+            UsersPage(controller: controller),
+          ),
         ),
 ''';
+
+const usersDestination =
+    "    AppRoutes.users: ShellDestination(icon: Icons.people_outline, label: 'Users'),\n";
 
 const usersStarter = '''import 'dart:async';
 

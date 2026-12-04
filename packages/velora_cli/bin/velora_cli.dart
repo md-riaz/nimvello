@@ -1924,7 +1924,7 @@ ${withUsers ? usersRoute : ''}      _ => _crudRoute(settings) ?? MaterialPageRou
 
   static const _destinations = {
     AppRoutes.dashboard: ShellDestination(icon: Icons.dashboard_outlined, label: 'Dashboard'),
-    // velora:crud-destinations
+${withUsers ? usersDestination : ''}    // velora:crud-destinations
   };
 
   static Widget _shell(String route, Widget body) {

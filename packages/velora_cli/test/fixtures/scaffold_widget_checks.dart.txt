@@ -105,6 +105,7 @@ void main() {
     Velora.api.dio.httpClientAdapter = api;
     await tester.pumpWidget(const SampleApp());
     await tester.pumpAndSettle();
+    expect(find.text('Ada Lovelace'), findsOneWidget);
     expect(find.byType(AdaptiveShell), findsOneWidget);
     expect(find.byType(NavigationRail), findsOneWidget);
     await tester.tap(find.text('Posts'));
@@ -187,6 +188,14 @@ void main() {
     await tester.tap(find.text('Validate'));
     await tester.pumpAndSettle();
     expect(find.text('This field is required.'), findsOneWidget);
+    Velora.nav.back<void>();
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('Users'),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Ada Lovelace'), findsOneWidget);
   });
 
   testWidgets(

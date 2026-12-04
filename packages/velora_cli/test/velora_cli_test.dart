@@ -186,6 +186,7 @@ void main() {
       '${Directory.current.path}/bin/velora_cli.dart',
       'new',
       'sample',
+      '--with-users',
     ], workingDirectory: temp.path);
     expect(generated.exitCode, 0, reason: generated.stderr.toString());
 
