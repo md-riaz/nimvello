@@ -9,7 +9,7 @@ Run commands from the package or generated app directory they target. No project
 <!-- generated:cli-commands source=packages/velora_cli/lib/velora_cli.dart — do not edit; run tool/check_docs.sh --write -->
 | Command | What it does |
 |---|---|
-| `velora new <name> [--platforms=<list>]` | Create a new Velora app skeleton. |
+| `velora new <name> [--platforms=<list>] [--with-users]` | Create a Velora app, optionally starting with a sample users list. |
 | `velora list` | List available commands. |
 | `velora make:migration <name>` | Generate a database migration. |
 | `velora make:repository <name>` | Generate a data repository. |

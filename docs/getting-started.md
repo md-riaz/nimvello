@@ -1,5 +1,7 @@
 # 1 — Install & Boot
 
+Starting from scratch? [Build your first app](first-app.md) to run a users list from sample data.
+
 **What you'll do:** Add Velora to your app, call `Velora.boot()` before `runApp`, and verify the setup works in mock mode — no backend required.
 
 ---

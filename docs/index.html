@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Velora — Laravel-like Flutter Framework</title>
-  <meta name="description" content="Routing, auth, API client, role-based permissions, and push notifications for Flutter — structured the way you already think after years of Laravel.">
+  <meta name="description" content="Build Flutter apps with Velora. Scaffold features, connect JSON APIs, manage sessions, and add offline data, notifications, or desktop support as your app grows.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     /* ── Tokens ─────────────────────────────────────────── */
     :root {
@@ -17,12 +17,11 @@
       --border:    #DDD8D0;
       --fg:        #161412;
       --fg-2:      #4A4540;
-      --muted:     #7A746C;
+      --muted:     #6E675E;
       --accent:    #D97757;
       --accent-bg: #FBF0EA;
       --code-bg:   #18160F;
       --code-fg:   #E2DDD6;
-      --code-bdr:  rgba(255,255,255,0.07);
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
@@ -32,12 +31,11 @@
         --border:    #2E2B24;
         --fg:        #EDE8E1;
         --fg-2:      #C4BDB4;
-        --muted:     #8C857D;
+        --muted:     #AAA197;
         --accent:    #E8916D;
         --accent-bg: #2A1E14;
         --code-bg:   #0D0C09;
         --code-fg:   #E2DDD6;
-        --code-bdr:  rgba(255,255,255,0.05);
       }
     }
     [data-theme="dark"] {
@@ -47,19 +45,18 @@
       --border:    #2E2B24;
       --fg:        #EDE8E1;
       --fg-2:      #C4BDB4;
-      --muted:     #8C857D;
+      --muted:     #AAA197;
       --accent:    #E8916D;
       --accent-bg: #2A1E14;
       --code-bg:   #0D0C09;
       --code-fg:   #E2DDD6;
-      --code-bdr:  rgba(255,255,255,0.05);
     }
 
     /* ── Reset ──────────────────────────────────────────── */
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
-      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background: var(--bg);
       color: var(--fg);
       line-height: 1.6;
@@ -69,6 +66,7 @@
     a { color: inherit; }
     a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
     code, pre { font-family: 'IBM Plex Mono', 'Fira Code', 'Cascadia Code', monospace; }
+    section[id] { scroll-margin-top: 54px; }
 
     /* ── Nav ────────────────────────────────────────────── */
     nav {
@@ -182,129 +180,121 @@
       :root:not([data-theme]) .icon-sun { display: block; }
     }
 
-    /* ── Hero ───────────────────────────────────────────── */
+    /* First app */
+    .hero-wrap {
+      background: radial-gradient(ellipse at 78% 32%, var(--accent-bg), transparent 65%);
+      border-bottom: 1px solid var(--border);
+    }
     .hero {
       max-width: 1080px;
       margin: 0 auto;
-      padding: 72px 24px 64px;
+      padding: 96px 24px 88px;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 56px;
-      align-items: start;
-    }
-    .hero-eyebrow {
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--accent);
-      margin-bottom: 20px;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: clamp(32px, 6vw, 84px);
+      align-items: center;
     }
     .hero-title {
-      font-size: clamp(2rem, 3.5vw, 2.75rem);
-      font-weight: 600;
-      line-height: 1.15;
-      letter-spacing: -0.03em;
+      font-size: clamp(2.65rem, 6vw, 4.7rem);
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: -0.065em;
       text-wrap: balance;
-      margin-bottom: 18px;
-    }
-    .hero-title em {
-      font-style: normal;
-      color: var(--muted);
+      margin-bottom: 22px;
     }
     .hero-desc {
-      font-size: 1.025rem;
       color: var(--fg-2);
-      line-height: 1.75;
-      margin-bottom: 36px;
-      max-width: 42ch;
+      font-size: 1.12rem;
+      max-width: 41ch;
+      margin-bottom: 28px;
     }
     .hero-actions {
       display: flex;
-      gap: 10px;
+      align-items: center;
+      gap: 12px;
       flex-wrap: wrap;
-      margin-bottom: 28px;
+      margin-bottom: 26px;
     }
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-      padding: 9px 20px;
-      border-radius: 6px;
-      text-decoration: none;
-      font-weight: 500;
-      font-size: 0.925rem;
-      transition: opacity 0.15s;
+    .btn-primary, .btn-outline {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-    }
-    .btn-primary:hover { opacity: 0.85; }
-    .btn-outline {
-      background: transparent;
-      color: var(--fg);
+      padding: 10px 17px;
       border: 1px solid var(--border);
-      padding: 9px 20px;
-      border-radius: 6px;
-      text-decoration: none;
-      font-weight: 500;
-      font-size: 0.925rem;
-      transition: border-color 0.12s;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .btn-outline:hover { border-color: var(--muted); }
-    .install-snippet {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 0.825rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 8px 14px;
       border-radius: 7px;
-      color: var(--fg-2);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.925rem;
     }
-    .install-snippet .prompt { color: var(--accent); user-select: none; }
-
-    /* ── Code pane ──────────────────────────────────────── */
-    .code-pane {
-      background: var(--code-bg);
-      border-radius: 12px;
-      border: 1px solid var(--code-bdr);
-      overflow: hidden;
-    }
-    .code-titlebar {
+    .btn-primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+    .btn-outline { background: var(--surface); color: var(--fg); }
+    .btn-primary:hover { opacity: 0.85; }
+    .btn-outline:hover { border-color: var(--muted); }
+    .command-label { display: block; margin-bottom: 8px; color: var(--fg-2); font-size: 0.875rem; }
+    .command {
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 11px 14px;
-      border-bottom: 1px solid var(--code-bdr);
-    }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #3A3730; }
-    .code-label {
-      margin-left: 8px;
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 0.72rem;
-      color: #5A5450;
-    }
-    .code-pane pre {
-      padding: 20px 22px;
-      font-size: 0.82rem;
-      line-height: 1.75;
+      gap: 12px;
+      padding: 12px 14px;
       color: var(--code-fg);
-      overflow-x: auto;
-      tab-size: 2;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
     }
-    /* Syntax colours — Material Palenight-ish */
-    .kw  { color: #C792EA; }   /* keyword */
-    .cls { color: #FFCB6B; }   /* class / type */
-    .fn  { color: #82AAFF; }   /* function / method */
-    .str { color: #C3E88D; }   /* string */
-    .cm  { color: #4A5568; }   /* comment */
-    .acc { color: #F78C6C; }   /* Velora accent */
-    .num { color: #F78C6C; }   /* number */
+    .command code { font-size: 0.82rem; }
+    .command code span { white-space: nowrap; }
+    .command button {
+      margin-left: auto;
+      padding: 6px 9px;
+      border: 1px solid #61594e;
+      border-radius: 5px;
+      font: inherit;
+      font-size: 0.8rem;
+      color: inherit;
+      background: transparent;
+      cursor: pointer;
+    }
+    .command button:hover { background: #383229; }
+    .command button:focus-visible { outline: 2px solid #f1a68a; outline-offset: 2px; }
+    .copy-status { display: block; min-height: 1.5em; padding-top: 3px; font-size: 0.8rem; }
+    .preview {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      box-shadow: 0 22px 55px -32px #36221270;
+    }
+    .preview-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      color: var(--fg-2);
+      background: var(--surface-2);
+      font-size: 0.85rem;
+    }
+    .preview-content { padding: 24px 22px 34px; }
+    .preview-content h2 { margin-bottom: 10px; font-size: 1.55rem; letter-spacing: -0.04em; }
+    .preview-content ul { list-style: none; }
+    .preview-content li {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 0;
+      border-top: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .preview-initial {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--accent-bg);
+      color: var(--fg);
+      font: 500 0.76rem 'IBM Plex Mono', monospace;
+    }
 
     /* ── Divider ────────────────────────────────────────── */
     .section-divider {
@@ -320,43 +310,21 @@
       margin: 0 auto;
       padding: 64px 24px;
     }
-    .section-eyebrow {
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--muted);
-      margin-bottom: 36px;
-    }
-    .section-eyebrow span { color: var(--accent); }
     .feature-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 0;
+      gap: 1px;
       border: 1px solid var(--border);
       border-radius: 10px;
-      overflow: hidden;
+      background: var(--border);
+      overflow: clip;
     }
     .feature-item {
       padding: 28px 28px 28px 24px;
-      border-right: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      position: relative;
-    }
-    .feature-item:nth-child(3n) { border-right: none; }
-    .feature-item:nth-child(n+4) { border-bottom: none; }
-    .feature-accent {
-      width: 3px;
-      height: 20px;
-      background: var(--accent);
-      border-radius: 2px;
-      position: absolute;
-      left: 0;
-      top: 28px;
-      opacity: 0.6;
+      background: var(--surface);
     }
     .feature-item h3 {
-      font-size: 0.9rem;
+      font-size: 1rem;
       font-weight: 600;
       margin-bottom: 8px;
       color: var(--fg);
@@ -366,13 +334,40 @@
       color: var(--muted);
       line-height: 1.7;
     }
-    .feature-item code {
-      font-size: 0.8rem;
-      background: var(--surface-2);
-      padding: 1px 5px;
-      border-radius: 3px;
-      color: var(--accent);
+
+    .section-title {
+      font-size: clamp(1.85rem, 4vw, 2.65rem);
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.045em;
+      text-wrap: balance;
     }
+    .section-intro { max-width: 58ch; margin: 14px 0 28px; color: var(--fg-2); }
+    .offline-wrap {
+      background: var(--surface-2);
+      border-block: 1px solid var(--border);
+    }
+    .offline-feature {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 28px clamp(32px, 7vw, 100px);
+      align-items: center;
+    }
+    .offline-flow {
+      list-style: none;
+      padding: 10px 22px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .offline-flow li { padding: 15px 0; }
+    .offline-flow li + li { border-top: 1px solid var(--border); }
+    .offline-flow strong { display: block; font-weight: 600; }
+    .offline-flow span { font-size: 0.875rem; color: var(--fg-2); }
+    .feature-item code { font-size: 0.84em; overflow-wrap: anywhere; }
+    .next-step { text-align: center; }
+    .next-step .section-intro { margin-inline: auto; }
+    .package-link { margin-top: 20px; }
 
     /* ── Guides ─────────────────────────────────────────── */
     .guides {
@@ -415,7 +410,7 @@
     .guide-card:hover { background: var(--surface-2); }
     .guide-card:hover .guide-arrow { color: var(--fg); transform: translateX(2px); }
     .guide-card-body { min-width: 0; }
-    .guide-card-body h4 {
+    .guide-card-body h3 {
       font-size: 0.9rem;
       font-weight: 600;
       margin-bottom: 3px;
@@ -423,43 +418,13 @@
     .guide-card-body p {
       font-size: 0.8rem;
       color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      line-height: 1.6;
     }
     .guide-arrow {
       color: var(--muted);
       font-size: 1rem;
       flex-shrink: 0;
       transition: color 0.1s, transform 0.1s;
-    }
-
-    /* ── Architecture callout ───────────────────────────── */
-    .callout {
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 0 24px 64px;
-    }
-    .callout-inner {
-      background: var(--accent-bg);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--accent);
-      border-radius: 8px;
-      padding: 24px 28px;
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 24px;
-      align-items: center;
-    }
-    .callout-inner h3 {
-      font-size: 0.95rem;
-      font-weight: 600;
-      margin-bottom: 6px;
-    }
-    .callout-inner p {
-      font-size: 0.875rem;
-      color: var(--fg-2);
-      max-width: 60ch;
     }
 
     /* ── Footer ─────────────────────────────────────────── */
@@ -530,18 +495,20 @@
       .feature-grid {
         grid-template-columns: 1fr;
       }
-      .feature-item { border-right: none; }
-      .feature-item:nth-child(n+4) { border-bottom: 1px solid var(--border); }
-      .feature-item:last-child { border-bottom: none; }
-      .guides-grid { grid-template-columns: 1fr; }
-      .callout-inner { grid-template-columns: 1fr; }
-      .callout-inner .btn-outline { align-self: start; }
+      .guides-grid, .offline-feature { grid-template-columns: 1fr; }
+      .features, .guides { padding-block: 48px; }
+      .nav-links > .nav-api { display: none; }
     }
     @media (max-width: 600px) {
-      .nav-links { display: none; }
-      .hero-title { font-size: 1.85rem; }
+      .nav-links > .nav-examples, .nav-links > .nav-features { display: none; }
+      .nav-divider, .nav-version { display: none; }
+      .nav-inner { padding-inline: 16px; }
+      .hero { gap: 26px; padding: 38px 24px 48px; }
+      .hero-desc { font-size: 1rem; }
+      .footer-links { flex-wrap: wrap; gap: 8px 16px; }
     }
     @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
       * { transition: none !important; }
     }
   </style>
@@ -558,9 +525,10 @@
     <span class="nav-divider" aria-hidden="true"></span>
     <span class="nav-version">v0.0.1</span>
     <ul class="nav-links" role="list">
-      <li><a href="#examples">Examples</a></li>
-      <li><a href="#guides">Guides</a></li>
-      <li><a href="api/" rel="noopener">API Reference</a></li>
+      <li class="nav-features"><a href="#features">Features</a></li>
+      <li class="nav-examples"><a href="#examples">Examples</a></li>
+      <li><a href="docs/">Docs</a></li>
+      <li class="nav-api"><a href="api/">API Reference</a></li>
       <li>
         <button class="theme-toggle" id="theme-toggle" aria-label="Toggle colour scheme">
           <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -593,116 +561,133 @@
   </div>
 </nav>
 
-<!-- ── Hero ────────────────────────────────────────────── -->
 <main>
-<section class="hero" aria-labelledby="hero-heading">
-  <div class="hero-text">
-    <p class="hero-eyebrow">Developer Preview</p>
-    <h1 class="hero-title" id="hero-heading">
-      The Laravel way<br>
-      <em>for Flutter.</em>
-    </h1>
-    <p class="hero-desc">
-      Auth, API client, permissions, notifications, and
-      scaffolded modules — wired together the way you already
-      think after years of Laravel.
-    </p>
-    <div class="hero-actions">
-      <a class="btn-primary" href="docs/getting-started/" rel="noopener">
-        Get started
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-          <path d="M2.5 6h7M6 2.5L9.5 6 6 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </a>
-      <a class="btn-outline" href="api/">API Reference</a>
-      <a class="btn-outline" href="#examples">Live examples</a>
-    </div>
-    <code class="install-snippet">
-      <span class="prompt">#</span>pub.dev coming soon &nbsp;·&nbsp;
-      <a href="docs/getting-started/"
-         style="color:var(--accent);text-decoration:none" rel="noopener">Getting Started →</a>
-    </code>
-  </div>
-
-  <div class="hero-code" aria-label="Example controller code">
-    <div class="code-pane">
-      <div class="code-titlebar" aria-hidden="true">
-        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-        <span class="code-label">home_controller.dart</span>
+<div class="hero-wrap">
+  <section class="hero" aria-labelledby="hero-heading">
+    <div>
+      <h1 class="hero-title" id="hero-heading">Build Flutter apps with less setup.</h1>
+      <p class="hero-desc">Velora brings Laravel-style conventions to Flutter. Start with a working screen, connect your API, and add offline data or notifications as your app grows.</p>
+      <div class="hero-actions">
+        <a class="btn-primary" href="docs/first-app/">Build your first app</a>
+        <a class="btn-outline" href="docs/getting-started/">Add to an existing app</a>
       </div>
-      <pre><code><span class="kw">class</span> <span class="cls">HomeController</span> <span class="kw">extends</span> <span class="cls">VeloraController</span> {
-  <span class="kw">final</span> posts = &lt;<span class="cls">Post</span>&gt;[].obs;
-
-  <span class="fn">@override</span>
-  <span class="kw">void</span> <span class="fn">onInit</span>() {
-    <span class="kw">super</span>.<span class="fn">onInit</span>();
-    <span class="fn">run</span>(() =&gt; _loadPosts());
-  }
-
-  <span class="cls">Future</span>&lt;<span class="kw">void</span>&gt; _loadPosts() <span class="kw">async</span> {
-    <span class="kw">final</span> res = <span class="kw">await</span>
-      <span class="acc">Velora</span>.api.<span class="fn">get</span>&lt;<span class="cls">List</span>&lt;<span class="cls">Post</span>&gt;&gt;(<span class="str">'/posts'</span>,
-        parser: (d) =&gt; (d <span class="kw">as</span> <span class="cls">List</span>)
-            .<span class="fn">map</span>(<span class="cls">Post</span>.<span class="fn">fromJson</span>).<span class="fn">toList</span>());
-    posts.value = res.data ?? [];
-  }
-}
-
-<span class="cm">// Gate a button by server permission</span>
-<span class="cls">Can</span>(
-  permission: <span class="str">'posts.manage'</span>,
-  child: <span class="cls">FloatingActionButton</span>(
-    onPressed: controller.<span class="fn">create</span>,
-  ),
-)</code></pre>
+      <p class="command-label">From <code>packages/velora_cli</code> in your Velora checkout</p>
+      <div class="command">
+        <code id="starter-command">dart run velora_cli new <span>../../users_demo</span> <span>--platforms=web</span> <span>--with-users</span></code>
+        <button type="button" id="copy-command" aria-label="Copy the starter command" hidden>Copy</button>
+      </div>
+      <span class="copy-status" id="copy-status" role="status"></span>
     </div>
+    <figure class="preview">
+      <figcaption class="preview-caption">
+        <code>/users</code>
+        <span>Sample data</span>
+      </figcaption>
+      <div class="preview-content">
+        <h2>Users</h2>
+        <ul role="list">
+          <li><span class="preview-initial" aria-hidden="true">AL</span> Ada Lovelace</li>
+          <li><span class="preview-initial" aria-hidden="true">GH</span> Grace Hopper</li>
+        </ul>
+      </div>
+    </figure>
+  </section>
+</div>
+
+<section class="features" id="features" aria-labelledby="features-heading">
+  <h2 class="section-title" id="features-heading">The groundwork for every feature</h2>
+  <p class="section-intro">The same conventions carry from your first screen to the next. Generate a feature, give it a route, and decide how it reads and writes data.</p>
+  <div class="feature-grid">
+    <article class="feature-item">
+      <h3><a href="docs/scaffolding/">Feature scaffolding</a></h3>
+      <p>Run <code>velora make:module posts --crud</code> to generate list, detail, create, and edit screens with a starter test.</p>
+    </article>
+    <article class="feature-item">
+      <h3><a href="docs/auth/">Sign-in and sessions</a></h3>
+      <p>Store access tokens, restore sessions at startup, and clean up session data on sign-out.</p>
+    </article>
+    <article class="feature-item">
+      <h3><a href="docs/api-client/">API requests</a></h3>
+      <p>Send authenticated requests and turn JSON responses into Dart objects.</p>
+    </article>
+    <article class="feature-item">
+      <h3><a href="docs/architecture/">Screen state and routes</a></h3>
+      <p>Give each screen its own controller and reuse loading, error, and pagination behavior.</p>
+    </article>
+    <article class="feature-item">
+      <h3><a href="docs/api-client/#error-handling">Form validation</a></h3>
+      <p>Show server validation errors next to the fields they belong to.</p>
+    </article>
+    <article class="feature-item">
+      <h3><a href="docs/permissions/">Permissions</a></h3>
+      <p>Show actions according to the roles and permissions assigned by your server.</p>
+    </article>
   </div>
 </section>
 
-<!-- ── Features ────────────────────────────────────────── -->
-<div class="section-divider"><hr></div>
+<div class="offline-wrap">
+  <section class="features offline-feature" aria-labelledby="offline-heading">
+    <div>
+      <h2 class="section-title" id="offline-heading">Keep your app useful offline</h2>
+      <p class="section-intro">Read from local SQLite with <code>velora_db</code> and let the screen update as records change. Add <code>velora_offline</code> to queue edits and send them when the connection returns.</p>
+      <a class="btn-outline" href="docs/packages/offline/">How offline data works</a>
+    </div>
+    <ol class="offline-flow" role="list">
+      <li><strong>Save on the device</strong><span>Write to the local database first.</span></li>
+      <li><strong>Update the screen</strong><span>The list reflects the change immediately.</span></li>
+      <li><strong>Sync when connected</strong><span>The outbox sends queued changes to your API.</span></li>
+    </ol>
+  </section>
+</div>
 
-<section class="features" aria-labelledby="features-heading">
-  <p class="section-eyebrow"><span>—</span> What's included</p>
-  <div class="feature-grid" role="list">
-
-    <article class="feature-item" role="listitem">
-      <span class="feature-accent" aria-hidden="true"></span>
-      <h3>Auth &amp; Sessions</h3>
-      <p>Laravel Sanctum token flow with mock login for local development. No backend required to start building your UI.</p>
-    </article>
-
-    <article class="feature-item" role="listitem">
-      <span class="feature-accent" aria-hidden="true"></span>
-      <h3>Repository Pattern</h3>
-      <p>Data sources implement one interface. Replace <code>MockDataSource</code> with <code>RemoteDataSource</code> — controllers never change.</p>
-    </article>
-
-    <article class="feature-item" role="listitem">
-      <span class="feature-accent" aria-hidden="true"></span>
-      <h3>Permissions &amp; RBAC</h3>
-      <p><code>Can</code> and <code>RoleOnly</code> widgets gate UI by server-assigned permission or role. State mirrors the authenticated user.</p>
-    </article>
-
-    <article class="feature-item" role="listitem">
-      <span class="feature-accent" aria-hidden="true"></span>
-      <h3>Notification Infrastructure</h3>
-      <p>FCM/APNs wiring, in-app notification list, unread badge counts, and CLI commands for platform setup.</p>
-    </article>
-
-    <article class="feature-item" role="listitem">
-      <span class="feature-accent" aria-hidden="true"></span>
-      <h3>Form Validation</h3>
-      <p><code>VeloraFormController</code> accepts 422 responses from Laravel and binds field errors inline — no manual mapping.</p>
-    </article>
-
-    <article class="feature-item" role="listitem">
-      <span class="feature-accent" aria-hidden="true"></span>
-      <h3>CLI Scaffolding</h3>
-      <p>Generate modules, auth flows, and notification setup in one command. Consistent structure across every feature.</p>
-    </article>
-
+<section class="features" aria-labelledby="packages-heading">
+  <h2 class="section-title" id="packages-heading">Add what your app needs</h2>
+  <p class="section-intro">Use <code>velora install &lt;package&gt;</code> to add an official package to your app.</p>
+  <div class="guides-grid">
+    <a class="guide-card" href="docs/notifications/">
+      <div class="guide-card-body">
+        <h3>Push and local notifications</h3>
+        <p>Wire up FCM push, on-device alerts, or an in-app notification center.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="guide-card" href="docs/pwa/">
+      <div class="guide-card-body">
+        <h3>Installable web apps</h3>
+        <p>Generate a web manifest and service worker so the app shell can load offline.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="guide-card" href="docs/packages/ui/">
+      <div class="guide-card-body">
+        <h3>Themes and components</h3>
+        <p>Use Material theme presets and responsive layouts for common screens.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="guide-card" href="docs/packages/desktop/">
+      <div class="guide-card-body">
+        <h3>Desktop app lifecycle</h3>
+        <p>Handle tray behavior, single-instance launch, and protocol activation.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="guide-card" href="docs/packages/realtime/">
+      <div class="guide-card-body">
+        <h3>Live updates</h3>
+        <p>Receive events through cursor polling or WebSockets and catch up after reconnecting.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="guide-card" href="docs/packages/media/">
+      <div class="guide-card-body">
+        <h3>Files and uploads</h3>
+        <p>Pick images and files, show attachments, and connect uploads to your backend.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
   </div>
+  <p class="package-link"><a href="docs/commands/#installing-a-plugin-package">Browse all installable packages</a></p>
 </section>
 
 <!-- ── Examples ────────────────────────────────────────── -->
@@ -718,36 +703,36 @@
     </a>
   </div>
 
-  <div class="guides-grid" role="list">
+  <div class="guides-grid">
 
-    <a class="guide-card" role="listitem" href="demo/" rel="noopener">
+    <a class="guide-card" href="demo/" rel="noopener">
       <div class="guide-card-body">
-        <h4>Claude Clone</h4>
-        <p>DX-layer theming — brand colours, theme extensions, light/dark</p>
+        <h3>Claude Clone</h3>
+        <p>See how an app brings its own branding, layouts, and light and dark themes.</p>
       </div>
       <span class="guide-arrow" aria-hidden="true">→</span>
     </a>
 
-    <a class="guide-card" role="listitem" href="gallery/" rel="noopener">
+    <a class="guide-card" href="gallery/" rel="noopener">
       <div class="guide-card-body">
-        <h4>UI Gallery</h4>
-        <p>Every velora_ui component in light/dark and both presets</p>
+        <h3>UI Gallery</h3>
+        <p>Explore Velora’s UI components with light and dark themes.</p>
       </div>
       <span class="guide-arrow" aria-hidden="true">→</span>
     </a>
 
-    <a class="guide-card" role="listitem" href="chat/" rel="noopener">
+    <a class="guide-card" href="chat/" rel="noopener">
       <div class="guide-card-body">
-        <h4>Velora Chat</h4>
-        <p>Offline-first messaging — velora_db + velora_offline, PWA</p>
+        <h3>Velora Chat</h3>
+        <p>Switch the demo offline and send a message to see the write queue in action.</p>
       </div>
       <span class="guide-arrow" aria-hidden="true">→</span>
     </a>
 
-    <a class="guide-card" role="listitem" href="catalog/" rel="noopener">
+    <a class="guide-card" href="catalog/" rel="noopener">
       <div class="guide-card-body">
-        <h4>Velora Catalog</h4>
-        <p>Network-first reader — cached repository with offline fallback</p>
+        <h3>Velora Catalog</h3>
+        <p>Open an article, then see how the reader falls back to its local cache.</p>
       </div>
       <span class="guide-arrow" aria-hidden="true">→</span>
     </a>
@@ -755,122 +740,13 @@
   </div>
 </section>
 
-<!-- ── Architecture callout ────────────────────────────── -->
-<section class="callout" aria-labelledby="arch-heading">
-  <div class="callout-inner">
-    <div>
-      <h3 id="arch-heading">Every kind of state has a home: screen, data, or session.</h3>
-      <p>
-        Controllers own screen state. Shared records live in the reactive data
-        layer. App-wide session state (current user, current org) lives in a
-        session service — and app business logic stays in plain, constructor-injected
-        classes. Read the architecture guide before building your first module.
-      </p>
-    </div>
-    <a class="btn-outline" href="docs/architecture/" style="white-space:nowrap">
-      Read the guide
-    </a>
-  </div>
-</section>
-
-<!-- ── Docs navigation ──────────────────────────────────── -->
 <div class="section-divider"><hr></div>
-
-<section class="guides" id="guides" aria-labelledby="guides-heading">
-  <div class="guides-head">
-    <h2 id="guides-heading">Documentation</h2>
-    <a class="btn-outline" style="font-size:0.85rem;padding:7px 14px;"
-       href="https://github.com/md-riaz/velora-flutter/tree/main/docs"
-       rel="noopener noreferrer" target="_blank">
-      View all on GitHub
-    </a>
-  </div>
-
-  <div class="guides-grid" role="list">
-
-    <a class="guide-card" role="listitem"
-       href="docs/getting-started/">
-      <div class="guide-card-body">
-        <h4>Getting Started</h4>
-        <p>Boot configuration, VeloraConfig, and mock mode setup</p>
-      </div>
-      <span class="guide-arrow" aria-hidden="true">→</span>
-    </a>
-
-    <a class="guide-card" role="listitem"
-       href="docs/architecture/">
-      <div class="guide-card-body">
-        <h4>Architecture</h4>
-        <p>GetX layering, service vs. controller, repository convention</p>
-      </div>
-      <span class="guide-arrow" aria-hidden="true">→</span>
-    </a>
-
-    <a class="guide-card" role="listitem"
-       href="docs/auth/">
-      <div class="guide-card-body">
-        <h4>Auth</h4>
-        <p>Sanctum token flow, mock login, Logout Safety Contract</p>
-      </div>
-      <span class="guide-arrow" aria-hidden="true">→</span>
-    </a>
-
-    <a class="guide-card" role="listitem"
-       href="docs/api-client/">
-      <div class="guide-card-body">
-        <h4>API Client</h4>
-        <p>Velora.api facade, response handling, mock data sources</p>
-      </div>
-      <span class="guide-arrow" aria-hidden="true">→</span>
-    </a>
-
-    <a class="guide-card" role="listitem"
-       href="docs/permissions/">
-      <div class="guide-card-body">
-        <h4>Permissions</h4>
-        <p>Frontend helpers, Can / RoleOnly widgets, backend enforcement</p>
-      </div>
-      <span class="guide-arrow" aria-hidden="true">→</span>
-    </a>
-
-    <a class="guide-card" role="listitem"
-       href="docs/notifications/">
-      <div class="guide-card-body">
-        <h4>Notifications</h4>
-        <p>FCM/APNs architecture, CLI setup, mock and noop modes</p>
-      </div>
-      <span class="guide-arrow" aria-hidden="true">→</span>
-    </a>
-
-    <a class="guide-card" role="listitem"
-       href="docs/scaffolding/">
-      <div class="guide-card-body">
-        <h4>Scaffolding</h4>
-        <p>CLI-generated modules, auth flows, and folder layout</p>
-      </div>
-      <span class="guide-arrow" aria-hidden="true">→</span>
-    </a>
-
-    <a class="guide-card" role="listitem"
-       href="docs/commands/">
-      <div class="guide-card-body">
-        <h4>CLI Commands</h4>
-        <p>Full reference for all Velora CLI commands and their options</p>
-      </div>
-      <span class="guide-arrow" aria-hidden="true">→</span>
-    </a>
-
-    <a class="guide-card" role="listitem"
-       href="docs/framework-app-boundary/">
-      <div class="guide-card-body">
-        <h4>Framework / App Boundary</h4>
-        <p>Where code lives, decision rules, and anti-patterns</p>
-      </div>
-      <span class="guide-arrow" aria-hidden="true">→</span>
-    </a>
-
-  </div>
+<section class="guides next-step" aria-labelledby="next-step-heading">
+  <h2 class="section-title" id="next-step-heading">Start with a running app</h2>
+  <p class="section-intro">Open a working users list, add an email field, and connect it to your own API.</p>
+  <a class="btn-primary" href="docs/first-app/">Follow the first-app guide</a>
 </section>
+
 </main>
 
 <!-- ── Footer ──────────────────────────────────────────── -->
@@ -894,6 +770,20 @@
 </footer>
 
 <script>
+  const copyCommand = document.getElementById('copy-command');
+  if (navigator.clipboard) {
+    copyCommand.hidden = false;
+    copyCommand.addEventListener('click', async () => {
+      const status = document.getElementById('copy-status');
+      try {
+        await navigator.clipboard.writeText(document.getElementById('starter-command').textContent);
+        status.textContent = 'Command copied.';
+      } catch {
+        status.textContent = 'Select the command to copy it manually.';
+      }
+    });
+  }
+
   (function () {
     var stored = localStorage.getItem('velora-theme');
     if (stored) document.documentElement.setAttribute('data-theme', stored);

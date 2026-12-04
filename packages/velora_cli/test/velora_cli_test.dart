@@ -33,6 +33,40 @@ void main() {
     ]);
   }, testOn: '!windows');
 
+  test('new can start with a registered sample users list', () async {
+    final temp = Directory.systemTemp.createTempSync('velora_users_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final cli = '${Directory.current.path}/bin/velora_cli.dart';
+    for (final withUsers in [false, true]) {
+      final name = withUsers ? 'sample_app' : 'plain_app';
+      final result = await Process.run(Platform.resolvedExecutable, [
+        cli,
+        'new',
+        name,
+        if (withUsers) '--with-users',
+      ], workingDirectory: temp.path);
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      File appFile(String path) => File('${temp.path}/$name/$path');
+      final main = appFile('lib/main.dart').readAsStringSync();
+      final router = appFile('lib/app/routes/app_router.dart')
+          .readAsStringSync();
+      final module = appFile('lib/app/modules/users/users_module.dart');
+      final map = appFile('.ai/module-map.json').readAsStringSync();
+      expect(
+        main,
+        contains(withUsers ? 'AppRoutes.users' : 'AppRoutes.dashboard'),
+      );
+      expect(router.contains('create: UsersModule.controller'), withUsers);
+      expect(module.existsSync(), withUsers);
+      final modules =
+          (jsonDecode(map) as Map<String, dynamic>)['modules'] as List;
+      expect(modules.any((entry) => entry['route'] == '/users'), withUsers);
+      if (withUsers) {
+        expect(module.readAsStringSync(), contains("User('Ada Lovelace')"));
+      }
+    }
+  });
+
   test('help, generators and source-aware installs', () async {
     final app = Directory.systemTemp.createTempSync('velora_issue_83_');
     addTearDown(() => app.deleteSync(recursive: true));
@@ -152,6 +186,7 @@ void main() {
       '${Directory.current.path}/bin/velora_cli.dart',
       'new',
       'sample',
+      '--with-users',
     ], workingDirectory: temp.path);
     expect(generated.exitCode, 0, reason: generated.stderr.toString());
 

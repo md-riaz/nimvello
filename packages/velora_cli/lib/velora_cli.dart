@@ -76,8 +76,8 @@ class VeloraCommand {
 const veloraCommands = <VeloraCommand>[
   VeloraCommand(
     'new',
-    '<name> [--platforms=<list>]',
-    'Create a new Velora app skeleton.',
+    '<name> [--platforms=<list>] [--with-users]',
+    'Create a Velora app, optionally starting with a sample users list.',
   ),
   VeloraCommand('list', '', 'List available commands.'),
   VeloraCommand('make:migration', '<name>', 'Generate a database migration.'),

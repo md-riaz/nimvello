@@ -63,6 +63,7 @@ extra_css:
 nav:
   - Overview: index.md
   - Build Your First App:
+    - Run a Users List: first-app.md
     - 1. Install & Boot: getting-started.md
     - 2. Architecture: architecture.md
     - 3. Auth: auth.md
