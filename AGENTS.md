@@ -151,7 +151,7 @@ Docs must match shipped code; `tool/check_docs.sh` enforces it in CI. A PR that 
 
 | Change | Update |
 |---|---|
-| New, renamed, or removed `velora_ui` export | `packages/velora_ui/components.json` and `docs/packages/ui.md` |
+| New, renamed, or removed `velora_flutter_ui` export | `packages/velora_flutter_ui/components.json` and `docs/packages/ui.md` |
 | New CLI command or flag | `veloraCommands` in `packages/velora_cli/lib/velora_cli.dart` |
 | New installable package | `veloraPackageCatalog`, a `docs/packages/` page, the `mkdocs.yml` nav, a package `README.md` |
 | New generated file or `.ai/` template | `docs/scaffolding.md` / `docs/ai-ready.md` |

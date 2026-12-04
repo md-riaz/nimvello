@@ -6,7 +6,7 @@
 
 ## UI boundary
 
-Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Velora.boot. Without a presenter, messages are no-ops and confirmation throws. velora_ui is an optional Material theme foundation; see [velora_ui](packages/ui.md).
+Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Velora.boot. Without a presenter, messages are no-ops and confirmation throws. velora_flutter_ui is an optional Material theme foundation; see [velora_flutter_ui](packages/ui.md).
 
 [velora_core](packages/core.md) owns the shared plugin and logout lifecycle
 contracts. The umbrella composes configuration and HTTP integration.

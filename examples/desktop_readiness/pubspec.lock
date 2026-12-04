@@ -1013,6 +1013,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  velora_flutter_ui:
+    dependency: "direct main"
+    description:
+      path: "../../packages/velora_flutter_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
   velora_http:
     dependency: transitive
     description:
@@ -1059,13 +1066,6 @@ packages:
     dependency: transitive
     description:
       path: "../../packages/velora_storage"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_ui:
-    dependency: "direct main"
-    description:
-      path: "../../packages/velora_ui"
       relative: true
     source: path
     version: "0.0.1"

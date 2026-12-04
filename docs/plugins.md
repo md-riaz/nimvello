@@ -93,7 +93,7 @@ Six official packages are installable with `velora install <package>`:
 - [`velora_env`](packages/env.md) — Laravel-style `.env` config and dev/staging/prod flavors, installed as `plugins: [VeloraEnvPlugin()]`.
 - [`velora_fcm`](packages/fcm.md) — a Firebase Cloud Messaging `PushAdapter`, wired as `Velora.boot(pushAdapter: VeloraFcmAdapter())`.
 - [`velora_local_notifications`](packages/local-notifications.md) — a `flutter_local_notifications`-backed `LocalNotificationAdapter`, wired as `Velora.boot(localAdapter: VeloraLocalNotificationsAdapter())`.
-- [`velora_ui`](packages/ui.md) — the design system. Not a plugin and not a boot argument: it is applied through your app's `theme:`.
+- [`velora_flutter_ui`](packages/ui.md) — the design system. Not a plugin and not a boot argument: it is applied through your app's `theme:`.
 
 `velora_offline`, `velora_db`, and `velora_env` are built on the `VeloraPlugin`/`VeloraContext` contract described above, and `velora install <package>` can fully auto-wire them into `plugins: [...]`. `velora_fcm` and `velora_local_notifications` are a different shape: instead of a `VeloraPlugin`, each ships a single adapter class passed to a *named* `Velora.boot()` argument (`pushAdapter:`/`localAdapter:` — the same extension points `PushAdapter`/`LocalNotificationAdapter` mentioned earlier on this page). `wirePluginIntoBoot` only knows how to splice into the `plugins:` list, so it cannot auto-wire a named argument — and `velora_fcm` additionally requires manual Firebase platform setup (`flutterfire configure`, `Firebase.initializeApp()`) that no CLI can perform for you anyway. For those two, `velora install <package>` adds the pub dependency and prints the manual wiring/setup steps instead of touching `main()`.
 

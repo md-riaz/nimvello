@@ -64,7 +64,7 @@ Official packages:
 - [velora_env](https://md-riaz.github.io/velora-flutter/docs/packages/env/): `.env` config and dev/staging/prod flavors.
 - [velora_fcm](https://md-riaz.github.io/velora-flutter/docs/packages/fcm/): Firebase Cloud Messaging `PushAdapter`.
 - [velora_local_notifications](https://md-riaz.github.io/velora-flutter/docs/packages/local-notifications/): on-device local-notification adapter.
-- [velora_ui](https://md-riaz.github.io/velora-flutter/docs/packages/ui/): token-driven UI component set.
+- [velora_flutter_ui](https://md-riaz.github.io/velora-flutter/docs/packages/ui/): token-driven UI component set.
 
 Project:
 

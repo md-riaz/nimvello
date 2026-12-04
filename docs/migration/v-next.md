@@ -32,3 +32,7 @@ The [native widget table](../packages/ui.md#deleted-wrappers) lists the deleted 
 ## Analyzer configuration
 
 Move `velora_lints` to the top-level `plugins` section in `analysis_options.yaml` and remove the legacy `custom_lint` setup. See [Toolchain baseline](../toolchain.md#analyzer-plugin).
+
+## UI package name
+
+Update your dependency to `velora_flutter_ui` and import `package:velora_flutter_ui/velora_flutter_ui.dart`. Update any git or path dependency to point to `packages/velora_flutter_ui`, then run `flutter pub get`. The CLI installs the package with `velora install velora_flutter_ui`.

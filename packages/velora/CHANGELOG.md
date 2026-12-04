@@ -7,4 +7,4 @@
 
 ## 0.0.1
 
-* TODO: Describe initial release.
+- Initial release of the Velora runtime for Flutter with app bootstrap, sessions, HTTP, storage, permissions, and notifications.

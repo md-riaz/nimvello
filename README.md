@@ -15,7 +15,7 @@ Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolch
 - `examples/claude_clone` — hand-built reference example app.
 - `examples/velora_chat` — WhatsApp-style offline-first messaging demo built on `velora_db` + `velora_offline` (see [Example apps](docs/examples.md)).
 - `examples/velora_catalog` — network-first catalog/reader demo built on `velora_db`'s `VeloraCachedRepository` (see [Example apps](docs/examples.md)).
-- `examples/velora_ui_gallery` — showcase app for the `velora_ui` design system ([live demo](https://md-riaz.github.io/velora-flutter/gallery/)).
+- `examples/velora_ui_gallery` — showcase app for the `velora_flutter_ui` design system ([live demo](https://md-riaz.github.io/velora-flutter/gallery/)).
 
 ## MVP scope
 
@@ -45,7 +45,7 @@ Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolch
 | `velora_http` | Typed Dio requests, API errors, interceptors, and mock APIs. | Manual — construct `VeloraHttpClient` | [http](docs/packages/http.md) |
 | `velora_media` | File and image picking, reactive attachments, and upload contracts. | Manual — construct `VeloraMediaService` and provide an upload adapter | [media](docs/packages/media.md) |
 | `velora_app_updates` | Official-store update checks and installation for Android and Windows. | Manual — construct `VeloraAppUpdates.official()` | [app-updates](docs/packages/app-updates.md) |
-| `velora_ui` | Material theme presets, tokens, and composite components. | `theme: ThemePreset.aurora.light()` on your app (manual) | [ui](docs/packages/ui.md) |
+| `velora_flutter_ui` | Material theme presets, tokens, and composite components. | `theme: ThemePreset.aurora.light()` on your app (manual) | [ui](docs/packages/ui.md) |
 <!-- /generated:installable-packages -->
 
 ## Architecture rule

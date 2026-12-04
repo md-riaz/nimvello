@@ -15,7 +15,7 @@ Run commands from the package or generated app directory they target. No project
 | `velora make:repository <name>` | Generate a data repository. |
 | `velora make:module <name> [--crud] [--form]` | Generate a module: factory, routes, model, data source, repository, service, controller, and pages. |
 | `velora make:auth --sanctum` | Scaffold the login and auth flow. |
-| `velora make:theme [--preset <aurora\|meadow\|neutral\|corporate>] [--font <family>] [--force]` | Generate an app theme from a velora_ui preset. |
+| `velora make:theme [--preset <aurora\|meadow\|neutral\|corporate>] [--font <family>] [--force]` | Generate an app theme from a velora_flutter_ui preset. |
 | `velora make:notifications` | Generate the in-app notification center module. |
 | `velora make:pwa` | Write a production web manifest and an offline service worker. |
 | `velora install:push --fcm \| --local` | Write FCM or local-notification setup placeholders and reminders. |
@@ -24,7 +24,7 @@ Run commands from the package or generated app directory they target. No project
 | `velora make:agents` | Write or refresh the managed Velora section in AGENTS.md. |
 | `velora search <query> [--type <type>] [--limit <n>] [--json]` | Search components, templates, docs topics, packages, and commands. |
 | `velora template [<id>] [--dry-run] [--json] [--force]` | List, inspect, or generate a source-owned template. |
-| `velora component [<name>] [--detail brief\|full] [--source] [--json]` | Describe a velora_ui export from the installed version, or list them all. |
+| `velora component [<name>] [--detail brief\|full] [--source] [--json]` | Describe a velora_flutter_ui export from the installed version, or list them all. |
 | `velora docs [<topic>] [--json]` | Print a documentation topic, or list the topics. |
 | `velora manifest [--json]` | Describe this CLI: commands, packages, output types, and error codes. |
 | `velora mcp [--project <path>]` | Run the local read-only MCP stdio server. |
@@ -127,7 +127,7 @@ Installable packages:
 | `velora_http` | Typed Dio requests, API errors, interceptors, and mock APIs. | Manual — construct `VeloraHttpClient` | [http](packages/http.md) |
 | `velora_media` | File and image picking, reactive attachments, and upload contracts. | Manual — construct `VeloraMediaService` and provide an upload adapter | [media](packages/media.md) |
 | `velora_app_updates` | Official-store update checks and installation for Android and Windows. | Manual — construct `VeloraAppUpdates.official()` | [app-updates](packages/app-updates.md) |
-| `velora_ui` | Material theme presets, tokens, and composite components. | `theme: ThemePreset.aurora.light()` on your app (manual) | [ui](packages/ui.md) |
+| `velora_flutter_ui` | Material theme presets, tokens, and composite components. | `theme: ThemePreset.aurora.light()` on your app (manual) | [ui](packages/ui.md) |
 <!-- /generated:installable-packages -->
 
 Packages marked *automatic* are `VeloraPlugin`s and get spliced into `plugins: [...]`. Packages marked *manual* only get the pubspec dependency; the command prints the remaining wiring steps. None of these are published to pub.dev yet, so override each with a git or path dependency after installing.

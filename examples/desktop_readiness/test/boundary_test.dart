@@ -35,7 +35,7 @@ void main() {
 
     final forbidden = [
       'package:velora/velora.dart',
-      'package:velora_ui/',
+      'package:velora_flutter_ui/',
       '/ui/',
       'package:flutter/material.dart',
       'package:dio/',

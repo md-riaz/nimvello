@@ -1,8 +1,8 @@
-# velora_ui
+# velora_flutter_ui
 
-An optional Material theme foundation independent of core and usable alongside other UI libraries. Use Flutter's native widgets for standard controls. The package re-exports `package:material_ui/material_ui.dart` from its `velora_ui.dart` entrypoint, so one `package:velora_ui/velora_ui.dart` import provides both Material widgets and Velora UI APIs. See [architecture](../architecture.md).
+An optional Material theme foundation independent of core and usable alongside other UI libraries. Use Flutter's native widgets for standard controls. The package re-exports `package:material_ui/material_ui.dart` from its `velora_flutter_ui.dart` entrypoint, so one `package:velora_flutter_ui/velora_flutter_ui.dart` import provides both Material widgets and Velora UI APIs. See [architecture](../architecture.md).
 
-<!-- generated:ui-layers source=packages/velora_ui/components.json — do not edit; run tool/check_docs.sh --write -->
+<!-- generated:ui-layers source=packages/velora_flutter_ui/components.json — do not edit; run tool/check_docs.sh --write -->
 | Layer | Focus | Exports |
 |---|---|---|
 | 1 | Theme and components | `ThemePreset`, `ResponsiveDensity`, `DesignTokens`, `StatusTone`, `StatusColors`, `StatusColorPair`, `AdaptiveShell`, `AdaptiveCard`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `VeloraSearchField`, `ExpansionSection` |

@@ -87,7 +87,7 @@ nav:
     - velora_fcm: packages/fcm.md
     - velora_local_notifications: packages/local-notifications.md
     - velora_env: packages/env.md
-    - velora_ui: packages/ui.md
+    - velora_flutter_ui: packages/ui.md
     - velora_desktop: packages/desktop.md
     - velora_app_updates: packages/app-updates.md
     - velora_media: packages/media.md
@@ -98,6 +98,7 @@ nav:
     - Example apps: examples.md
   - Project:
     - Contributing: contributing.md
+    - Pub.dev Release: publishing.md
     - Toolchain Baseline: toolchain.md
     - ADR 0001 — Package Graph: adr/0001-package-graph.md
     - Roadmap: roadmap.md

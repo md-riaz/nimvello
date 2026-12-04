@@ -1,5 +1,5 @@
 name: velora_ui_gallery
-description: A ThemePreset showcase for native Material and retained velora_ui components.
+description: A ThemePreset showcase for native Material and retained velora_flutter_ui components.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -10,8 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  velora_ui:
-    path: ../../packages/velora_ui
+  velora_flutter_ui:
+    path: ../../packages/velora_flutter_ui
 
 dev_dependencies:
   flutter_test:

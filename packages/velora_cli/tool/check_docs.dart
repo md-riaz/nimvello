@@ -7,7 +7,7 @@
 // Sources of truth:
 //   CLI commands          veloraCommands        (lib/velora_cli.dart)
 //   Installable packages  veloraPackageCatalog  (lib/velora_cli.dart)
-//   UI components         packages/velora_ui/components.json
+//   UI components         packages/velora_flutter_ui/components.json
 //   SDK baseline          veloraMin*Version     (lib/velora_cli.dart)
 //   Core inventory        packages/velora/lib   (imports and exports)
 //   Package graph         packages/*/pubspec.yaml
@@ -102,7 +102,7 @@ class _UiRegistry {
   _UiRegistry(this.layers);
   final List<_UiLayer> layers;
 
-  static const path = 'packages/velora_ui/components.json';
+  static const path = 'packages/velora_flutter_ui/components.json';
 
   static _UiRegistry load() {
     final json = jsonDecode(_read(path)) as Map<String, dynamic>;
@@ -270,21 +270,23 @@ void _checkGeneratedBlocks(_UiRegistry ui, {required bool write}) {
 }
 
 // ---------------------------------------------------------------------------
-// velora_ui: exports ↔ registry ↔ docs
+// velora_flutter_ui: exports ↔ registry ↔ docs
 // ---------------------------------------------------------------------------
 
 void _checkUiRegistry(_UiRegistry ui) {
-  const lib = 'packages/velora_ui/lib';
-  final exports = RegExp(
-    r"^export '(?!package:)([^']+)';",
-    multiLine: true,
-  ).allMatches(_read('$lib/velora_ui.dart')).map((m) => m.group(1)!).toSet();
+  const lib = 'packages/velora_flutter_ui/lib';
+  final exports = RegExp(r"^export '(?!package:)([^']+)';", multiLine: true)
+      .allMatches(_read('$lib/velora_flutter_ui.dart'))
+      .map((m) => m.group(1)!)
+      .toSet();
 
   for (final file in exports.difference(ui.files)) {
     _fail('${_UiRegistry.path}: exported file $file has no registry entry.');
   }
   for (final file in ui.files.difference(exports)) {
-    _fail('${_UiRegistry.path}: $file is not exported by velora_ui.dart.');
+    _fail(
+      '${_UiRegistry.path}: $file is not exported by velora_flutter_ui.dart.',
+    );
   }
 
   // Every public top-level declaration in an exported file must be listed.
@@ -402,8 +404,8 @@ void _checkStaleClaims(_UiRegistry ui) {
     'docs/packages/ui.md',
     'docs/roadmap.md',
     'examples/velora_ui_gallery/README.md',
-    'packages/velora_ui/README.md',
-    'packages/velora_ui/pubspec.yaml',
+    'packages/velora_flutter_ui/README.md',
+    'packages/velora_flutter_ui/pubspec.yaml',
     'packages/velora_cli/lib/velora_cli.dart',
   ];
   final stale = RegExp(
@@ -766,18 +768,18 @@ void _checkPackageGraph() {
     if (hasCycle(name, const [])) break;
   }
 
-  // 2. velora_ui may depend on Flutter and its Material UI entrypoint only.
-  final ui = graph['velora_ui'];
+  // 2. velora_flutter_ui may depend on Flutter and its Material UI entrypoint only.
+  final ui = graph['velora_flutter_ui'];
   if (ui != null &&
       (ui.local.isNotEmpty || ui.pub.any((name) => name != 'material_ui'))) {
     _fail(
-      'velora_ui may depend only on flutter and material_ui, found: '
+      'velora_flutter_ui may depend only on flutter and material_ui, found: '
       '${[...ui.local, ...ui.pub].join(', ')}.',
     );
   }
-  for (final file in _dartFiles('packages/velora_ui/lib')) {
+  for (final file in _dartFiles('packages/velora_flutter_ui/lib')) {
     if (RegExp(r"import 'package:(velora|get)/").hasMatch(_read(file))) {
-      _fail('$file: velora_ui must not import velora or get.');
+      _fail('$file: velora_flutter_ui must not import velora or get.');
     }
   }
 

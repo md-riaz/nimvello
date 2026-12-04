@@ -39,6 +39,9 @@ jobs:
       - name: Check docs match shipped code
         run: tool/check_docs.sh
 
+      - name: Stage pub.dev packages
+        run: python3 tool/stage_pub_release.py "$RUNNER_TEMP/velora-pub-release"
+
   changes:
     name: Find affected packages
     runs-on: ubuntu-latest

@@ -242,7 +242,7 @@ void _makeTheme(List<String> arguments) {
       ? ''
       : 'textTheme: ThemeData(fontFamily: ${jsonEncode(font).replaceAll(r'$', r'\$')}).textTheme';
   _write(path, '''import 'package:material_ui/material_ui.dart';
-import 'package:velora_ui/velora_ui.dart';
+import 'package:velora_flutter_ui/velora_flutter_ui.dart';
 
 class AppTheme {
   const AppTheme._();
@@ -276,7 +276,7 @@ void _search(_Args args) {
     _invalid('--limit must be a positive integer.');
   }
 
-  // Components come from the installed velora_ui. Without it the other
+  // Components come from the installed velora_flutter_ui. Without it the other
   // kinds are still searched, and the output says components were left out.
   final project = VeloraProject.find(Directory.current.path);
   VeloraUiCatalog? catalog;
@@ -344,7 +344,7 @@ void _component(_Args args) {
       );
       return;
     }
-    stdout.writeln('velora_ui $version');
+    stdout.writeln('velora_flutter_ui $version');
     String? category;
     for (final c in catalog.components) {
       if (c.category != category) {
@@ -374,7 +374,7 @@ void _component(_Args args) {
 
   final d = catalog.declaration(component);
   final out = StringBuffer()
-    ..writeln('${component.name} (${d.kind}) — velora_ui $version')
+    ..writeln('${component.name} (${d.kind}) — velora_flutter_ui $version')
     ..writeln(VeloraUiCatalog.importLine)
     ..writeln('Category: ${component.category}')
     ..writeln()
@@ -463,9 +463,6 @@ void _docs(_Args args) {
     );
   }
 
-  // The page is read from the checkout the project's Velora packages come
-  // from. A hosted package does not carry docs/, so then only the online
-  // location is reported, labeled as possibly newer than what is installed.
   final file = project.docsFile(topic.path);
   final online = Uri.parse(veloraDocsSiteUrl)
       .resolve(
@@ -502,7 +499,7 @@ void _manifest(_Args args) {
   try {
     catalog = VeloraUiCatalog.load(project);
   } on VeloraCliError {
-    // Outside a project, or without velora_ui: the component count is null.
+    // Outside a project, or without velora_flutter_ui: the component count is null.
   }
   final manifest = veloraManifest(catalog: catalog);
   if (args.json) {
@@ -523,8 +520,8 @@ void _manifest(_Args args) {
     ..writeln('Docs topics: ${veloraDocsTopics.map((t) => t.id).join(', ')}')
     ..writeln(
       catalog == null
-          ? 'Components: unknown (no project with velora_ui here)'
-          : 'Components: ${catalog.components.length} in velora_ui '
+          ? 'Components: unknown (no project with velora_flutter_ui here)'
+          : 'Components: ${catalog.components.length} in velora_flutter_ui '
                 '${catalog.package.version ?? ''}',
     )
     ..writeln(
@@ -857,7 +854,7 @@ YamlMap? _parseModulePubspec(String source) {
 }
 
 void _ensureCrudUiDependency(File file, String source, YamlMap? doc) {
-  const name = 'velora_ui';
+  const name = 'velora_flutter_ui';
   if (doc?['dependencies'] case final Map dependencies) {
     if (dependencies.containsKey(name)) return;
     final devDependencies = doc?['dev_dependencies'];
@@ -1742,10 +1739,10 @@ Rules:
 
 String _pubspec(String name, String root) {
   final veloraPath = _veloraPackagePath(root);
-  // The CLI ships next to `velora`. As a dev dependency, `dart run velora_cli`
-  // works from the app root and answers for the versions the app resolves.
-  final cliPath = p.posix.join(p.posix.dirname(veloraPath), 'velora_cli');
-  final uiPath = p.posix.join(p.posix.dirname(veloraPath), 'velora_ui');
+  final packagesPath = veloraPath == null ? null : p.posix.dirname(veloraPath);
+  String dependency(String package, String constraint) => packagesPath == null
+      ? '  $package: $constraint'
+      : '  $package:\n    path: ${p.posix.join(packagesPath, package)}';
   return '''name: $name
 description: Velora generated app.
 publish_to: 'none'
@@ -1758,18 +1755,15 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  velora:
-    path: $veloraPath
-  velora_ui:
-    path: $uiPath
+${dependency('velora', '^$veloraCliVersion')}
+${dependency('velora_flutter_ui', veloraPackageCatalog['velora_flutter_ui']!.constraint)}
   material_ui: ^1.11.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  velora_cli:
-    path: $cliPath
+${dependency('velora_cli', '^$veloraCliVersion')}
 
 flutter:
   uses-material-design: true
@@ -1882,7 +1876,7 @@ ${withUsers ? "  static const users = '/users';\n" : ''}}
 String _appRouter(bool withUsers) =>
     '''import 'package:material_ui/material_ui.dart';
 import 'package:velora/velora.dart';
-import 'package:velora_ui/velora_ui.dart' show AdaptiveShell, ShellDestination;
+import 'package:velora_flutter_ui/velora_flutter_ui.dart' show AdaptiveShell, ShellDestination;
 
 import '../modules/dashboard/dashboard_module.dart';
 import '../modules/dashboard/pages/dashboard_page.dart';
@@ -2583,7 +2577,7 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
 
   return r'''import 'package:material_ui/material_ui.dart';
 import 'package:velora/velora.dart' show Obx;
-import 'package:velora_ui/velora_ui.dart'
+import 'package:velora_flutter_ui/velora_flutter_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
 
 import '../controllers/{{name}}_controller.dart';
@@ -3702,7 +3696,7 @@ String _title(String value) {
       .join(' ');
 }
 
-String _veloraPackagePath(String generatedRoot) {
+String? _veloraPackagePath(String generatedRoot) {
   final cliDir = File(Platform.script.toFilePath()).parent;
   final candidates = <Directory>[
     Directory(p.normalize(p.join(cliDir.path, '..', '..', 'velora'))),
@@ -3723,7 +3717,7 @@ String _veloraPackagePath(String generatedRoot) {
           .replaceAll('\\', '/');
     }
   }
-  return '../velora';
+  return null;
 }
 
 void _write(String path, String content) {

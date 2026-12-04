@@ -1,7 +1,7 @@
-# Planning note: `velora_ui` design-system reference
+# Planning note: `velora_flutter_ui` design-system reference
 
 > **Status:** historical design reference. The proposals and open questions
-> below record the original direction. The shipped `velora_ui` package has
+> below record the original direction. The shipped `velora_flutter_ui` package has
 > theme presets, `DesignTokens`, and composite components. See the
 > [current package guide](../packages/ui.md) for supported APIs.
 
@@ -40,12 +40,12 @@ We **adapt the architecture and principles**, we do **not** clone it. Build an
 | Design tokens as source of truth | A `VeloraTokens` `ThemeExtension` (color, spacing, radius, typography, elevation, motion). Consumed via `Theme.of(context).extension<VeloraTokens>()`. `examples/claude_clone` already uses `ThemeExtension` (`claude_extensions.dart`) — generalize that pattern. |
 | Several ready-made themes + dark mode | A small set of Velora-branded theme presets (original palettes/names) with light/dark variants, swappable at boot. Ties into the existing `VeloraApp` theme args + `ThemeService` persistence (already toggles/persists light/dark). |
 | Guidance over enforcement / open internals | Components accept style overrides and expose composable sub-parts (builders/slots); never hard-lock layout. Default to Material 3 under the hood but allow overrides. |
-| CLI scaffolding | Extend `velora_cli`: e.g. `velora make:ui <component>` or ship the kit as `velora install velora_ui` (it's a `VeloraPlugin`-free widget package — no boot wiring, just widgets + the token `ThemeExtension`). |
+| CLI scaffolding | Extend `velora_cli`: e.g. `velora make:ui <component>` or ship the kit as `velora install velora_flutter_ui` (it's a `VeloraPlugin`-free widget package — no boot wiring, just widgets + the token `ThemeExtension`). |
 | Ready-to-ship templates | Our `examples/` apps already play this role (claude_clone, velora_chat, …). |
 
 ## Proposed shape
 
-- New package `packages/velora_ui` (installable via `velora install velora_ui`).
+- New package `packages/velora_flutter_ui` (installable via `velora install velora_flutter_ui`).
 - Layer 1 — **tokens/theme**: `VeloraTokens` `ThemeExtension` + a few theme
   presets + a helper to build `ThemeData` from tokens.
 - Layer 2 — **components** (start core, grow later): Button, TextField/Input,

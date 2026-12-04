@@ -11,7 +11,7 @@ import 'package:sample/app/modules/posts/posts_routes.dart';
 import 'package:sample/app/routes/app_router.dart';
 import 'package:sample/main.dart';
 import 'package:velora/velora.dart';
-import 'package:velora_ui/velora_ui.dart' show AdaptiveShell, ResponsiveDataTable;
+import 'package:velora_flutter_ui/velora_flutter_ui.dart' show AdaptiveShell, ResponsiveDataTable;
 
 class PostsBackend implements HttpClientAdapter {
   final requests = <(String, String)>[];

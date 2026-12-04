@@ -49,6 +49,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `velora_desktop` | `velora_core` | `app_links`, `ffi`, `get`, `nativeapi`, `nativeapi_flutter`, `power_state_monitor`, `shared_preferences`, `tray_manager`, `win32`, `window_manager`, `windows_single_instance` |
 | `velora_env` | `velora_core` | `get` |
 | `velora_fcm` | `velora_notifications` | `firebase_core`, `firebase_messaging` |
+| `velora_flutter_ui` | — | `material_ui` |
 | `velora_http` | — | `dio`, `get`, `logger` |
 | `velora_lints` | — | `analysis_server_plugin`, `analyzer` |
 | `velora_local_notifications` | `velora_notifications` | `flutter_local_notifications`, `flutter_timezone`, `timezone` |
@@ -57,7 +58,6 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `velora_offline` | `velora_auth`, `velora_core`, `velora_db`, `velora_http`, `velora_storage` | `connectivity_plus`, `dio`, `get` |
 | `velora_realtime` | — | `resilient_ws` |
 | `velora_storage` | — | `flutter_secure_storage`, `get`, `shared_preferences` |
-| `velora_ui` | — | `material_ui` |
 <!-- /generated:package-graph -->
 
 ### What downstream packages use from `velora`
@@ -71,7 +71,7 @@ Read from each package's imports and usages:
 | `velora_env` | `VeloraPlugin`, `VeloraContext`, `VeloraConfig` | `velora_core` |
 | `velora_db` | `VeloraPlugin`, `VeloraContext`, `VeloraRepository`, `VeloraRemoteDataSource`, `ApiException`, `VeloraApiService`, `VeloraStorageService` | `velora_core`, `velora_http`, `velora_storage` |
 | `velora_offline` | `VeloraRepository`, `VeloraPlugin`, `VeloraContext`, `VeloraHttpClient`, `VeloraApiInterceptor`, `ApiException`, `VeloraStorageService`, `VeloraAuthConfig` | `velora_core`, `velora_http`, `velora_storage`, `velora_auth`, `velora_db` |
-| `velora_ui` | nothing | unchanged |
+| `velora_flutter_ui` | nothing | unchanged |
 
 ## What blocks a split today
 
@@ -108,7 +108,7 @@ velora_core            plugin contract, lifecycle/logout registry, base config,
 velora                 umbrella: the `Velora` facade, `VeloraConfig` composition,
                        `Velora.boot`, GetX-based controllers, guards, permissions,
                        and features; re-exports the focused core packages
-velora_ui              Flutter SDK + material_ui; no Velora package dependencies
+velora_flutter_ui              Flutter SDK + material_ui; no Velora package dependencies
 velora_realtime        standalone Dart runtime; see the realtime dependency ADR
 ```
 
@@ -116,7 +116,7 @@ Rules:
 
 1. No package below the umbrella depends on `velora`.
 2. Local package dependencies are acyclic.
-3. `velora_ui` may depend on the Flutter SDK and `material_ui`. It has no local Velora dependencies or direct GetX dependency.
+3. `velora_flutter_ui` may depend on the Flutter SDK and `material_ui`. It has no local Velora dependencies or direct GetX dependency.
 4. The `Velora` facade, `Velora.boot`, and `VeloraConfig` stay in the umbrella, because they compose every capability.
 
 Rules 1, 2, and 3 all hold and are enforced by `tool/check_docs.sh`, along with "`velora` depends on no unpublished local cycle" and "every pub dependency `velora` declares is imported". Every capability package below `velora` has been repointed away from the umbrella package.
@@ -140,7 +140,7 @@ Each step keeps a compatibility re-export in `velora`, so app imports do not cha
 ### Compatibility exports and deprecation timeline
 
 - **`0.x` series (current):** `package:velora/velora.dart` re-exports `velora_core`, `velora_storage`, `velora_http`, `velora_auth`, `velora_media`, and `velora_notifications` for full backward compatibility. No existing app import breaks.
-- **`0.x` → `1.0.0`:** Capability packages depend on `velora_core` and sibling focused packages where needed. `velora_realtime` and `velora_ui` remain independent of the Velora runtime.
+- **`0.x` → `1.0.0`:** Capability packages depend on `velora_core` and sibling focused packages where needed. `velora_realtime` and `velora_flutter_ui` remain independent of the Velora runtime.
 - **`1.0.0` (planned):** Standalone consumers import the focused packages directly; umbrella convenience re-exports remain documented in [v-next migration](../migration/v-next.md) before any removal.
 
 ### Contracts to define before moving code

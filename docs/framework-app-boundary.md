@@ -86,7 +86,7 @@ Apply in order. The first rule that fires determines placement. If two rules con
    - Yes → `APP`. Routes are app contracts. Framework navigation accepts route strings as arguments; it does not know them.
 
 7. **Brand token** — Is this a brand color, a specific radius value, or a design token?
-   - Yes → `APP` theme resources. The app owns its theme; optional presets live in `velora_ui`.
+   - Yes → `APP` theme resources. The app owns its theme; optional presets live in `velora_flutter_ui`.
 
 8. **Widget configurability** — Does the UI component need configuration to work in any context, or does it always look the same?
    - UI belongs in the app or an optional UI package.

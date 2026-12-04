@@ -41,8 +41,10 @@ attachments with sensible defaults — but every default is overridable.
 ```yaml
 dependencies:
   velora:
-    path: packages/velora   # local monorepo reference
+    path: packages/velora   # for a checkout
 ```
+
+For a hosted release, run `flutter pub add velora` from your app directory.
 
 Boot Velora once in `main.dart` before `runApp`:
 

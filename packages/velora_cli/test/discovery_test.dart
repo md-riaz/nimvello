@@ -42,15 +42,15 @@ final _repoPackages = p.dirname(_cliRoot);
 
 Directory _realProject() => _project({
   'velora': p.join(_repoPackages, 'velora'),
-  'velora_ui': p.join(_repoPackages, 'velora_ui'),
+  'velora_flutter_ui': p.join(_repoPackages, 'velora_flutter_ui'),
 });
 
-/// A stand-in `velora_ui` at another version with a different API.
+/// A stand-in `velora_flutter_ui` at another version with a different API.
 String _fakeUi() {
   final dir = Directory.systemTemp.createTempSync('velora_ui_fake_');
   addTearDown(() => dir.deleteSync(recursive: true));
   File(p.join(dir.path, 'pubspec.yaml'))
-      .writeAsStringSync('name: velora_ui\nversion: 9.9.9\n');
+      .writeAsStringSync('name: velora_flutter_ui\nversion: 9.9.9\n');
   File(p.join(dir.path, 'components.json')).writeAsStringSync(
     jsonEncode({
       'layers': [
@@ -215,7 +215,7 @@ typedef Callback = void Function(int);
     });
   });
 
-  group('installed velora_ui', () {
+  group('installed velora_flutter_ui', () {
     test('every registered component is described with typed parameters', () {
       final project = VeloraProject.find(_realProject().path);
       final catalog = VeloraUiCatalog.load(project);
@@ -338,7 +338,7 @@ typedef Callback = void Function(int);
 
     test('found from a subdirectory; reports only Velora packages', () {
       final dir = _project({
-        'velora_ui': p.join(_repoPackages, 'velora_ui'),
+        'velora_flutter_ui': p.join(_repoPackages, 'velora_flutter_ui'),
         'velora_sample_app': p.join(_repoPackages, 'velora_cli'),
         'path': p.join(_repoPackages, 'velora_cli'),
       });
@@ -346,8 +346,8 @@ typedef Callback = void Function(int);
         ..createSync(recursive: true);
       final project = VeloraProject.find(nested.path)!;
       expect(p.equals(project.root, dir.path), isTrue);
-      expect(project.veloraVersions.keys, ['velora_ui']);
-      expect(project.veloraVersions['velora_ui'], isNotNull);
+      expect(project.veloraVersions.keys, ['velora_flutter_ui']);
+      expect(project.veloraVersions['velora_flutter_ui'], isNotNull);
     });
   });
 
@@ -474,16 +474,22 @@ typedef Callback = void Function(int);
       expect(envelope['apiVersion'], veloraApiVersion);
       expect(envelope['type'], 'component.detail');
       final data = envelope['data'] as Map;
-      expect(data['import'], "import 'package:velora_ui/velora_ui.dart';");
+      expect(
+        data['import'],
+        "import 'package:velora_flutter_ui/velora_flutter_ui.dart';",
+      );
       final parameters =
           ((data['constructors'] as List).first as Map)['parameters'] as List;
       expect(parameters.map((x) => (x as Map)['name']), contains('seedColor'));
       final answeredBy = (envelope['meta'] as Map)['answeredBy'] as Map;
       expect(answeredBy['cli'], veloraCliVersion);
       expect(answeredBy['project'], isTrue);
-      expect((answeredBy['packages'] as Map).keys, contains('velora_ui'));
+      expect(
+        (answeredBy['packages'] as Map).keys,
+        contains('velora_flutter_ui'),
+      );
 
-      final fake = await _cli(_project({'velora_ui': _fakeUi()}), [
+      final fake = await _cli(_project({'velora_flutter_ui': _fakeUi()}), [
         'component',
         'VeloraButton',
         '--detail',
@@ -501,7 +507,7 @@ typedef Callback = void Function(int);
       expect(fakeData.containsKey('documentation'), isFalse);
       expect(
         (((fakeEnvelope['meta'] as Map)['answeredBy'] as Map)['packages']
-            as Map)['velora_ui'],
+            as Map)['velora_flutter_ui'],
         '9.9.9',
       );
     });
@@ -557,7 +563,7 @@ typedef Callback = void Function(int);
               .readAsStringSync(),
         );
 
-        final hosted = await _cli(_project({'velora_ui': _fakeUi()}), [
+        final hosted = await _cli(_project({'velora_flutter_ui': _fakeUi()}), [
           'docs',
           'architecture',
         ]);
@@ -566,6 +572,22 @@ typedef Callback = void Function(int);
         expect(
           hosted.stdout,
           contains('https://md-riaz.github.io/velora-flutter/architecture/'),
+        );
+
+        final bundledCli = Directory.systemTemp.createTempSync('velora_docs_');
+        addTearDown(() => bundledCli.deleteSync(recursive: true));
+        File(p.join(bundledCli.path, 'doc', 'architecture.md'))
+          ..createSync(recursive: true)
+          ..writeAsStringSync('# Bundled architecture\n');
+        final bundledProject = _project({'velora_cli': bundledCli.path});
+        final bundled = await _cli(bundledProject, [
+          'docs',
+          'architecture',
+          '--json',
+        ]);
+        expect(
+          (_json(bundled)['data'] as Map)['content'],
+          '# Bundled architecture\n',
         );
 
         final list = await _cli(Directory.systemTemp, ['docs', '--json']);

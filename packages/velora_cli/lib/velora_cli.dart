@@ -92,7 +92,7 @@ const veloraCommands = <VeloraCommand>[
   VeloraCommand(
     'make:theme',
     '[--preset <aurora|meadow|neutral|corporate>] [--font <family>] [--force]',
-    'Generate an app theme from a velora_ui preset.',
+    'Generate an app theme from a velora_flutter_ui preset.',
   ),
   VeloraCommand(
     'make:notifications',
@@ -141,7 +141,7 @@ const veloraCommands = <VeloraCommand>[
   VeloraCommand(
     'component',
     '[<name>] [--detail brief|full] [--source] [--json]',
-    'Describe a velora_ui export from the installed version, or list '
+    'Describe a velora_flutter_ui export from the installed version, or list '
         'them all.',
     json: true,
   ),
@@ -252,7 +252,7 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
     notes: [
       'Select `VeloraRealtimeTransport.polling` for cursor polling, or construct `VeloraRealtimeConnection` for raw WebSockets. `VeloraRealtimeClient` adds missed-event recovery to a live connection.',
       'The app owns lifecycle wiring, backend requests and protocols, event acceptance, and checkpoint persistence.',
-      'This package is unpublished. With a path or git `velora` dependency, the CLI derives this sibling package source automatically. With hosted `velora`, run `velora install --no-pub-get velora_realtime`, replace its version entry with a path or git source, then run `flutter pub get`.',
+      'The installer uses the same dependency source as your Velora runtime.',
     ],
   ),
   'velora_auth': VeloraPackageInstall(
@@ -282,7 +282,6 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
       'velora_offline now bundles velora_db as its reactive local store engine (no separate pub dependency needed) and offers an offline-first repository: VeloraOfflineFirstRepository.',
       'For offline-first reads, also boot VeloraDbPlugin() and define a table, then build `VeloraOffline.offlineFirst(table: VeloraDb.table<Model, ID>(...), endpoint: \'todos\')` and bind its watchAll()/watchQuery(...)/watchFind(id) streams to your UI.',
       'Since velora_offline now brings in velora_db: WEB needs drift\'s sqlite3.wasm + drift_worker.dart.js assets, NATIVE needs nothing (sqlite3 3.x build hook) -- see docs/packages/db.md\'s Cross-platform section.',
-      'Note: until velora_offline is published to pub.dev, use a git or path dependency override.',
     ],
   ),
   'velora_db': VeloraPackageInstall(
@@ -301,7 +300,6 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
       'Reactive reads: table.watchAll()/watchQuery(...)/watchFind(id) return Streams that re-emit on every write -- bind them to Obx/StreamBuilder for live-updating UI.',
       'NATIVE (iOS/Android/macOS/Windows/Linux): nothing to set up -- velora_db depends on sqlite3 3.x, whose build hook bundles native SQLite into your build automatically (no sqlite3_flutter_libs needed -- that package is now end-of-life).',
       'WEB: drift needs two static assets alongside your app -- sqlite3.wasm and drift_worker.dart.js. See docs/packages/db.md\'s Cross-platform section for where to get them and where to put them.',
-      'Note: until velora_db is published to pub.dev, use a git or path dependency override.',
     ],
   ),
   'velora_env': VeloraPackageInstall(
@@ -318,7 +316,6 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
       'For config needed to BUILD VeloraConfig (e.g. apiBaseUrl per environment), call `await VeloraEnv.load();` in main() BEFORE Velora.boot(...) and read via VeloraEnv.get(...)/VeloraEnv.pick(dev: ..., staging: ..., prod: ...).',
       'Select the flavor at build/run time with --dart-define=VELORA_ENV=staging (values: dev, staging, prod).',
       'Note: .env assets are bundled into the app and are readable — use them for config/flavor switching, NOT for secrets.',
-      'Note: until velora_env is published to pub.dev, use a git or path dependency override.',
     ],
   ),
   'velora_fcm': VeloraPackageInstall(
@@ -335,7 +332,6 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
       "2. In main(), call `await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` BEFORE `Velora.boot(...)` — VeloraFcmAdapter does not initialize Firebase itself, and constructing it before Firebase.initializeApp() has run will fail.",
       "3. Import `package:velora_fcm/velora_fcm.dart` and pass `pushAdapter: VeloraFcmAdapter()` to `Velora.boot(...)` (a top-level boot argument, not nested under notifications).",
       'Set `notifications: VeloraNotificationConfig(provider: PushProvider.fcm)` on VeloraConfig (PushProvider.fcm is already the default).',
-      'Note: until velora_fcm is published to pub.dev, use a git or path dependency override.',
     ],
   ),
   'velora_local_notifications': VeloraPackageInstall(
@@ -351,7 +347,6 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
       "1. Import `package:velora_local_notifications/velora_local_notifications.dart` and pass `localAdapter: VeloraLocalNotificationsAdapter()` to `Velora.boot(...)` (a top-level boot argument, not nested under notifications).",
       'ANDROID: add the notification permission and icon your channel needs; notification channels themselves are created automatically by the adapter on init() — no manual channel setup required.',
       'iOS/macOS: request permission is handled by VeloraNotify — no extra Info.plist entries are required for basic local notifications.',
-      'Note: until velora_local_notifications is published to pub.dev, use a git or path dependency override.',
     ],
   ),
   'velora_desktop': VeloraPackageInstall(
@@ -369,7 +364,6 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
       '3. Call `await desktop.initialize()` and listen to `desktop.events` for lifecycle events.',
       'The coordinator degrades gracefully: a capability that fails is listed in `capabilities.problems` and the rest keeps working.',
       'For notifications integration, call `desktop.reportNotificationActivation(id: ..., data: ...)` from your notification handler.',
-      'Note: until velora_desktop is published to pub.dev, use a git or path dependency override.',
     ],
   ),
   'velora_http': VeloraPackageInstall(
@@ -416,8 +410,8 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
       'See docs/packages/app-updates.md for prompts, installation, and background checks.',
     ],
   ),
-  'velora_ui': VeloraPackageInstall(
-    name: 'velora_ui',
+  'velora_flutter_ui': VeloraPackageInstall(
+    name: 'velora_flutter_ui',
     summary: 'Material theme presets, tokens, and composite components.',
     wiring: '`theme: ThemePreset.aurora.light()` on your app (manual)',
     docs: 'docs/packages/ui.md',
@@ -425,11 +419,10 @@ const veloraPackageCatalog = <String, VeloraPackageInstall>{
     importLine: null,
     pluginExpr: null,
     notes: [
-      'Added velora_ui to pubspec.yaml. This package is not a VeloraPlugin -- it is not wired into Velora.boot(plugins: [...]) or any named boot argument. It is applied via your app\'s theme, exactly like any other ThemeData:',
-      "1. Import `package:velora_ui/velora_ui.dart` and pass `theme: ThemePreset.aurora.light()` / `darkTheme: ThemePreset.aurora.dark()` to your app.",
+      'Added velora_flutter_ui to pubspec.yaml. This package is not a VeloraPlugin -- it is not wired into Velora.boot(plugins: [...]) or any named boot argument. It is applied via your app\'s theme, exactly like any other ThemeData:',
+      "1. Import `package:velora_flutter_ui/velora_flutter_ui.dart` and pass `theme: ThemePreset.aurora.light()` / `darkTheme: ThemePreset.aurora.dark()` to your app.",
       'Read spacing and status colors with `DesignTokens.of(context)` and `StatusColors.of(context)`.',
       'Use native Flutter widgets and the composite components in docs/packages/ui.md.',
-      'Note: until velora_ui is published to pub.dev, use a git or path dependency override.',
     ],
   ),
 };

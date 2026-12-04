@@ -11,9 +11,9 @@
 
 ## Shipped
 
-- Package split into `velora`, `velora_cli`, `velora_lints`, `velora_offline`, `velora_db`, `velora_env`, `velora_fcm`, `velora_local_notifications`, and `velora_ui`.
+- Package split into `velora`, `velora_cli`, `velora_lints`, `velora_offline`, `velora_db`, `velora_env`, `velora_fcm`, `velora_local_notifications`, and `velora_flutter_ui`.
 - Shared runtime contracts, auth, HTTP, media, notification contracts, and storage extracted into focused packages. The `velora` umbrella re-exports them — see the [package graph ADR](adr/0001-package-graph.md).
-- Optional Material theme foundation (`velora_ui`): presets, tokens, and composite components — see [velora_ui](packages/ui.md) for the component list.
+- Optional Material theme foundation (`velora_flutter_ui`): presets, tokens, and composite components — see [velora_flutter_ui](packages/ui.md) for the component list.
 - Push and on-device notifications through the optional `velora_fcm` and `velora_local_notifications` adapters.
 - `.env` config and flavors (`velora_env`).
 - Toolchain baseline of Flutter 3.47 / Dart 3.13 — see [Toolchain baseline](toolchain.md).

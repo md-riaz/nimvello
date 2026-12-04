@@ -31,7 +31,7 @@ void main() {
 name: mcp_test_app
 dependencies:
   velora: ^0.0.1
-  velora_ui: ^0.0.1
+  velora_flutter_ui: ^0.0.1
 ''');
     File(p.join(projectDir, 'lib', 'main.dart'))
       ..createSync(recursive: true)
@@ -55,9 +55,10 @@ Future<void> main() async {
               'packageUri': 'lib/',
             },
             {
-              'name': 'velora_ui',
-              'rootUri': Uri.directory(p.join(repo, 'packages', 'velora_ui'))
-                  .toString(),
+              'name': 'velora_flutter_ui',
+              'rootUri': Uri.directory(
+                p.join(repo, 'packages', 'velora_flutter_ui'),
+              ).toString(),
               'packageUri': 'lib/',
             },
           ],

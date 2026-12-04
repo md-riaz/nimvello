@@ -1,4 +1,4 @@
-import 'package:velora_ui/velora_ui.dart';
+import 'package:velora_flutter_ui/velora_flutter_ui.dart';
 
 void main() => runApp(const GalleryApp());
 

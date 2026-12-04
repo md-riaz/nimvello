@@ -24,8 +24,8 @@ dependencies:
     path: ../../packages/velora_offline
   velora_realtime:
     path: ../../packages/velora_realtime
-  velora_ui:
-    path: ../../packages/velora_ui
+  velora_flutter_ui:
+    path: ../../packages/velora_flutter_ui
 
 dev_dependencies:
   flutter_test:

@@ -2,6 +2,9 @@ name: velora_cli
 description: Velora scaffolding command-line tool.
 version: 0.0.1
 
+executables:
+  velora: velora_cli
+
 environment:
   sdk: ^3.13.0
 

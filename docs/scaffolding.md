@@ -12,7 +12,7 @@ Create a brand new Velora-powered Flutter app:
 dart run velora_cli new my_app
 ```
 
-Pass `--platforms=android,windows` to run `flutter create` for those platforms in the generated directory. Without it, the command writes the app skeleton only. The skeleton includes a constructor-injected dashboard, a theme file, `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `velora_ui` for the app's adaptive navigation and `velora_cli` as a dev dependency.
+Pass `--platforms=android,windows` to run `flutter create` for those platforms in the generated directory. Without it, the command writes the app skeleton only. The skeleton includes a constructor-injected dashboard, a theme file, `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `velora_flutter_ui` for the app's adaptive navigation and `velora_cli` as a dev dependency.
 
 In `main()`, initialize Flutter before loading any configuration that needs platform bindings. Await `Velora.boot()`, then do any app-specific setup that needs Velora (such as registering feature flags or restoring app state). Resolve the startup route after its dependencies are ready, and pass it as `initialRoute` to the app widget in `runApp`. The default is `/dashboard` and the route starts directly after bootstrap. The app's `material_ui` `MaterialApp` uses `Get.key` so that `Velora.nav` and the generated `AppRouter.onGenerateRoute` use the same navigator.
 
@@ -21,6 +21,8 @@ The generated `MaterialFeedback` uses the app's `ScaffoldMessenger` to queue suc
 Use `velora list` or `velora --help` to list commands, and `velora new --help` (or `-h`) for command usage.
 
 Pass `--with-users` to start on a registered `/users` route backed by sample data. The Users screen shares the app navigation with Dashboard and any CRUD features you add later. The list, controller, and data loader are in `lib/app/modules/users/users_module.dart`. Follow the [first app tutorial](first-app.md) to add an email field and connect your API.
+
+The generator uses sibling path dependencies when run from a Velora checkout and hosted dependencies when run outside one. The hosted flow is available once the required packages are published.
 
 ## Scaffold auth
 
@@ -39,7 +41,7 @@ dart run velora_cli make:theme --preset meadow --font "Inter"
 ```
 
 Writes `lib/resources/theme/app_theme.dart` with light and dark themes from
-`velora_ui`. Add `velora_ui` to your app's dependencies. The preset defaults to
+`velora_flutter_ui`. Add `velora_flutter_ui` to your app's dependencies. The preset defaults to
 `aurora`; `meadow`, `neutral`, and `corporate` are also available. The font is
 optional and must be available to the app. Pass `--force` to replace an existing
 theme file.
@@ -93,7 +95,7 @@ The index enables **Create** once its current request finishes. Returning from a
 
 `AppRouter.page` creates and starts one controller from `UsersModule.controller` for each mounted route. It retains that instance while the route is covered and closes it when Flutter disposes the route. Record routes expect the decimal spelling produced by `UsersRoutes.show` and `UsersRoutes.edit`. Unrecognized paths and invalid IDs reach the app's unknown-route page. See [Architecture](architecture.md#wiring-plain-constructor-injection-the-default).
 
-The pages call the resource endpoint through the generated data source. Set the app's API base URL and adapt the endpoint, fields, and response parsing to your backend. Run `flutter pub get` after the CLI adds `velora_ui` to an existing app's pubspec. The CLI uses the same sibling path or Git source as `velora`, or the package catalog's hosted constraint. `velora_ui` remains a separate dependency for apps that use its widgets.
+The pages call the resource endpoint through the generated data source. Set the app's API base URL and adapt the endpoint, fields, and response parsing to your backend. Run `flutter pub get` after the CLI adds `velora_flutter_ui` to an existing app's pubspec. The CLI uses the same sibling path or Git source as `velora`, or the package catalog's hosted constraint. `velora_flutter_ui` remains a separate dependency for apps that use its widgets.
 
 Add `--form` to generate a validation example accessible from the index's **Open form** action. To add it to an existing module, rerun the generator with `--form` and keep `--crud` if the module was generated with it. The CLI adds the action to an existing index if its contents exactly match the current template generated without `--form`.
 
@@ -127,7 +129,7 @@ Route<dynamic>? usersRoute(RouteSettings settings) {
 }
 ```
 
-Import `UsersController` for this example and add `UsersRoutes.index` to your app's navigation. If your app uses another router, use its route lifecycle to own controllers created by the same factory. When the CLI cannot edit your pubspec safely, add `velora_ui` to `dependencies` and fetch it before running the generated pages. Without `--crud`, `make:module` generates an index that you can register with the same `AppRouter.page` helper.
+Import `UsersController` for this example and add `UsersRoutes.index` to your app's navigation. If your app uses another router, use its route lifecycle to own controllers created by the same factory. When the CLI cannot edit your pubspec safely, add `velora_flutter_ui` to `dependencies` and fetch it before running the generated pages. Without `--crud`, `make:module` generates an index that you can register with the same `AppRouter.page` helper.
 
 ## Run a health check
 

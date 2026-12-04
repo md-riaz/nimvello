@@ -4,11 +4,12 @@
 
 ### Breaking
 
+- The optional UI package is now `velora_flutter_ui`. Update the dependency name, Dart import to `package:velora_flutter_ui/velora_flutter_ui.dart`, and CLI install command. The former name is used by a separate project on pub.dev.
 - `velora_lints` now uses Dart's native analyzer plugin API. Existing projects should move the plugin configuration to the top-level `plugins` section and remove the legacy `custom_lint` dependencies. See [the migration guide](docs/migration/v-next.md#analyzer-configuration).
 
 - Custom `VeloraDesktopWindowPort` and `VeloraDesktopService` implementations must implement title bar style and window button visibility setters; custom `VeloraDesktopService` implementations must also implement `titleBarTheme` and `titleBarListenable`.
 
-- Core visual APIs, feedback renderers, theme service, permission widgets, responsive helper and attachment widgets were removed; `run(showErrorToast:)` is now `run(reportError:)` and `showLoader` was removed. Apps own presentation through `FeedbackPresenter`. `velora_ui` now uses native widgets, `ThemePreset`, `DesignTokens`, `StatusColors`, and renamed composite components. The complete removed and renamed API list and replacements are in [the migration guide](docs/migration/v-next.md).
+- Core visual APIs, feedback renderers, theme service, permission widgets, responsive helper and attachment widgets were removed; `run(showErrorToast:)` is now `run(reportError:)` and `showLoader` was removed. Apps own presentation through `FeedbackPresenter`. `velora_flutter_ui` now uses native widgets, `ThemePreset`, `DesignTokens`, `StatusColors`, and renamed composite components. The complete removed and renamed API list and replacements are in [the migration guide](docs/migration/v-next.md).
 - Removed `VeloraApp`, `ThemeService`, core `VeloraTheme`, `Velora.toast`, `Velora.dialog`, `Velora.loader`, `VeloraToast`, `VeloraDialog`, `VeloraLoader`, `Can`, `Responsive`, `VeloraResponsive`, `VeloraResponsiveContext`, `VeloraEmptyState`, `VeloraErrorView`, `VeloraFormField`, `VeloraLoadingButton`, `VeloraLoadingOutlinedButton`, `VeloraAttachmentChip`, `VeloraAttachmentStrip`, and `VeloraAttachmentPickerSheet`.
 - Removed UI `VeloraButton`, `VeloraButtonVariant`, `VeloraButtonSize`, `VeloraTextField`, `VeloraCard`, `VeloraCheckbox`, `VeloraSwitch`, `VeloraRadioGroup`, `VeloraRadioOption`, `VeloraSelect`, `VeloraSelectOption`, `VeloraChip`, `VeloraBadge`, `VeloraBadgeStyle`, `VeloraAvatar`, `VeloraDivider`, `VeloraTooltip`, `VeloraDialog`, `VeloraBottomSheet`, `VeloraToast`, `VeloraNavRail`, `VeloraNavBar`, `VeloraTabs`, `VeloraStepper`, `VeloraStep`, `VeloraStepState`, `VeloraProgress`, `VeloraListTile`, `VeloraScaffold`, `VeloraSectionHeader`, `VeloraPagination`, `VeloraWizard`, `VeloraMasterDetailShell`, and `VeloraStatusStrip`.
 - Renamed `VeloraThemePreset` to `ThemePreset`, `VeloraTokens` to `DesignTokens`, `VeloraStatus` to `StatusTone`, `VeloraStatusColors` to `StatusColors`, `VeloraAdaptiveShell` to `AdaptiveShell`, `VeloraShellBreakpoint` to `ShellBreakpoint`, `VeloraNavDestination` to `ShellDestination`, `VeloraDataTable` to `ResponsiveDataTable`, `VeloraDataColumn` to `ResponsiveDataColumn`, `VeloraSortState` to `TableSortState`, `VeloraSkeleton` to `Skeleton`, UI `VeloraEmptyState` to `EmptyState`, and `VeloraAlert` to `InlineAlert`. Removed `buildVeloraTheme`, UI `VeloraTheme`, `veloraTextTheme`, `VeloraTokensContext`, `context.veloraTokens`, and `VeloraStatusResolver`.
@@ -32,7 +33,7 @@
 
 - `velora search`, `velora component`, `velora docs`, and `velora manifest`: look up components, guides, packages, and commands from the versions a project has installed. Each takes `--json` and prints a versioned envelope; failures carry stable `ERR_*` codes. See `docs/agent-tooling.md`.
 - `velora make:agents` writes a managed lookup section into `AGENTS.md`; `velora new` includes it, and `velora doctor` warns when it is out of date.
-- `velora_ui` Layer 7: `VeloraDataTable` (typed columns, selection, sort, row actions, loading/empty/error, compact card layout, keyboard row navigation) with `VeloraPagination`; `VeloraStepper` and `VeloraWizard`; `VeloraAdaptiveShell`, `VeloraMasterDetailShell`, and `VeloraStatusStrip`. All controlled and state-management independent.
+- `velora_flutter_ui` Layer 7: `VeloraDataTable` (typed columns, selection, sort, row actions, loading/empty/error, compact card layout, keyboard row navigation) with `VeloraPagination`; `VeloraStepper` and `VeloraWizard`; `VeloraAdaptiveShell`, `VeloraMasterDetailShell`, and `VeloraStatusStrip`. All controlled and state-management independent.
 - UI gallery: a data/flows section and a resizable desktop scenario.
 
 ### Removed
@@ -43,8 +44,8 @@
 
 - `docs/adr/0001-package-graph.md`: inventory of `packages/velora` and the proposed package graph for splitting it. Proposal only; no code moved.
 
-- Documentation synced with shipped code: `velora_ui` Layers 4–6, all six installable packages, CLI commands, the `.ai/` files, and package READMEs. `velora.md` is marked historical.
-- `tool/check_docs.sh` fails CI when docs drift from the CLI command registry, the installable-package registry, `packages/velora_ui/components.json`, the SDK baseline, or when a local link or documented path is broken.
+- Documentation synced with shipped code: `velora_flutter_ui` Layers 4–6, all six installable packages, CLI commands, the `.ai/` files, and package READMEs. `velora.md` is marked historical.
+- `tool/check_docs.sh` fails CI when docs drift from the CLI command registry, the installable-package registry, `packages/velora_flutter_ui/components.json`, the SDK baseline, or when a local link or documented path is broken.
 - `velora help` now prints each command's summary and the installable packages.
 
 ### Fixed

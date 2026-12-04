@@ -33,6 +33,30 @@ void main() {
     ]);
   }, testOn: '!windows');
 
+  test('standalone CLI generates hosted dependencies', () async {
+    final temp = Directory.systemTemp.createTempSync('velora_hosted_cli_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final cli = Directory('${temp.path}/velora_cli/bin')
+      ..createSync(recursive: true);
+    for (final file in ['velora_cli.dart', 'users_starter.dart']) {
+      File('bin/$file').copySync('${cli.path}/$file');
+    }
+    final result = await Process.run(Platform.resolvedExecutable, [
+      '--packages=${File('.dart_tool/package_config.json').absolute.path}',
+      '${cli.path}/velora_cli.dart',
+      'new',
+      'app',
+    ], workingDirectory: temp.path);
+    expect(result.exitCode, 0, reason: result.stderr.toString());
+
+    final manifest = loadYaml(
+      File('${temp.path}/app/pubspec.yaml').readAsStringSync(),
+    );
+    expect(manifest['dependencies']['velora'], '^$veloraCliVersion');
+    expect(manifest['dependencies']['velora_flutter_ui'], isA<String>());
+    expect(manifest['dev_dependencies']['velora_cli'], '^$veloraCliVersion');
+  });
+
   test('new can start with a registered sample users list', () async {
     final temp = Directory.systemTemp.createTempSync('velora_users_');
     addTearDown(() => temp.deleteSync(recursive: true));
@@ -252,7 +276,10 @@ void main() {
         content,
         contains("import 'package:material_ui/material_ui.dart';"),
       );
-      expect(content, contains("import 'package:velora_ui/velora_ui.dart';"));
+      expect(
+        content,
+        contains("import 'package:velora_flutter_ui/velora_flutter_ui.dart';"),
+      );
       expect(content, contains('ThemePreset.aurora.light()'));
       expect(content, contains('ThemePreset.aurora.dark()'));
     });
@@ -533,7 +560,10 @@ void main() {
       isTrue,
     );
     final dependencies = loadYaml(pubspec.readAsStringSync())['dependencies'];
-    expect(dependencies['velora_ui']['path'], '../packages/velora_ui');
+    expect(
+      dependencies['velora_flutter_ui']['path'],
+      '../packages/velora_flutter_ui',
+    );
 
     final index = File(
       '${app.path}/lib/app/modules/posts/pages/posts_index_page.dart',
@@ -1131,7 +1161,7 @@ Future<void> main() async {
     expect(package.pluginExpr, 'VeloraOfflinePlugin()');
   });
 
-  test('unpublished realtime install inherits a path Velora source', () async {
+  test('realtime install inherits a path Velora source', () async {
     final temp = Directory.systemTemp.createTempSync('velora_cli_realtime_');
     addTearDown(() => temp.deleteSync(recursive: true));
     final packageRoot = Directory.current.path;
@@ -1154,7 +1184,7 @@ dependencies:
     final dependency =
         (yaml['dependencies'] as YamlMap)['velora_realtime'] as YamlMap;
     expect(dependency['path'], contains('/packages/velora_realtime'));
-    expect(result.stdout, contains('This package is unpublished'));
+    expect(result.stdout, contains('same dependency source'));
   });
 
   test('catalog contains velora_db', () {
@@ -1539,8 +1569,8 @@ Future<void> main() async {
       }
     });
 
-    test('velora_ui notes do not claim components are unshipped', () {
-      final notes = veloraPackageCatalog['velora_ui']!.notes.join('\n');
+    test('velora_flutter_ui notes do not claim components are unshipped', () {
+      final notes = veloraPackageCatalog['velora_flutter_ui']!.notes.join('\n');
       expect(notes, isNot(contains('not shipped')));
       expect(notes, contains('docs/packages/ui.md'));
     });

@@ -1,4 +1,4 @@
-name: velora_ui
+name: velora_flutter_ui
 description: Material theme presets, design tokens, and composite UI components for Flutter apps.
 version: 0.0.1
 publish_to: none

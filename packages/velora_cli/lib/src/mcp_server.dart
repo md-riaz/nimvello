@@ -41,7 +41,7 @@ class VeloraMcpServer {
     },
     {
       'name': 'component_get',
-      'description': 'Inspect a velora_ui export from the project-installed version, or list all components.',
+      'description': 'Inspect a velora_flutter_ui export from the project-installed version, or list all components.',
       'annotations': {'readOnlyHint': true, 'destructiveHint': false},
       'inputSchema': {
         'type': 'object',
@@ -303,7 +303,7 @@ class VeloraMcpServer {
     }
     final project = VeloraProject.find(projectDirectory);
     VeloraUiCatalog? catalog;
-    if (project != null && project.packages.containsKey('velora_ui')) {
+    if (project != null && project.packages.containsKey('velora_flutter_ui')) {
       catalog = VeloraUiCatalog.load(project);
     }
     final hits = veloraSearch(

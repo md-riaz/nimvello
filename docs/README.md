@@ -24,7 +24,7 @@ Guides for Velora. The published site navigation is defined in `mkdocs.yml`.
 
 **Official packages**
 
-- [velora_offline](packages/offline.md), [velora_db](packages/db.md), [velora_env](packages/env.md), [velora_fcm](packages/fcm.md), [velora_local_notifications](packages/local-notifications.md), [velora_ui](packages/ui.md).
+- [velora_offline](packages/offline.md), [velora_db](packages/db.md), [velora_env](packages/env.md), [velora_fcm](packages/fcm.md), [velora_local_notifications](packages/local-notifications.md), [velora_flutter_ui](packages/ui.md).
 
 **Project**
 

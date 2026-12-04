@@ -4,8 +4,8 @@ The CLI answers questions about Velora from the packages a project has installed
 
 | Command | Answers from |
 |---|---|
-| `velora search <query>` | The installed `velora_ui`, plus the CLI's command, package, and docs registries. |
-| `velora component [<name>]` | The installed `velora_ui`: `components.json` and the declaring source file. |
+| `velora search <query>` | The installed `velora_flutter_ui`, plus the CLI's command, package, and docs registries. |
+| `velora component [<name>]` | The installed `velora_flutter_ui`: `components.json` and the declaring source file. |
 | `velora docs [<topic>]` | The `docs/` directory of the checkout the project's Velora packages come from. |
 | `velora manifest` | The CLI's own registries. |
 | `velora mcp` | Read-only MCP tools backed by the same registries and installed packages. |
@@ -15,10 +15,10 @@ Run them from the app directory (or any directory below it), after `flutter pub 
 
 ## Version authority
 
-The project's `.dart_tool/package_config.json` decides which package directories are read. `velora component VeloraButton` in an app pinned to an older `velora_ui` prints that version's constructor, because it parses that version's source file.
+The project's `.dart_tool/package_config.json` decides which package directories are read. `velora component VeloraButton` in an app pinned to an older `velora_flutter_ui` prints that version's constructor, because it parses that version's source file.
 
 - Outside a project, `component` fails with `ERR_PROJECT_REQUIRED`. `search` still covers commands, packages, and docs topics and reports that components were left out. `manifest` reports a `null` component count.
-- A project without `velora_ui` gets `ERR_PACKAGE_NOT_INSTALLED` from `component`.
+- A project without `velora_flutter_ui` gets `ERR_PACKAGE_NOT_INSTALLED` from `component`.
 - `docs <topic>` prints the page only when the installed packages carry `docs/`, which path and git dependencies do. For a package without it, the command prints the online URL and says that the online page describes the latest version.
 
 ## `velora search`
@@ -43,9 +43,9 @@ velora component VeloraButton --json
 
 The description is read from the Dart source: the doc comment, each public constructor with its parameters (type, required, default, and the field's doc comment), static methods such as `VeloraDialog.show`, enum values, and extension members. `--detail brief` leaves out the long description and per-parameter docs. `--source` prints the path of the declaring file.
 
-The scanner covers the declaration shapes `velora_ui` uses. A parameter type it cannot read is reported as `null` rather than guessed; a test fails if that happens for any registered component.
+The scanner covers the declaration shapes `velora_flutter_ui` uses. A parameter type it cannot read is reported as `null` rather than guessed; a test fails if that happens for any registered component.
 
-Not included yet: theme tokens used, accessibility and keyboard notes as structured fields, stability levels, and runnable examples. Those facts are in the doc comments and in [velora_ui](packages/ui.md).
+Not included yet: theme tokens used, accessibility and keyboard notes as structured fields, stability levels, and runnable examples. Those facts are in the doc comments and in [velora_flutter_ui](packages/ui.md).
 
 ## `velora docs`
 
@@ -80,7 +80,7 @@ Not included yet: theme tokens used, accessibility and keyboard notes as structu
 
 ## Local MCP server
 
-Run `dart run velora_cli mcp` from the app directory, or pass `--project <path>` to select it. Configure an MCP client to start that command over stdio. The server exposes `search`, `component_get`, `template_get`, `docs_get`, `package_get`, and `doctor_summary`; it does not generate or modify files. Responses use the same versioned envelopes and installed-package metadata as the CLI. Documentation pages are available locally only when the installed packages include the checkout's docs.
+Run `dart run velora_cli mcp` from the app directory, or pass `--project <path>` to select it. Configure an MCP client to start that command over stdio. The server exposes `search`, `component_get`, `template_get`, `docs_get`, `package_get`, and `doctor_summary`; it does not generate or modify files. Responses use the same versioned envelopes and installed-package metadata as the CLI. Documentation pages come from the project's installed CLI release or Velora checkout when available.
 
 ## JSON output
 
@@ -95,7 +95,7 @@ Run `dart run velora_cli mcp` from the app directory, or pass `--project <path>`
     "answeredBy": {
       "cli": "0.0.1",
       "project": true,
-      "packages": {"velora_ui": "0.0.1"}
+      "packages": {"velora_flutter_ui": "0.0.1"}
     }
   }
 }
@@ -110,7 +110,7 @@ A failure exits with code 64 and, under `--json`, prints:
 ```json
 {
   "apiVersion": 1,
-  "error": "No component named VeloraDatTable in velora_ui 0.0.1",
+  "error": "No component named VeloraDatTable in velora_flutter_ui 0.0.1",
   "code": "ERR_UNKNOWN_COMPONENT",
   "suggestions": [{"name": "VeloraDataTable", "reason": "similar name"}]
 }
@@ -122,7 +122,7 @@ Branch on `code`. The `error` text can change between releases.
 | Code | Reported when |
 |---|---|
 | `ERR_UNKNOWN_COMMAND` | The first argument is not a Velora command. |
-| `ERR_UNKNOWN_COMPONENT` | No `velora_ui` export has that name in the installed version. |
+| `ERR_UNKNOWN_COMPONENT` | No `velora_flutter_ui` export has that name in the installed version. |
 | `ERR_UNKNOWN_DOCS_TOPIC` | No documentation topic has that id. |
 | `ERR_UNKNOWN_TEMPLATE` | No template has that id. |
 | `ERR_TEMPLATE_CONFLICT` | A template output already exists. |
@@ -156,7 +156,7 @@ This app uses Velora. Look things up from the installed version instead of guess
 Rules:
 
 - Domain models, routes, endpoints, permissions, copy, and brand stay in the app.
-- `velora_ui` components are controlled: the caller owns values and callbacks.
+- `velora_flutter_ui` components are controlled: the caller owns values and callbacks.
 - UI permission checks are not backend authorization.
 - No secrets in this file or in `.ai/`.
 - After a change run `dart format .`, `flutter analyze`, and the tests for what you touched.

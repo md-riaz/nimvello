@@ -2,7 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:velora_ui/velora_ui.dart';
+import 'package:velora_flutter_ui/velora_flutter_ui.dart';
 
 void main() {
   group('AdaptiveCard', () {

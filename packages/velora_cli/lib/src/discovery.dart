@@ -29,7 +29,7 @@ class VeloraErrorCode {
   );
   static const unknownComponent = VeloraErrorCode(
     'ERR_UNKNOWN_COMPONENT',
-    'No `velora_ui` export has that name in the installed version.',
+    'No `velora_flutter_ui` export has that name in the installed version.',
   );
   static const unknownDocsTopic = VeloraErrorCode(
     'ERR_UNKNOWN_DOCS_TOPIC',
@@ -221,10 +221,16 @@ class VeloraProject {
   };
 
   /// Absolute path of the documentation page at repo-relative [path], or
-  /// `null` when the installed packages do not carry the docs. Path and git
-  /// dependencies check out the whole repository, so `docs/` sits two levels
-  /// above each package; a hosted package does not include it.
+  /// `null` when the installed packages do not carry the docs. The hosted CLI
+  /// carries the guides for its release; a checkout keeps them at its root.
   String? docsFile(String path) {
+    final cli = packages['velora_cli'];
+    if (cli != null) {
+      final bundled = File(
+        p.joinAll([cli.root, 'doc', ...p.split(path).skip(1)]),
+      );
+      if (bundled.existsSync()) return bundled.path;
+    }
     for (final pkg in packages.values) {
       if (!isVeloraPackage(pkg.name)) continue;
       final file = File(p.normalize(p.join(pkg.root, '..', '..', path)));
@@ -332,7 +338,7 @@ Map<String, Object?> veloraErrorEnvelope(VeloraCliError error) => {
   'suggestions': [for (final s in error.suggestions) s.toJson()],
 };
 
-/// One `velora_ui` export registered in the installed `components.json`.
+/// One `velora_flutter_ui` export registered in the installed `components.json`.
 class VeloraComponent {
   final String name;
 
@@ -344,7 +350,7 @@ class VeloraComponent {
   const VeloraComponent(this.name, this.file, this.layer, this.category);
 }
 
-/// The installed `velora_ui`: its registry and declaration sources.
+/// The installed `velora_flutter_ui`: its registry and declaration sources.
 class VeloraUiCatalog {
   final VeloraResolvedPackage package;
   final List<VeloraComponent> components;
@@ -352,30 +358,31 @@ class VeloraUiCatalog {
 
   VeloraUiCatalog._(this.package, this.components);
 
-  static const importLine = "import 'package:velora_ui/velora_ui.dart';";
+  static const importLine =
+      "import 'package:velora_flutter_ui/velora_flutter_ui.dart';";
 
-  /// Loads the registry of the `velora_ui` that [project] resolves.
+  /// Loads the registry of the `velora_flutter_ui` that [project] resolves.
   static VeloraUiCatalog load(VeloraProject? project) {
     if (project == null) {
       throw const VeloraCliError(
         VeloraErrorCode.projectRequired,
         'Run this inside a Flutter project so the answer matches its '
-        'installed velora_ui.',
+        'installed velora_flutter_ui.',
       );
     }
-    final package = project.packages['velora_ui'];
+    final package = project.packages['velora_flutter_ui'];
     if (package == null) {
       throw const VeloraCliError(
         VeloraErrorCode.packageNotInstalled,
-        'This project does not depend on velora_ui. '
-        'Add it with `velora install velora_ui`, then run `flutter pub get`.',
+        'This project does not depend on velora_flutter_ui. '
+        'Add it with `velora install velora_flutter_ui`, then run `flutter pub get`.',
       );
     }
     final file = File(p.join(package.root, 'components.json'));
     if (!file.existsSync()) {
       throw VeloraCliError(
         VeloraErrorCode.invalidRegistry,
-        'The installed velora_ui ${package.version ?? ''} has no '
+        'The installed velora_flutter_ui ${package.version ?? ''} has no '
         'components.json (${file.path}).',
       );
     }
@@ -410,7 +417,7 @@ class VeloraUiCatalog {
     }
     throw VeloraCliError(
       VeloraErrorCode.unknownComponent,
-      'No component named $name in velora_ui ${package.version ?? ''}'
+      'No component named $name in velora_flutter_ui ${package.version ?? ''}'
           .trimRight(),
       suggestions: suggestNames(name, components.map((c) => c.name)),
     );
@@ -429,7 +436,7 @@ class VeloraUiCatalog {
         throw VeloraCliError(
           VeloraErrorCode.invalidRegistry,
           'components.json registers ${component.name} in '
-          '${component.file}, which the installed velora_ui does not have.',
+          '${component.file}, which the installed velora_flutter_ui does not have.',
         );
       }
       return file.readAsStringSync();
@@ -459,7 +466,7 @@ class VeloraUiCatalog {
     return {
       'name': component.name,
       'kind': d.kind,
-      'package': 'velora_ui',
+      'package': 'velora_flutter_ui',
       'import': importLine,
       'layer': component.layer,
       'category': component.category,
@@ -703,7 +710,7 @@ This app uses Velora. Look things up from the installed version instead of guess
 Rules:
 
 - Domain models, routes, endpoints, permissions, copy, and brand stay in the app.
-- `velora_ui` components are controlled: the caller owns values and callbacks.
+- `velora_flutter_ui` components are controlled: the caller owns values and callbacks.
 - UI permission checks are not backend authorization.
 - No secrets in this file or in `.ai/`.
 - After a change run `dart format .`, `flutter analyze`, and the tests for what you touched.

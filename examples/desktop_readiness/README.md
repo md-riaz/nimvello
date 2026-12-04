@@ -1,6 +1,6 @@
 # desktop_readiness
 
-Integrated desktop readiness reference app exercising Velora's public contracts (`velora`, `velora_ui`, `velora_db`, `velora_offline`, `velora_desktop`, `velora_realtime`, `velora_local_notifications`) across:
+Integrated desktop readiness reference app exercising Velora's public contracts (`velora`, `velora_flutter_ui`, `velora_db`, `velora_offline`, `velora_desktop`, `velora_realtime`, `velora_local_notifications`) across:
 
 - **Adaptive shell + master-detail + controlled 2-step edit wizard**
 - **Backgrounding & tray restore** (preserving navigation, selection, and unsaved wizard state)
