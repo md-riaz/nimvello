@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Velora — Laravel-like Flutter Framework</title>
-  <meta name="description" content="Build your first Flutter feature with Velora. Run a users list from sample data and connect it to your API.">
+  <meta name="description" content="Build Flutter apps with Velora. Scaffold features, connect JSON APIs, manage sessions, and add offline data, notifications, or desktop support as your app grows.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -66,6 +66,7 @@
     a { color: inherit; }
     a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
     code, pre { font-family: 'IBM Plex Mono', 'Fira Code', 'Cascadia Code', monospace; }
+    section[id] { scroll-margin-top: 54px; }
 
     /* ── Nav ────────────────────────────────────────────── */
     nav {
@@ -312,17 +313,18 @@
     .feature-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
       border: 1px solid var(--border);
       border-radius: 10px;
-      overflow: hidden;
+      background: var(--border);
+      overflow: clip;
     }
     .feature-item {
       padding: 28px 28px 28px 24px;
-      border-right: 1px solid var(--border);
+      background: var(--surface);
     }
-    .feature-item:last-child { border-right: none; }
     .feature-item h3 {
-      font-size: 0.9rem;
+      font-size: 1rem;
       font-weight: 600;
       margin-bottom: 8px;
       color: var(--fg);
@@ -332,6 +334,40 @@
       color: var(--muted);
       line-height: 1.7;
     }
+
+    .section-title {
+      font-size: clamp(1.85rem, 4vw, 2.65rem);
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.045em;
+      text-wrap: balance;
+    }
+    .section-intro { max-width: 58ch; margin: 14px 0 28px; color: var(--fg-2); }
+    .offline-wrap {
+      background: var(--surface-2);
+      border-block: 1px solid var(--border);
+    }
+    .offline-feature {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 28px clamp(32px, 7vw, 100px);
+      align-items: center;
+    }
+    .offline-flow {
+      list-style: none;
+      padding: 10px 22px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .offline-flow li { padding: 15px 0; }
+    .offline-flow li + li { border-top: 1px solid var(--border); }
+    .offline-flow strong { display: block; font-weight: 600; }
+    .offline-flow span { font-size: 0.875rem; color: var(--fg-2); }
+    .feature-item code { font-size: 0.84em; overflow-wrap: anywhere; }
+    .next-step { text-align: center; }
+    .next-step .section-intro { margin-inline: auto; }
+    .package-link { margin-top: 20px; }
 
     /* ── Guides ─────────────────────────────────────────── */
     .guides {
@@ -382,9 +418,7 @@
     .guide-card-body p {
       font-size: 0.8rem;
       color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      line-height: 1.6;
     }
     .guide-arrow {
       color: var(--muted);
@@ -393,7 +427,6 @@
       transition: color 0.1s, transform 0.1s;
     }
 
-    /* ── Architecture callout ───────────────────────────── */
     /* ── Footer ─────────────────────────────────────────── */
     footer {
       border-top: 1px solid var(--border);
@@ -462,13 +495,14 @@
       .feature-grid {
         grid-template-columns: 1fr;
       }
-      .feature-item { border-right: none; border-bottom: 1px solid var(--border); }
-      .feature-item:last-child { border-bottom: none; }
-      .guides-grid { grid-template-columns: 1fr; }
+      .guides-grid, .offline-feature { grid-template-columns: 1fr; }
+      .features, .guides { padding-block: 48px; }
+      .nav-links > .nav-api { display: none; }
     }
     @media (max-width: 600px) {
-      .nav-links > .nav-examples, .nav-links > .nav-api { display: none; }
+      .nav-links > .nav-examples, .nav-links > .nav-features { display: none; }
       .nav-divider, .nav-version { display: none; }
+      .nav-inner { padding-inline: 16px; }
       .hero { gap: 26px; padding: 38px 24px 48px; }
       .hero-desc { font-size: 1rem; }
       .footer-links { flex-wrap: wrap; gap: 8px 16px; }
@@ -491,6 +525,7 @@
     <span class="nav-divider" aria-hidden="true"></span>
     <span class="nav-version">v0.0.1</span>
     <ul class="nav-links" role="list">
+      <li class="nav-features"><a href="#features">Features</a></li>
       <li class="nav-examples"><a href="#examples">Examples</a></li>
       <li><a href="docs/">Docs</a></li>
       <li class="nav-api"><a href="api/">API Reference</a></li>
@@ -530,8 +565,8 @@
 <div class="hero-wrap">
   <section class="hero" aria-labelledby="hero-heading">
     <div>
-      <h1 class="hero-title" id="hero-heading">Build your first Flutter feature.</h1>
-      <p class="hero-desc">Start with a working users list. Add a field, then connect your API. Velora handles the app setup so you can get to the screen sooner.</p>
+      <h1 class="hero-title" id="hero-heading">Build Flutter apps with less setup.</h1>
+      <p class="hero-desc">Velora brings Laravel-style conventions to Flutter. Start with a working screen, connect your API, and add offline data or notifications as your app grows.</p>
       <div class="hero-actions">
         <a class="btn-primary" href="docs/first-app/">Build your first app</a>
         <a class="btn-outline" href="docs/getting-started/">Add to an existing app</a>
@@ -559,22 +594,100 @@
   </section>
 </div>
 
-<section class="features" aria-labelledby="features-heading">
-  <div class="guides-head"><h2 id="features-heading">What Velora handles</h2></div>
+<section class="features" id="features" aria-labelledby="features-heading">
+  <h2 class="section-title" id="features-heading">The groundwork for every feature</h2>
+  <p class="section-intro">The same conventions carry from your first screen to the next. Generate a feature, give it a route, and decide how it reads and writes data.</p>
   <div class="feature-grid">
     <article class="feature-item">
+      <h3><a href="docs/scaffolding/">Feature scaffolding</a></h3>
+      <p>Run <code>velora make:module posts --crud</code> to generate list, detail, create, and edit screens with a starter test.</p>
+    </article>
+    <article class="feature-item">
       <h3><a href="docs/auth/">Sign-in and sessions</a></h3>
-      <p>Store access tokens, restore sessions, and sign out from one place.</p>
+      <p>Store access tokens, restore sessions at startup, and clean up session data on sign-out.</p>
     </article>
     <article class="feature-item">
       <h3><a href="docs/api-client/">API requests</a></h3>
       <p>Send authenticated requests and turn JSON responses into Dart objects.</p>
     </article>
     <article class="feature-item">
-      <h3><a href="docs/scaffolding/">Feature scaffolding</a></h3>
-      <p>Generate the files for a new feature, including screens for listing and editing records.</p>
+      <h3><a href="docs/architecture/">Screen state and routes</a></h3>
+      <p>Give each screen its own controller and reuse loading, error, and pagination behavior.</p>
+    </article>
+    <article class="feature-item">
+      <h3><a href="docs/api-client/#error-handling">Form validation</a></h3>
+      <p>Show server validation errors next to the fields they belong to.</p>
+    </article>
+    <article class="feature-item">
+      <h3><a href="docs/permissions/">Permissions</a></h3>
+      <p>Show actions according to the roles and permissions assigned by your server.</p>
     </article>
   </div>
+</section>
+
+<div class="offline-wrap">
+  <section class="features offline-feature" aria-labelledby="offline-heading">
+    <div>
+      <h2 class="section-title" id="offline-heading">Keep your app useful offline</h2>
+      <p class="section-intro">Read from local SQLite with <code>velora_db</code> and let the screen update as records change. Add <code>velora_offline</code> to queue edits and send them when the connection returns.</p>
+      <a class="btn-outline" href="docs/packages/offline/">How offline data works</a>
+    </div>
+    <ol class="offline-flow" role="list">
+      <li><strong>Save on the device</strong><span>Write to the local database first.</span></li>
+      <li><strong>Update the screen</strong><span>The list reflects the change immediately.</span></li>
+      <li><strong>Sync when connected</strong><span>The outbox sends queued changes to your API.</span></li>
+    </ol>
+  </section>
+</div>
+
+<section class="features" aria-labelledby="packages-heading">
+  <h2 class="section-title" id="packages-heading">Add what your app needs</h2>
+  <p class="section-intro">Use <code>velora install &lt;package&gt;</code> to add an official package to your app.</p>
+  <div class="guides-grid">
+    <a class="guide-card" href="docs/notifications/">
+      <div class="guide-card-body">
+        <h3>Push and local notifications</h3>
+        <p>Wire up FCM push, on-device alerts, or an in-app notification center.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="guide-card" href="docs/pwa/">
+      <div class="guide-card-body">
+        <h3>Installable web apps</h3>
+        <p>Generate a web manifest and service worker so the app shell can load offline.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="guide-card" href="docs/packages/ui/">
+      <div class="guide-card-body">
+        <h3>Themes and components</h3>
+        <p>Use Material theme presets and responsive layouts for common screens.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="guide-card" href="docs/packages/desktop/">
+      <div class="guide-card-body">
+        <h3>Desktop app lifecycle</h3>
+        <p>Handle tray behavior, single-instance launch, and protocol activation.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="guide-card" href="docs/packages/realtime/">
+      <div class="guide-card-body">
+        <h3>Live updates</h3>
+        <p>Receive events through cursor polling or WebSockets and catch up after reconnecting.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="guide-card" href="docs/packages/media/">
+      <div class="guide-card-body">
+        <h3>Files and uploads</h3>
+        <p>Pick images and files, show attachments, and connect uploads to your backend.</p>
+      </div>
+      <span class="guide-arrow" aria-hidden="true">→</span>
+    </a>
+  </div>
+  <p class="package-link"><a href="docs/commands/#installing-a-plugin-package">Browse all installable packages</a></p>
 </section>
 
 <!-- ── Examples ────────────────────────────────────────── -->
@@ -595,7 +708,7 @@
     <a class="guide-card" href="demo/" rel="noopener">
       <div class="guide-card-body">
         <h3>Claude Clone</h3>
-        <p>DX-layer theming — brand colours, theme extensions, light/dark</p>
+        <p>See how an app brings its own branding, layouts, and light and dark themes.</p>
       </div>
       <span class="guide-arrow" aria-hidden="true">→</span>
     </a>
@@ -603,7 +716,7 @@
     <a class="guide-card" href="gallery/" rel="noopener">
       <div class="guide-card-body">
         <h3>UI Gallery</h3>
-        <p>Every velora_ui component in light/dark and both presets</p>
+        <p>Explore Velora’s UI components with light and dark themes.</p>
       </div>
       <span class="guide-arrow" aria-hidden="true">→</span>
     </a>
@@ -611,7 +724,7 @@
     <a class="guide-card" href="chat/" rel="noopener">
       <div class="guide-card-body">
         <h3>Velora Chat</h3>
-        <p>Offline-first messaging — velora_db + velora_offline, PWA</p>
+        <p>Switch the demo offline and send a message to see the write queue in action.</p>
       </div>
       <span class="guide-arrow" aria-hidden="true">→</span>
     </a>
@@ -619,12 +732,19 @@
     <a class="guide-card" href="catalog/" rel="noopener">
       <div class="guide-card-body">
         <h3>Velora Catalog</h3>
-        <p>Network-first reader — cached repository with offline fallback</p>
+        <p>Open an article, then see how the reader falls back to its local cache.</p>
       </div>
       <span class="guide-arrow" aria-hidden="true">→</span>
     </a>
 
   </div>
+</section>
+
+<div class="section-divider"><hr></div>
+<section class="guides next-step" aria-labelledby="next-step-heading">
+  <h2 class="section-title" id="next-step-heading">Start with a running app</h2>
+  <p class="section-intro">Open a working users list, add an email field, and connect it to your own API.</p>
+  <a class="btn-primary" href="docs/first-app/">Follow the first-app guide</a>
 </section>
 
 </main>
