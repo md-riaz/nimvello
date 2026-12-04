@@ -8,7 +8,7 @@
 | `.ai/architecture.md` | `velora new` | The `Page -> Controller -> Service -> Repository -> RemoteDataSource -> Velora.api` flow and what each layer may do. |
 | `.ai/conventions.md` | `velora new` | Module directory layout and file naming. |
 | `.ai/api-contract.md` | `velora new` | Optional Sanctum auth and RESTful CRUD endpoint shapes. |
-| `.ai/module-map.json` | `velora new` | Modules and their routes. |
+| `.ai/module-map.json` | `velora new` | Modules and their routes, including the sample `/users` route with `--with-users`. |
 | `.ai/agent-rules.md` | `velora new` | Rules an assistant must follow when editing the app. |
 | `.ai/tasks.md` | `velora new` | Suggested next tasks. |
 | `.ai/notifications.md` | `velora new`, rewritten by `make:notifications` | Notification architecture, mock/noop mode, and the rule that Firebase/local-notification plugins stay out of views and controllers. |

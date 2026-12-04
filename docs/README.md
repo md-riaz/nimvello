@@ -4,6 +4,7 @@ Guides for Velora. The published site navigation is defined in `mkdocs.yml`.
 
 **Core journey**
 
+- [First app](first-app.md) — run a users list, add an email field, and connect an API.
 - [Getting Started](getting-started.md): add the dependency, boot config, mock mode.
 - [Architecture](architecture.md): the canonical layering guide — constructor injection, where shared state lives, Velora and GetX.
 - [Auth](auth.md): bearer-token flow, demo/mock login, and the logout safety contract.

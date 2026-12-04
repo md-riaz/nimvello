@@ -5,6 +5,8 @@ import 'package:path/path.dart' as p;
 import 'package:velora_cli/velora_cli.dart';
 import 'package:yaml/yaml.dart';
 
+import 'users_starter.dart';
+
 Future<void> main(List<String> arguments) async {
   if (arguments.isEmpty || ['help', '--help', '-h'].contains(arguments.first)) {
     _printHelp();
@@ -540,10 +542,13 @@ void _printHelp() {
 }
 
 void _new(List<String> args) {
-  final parsed = _Args(args)..parse(options: {'platforms'});
+  final parsed = _Args(args)
+    ..parse(flags: {'with-users'}, options: {'platforms'});
   if (parsed.positional.isEmpty) _fail('Missing app name.');
   final rootName = parsed.positional.first;
   final platforms = parsed.option('platforms');
+  final withUsers = parsed.flag('with-users');
+  final initialRoute = withUsers ? 'users' : 'dashboard';
   if (platforms != null && !RegExp(r'^[a-z]+(,[a-z]+)*$').hasMatch(platforms)) {
     _fail('Invalid platforms list.');
   }
@@ -563,14 +568,17 @@ void _new(List<String> args) {
 
   _write(p.join(root.path, 'pubspec.yaml'), _pubspec(packageName, root.path));
   _write(p.join(root.path, 'analysis_options.yaml'), _analysisOptions());
-  _write(p.join(root.path, 'lib', 'main.dart'), _main(packageName, title));
+  _write(
+    p.join(root.path, 'lib', 'main.dart'),
+    _main(packageName, title, initialRoute),
+  );
   _write(
     p.join(root.path, 'lib', 'app', 'routes', 'app_routes.dart'),
-    _appRoutes(),
+    _appRoutes(withUsers),
   );
   _write(
     p.join(root.path, 'lib', 'app', 'routes', 'app_router.dart'),
-    _appRouter(),
+    _appRouter(withUsers),
   );
   _write(
     p.join(
@@ -611,13 +619,18 @@ void _new(List<String> args) {
     p.join(root.path, 'lib', 'resources', 'theme', 'app_theme.dart'),
     _appTheme(),
   );
-  _writeAi(root.path, title);
+  if (withUsers) {
+    _write(
+      p.join(root.path, 'lib', 'app', 'modules', 'users', 'users_module.dart'),
+      usersStarter,
+    );
+  }
+  _writeAi(root.path, title, withUsers);
   _write(
     p.join(root.path, 'test', 'widget_test.dart'),
     '''import 'package:flutter_test/flutter_test.dart';
 import 'package:velora/velora.dart';
-import 'package:$packageName/app/modules/dashboard/pages/dashboard_page.dart';
-import 'package:$packageName/main.dart';
+${withUsers ? '' : "import 'package:$packageName/app/modules/dashboard/pages/dashboard_page.dart';\n"}import 'package:$packageName/main.dart';
 
 void main() {
   setUp(() async => Velora.testBoot());
@@ -625,7 +638,7 @@ void main() {
   testWidgets('app starts', (tester) async {
     await tester.pumpWidget(const ${_pascal(packageName)}App());
     await tester.pumpAndSettle();
-    expect(find.byType(DashboardPage), findsOneWidget);
+    expect(${withUsers ? "find.text('Ada Lovelace')" : 'find.byType(DashboardPage)'}, findsOneWidget);
   });
 }
 ''',
@@ -1630,7 +1643,7 @@ void _doctor() {
   }
 }
 
-void _writeAi(String root, String title) {
+void _writeAi(String root, String title, bool withUsers) {
   final dir = p.join(root, '.ai');
   _write(p.join(dir, 'project-context.md'), '''# Project Context
 
@@ -1690,7 +1703,7 @@ CRUD modules expect RESTful resources:
 ''');
   _write(p.join(dir, 'module-map.json'), '''{
   "modules": [
-    {"name": "dashboard", "route": "/dashboard"}
+    {"name": "dashboard", "route": "/dashboard"}${withUsers ? ',\n    {"name": "users", "route": "/users"}' : ''}
   ]
 }
 ''');
@@ -1770,7 +1783,7 @@ linter:
     prefer_const_constructors: true
 ''';
 
-String _main(String packageName, String title) =>
+String _main(String packageName, String title, String initialRoute) =>
     r'''import 'package:material_ui/material_ui.dart';
 import 'package:velora/velora.dart';
 
@@ -1833,7 +1846,7 @@ class MaterialFeedback implements FeedbackPresenter {
 }
 
 class {{appClass}} extends StatelessWidget {
-  const {{appClass}}({this.initialRoute = AppRoutes.dashboard, super.key});
+  const {{appClass}}({this.initialRoute = AppRoutes.{{initialRoute}}, super.key});
 
   final String initialRoute;
 
@@ -1857,20 +1870,23 @@ class {{appClass}} extends StatelessWidget {
 }
 '''
         .replaceAll('{{title}}', title)
+        .replaceAll('{{initialRoute}}', initialRoute)
         .replaceAll('{{appClass}}', '${_pascal(packageName)}App');
 
-String _appRoutes() => '''class AppRoutes {
+String _appRoutes(bool withUsers) =>
+    '''class AppRoutes {
   static const dashboard = '/dashboard';
-}
+${withUsers ? "  static const users = '/users';\n" : ''}}
 ''';
 
-String _appRouter() => r'''import 'package:material_ui/material_ui.dart';
+String _appRouter(bool withUsers) =>
+    '''import 'package:material_ui/material_ui.dart';
 import 'package:velora/velora.dart';
 import 'package:velora_ui/velora_ui.dart' show AdaptiveShell, ShellDestination;
 
 import '../modules/dashboard/dashboard_module.dart';
 import '../modules/dashboard/pages/dashboard_page.dart';
-// velora:crud-imports
+${withUsers ? "import '../modules/users/users_module.dart';\n" : ''}// velora:crud-imports
 import 'app_routes.dart';
 
 class AppRouter {
@@ -1886,7 +1902,7 @@ class AppRouter {
             DashboardPage(controller: controller),
           ),
         ),
-      _ => _crudRoute(settings) ?? MaterialPageRoute<void>(
+${withUsers ? usersRoute : ''}      _ => _crudRoute(settings) ?? MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => UnknownRoutePage(routeName: settings.name),
         ),
@@ -1980,7 +1996,7 @@ class UnknownRoutePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Route not found')),
-      body: Center(child: Text('Unknown route: ${routeName ?? 'unknown'}')),
+      body: Center(child: Text('Unknown route: \${routeName ?? 'unknown'}')),
     );
   }
 }

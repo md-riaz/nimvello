@@ -20,6 +20,8 @@ The generated `MaterialFeedback` uses the app's `ScaffoldMessenger` to queue suc
 
 Use `velora list` or `velora --help` to list commands, and `velora new --help` (or `-h`) for command usage.
 
+Pass `--with-users` to start on a registered `/users` route backed by sample data. The list, controller, and data loader are in `lib/app/modules/users/users_module.dart`. Follow the [first app tutorial](first-app.md) to add an email field and connect your API.
+
 ## Scaffold auth
 
 Add the login screen and auth flow:
