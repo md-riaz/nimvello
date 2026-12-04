@@ -1,44 +1,63 @@
+import 'package:analyzer/analysis_rule/analysis_rule.dart';
+import 'package:analyzer/analysis_rule/rule_context.dart';
+import 'package:analyzer/analysis_rule/rule_visitor_registry.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/error/error.dart';
-import 'package:analyzer/error/listener.dart';
-import 'package:custom_lint_builder/custom_lint_builder.dart';
 
 import 'ui_file.dart';
 
-class HardcodedUiColor extends DartLintRule {
-  const HardcodedUiColor() : super(code: _code);
+class HardcodedUiColor extends AnalysisRule {
+  HardcodedUiColor()
+    : super(name: _code.lowerCaseName, description: _code.problemMessage);
 
   static const _code = LintCode(
-    name: 'hardcoded_ui_color',
-    problemMessage: 'Avoid hardcoded UI colors.',
+    'hardcoded_ui_color',
+    'Avoid hardcoded UI colors.',
     correctionMessage:
         'Use Theme.of(context).colorScheme or StatusColors.of(context).',
-    errorSeverity: ErrorSeverity.WARNING,
+    severity: DiagnosticSeverity.WARNING,
   );
 
   @override
-  void run(
-    CustomLintResolver resolver,
-    ErrorReporter reporter,
-    CustomLintContext context,
+  DiagnosticCode get diagnosticCode => _code;
+
+  @override
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
   ) {
-    if (!isUiFile(resolver.path, includeModules: true)) return;
-    context.registry.addPrefixedIdentifier((node) {
-      if (node.prefix.name == 'Colors' &&
-          node.identifier.name != 'transparent') {
-        reporter.reportErrorForNode(_code, node);
-      }
-    });
-    context.registry.addInstanceCreationExpression((node) {
-      if (node.constructorName.type.name2.lexeme != 'Color' ||
-          node.constructorName.name != null ||
-          node.argumentList.arguments.length != 1)
-        return;
-      final argument = node.argumentList.arguments.single;
-      if (argument is IntegerLiteral &&
-          argument.literal.lexeme.toLowerCase().startsWith('0x')) {
-        reporter.reportErrorForNode(_code, node);
-      }
-    });
+    final visitor = _Visitor(this, context);
+    registry.addPrefixedIdentifier(this, visitor);
+    registry.addInstanceCreationExpression(this, visitor);
+  }
+}
+
+class _Visitor extends SimpleAstVisitor<void> {
+  _Visitor(this.rule, this.context);
+
+  final HardcodedUiColor rule;
+  final RuleContext context;
+
+  @override
+  void visitPrefixedIdentifier(PrefixedIdentifier node) {
+    if (!isUiFile(context.currentUnit!.file.path, includeModules: true)) return;
+    if (node.prefix.name == 'Colors' && node.identifier.name != 'transparent') {
+      rule.reportAtNode(node);
+    }
+  }
+
+  @override
+  void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    if (!isUiFile(context.currentUnit!.file.path, includeModules: true)) return;
+    if (node.constructorName.type.name.lexeme != 'Color' ||
+        node.constructorName.name != null ||
+        node.argumentList.arguments.length != 1)
+      return;
+    final argument = node.argumentList.arguments.single.argumentExpression;
+    if (argument is IntegerLiteral &&
+        argument.literal.lexeme.toLowerCase().startsWith('0x')) {
+      rule.reportAtNode(node);
+    }
   }
 }

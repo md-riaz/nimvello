@@ -1,9 +1,10 @@
+import 'package:analyzer/analysis_rule/analysis_rule.dart';
+import 'package:analyzer/analysis_rule/rule_context.dart';
+import 'package:analyzer/analysis_rule/rule_visitor_registry.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/error/error.dart';
-import 'package:analyzer/error/listener.dart';
-import 'package:custom_lint_builder/custom_lint_builder.dart';
 
 /// Flags any `Obx(...)` builder — arrow *or* block body — whose function
 /// body contains zero detectable reactive reads on GetX `Rx` types.
@@ -40,46 +41,57 @@ import 'package:custom_lint_builder/custom_lint_builder.dart';
 ///   return ItemList(items: controller.items);
 /// })
 /// ```
-class ObxWithNoReads extends DartLintRule {
-  const ObxWithNoReads() : super(code: _code);
+class ObxWithNoReads extends AnalysisRule {
+  ObxWithNoReads()
+    : super(name: _code.lowerCaseName, description: _code.problemMessage);
 
   static const _code = LintCode(
-    name: 'obx_with_no_reads',
-    problemMessage:
-        'This Obx builder contains no reactive reads on any GetX Rx type or '
+    'obx_with_no_reads',
+
+    'This Obx builder contains no reactive reads on any GetX Rx type or '
         'controller computed value — no subscription is registered and the '
         'widget will never rebuild.',
     correctionMessage:
         'Read at least one reactive property inside the builder, '
         'or remove the Obx wrapper entirely.',
-    errorSeverity: ErrorSeverity.WARNING,
+    severity: DiagnosticSeverity.WARNING,
   );
 
   @override
-  void run(
-    CustomLintResolver resolver,
-    ErrorReporter reporter,
-    CustomLintContext context,
+  DiagnosticCode get diagnosticCode => _code;
+
+  @override
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
   ) {
-    context.registry.addInstanceCreationExpression((node) {
-      final typeName = node.constructorName.type.name2.lexeme;
-      if (typeName != 'Obx') return;
+    final visitor = _Visitor(this);
+    registry.addInstanceCreationExpression(this, visitor);
+  }
+}
 
-      final args = node.argumentList.arguments;
-      if (args.isEmpty) return;
+class _Visitor extends SimpleAstVisitor<void> {
+  _Visitor(this.rule);
 
-      final firstArg = args.first is NamedExpression
-          ? (args.first as NamedExpression).expression
-          : args.first;
-      if (firstArg is! FunctionExpression) return;
+  final ObxWithNoReads rule;
 
-      final detector = _ReactiveReadDetector();
-      firstArg.body.accept(detector);
+  @override
+  void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    final typeName = node.constructorName.type.name.lexeme;
+    if (typeName != 'Obx') return;
 
-      if (!detector.hasReactiveRead) {
-        reporter.reportErrorForNode(_code, node);
-      }
-    });
+    final args = node.argumentList.arguments;
+    if (args.isEmpty) return;
+
+    final firstArg = args.first.argumentExpression;
+    if (firstArg is! FunctionExpression) return;
+
+    final detector = _ReactiveReadDetector();
+    firstArg.body.accept(detector);
+
+    if (!detector.hasReactiveRead) {
+      rule.reportAtNode(node);
+    }
   }
 }
 
@@ -175,8 +187,8 @@ class _ReactiveReadDetector extends RecursiveAstVisitor<void> {
     if (type is! InterfaceType) return false;
     for (final t in [type, ...type.allSupertypes]) {
       final element = t.element;
-      final name = element.name;
-      final uri = element.library.source.uri.toString();
+      final name = element.name ?? '';
+      final uri = element.library.uri.toString();
       if (uri.contains('package:get/') &&
           (name.startsWith('Rx') || name == 'GetListenable')) {
         return true;
@@ -190,8 +202,8 @@ class _ReactiveReadDetector extends RecursiveAstVisitor<void> {
     if (type is! InterfaceType) return false;
     for (final t in [type, ...type.allSupertypes]) {
       final element = t.element;
-      final name = element.name;
-      final uri = element.library.source.uri.toString();
+      final name = element.name ?? '';
+      final uri = element.library.uri.toString();
       if (uri.contains('package:get/') &&
           (name == 'GetxController' ||
               name == 'GetxService' ||

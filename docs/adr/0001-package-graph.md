@@ -50,7 +50,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `velora_env` | `velora_core` | `get` |
 | `velora_fcm` | `velora_notifications` | `firebase_core`, `firebase_messaging` |
 | `velora_http` | — | `dio`, `get`, `logger` |
-| `velora_lints` | — | `analyzer`, `custom_lint_builder` |
+| `velora_lints` | — | `analysis_server_plugin`, `analyzer` |
 | `velora_local_notifications` | `velora_notifications` | `flutter_local_notifications`, `flutter_timezone`, `timezone` |
 | `velora_media` | — | `file_picker`, `get`, `image_picker` |
 | `velora_notifications` | — | — |

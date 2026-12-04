@@ -1,10 +1,8 @@
 import 'dart:io';
 
-import 'package:analyzer/error/error.dart';
-import 'package:custom_lint_builder/custom_lint_builder.dart';
 import 'package:test/test.dart';
-import 'package:velora_lints/src/rules/hardcoded_spacing.dart';
-import 'package:velora_lints/src/rules/hardcoded_ui_color.dart';
+
+import '../analyze_fixture.dart';
 
 const source = '''
 class Colors {
@@ -20,6 +18,8 @@ class EdgeInsets {
 class SizedBox { const SizedBox({num? width, num? height, Object? child}); }
 void example(num dynamicValue) {
   Colors.red;
+  // ignore: velora_lints/hardcoded_ui_color
+  Colors.red;
   Colors.transparent;
   const Color(0xFF00FF00);
   const Color(123);
@@ -31,60 +31,47 @@ void example(num dynamicValue) {
 }
 ''';
 
-Future<List<AnalysisError>> runRule(DartLintRule rule, String path) async {
-  final workspace = Directory.systemTemp.createTempSync('velora_ui_lints_');
-  addTearDown(() => workspace.deleteSync(recursive: true));
-  final file = File.fromUri(workspace.uri.resolve(path));
-  file.parent.createSync(recursive: true);
-  file.writeAsStringSync(source);
-  return rule.testAnalyzeAndRun(file);
-}
-
 void main() {
-  test('color rule detects colors and hex literals in UI files', () async {
-    for (final path in [
-      'lib/pages/home.dart',
-      'lib/modules/home.dart',
-      'lib/home_widget.dart',
-    ]) {
-      final errors = await runRule(const HardcodedUiColor(), path);
-      expect(errors.map((e) => e.errorCode.name), [
-        'hardcoded_ui_color',
-        'hardcoded_ui_color',
-      ]);
-      expect(
-        errors.every((e) => e.errorCode.errorSeverity == ErrorSeverity.WARNING),
-        isTrue,
-      );
-    }
-  });
+  test(
+    'reports UI color and spacing warnings and honors file exclusions',
+    () async {
+      final workspace = Directory.systemTemp.createTempSync('velora_ui_lints_');
+      addTearDown(() => workspace.deleteSync(recursive: true));
+      final cases = {
+        'lib/pages/home.dart': (colors: 2, spacing: 4),
+        'lib/modules/home.dart': (colors: 2, spacing: 0),
+        'lib/home_widget.dart': (colors: 2, spacing: 4),
+        'lib/widgets/home.dart': (colors: 2, spacing: 4),
+        'lib/home_page.dart': (colors: 2, spacing: 4),
+        'lib/resources/theme/widgets/home_page.dart': (colors: 0, spacing: 0),
+        'test/widgets/home_page.dart': (colors: 0, spacing: 0),
+        'lib/data/home.dart': (colors: 0, spacing: 0),
+      };
+      for (final path in cases.keys) {
+        File.fromUri(workspace.uri.resolve(path))
+          ..createSync(recursive: true)
+          ..writeAsStringSync(source);
+      }
 
-  test('spacing rule detects nonzero numeric spacing in UI files', () async {
-    for (final path in ['lib/widgets/home.dart', 'lib/home_page.dart']) {
-      final errors = await runRule(const HardcodedSpacing(), path);
-      expect(
-        errors.map((e) => e.errorCode.name),
-        List.filled(4, 'hardcoded_spacing'),
-      );
-      expect(
-        errors.every((e) => e.errorCode.errorSeverity == ErrorSeverity.WARNING),
-        isTrue,
-      );
-    }
-  });
-
-  test('excludes theme, tests, and non UI files', () async {
-    for (final path in [
-      'lib/resources/theme/widgets/home_page.dart',
-      'test/widgets/home_page.dart',
-      'lib/data/home.dart',
-    ]) {
-      expect(await runRule(const HardcodedUiColor(), path), isEmpty);
-      expect(await runRule(const HardcodedSpacing(), path), isEmpty);
-    }
-    expect(
-      await runRule(const HardcodedSpacing(), 'lib/modules/home.dart'),
-      isEmpty,
-    );
-  });
+      final diagnostics = await analyzeFixture(workspace);
+      for (final MapEntry(key: path, value: expected) in cases.entries) {
+        final fileDiagnostics = diagnostics.where(
+          (diagnostic) =>
+              diagnostic.file == workspace.uri.resolve(path).toFilePath(),
+        );
+        expect(
+          fileDiagnostics.where((d) => d.code == 'hardcoded_ui_color'),
+          hasLength(expected.colors),
+          reason: '$path\n$diagnostics',
+        );
+        expect(
+          fileDiagnostics.where((d) => d.code == 'hardcoded_spacing'),
+          hasLength(expected.spacing),
+          reason: path,
+        );
+        expect(fileDiagnostics.every((d) => d.severity == 'WARNING'), isTrue);
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 }

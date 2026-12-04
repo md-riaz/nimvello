@@ -40,21 +40,26 @@ def packages():
         cwd=ROOT,
         text=True,
     )
-    return sorted(str(Path(line).parent) for line in out.splitlines() if line)
+    return sorted(Path(line).parent.as_posix() for line in out.splitlines() if line)
 
 
 def local_deps(package, known):
-    """Local packages `package` depends on through `path:` entries."""
-    text = (ROOT / package / "pubspec.yaml").read_text()
+    """Local runtime, development, and analyzer plugin path dependencies."""
+    root = ROOT / package
+    configs = [root / "pubspec.yaml", root / "analysis_options.yaml"]
     deps = set()
-    for match in re.finditer(r"^\s+path:\s*(\S+)\s*$", text, re.M):
-        target = (ROOT / package / match.group(1)).resolve()
-        try:
-            relative = str(target.relative_to(ROOT))
-        except ValueError:
+    for config in configs:
+        if not config.is_file():
             continue
-        if relative in known:
-            deps.add(relative)
+        text = config.read_text(encoding="utf-8")
+        for match in re.finditer(r"^\s+path:\s*(\S+)\s*$", text, re.M):
+            target = (root / match.group(1)).resolve()
+            try:
+                relative = target.relative_to(ROOT).as_posix()
+            except ValueError:
+                continue
+            if relative in known:
+                deps.add(relative)
     return deps
 
 

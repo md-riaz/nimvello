@@ -26,11 +26,10 @@
 - Standalone realtime package with cursor polling, raw WebSocket connections, and missed-event recovery — see [velora_realtime](packages/realtime.md).
 - Provider-neutral native notifications (`VeloraNativeNotifications`) with action buttons, text inputs, activation tracking, and Windows toast support via `flutter_local_notifications 23.0.1`.
 - CRUD scaffolding with an adaptive app shell, a responsive data table, and Material detail and form pages. `velora make:module <name> --crud` registers the index and child routes in a generated app's router. See [Scaffolding](scaffolding.md#scaffold-a-crud-module).
+- Six GetX and UI lint rules load through Dart's native analyzer plugin API. See [Toolchain baseline](toolchain.md#analyzer-plugin).
 
 ## Later
 
-Not shipped. Tracked as GitHub issues, and subject to change.
-
-- Structured accessibility and theme metadata per component.
-- Durable outgoing realtime mutations and backend-specific realtime protocols.
-- More backend presets.
+1. **Make component guidance discoverable.** Surface keyboard behavior, labels callers need to supply, and theme overrides in the installed component registry. Start with the adaptive shell, data table, and form components, then expose the metadata through `velora component`.
+2. **Support durable outgoing realtime mutations.** Define what gets persisted, when a mutation is acknowledged, and how retries avoid duplicate writes. Keep backend-specific protocols as a separate follow-up.
+3. **Add backend presets as integrations need them.** Each preset should include an end-to-end example and document its auth and response formats.

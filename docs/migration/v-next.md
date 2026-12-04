@@ -28,3 +28,7 @@ Core is UI-agnostic. Register an app-owned `FeedbackPresenter` with `Velora.boot
 | `VeloraButtonVariant`, `VeloraButtonSize`, `VeloraBadgeStyle` | Native button and badge styling |
 
 The [native widget table](../packages/ui.md#deleted-wrappers) lists the deleted UI wrappers and their Flutter replacements. Migrate wrapper-specific options and enum values to the corresponding native widget configuration.
+
+## Analyzer configuration
+
+Move `velora_lints` to the top-level `plugins` section in `analysis_options.yaml` and remove the legacy `custom_lint` setup. See [Toolchain baseline](../toolchain.md#analyzer-plugin).

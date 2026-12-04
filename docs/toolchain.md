@@ -44,7 +44,7 @@ In an app, `dart run velora_cli doctor` prints the required and detected Flutter
 3. `flutter pub upgrade --major-versions`, then `flutter analyze` and `flutter test`.
 4. `dart run velora_cli doctor`.
 
-Dart 3.13 reports two diagnostics that older SDKs did not: `unawaited_return_in_try_block` (add `await`) and `analysis_options_deprecated_plugins` (see `custom_lint` below).
+Dart 3.13 reports `unawaited_return_in_try_block` when a future returned inside a `try` needs to be awaited.
 
 ## Dependency status
 
@@ -67,13 +67,6 @@ Apps that depend on these plugins directly must move to the same lines, and shou
 
 No desktop packages (`window_manager`, `tray_manager`, `screen_retriever`, …) are dependencies yet; they arrive with the `velora_desktop` work and must use their nativeapi-backed releases, never the `legacy.dart` imports.
 
-### Still behind latest stable
+### Analyzer plugin
 
-| Package | Dependency | Resolved | Latest | Why |
-|---|---|---|---|---|
-| `velora_lints` | `custom_lint_builder` | 0.6.4 | 0.8.1 | Needs the lint rules ported to the analyzer 8 API. |
-| `velora_lints` | `analyzer` | 6.4.1 | 14.7.0 | Capped by `custom_lint_builder`. |
-| `velora_lints` | `test` (dev) | 1.26.3 | 1.33.0 | Capped by `analyzer` 6. |
-| `velora`, examples | `custom_lint` (dev) | 0.6.4 | 0.8.1 | Must match `velora_lints`. |
-
-`custom_lint` loads through the legacy analyzer plugin API, which Dart 3.13 deprecates (`analysis_options_deprecated_plugins`). Packages that enable it silence that one diagnostic in `analysis_options.yaml`. The lint rules still run and pass on Dart 3.13. The fix is to port `velora_lints` to `analysis_server_plugin`, which removes `custom_lint` and this whole table.
+`velora_lints` uses Dart's native analyzer plugin API. Enable it under the top-level `plugins` key in `analysis_options.yaml`. For setup and migration, see [the lint package README](https://github.com/md-riaz/velora-flutter/tree/main/packages/velora_lints).

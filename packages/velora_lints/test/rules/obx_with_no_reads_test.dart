@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:analyzer/error/error.dart';
 import 'package:test/test.dart';
-import 'package:velora_lints/src/rules/obx_with_no_reads.dart';
+
+import '../analyze_fixture.dart';
 
 void main() {
   test('detects only synchronous Obx reactive reads', () async {
@@ -63,25 +63,50 @@ void examples() {
 
   Obx(() => Text('r:\${supertypeCount.value}'));
 }
+
+class ItemList {
+  ItemList(List<String> items);
+}
+
+void ever() {}
+
+class Page {
+  int build() {
+    ever();
+    // expect_lint: obx_with_no_reads
+    Obx(() => ItemList(controller.items));
+    return controller.count.value;
+  }
+}
 ''';
 
-    final errors = await _runRule(source);
-    expect(_errorLines(source, errors), [35, 38, 49]);
-    expect(errors.map((error) => error.errorCode.name), [
-      'obx_with_no_reads',
-      'obx_with_no_reads',
-      'obx_with_no_reads',
-    ]);
-  });
+    final diagnostics = await _runRule(source);
+    final errors = diagnostics.where(
+      (diagnostic) => diagnostic.code == 'obx_with_no_reads',
+    );
+    final lines = const LineSplitter().convert(source);
+    final expectedLines = [
+      for (final (index, line) in lines.indexed)
+        if (line.contains('// expect_lint: obx_with_no_reads')) index + 2,
+    ];
+    expect(errors.map((error) => error.line), expectedLines);
+    expect(
+      diagnostics.singleWhere((d) => d.code == 'ever_in_widget_build').severity,
+      'ERROR',
+    );
+    for (final code in [
+      'obx_missing_reactive_read',
+      'rx_in_build_without_obx',
+    ]) {
+      expect(
+        diagnostics.singleWhere((d) => d.code == code).severity,
+        'WARNING',
+      );
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }
 
-List<int> _errorLines(String source, List<AnalysisError> errors) {
-  return errors.map((error) {
-    return '\n'.allMatches(source.substring(0, error.offset)).length + 1;
-  }).toList();
-}
-
-Future<List<AnalysisError>> _runRule(String source) async {
+Future<List<FixtureDiagnostic>> _runRule(String source) async {
   final workspace = Directory.systemTemp.createTempSync('velora_lints_test_');
   addTearDown(() {
     if (workspace.existsSync()) workspace.deleteSync(recursive: true);
@@ -183,7 +208,6 @@ extension ListObs<E> on List<E> {
         }),
       );
 
-  final file = File.fromUri(appLib.uri.resolve('main.dart'))
-    ..writeAsStringSync(source);
-  return const ObxWithNoReads().testAnalyzeAndRun(file);
+  File.fromUri(appLib.uri.resolve('main.dart')).writeAsStringSync(source);
+  return analyzeFixture(app);
 }

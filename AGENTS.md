@@ -134,20 +134,13 @@ Future<void> toggleStar() async {
 ### `velora_lints` enforcement
 
 Anti-patterns 1 and 3 above are enforced by `packages/velora_lints`.
-Add to any app that uses Velora:
-
-```yaml
-# pubspec.yaml dev_dependencies
-custom_lint: ^0.6.0
-velora_lints:
-  path: ../../packages/velora_lints   # adjust path as needed
-```
+Enable the Dart analyzer plugin in apps that use Velora:
 
 ```yaml
 # analysis_options.yaml
-analyzer:
-  plugins:
-    - custom_lint
+plugins:
+  velora_lints:
+    path: ../../packages/velora_lints # relative to analysis_options.yaml
 ```
 
 Run `flutter analyze` — violations surface as warnings/errors at the call site.

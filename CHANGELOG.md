@@ -4,6 +4,8 @@
 
 ### Breaking
 
+- `velora_lints` now uses Dart's native analyzer plugin API. Existing projects should move the plugin configuration to the top-level `plugins` section and remove the legacy `custom_lint` dependencies. See [the migration guide](docs/migration/v-next.md#analyzer-configuration).
+
 - Custom `VeloraDesktopWindowPort` and `VeloraDesktopService` implementations must implement title bar style and window button visibility setters; custom `VeloraDesktopService` implementations must also implement `titleBarTheme` and `titleBarListenable`.
 
 - Core visual APIs, feedback renderers, theme service, permission widgets, responsive helper and attachment widgets were removed; `run(showErrorToast:)` is now `run(reportError:)` and `showLoader` was removed. Apps own presentation through `FeedbackPresenter`. `velora_ui` now uses native widgets, `ThemePreset`, `DesignTokens`, `StatusColors`, and renamed composite components. The complete removed and renamed API list and replacements are in [the migration guide](docs/migration/v-next.md).

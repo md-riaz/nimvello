@@ -118,20 +118,13 @@ jobs:
       - name: Analyze
         run: |
           if grep -qE '^\s+sdk: flutter\s*$' pubspec.yaml; then
-            flutter analyze --no-fatal-infos
+            if grep -qE '^  velora_lints:' analysis_options.yaml; then
+              flutter analyze --no-fatal-infos --no-fatal-warnings
+            else
+              flutter analyze --no-fatal-infos
+            fi
           else
             dart analyze
-          fi
-
-      # velora_lints defines the rules; every other package that lists
-      # custom_lint runs them.
-      - name: Lint (custom_lint)
-        if: matrix.package != 'packages/velora_lints'
-        run: |
-          if grep -qE '^\s+custom_lint:' pubspec.yaml; then
-            dart run custom_lint --no-fatal-warnings
-          else
-            echo "custom_lint not configured — skipping"
           fi
 
       - name: Test

@@ -1,13 +1,13 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
-  errors:
-    analysis_options_deprecated_plugins: ignore
   exclude:
     - build/**
     - windows/**
-  plugins:
-    - custom_lint
+
+plugins:
+  velora_lints:
+    path: ../../packages/velora_lints
 
 linter:
   rules:

@@ -1,8 +1,10 @@
+import 'package:analyzer/analysis_rule/analysis_rule.dart';
+import 'package:analyzer/analysis_rule/rule_context.dart';
+import 'package:analyzer/analysis_rule/rule_visitor_registry.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/error/error.dart';
-import 'package:analyzer/error/listener.dart';
-import 'package:custom_lint_builder/custom_lint_builder.dart';
 
 /// Flags direct `.value` reads on GetX `Rx` fields inside a widget's
 /// `build()` method when the read is not enclosed in an `Obx`, `GetX`,
@@ -27,50 +29,64 @@ import 'package:custom_lint_builder/custom_lint_builder.dart';
 ///   return Obx(() => Text(controller.title.value));
 /// }
 /// ```
-class RxInBuildWithoutObx extends DartLintRule {
-  const RxInBuildWithoutObx() : super(code: _code);
+class RxInBuildWithoutObx extends AnalysisRule {
+  RxInBuildWithoutObx()
+    : super(name: _code.lowerCaseName, description: _code.problemMessage);
 
   static const _code = LintCode(
-    name: 'rx_in_build_without_obx',
-    problemMessage:
-        "'.value' read on an Rx type inside build() without a reactive scope "
+    'rx_in_build_without_obx',
+
+    "'.value' read on an Rx type inside build() without a reactive scope "
         '(Obx/GetX/GetBuilder) — the widget reads the value once and never '
         'rebuilds when it changes.',
     correctionMessage:
         'Wrap the expression in Obx(() => ...) or move it inside a '
         'GetX/GetBuilder builder.',
-    errorSeverity: ErrorSeverity.WARNING,
+    severity: DiagnosticSeverity.WARNING,
   );
 
+  @override
+  DiagnosticCode get diagnosticCode => _code;
+
+  @override
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
+    final visitor = _Visitor(this);
+    registry.addPropertyAccess(this, visitor);
+    registry.addPrefixedIdentifier(this, visitor);
+  }
+}
+
+class _Visitor extends SimpleAstVisitor<void> {
+  _Visitor(this.rule);
+
+  final RxInBuildWithoutObx rule;
   static const _reactiveWidgets = {'Obx', 'GetX', 'GetBuilder', 'ObxValue'};
 
   @override
-  void run(
-    CustomLintResolver resolver,
-    ErrorReporter reporter,
-    CustomLintContext context,
-  ) {
-    void checkNode(Expression node, Expression? target, String propertyName) {
-      if (propertyName != 'value') return;
-      if (target == null) return;
+  void visitPropertyAccess(PropertyAccess node) {
+    checkNode(node, node.realTarget, node.propertyName.name);
+  }
 
-      final targetType = target.staticType;
-      if (targetType == null || !_isGetxRxType(targetType)) return;
+  @override
+  void visitPrefixedIdentifier(PrefixedIdentifier node) {
+    checkNode(node, node.prefix, node.identifier.name);
+  }
 
-      if (_isInsideBuildMethod(node) &&
-          !_isInsideReactiveScope(node) &&
-          !_isInsideCallback(node)) {
-        reporter.reportErrorForNode(_code, node);
-      }
+  void checkNode(Expression node, Expression? target, String propertyName) {
+    if (propertyName != 'value') return;
+    if (target == null) return;
+
+    final targetType = target.staticType;
+    if (targetType == null || !_isGetxRxType(targetType)) return;
+
+    if (_isInsideBuildMethod(node) &&
+        !_isInsideReactiveScope(node) &&
+        !_isInsideCallback(node)) {
+      rule.reportAtNode(node);
     }
-
-    context.registry.addPropertyAccess((node) {
-      checkNode(node, node.realTarget, node.propertyName.name);
-    });
-
-    context.registry.addPrefixedIdentifier((node) {
-      checkNode(node, node.prefix, node.identifier.name);
-    });
   }
 
   static bool _isInsideBuildMethod(AstNode node) {
@@ -95,12 +111,12 @@ class RxInBuildWithoutObx extends DartLintRule {
         // Check: argument to a constructor  Obx(() => ...)
         final argList = parent is ArgumentList
             ? parent
-            : (parent is NamedExpression ? parent.parent : null);
+            : (parent is NamedArgument ? parent.parent : null);
 
         if (argList is ArgumentList) {
           final call = argList.parent;
           if (call is InstanceCreationExpression) {
-            final name = call.constructorName.type.name2.lexeme;
+            final name = call.constructorName.type.name.lexeme;
             if (_reactiveWidgets.contains(name)) return true;
           }
         }
@@ -121,12 +137,10 @@ class RxInBuildWithoutObx extends DartLintRule {
     while (current != null) {
       if (current is FunctionExpression) {
         final parent = current.parent;
-        final Expression argument = parent is NamedExpression
-            ? parent
-            : current;
-        final parameter = argument.staticParameterElement;
+        final Argument argument = parent is NamedArgument ? parent : current;
+        final parameter = argument.correspondingParameter;
         if (parameter != null) {
-          if (parameter.name.startsWith('on')) return true;
+          if (parameter.name?.startsWith('on') ?? false) return true;
 
           final type = parameter.type;
           if (type is FunctionType) {
@@ -152,7 +166,7 @@ class RxInBuildWithoutObx extends DartLintRule {
     if (element == null) return false;
     final name = element.name ?? '';
     if (!name.startsWith('Rx') && name != 'GetListenable') return false;
-    final uri = element.library?.source.uri.toString() ?? '';
+    final uri = element.library?.uri.toString() ?? '';
     return uri.contains('package:get/');
   }
 }

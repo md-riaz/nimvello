@@ -1,8 +1,10 @@
+import 'package:analyzer/analysis_rule/analysis_rule.dart';
+import 'package:analyzer/analysis_rule/rule_context.dart';
+import 'package:analyzer/analysis_rule/rule_visitor_registry.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/error/error.dart';
-import 'package:analyzer/error/listener.dart';
-import 'package:custom_lint_builder/custom_lint_builder.dart';
 
 /// Flags `Obx(() => Widget(rxField))` arrow-function bodies that pass an
 /// Rx-typed value to a child widget constructor without reading `.value`
@@ -26,59 +28,70 @@ import 'package:custom_lint_builder/custom_lint_builder.dart';
 ///   return VeloraAttachmentStrip(attachments: controller.attachments);
 /// })
 /// ```
-class ObxMissingReactiveRead extends DartLintRule {
-  const ObxMissingReactiveRead() : super(code: _code);
+class ObxMissingReactiveRead extends AnalysisRule {
+  ObxMissingReactiveRead()
+    : super(name: _code.lowerCaseName, description: _code.problemMessage);
 
   static const _code = LintCode(
-    name: 'obx_missing_reactive_read',
-    problemMessage:
-        'An Rx-typed value is passed to a widget inside an Obx arrow-function '
+    'obx_missing_reactive_read',
+
+    'An Rx-typed value is passed to a widget inside an Obx arrow-function '
         'body without any reactive property read (.value, .isEmpty, etc.). '
         'No subscription is registered — the widget will never rebuild.',
     correctionMessage:
         'Use a block body and guard with a reactive read (e.g. .isEmpty) '
         'before passing the Rx object to the child widget.',
-    errorSeverity: ErrorSeverity.WARNING,
+    severity: DiagnosticSeverity.WARNING,
   );
 
   @override
-  void run(
-    CustomLintResolver resolver,
-    ErrorReporter reporter,
-    CustomLintContext context,
+  DiagnosticCode get diagnosticCode => _code;
+
+  @override
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
   ) {
-    context.registry.addInstanceCreationExpression((node) {
-      // Only care about Obx(...) construction.
-      final typeName = node.constructorName.type.name2.lexeme;
-      if (typeName != 'Obx') return;
+    final visitor = _Visitor(this);
+    registry.addInstanceCreationExpression(this, visitor);
+  }
+}
 
-      final args = node.argumentList.arguments;
-      if (args.isEmpty) return;
+class _Visitor extends SimpleAstVisitor<void> {
+  _Visitor(this.rule);
 
-      // Builder is the first positional argument.
-      final firstArg = args.first is NamedExpression
-          ? (args.first as NamedExpression).expression
-          : args.first;
+  final ObxMissingReactiveRead rule;
 
-      if (firstArg is! FunctionExpression) return;
+  @override
+  void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    // Only care about Obx(...) construction.
+    final typeName = node.constructorName.type.name.lexeme;
+    if (typeName != 'Obx') return;
 
-      // Only flag arrow (expression) bodies — block bodies are assumed to
-      // guard subscriptions explicitly.
-      final body = firstArg.body;
-      if (body is! ExpressionFunctionBody) return;
+    final args = node.argumentList.arguments;
+    if (args.isEmpty) return;
 
-      // The expression must be a widget constructor call.
-      final expr = body.expression;
-      if (expr is! InstanceCreationExpression) return;
+    // Builder is the first positional argument.
+    final firstArg = args.first.argumentExpression;
 
-      for (final arg in expr.argumentList.arguments) {
-        final valueExpr = arg is NamedExpression ? arg.expression : arg;
-        final type = valueExpr.staticType;
-        if (type != null && _isGetxRxType(type)) {
-          reporter.reportErrorForNode(_code, valueExpr);
-        }
+    if (firstArg is! FunctionExpression) return;
+
+    // Only flag arrow (expression) bodies — block bodies are assumed to
+    // guard subscriptions explicitly.
+    final body = firstArg.body;
+    if (body is! ExpressionFunctionBody) return;
+
+    // The expression must be a widget constructor call.
+    final expr = body.expression;
+    if (expr is! InstanceCreationExpression) return;
+
+    for (final arg in expr.argumentList.arguments) {
+      final valueExpr = arg.argumentExpression;
+      final type = valueExpr.staticType;
+      if (type != null && _isGetxRxType(type)) {
+        rule.reportAtNode(valueExpr);
       }
-    });
+    }
   }
 
   static bool _isGetxRxType(DartType type) {
@@ -86,7 +99,7 @@ class ObxMissingReactiveRead extends DartLintRule {
     if (element == null) return false;
     final name = element.name ?? '';
     if (!name.startsWith('Rx') && name != 'GetListenable') return false;
-    final uri = element.library?.source.uri.toString() ?? '';
+    final uri = element.library?.uri.toString() ?? '';
     return uri.contains('package:get/');
   }
 }
