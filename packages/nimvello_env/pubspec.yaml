@@ -1,0 +1,22 @@
+name: nimvello_env
+description: "Laravel-style environment config and flavors (.env loading, typed accessors) for Nimvello apps."
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  nimvello_core:
+    path: ../nimvello_core
+  get: ^4.7.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:

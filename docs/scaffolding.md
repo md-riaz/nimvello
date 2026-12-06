@@ -1,47 +1,47 @@
 # 7 — Scaffold a Module
 
-**What you'll do:** Use the Velora CLI to generate a complete CRUD module — service, repository, data source, controller, and pages — then understand what was generated and how to extend it.
+**What you'll do:** Use the Nimvello CLI to generate a complete CRUD module — service, repository, data source, controller, and pages — then understand what was generated and how to extend it.
 
 ---
 
 ## Start a new app
 
-Create a brand new Velora-powered Flutter app:
+Create a brand new Nimvello-powered Flutter app:
 
 ```sh
-dart run velora_cli new my_app
+dart run nimvello_cli new my_app
 ```
 
-Pass `--platforms=android,windows` to run `flutter create` for those platforms in the generated directory. Without it, the command writes the app skeleton only. The skeleton includes a constructor-injected dashboard, a theme file, `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `velora_flutter_ui` for the app's adaptive navigation and `velora_cli` as a dev dependency.
+Pass `--platforms=android,windows` to run `flutter create` for those platforms in the generated directory. Without it, the command writes the app skeleton only. The skeleton includes a constructor-injected dashboard, a theme file, `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `nimvello_flutter_ui` for the app's adaptive navigation and `nimvello_cli` as a dev dependency.
 
-In `main()`, initialize Flutter before loading any configuration that needs platform bindings. Await `Velora.boot()`, then do any app-specific setup that needs Velora (such as registering feature flags or restoring app state). Resolve the startup route after its dependencies are ready, and pass it as `initialRoute` to the app widget in `runApp`. The default is `/dashboard` and the route starts directly after bootstrap. The app's `material_ui` `MaterialApp` uses `Get.key` so that `Velora.nav` and the generated `AppRouter.onGenerateRoute` use the same navigator.
+In `main()`, initialize Flutter before loading any configuration that needs platform bindings. Await `Nimvello.boot()`, then do any app-specific setup that needs Nimvello (such as registering feature flags or restoring app state). Resolve the startup route after its dependencies are ready, and pass it as `initialRoute` to the app widget in `runApp`. The default is `/dashboard` and the route starts directly after bootstrap. The app's `material_ui` `MaterialApp` uses `Get.key` so that `Nimvello.nav` and the generated `AppRouter.onGenerateRoute` use the same navigator.
 
 The generated `MaterialFeedback` uses the app's `ScaffoldMessenger` to queue success and error snackbars. Its confirmation dialog shows the supplied title, message, and button labels. Destructive confirmations use the theme's error color for the confirm action. Canceling or dismissing returns `false`.
 
-Use `velora list` or `velora --help` to list commands, and `velora new --help` (or `-h`) for command usage.
+Use `nimvello list` or `nimvello --help` to list commands, and `nimvello new --help` (or `-h`) for command usage.
 
 Pass `--with-users` to start on a registered `/users` route backed by sample data. The Users screen shares the app navigation with Dashboard and any CRUD features you add later. The list, controller, and data loader are in `lib/app/modules/users/users_module.dart`. Follow the [first app tutorial](first-app.md) to add an email field and connect your API.
 
-The generator uses sibling path dependencies when run from a Velora checkout and hosted dependencies when run outside one. The hosted flow is available once the required packages are published.
+The generator uses sibling path dependencies when run from a Nimvello checkout and hosted dependencies when run outside one. The hosted flow is available once the required packages are published.
 
 ## Scaffold auth
 
 Add the login screen and auth flow:
 
 ```sh
-dart run velora_cli make:auth --sanctum
+dart run nimvello_cli make:auth --sanctum
 ```
 
-Generates `lib/app/modules/auth/` with a login page and an auth controller. Add a `/login` case in `AppRouter.onGenerateRoute` using `AppRouter.page(settings, create: AuthModule.loginController, builder: (controller) => LoginPage(controller: controller))`. If the app should start at login for guests, read `Velora.auth.check` after boot restores the session and pass the chosen initial route to the app widget. For apps with their own account lookup, resolve the initial route from their own account state.
+Generates `lib/app/modules/auth/` with a login page and an auth controller. Add a `/login` case in `AppRouter.onGenerateRoute` using `AppRouter.page(settings, create: AuthModule.loginController, builder: (controller) => LoginPage(controller: controller))`. If the app should start at login for guests, read `Nimvello.auth.check` after boot restores the session and pass the chosen initial route to the app widget. For apps with their own account lookup, resolve the initial route from their own account state.
 
 ## Scaffold a theme
 
 ```sh
-dart run velora_cli make:theme --preset meadow --font "Inter"
+dart run nimvello_cli make:theme --preset meadow --font "Inter"
 ```
 
 Writes `lib/resources/theme/app_theme.dart` with light and dark themes from
-`velora_flutter_ui`. Add `velora_flutter_ui` to your app's dependencies. The preset defaults to
+`nimvello_flutter_ui`. Add `nimvello_flutter_ui` to your app's dependencies. The preset defaults to
 `aurora`; `meadow`, `neutral`, and `corporate` are also available. The font is
 optional and must be available to the app. Pass `--force` to replace an existing
 theme file.
@@ -51,7 +51,7 @@ theme file.
 Generate a complete feature module for any resource:
 
 ```sh
-dart run velora_cli make:module users --crud
+dart run nimvello_cli make:module users --crud
 ```
 
 Writes `lib/app/modules/users/` containing:
@@ -63,12 +63,12 @@ users/
   models/
     users_model.dart
   data/
-    users_remote_data_source.dart      ← calls Velora.api
-    users_repository.dart              ← implements VeloraRepository<UsersModel, int>
+    users_remote_data_source.dart      ← calls Nimvello.api
+    users_repository.dart              ← implements NimvelloRepository<UsersModel, int>
   services/
     users_service.dart                 ← plain class, not GetxService
   controllers/
-    users_controller.dart              ← extends VeloraController
+    users_controller.dart              ← extends NimvelloController
   pages/
     users_index_page.dart
     users_show_page.dart               ← --crud only
@@ -80,9 +80,9 @@ It also writes `test/modules/users/users_controller_test.dart` with a starter
 controller test. If `.ai/module-map.json` exists, the CLI adds the module's
 name and index route while preserving existing entries.
 
-There is no `bindings/` directory and no `Bindings` subclass: `${ClassName}Module` is a plain class with a static `controller()` factory method that constructs the data source, repository, service, and controller by hand with constructor injection — the same pattern `velora new` uses for its generated modules. `data/` is flat (no `sources/`/`repositories/` split) and there is no generated mock data source; swap implementations by changing what `${ClassName}Module.controller()` constructs. Services are plain classes, not `GetxService`.
+There is no `bindings/` directory and no `Bindings` subclass: `${ClassName}Module` is a plain class with a static `controller()` factory method that constructs the data source, repository, service, and controller by hand with constructor injection — the same pattern `nimvello new` uses for its generated modules. `data/` is flat (no `sources/`/`repositories/` split) and there is no generated mock data source; swap implementations by changing what `${ClassName}Module.controller()` constructs. Services are plain classes, not `GetxService`.
 
-In a fresh `velora new` app, open **Users** from the dashboard's navigation or start the app at `/users`. The CLI registers the CRUD routes and the Users destination at the marked insertion points in `lib/app/routes/app_router.dart`. The app owns its `AdaptiveShell`, which draws bottom navigation on phones and a rail on wider screens. The index uses `ResponsiveDataTable` with named routes for its row and toolbar actions. The create and edit pages use Material forms. The edit route loads the record identified by the URL, so a direct link works without visiting the index first.
+In a fresh `nimvello new` app, open **Users** from the dashboard's navigation or start the app at `/users`. The CLI registers the CRUD routes and the Users destination at the marked insertion points in `lib/app/routes/app_router.dart`. The app owns its `AdaptiveShell`, which draws bottom navigation on phones and a rail on wider screens. The index uses `ResponsiveDataTable` with named routes for its row and toolbar actions. The create and edit pages use Material forms. The edit route loads the record identified by the URL, so a direct link works without visiting the index first.
 
 The index enables **Create** once its current request finishes. Returning from a CRUD route refreshes the list.
 
@@ -95,7 +95,7 @@ The index enables **Create** once its current request finishes. Returning from a
 
 `AppRouter.page` creates and starts one controller from `UsersModule.controller` for each mounted route. It retains that instance while the route is covered and closes it when Flutter disposes the route. Record routes expect the decimal spelling produced by `UsersRoutes.show` and `UsersRoutes.edit`. Unrecognized paths and invalid IDs reach the app's unknown-route page. See [Architecture](architecture.md#wiring-plain-constructor-injection-the-default).
 
-The pages call the resource endpoint through the generated data source. Set the app's API base URL and adapt the endpoint, fields, and response parsing to your backend. Run `flutter pub get` after the CLI adds `velora_flutter_ui` to an existing app's pubspec. The CLI uses the same sibling path or Git source as `velora`, or the package catalog's hosted constraint. `velora_flutter_ui` remains a separate dependency for apps that use its widgets.
+The pages call the resource endpoint through the generated data source. Set the app's API base URL and adapt the endpoint, fields, and response parsing to your backend. Run `flutter pub get` after the CLI adds `nimvello_flutter_ui` to an existing app's pubspec. The CLI uses the same sibling path or Git source as `nimvello`, or the package catalog's hosted constraint. `nimvello_flutter_ui` remains a separate dependency for apps that use its widgets.
 
 Add `--form` to generate a validation example accessible from the index's **Open form** action. To add it to an existing module, rerun the generator with `--form` and keep `--crud` if the module was generated with it. The CLI adds the action to an existing index if its contents exactly match the current template generated without `--form`.
 
@@ -129,44 +129,44 @@ Route<dynamic>? usersRoute(RouteSettings settings) {
 }
 ```
 
-Import `UsersController` for this example and add `UsersRoutes.index` to your app's navigation. If your app uses another router, use its route lifecycle to own controllers created by the same factory. When the CLI cannot edit your pubspec safely, add `velora_flutter_ui` to `dependencies` and fetch it before running the generated pages. Without `--crud`, `make:module` generates an index that you can register with the same `AppRouter.page` helper.
+Import `UsersController` for this example and add `UsersRoutes.index` to your app's navigation. If your app uses another router, use its route lifecycle to own controllers created by the same factory. When the CLI cannot edit your pubspec safely, add `nimvello_flutter_ui` to `dependencies` and fetch it before running the generated pages. Without `--crud`, `make:module` generates an index that you can register with the same `AppRouter.page` helper.
 
 ## Run a health check
 
 ```sh
-dart run velora_cli doctor
+dart run nimvello_cli doctor
 ```
 
-Read-only checks against the current directory: `pubspec.yaml` exists and depends on `velora`; `lib/main.dart` exists and calls `Velora.boot(...)`; any installable plugin package (see `velora install`, below) that's already a pubspec dependency but isn't actually wired into `Velora.boot(plugins: [...])`; and the detected Dart/Flutter versions against the required baseline (Dart >=3.13.0, Flutter >=3.47.0 — see [Toolchain baseline](toolchain.md)). A missing/misconfigured `velora` dependency is a hard failure (nonzero exit); everything else — missing `main.dart`, a missing `Velora.boot()` call, an unwired plugin, a Flutter or Dart SDK that is missing or below the baseline — is reported as a warning and still exits `0`.
+Read-only checks against the current directory: `pubspec.yaml` exists and depends on `nimvello`; `lib/main.dart` exists and calls `Nimvello.boot(...)`; any installable plugin package (see `nimvello install`, below) that's already a pubspec dependency but isn't actually wired into `Nimvello.boot(plugins: [...])`; and the detected Dart/Flutter versions against the required baseline (Dart >=3.13.0, Flutter >=3.47.0 — see [Toolchain baseline](toolchain.md)). A missing/misconfigured `nimvello` dependency is a hard failure (nonzero exit); everything else — missing `main.dart`, a missing `Nimvello.boot()` call, an unwired plugin, a Flutter or Dart SDK that is missing or below the baseline — is reported as a warning and still exits `0`.
 
 ## Install a plugin package
 
 ```sh
-dart run velora_cli install velora_offline
+dart run nimvello_cli install nimvello_offline
 ```
 
-Adds the package to `pubspec.yaml`, wires its plugin into `Velora.boot(plugins: [...])` in `lib/main.dart`, and runs `pub get` — the Laravel-style "install and it's wired for you" step. Pass `--no-wire` to skip editing `main.dart` or `--no-pub-get` to skip fetching dependencies.
+Adds the package to `pubspec.yaml`, wires its plugin into `Nimvello.boot(plugins: [...])` in `lib/main.dart`, and runs `pub get` — the Laravel-style "install and it's wired for you" step. Pass `--no-wire` to skip editing `main.dart` or `--no-pub-get` to skip fetching dependencies.
 
-When `velora` uses a path or Git dependency, the installed package uses the same source and a sibling package path; hosted dependencies use the catalog's version constraint.
+When `nimvello` uses a path or Git dependency, the installed package uses the same source and a sibling package path; hosted dependencies use the catalog's version constraint.
 
 ## Scaffold database files
 
-`velora make:migration create_users` writes `lib/database/migrations/create_users_migration.dart`. Set its version to a unique schema version and add the SQL changes. `velora make:repository users` writes `lib/app/data/users_repository.dart` for app-specific data access. Existing files are not overwritten.
+`nimvello make:migration create_users` writes `lib/database/migrations/create_users_migration.dart`. Set its version to a unique schema version and add the SQL changes. `nimvello make:repository users` writes `lib/app/data/users_repository.dart` for app-specific data access. Existing files are not overwritten.
 
 ## All CLI commands
 
 | Command | What it does |
 |---|---|
-| `velora_cli new <name>` | Create a new app skeleton |
-| `velora_cli make:auth --sanctum` | Scaffold login + auth flow |
-| `velora_cli make:theme [--preset <preset>] [--font <family>] [--force]` | Generate light and dark themes from a preset |
-| `velora_cli make:module <name> --crud` | Generate a full CRUD module |
-| `velora_cli make:module <name> --form` | Add a form page, validation controller, and controller test; can be combined with `--crud` |
-| `velora_cli make:notifications` | Generate notification center module |
-| `velora_cli install:push --fcm` | Add FCM push setup files |
-| `velora_cli install:push --local` | Add local notifications setup files |
-| `velora_cli install <package>` | Install a Velora plugin package: add the dependency, wire it into `Velora.boot()`, and run `pub get` |
-| `velora_cli doctor` | Check the `velora` dependency, `Velora.boot()` wiring, unwired installed plugins, and the Flutter/Dart versions against the required baseline |
+| `nimvello_cli new <name>` | Create a new app skeleton |
+| `nimvello_cli make:auth --sanctum` | Scaffold login + auth flow |
+| `nimvello_cli make:theme [--preset <preset>] [--font <family>] [--force]` | Generate light and dark themes from a preset |
+| `nimvello_cli make:module <name> --crud` | Generate a full CRUD module |
+| `nimvello_cli make:module <name> --form` | Add a form page, validation controller, and controller test; can be combined with `--crud` |
+| `nimvello_cli make:notifications` | Generate notification center module |
+| `nimvello_cli install:push --fcm` | Add FCM push setup files |
+| `nimvello_cli install:push --local` | Add local notifications setup files |
+| `nimvello_cli install <package>` | Install a Nimvello plugin package: add the dependency, wire it into `Nimvello.boot()`, and run `pub get` |
+| `nimvello_cli doctor` | Check the `nimvello` dependency, `Nimvello.boot()` wiring, unwired installed plugins, and the Flutter/Dart versions against the required baseline |
 
 See [CLI Commands →](commands.md) for the full reference including package-level `flutter analyze` and `flutter test` commands.
 
@@ -178,7 +178,7 @@ Your app now has everything in place:
 
 | Step | What you built |
 |---|---|
-| **1 — Boot** | `Velora.boot()` initializes all core services |
+| **1 — Boot** | `Nimvello.boot()` initializes all core services |
 | **2 — Architecture** | Controller/service/repository/data-source stack wired by plain constructor injection |
 | **3 — Auth** | Laravel Sanctum login, session state, safe logout |
 | **4 — API Client** | Typed requests through repositories and data sources |

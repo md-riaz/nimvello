@@ -10,7 +10,7 @@ void main() {
       expect(uiDir.existsSync(), isTrue);
 
       final forbidden = [
-        'package:velora_desktop/',
+        'package:nimvello_desktop/',
         'package:flutter_local_notifications/',
         'package:drift/',
       ];
@@ -29,13 +29,13 @@ void main() {
     },
   );
 
-  test('lib/src/contracts/ does not import velora or UI files', () {
+  test('lib/src/contracts/ does not import nimvello or UI files', () {
     final contractsDir = Directory('lib/src/contracts');
     expect(contractsDir.existsSync(), isTrue);
 
     final forbidden = [
-      'package:velora/velora.dart',
-      'package:velora_flutter_ui/',
+      'package:nimvello/nimvello.dart',
+      'package:nimvello_flutter_ui/',
       '/ui/',
       'package:flutter/material.dart',
       'package:dio/',

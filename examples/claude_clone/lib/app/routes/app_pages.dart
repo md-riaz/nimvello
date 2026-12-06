@@ -1,4 +1,4 @@
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../modules/account/account_controller.dart';
 import '../modules/account/account_page.dart';
@@ -24,7 +24,7 @@ class AppPages {
       binding: BindingsBuilder(
         () => Get.lazyPut(() => LoginController(), fenix: true),
       ),
-      middlewares: Velora.guestOnly(authenticatedRoute: AppRoutes.home),
+      middlewares: Nimvello.guestOnly(authenticatedRoute: AppRoutes.home),
     ),
     GetPage(
       name: AppRoutes.home,
@@ -32,7 +32,7 @@ class AppPages {
       binding: BindingsBuilder(
         () => Get.lazyPut(() => HomeController(), fenix: true),
       ),
-      middlewares: Velora.authOnly,
+      middlewares: Nimvello.authOnly,
     ),
     GetPage(
       name: AppRoutes.chat,
@@ -40,7 +40,7 @@ class AppPages {
       binding: BindingsBuilder(
         () => Get.lazyPut(() => ChatController(), fenix: true),
       ),
-      middlewares: Velora.authOnly,
+      middlewares: Nimvello.authOnly,
     ),
     GetPage(
       name: AppRoutes.settings,
@@ -48,7 +48,7 @@ class AppPages {
       binding: BindingsBuilder(
         () => Get.lazyPut(() => SettingsController(), fenix: true),
       ),
-      middlewares: Velora.authOnly,
+      middlewares: Nimvello.authOnly,
     ),
     GetPage(
       name: AppRoutes.account,
@@ -56,7 +56,7 @@ class AppPages {
       binding: BindingsBuilder(
         () => Get.lazyPut(() => AccountController(), fenix: true),
       ),
-      middlewares: Velora.authOnly,
+      middlewares: Nimvello.authOnly,
     ),
     GetPage(
       name: AppRoutes.notifications,
@@ -64,7 +64,7 @@ class AppPages {
       binding: BindingsBuilder(
         () => Get.lazyPut(() => NotificationsController(), fenix: true),
       ),
-      middlewares: Velora.authOnly,
+      middlewares: Nimvello.authOnly,
     ),
     GetPage(
       name: AppRoutes.editProfile,
@@ -72,7 +72,7 @@ class AppPages {
       binding: BindingsBuilder(
         () => Get.lazyPut(() => EditProfileController(), fenix: true),
       ),
-      middlewares: Velora.authOnly,
+      middlewares: Nimvello.authOnly,
     ),
   ];
 }

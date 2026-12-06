@@ -6,20 +6,20 @@
 
 ## How it works
 
-Velora's permission system is a **frontend convenience layer** — it hides or disables UI that the user doesn't have access to. Backend Laravel policies and middleware must still enforce every access rule. Frontend checks are never a security boundary.
+Nimvello's permission system is a **frontend convenience layer** — it hides or disables UI that the user doesn't have access to. Backend Laravel policies and middleware must still enforce every access rule. Frontend checks are never a security boundary.
 
-`PermissionService` reads the current user's roles and permissions from `Velora.auth.user` after login. Your Laravel `/auth/me` endpoint returns the arrays; Velora reads whatever strings your API provides.
+`PermissionService` reads the current user's roles and permissions from `Nimvello.auth.user` after login. Your Laravel `/auth/me` endpoint returns the arrays; Nimvello reads whatever strings your API provides.
 
 ## Checking in code
 
 ```dart
 // Check a permission
-if (Velora.permission.can('users.create')) {
+if (Nimvello.permission.can('users.create')) {
   // show the create button
 }
 
 // Check a role
-if (Velora.permission.hasRole('admin')) {
+if (Nimvello.permission.hasRole('admin')) {
   // show admin settings
 }
 ```
@@ -71,7 +71,7 @@ In mock mode, configure roles and permissions in your mock user so screens refle
 
 ```dart
 // In your mock auth data source
-final mockUser = VeloraUser(
+final mockUser = NimvelloUser(
   id: '1',
   name: 'Demo User',
   email: 'demo@example.com',

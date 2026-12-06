@@ -2,22 +2,22 @@
 
 Starting from scratch? [Build your first app](first-app.md) to run a users list from sample data.
 
-**What you'll do:** Add Velora to your app, call `Velora.boot()` before `runApp`, and verify the setup works in mock mode — no backend required.
+**What you'll do:** Add Nimvello to your app, call `Nimvello.boot()` before `runApp`, and verify the setup works in mock mode — no backend required.
 
 ---
 
 ## Add the dependency
 
-Velora requires Flutter 3.47.0 or newer (Dart 3.13.0 or newer). See [Toolchain baseline](toolchain.md).
+Nimvello requires Flutter 3.47.0 or newer (Dart 3.13.0 or newer). See [Toolchain baseline](toolchain.md).
 
-Velora is distributed as a git dependency while in developer preview:
+Nimvello is distributed as a git dependency while in developer preview:
 
 ```yaml title="pubspec.yaml"
 dependencies:
-  velora:
+  nimvello:
     git:
       url: https://github.com/md-riaz/velora-flutter
-      path: packages/velora
+      path: packages/nimvello
 ```
 
 ```bash
@@ -26,17 +26,17 @@ flutter pub get
 
 ## Configure and boot
 
-Call `Velora.boot()` in `main()` before `runApp`. Pass a `VeloraConfig` with your app name and Laravel API base URL:
+Call `Nimvello.boot()` in `main()` before `runApp`. Pass a `NimvelloConfig` with your app name and Laravel API base URL:
 
 ```dart title="lib/main.dart"
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Velora.boot(
-    config: const VeloraConfig(
+  await Nimvello.boot(
+    config: const NimvelloConfig(
       appName: 'My App',
       apiBaseUrl: 'https://api.example.com/api',
     ),
@@ -46,26 +46,26 @@ Future<void> main() async {
 }
 ```
 
-`Velora.boot()` initializes storage, API client, auth, navigation, and permissions in the correct dependency order. Always `await` it before `runApp`.
+`Nimvello.boot()` initializes storage, API client, auth, navigation, and permissions in the correct dependency order. Always `await` it before `runApp`.
 
 ## Build UI without a backend
 
-`VeloraConfig` has no `useMock` switch — Velora doesn't have a framework-level mock
+`NimvelloConfig` has no `useMock` switch — Nimvello doesn't have a framework-level mock
 mode. Instead, write a mock data source and choose it yourself in your module's
 factory. This is an app-level convention, not something the framework does for you.
 
 Given a generated `users` module (see [7 — Scaffold a Module](scaffolding.md)),
 add a mock implementation of the same data-source interface using
-[`VeloraMockApi`](https://github.com/md-riaz/velora-flutter/blob/main/packages/velora/lib/src/http/mock_api_service.dart)
+[`NimvelloMockApi`](https://github.com/md-riaz/velora-flutter/blob/main/packages/nimvello/lib/src/http/mock_api_service.dart)
 to fake network latency and responses:
 
 ```dart
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
-class MockUsersDataSource implements VeloraRemoteDataSource<UsersModel, int> {
+class MockUsersDataSource implements NimvelloRemoteDataSource<UsersModel, int> {
   @override
   Future<List<UsersModel>> index() {
-    return VeloraMockApi.ok(
+    return NimvelloMockApi.ok(
       [
         {'id': 1, 'name': 'Ada Lovelace'},
         {'id': 2, 'name': 'Grace Hopper'},
@@ -78,15 +78,15 @@ class MockUsersDataSource implements VeloraRemoteDataSource<UsersModel, int> {
 
   @override
   Future<UsersModel> show(int id) =>
-      VeloraMockApi.fail(message: 'Not implemented in mock mode');
+      NimvelloMockApi.fail(message: 'Not implemented in mock mode');
 
   @override
   Future<UsersModel> store(Map<String, dynamic> data) =>
-      VeloraMockApi.fail(message: 'Not implemented in mock mode');
+      NimvelloMockApi.fail(message: 'Not implemented in mock mode');
 
   @override
   Future<UsersModel> update(int id, Map<String, dynamic> data) =>
-      VeloraMockApi.fail(message: 'Not implemented in mock mode');
+      NimvelloMockApi.fail(message: 'Not implemented in mock mode');
 
   @override
   Future<void> destroy(int id) async {}
@@ -94,7 +94,7 @@ class MockUsersDataSource implements VeloraRemoteDataSource<UsersModel, int> {
 ```
 
 Then pick which data source your module factory wires up behind a compile-time
-flag, the same way `velora make:module` wires the real one by constructor
+flag, the same way `nimvello make:module` wires the real one by constructor
 injection:
 
 ```dart
@@ -114,21 +114,21 @@ class UsersModule {
 
 Run with `flutter run --dart-define=USE_MOCK=true` to build against fixture data
 with no backend running — no config field to flip, just a data source your app
-chooses. `VeloraMockApi.ok(data, delayMs: 120)` and `VeloraMockApi.fail(message: '...')`
+chooses. `NimvelloMockApi.ok(data, delayMs: 120)` and `NimvelloMockApi.fail(message: '...')`
 simulate success and error responses with realistic latency.
 
 ## Available facades
 
-After boot, all core services are accessible through `Velora.*` — no manual `Get.find()` required:
+After boot, all core services are accessible through `Nimvello.*` — no manual `Get.find()` required:
 
 | Facade | Service | Purpose |
 |---|---|---|
-| `Velora.auth` | `AuthService` | Session, current user, token |
-| `Velora.api` | `ApiService` | HTTP client, request helpers |
-| `Velora.nav` | `NavigationService` | GetX routing |
-| `Velora.storage` | `StorageService` | Key-value persistence |
-| `Velora.permission` | `PermissionService` | Role and permission checks |
-| `Velora.notify` | `NotificationService` | Push + in-app notifications |
+| `Nimvello.auth` | `AuthService` | Session, current user, token |
+| `Nimvello.api` | `ApiService` | HTTP client, request helpers |
+| `Nimvello.nav` | `NavigationService` | GetX routing |
+| `Nimvello.storage` | `StorageService` | Key-value persistence |
+| `Nimvello.permission` | `PermissionService` | Role and permission checks |
+| `Nimvello.notify` | `NotificationService` | Push + in-app notifications |
 
 ---
 

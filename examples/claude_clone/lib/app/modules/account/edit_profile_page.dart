@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
 import 'edit_profile_controller.dart';
@@ -16,7 +16,7 @@ class EditProfilePage extends GetView<EditProfileController> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () => Velora.nav.back(),
+          onPressed: () => Nimvello.nav.back(),
         ),
         title: const Text('Edit Profile'),
       ),
@@ -25,7 +25,7 @@ class EditProfilePage extends GetView<EditProfileController> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // VeloraFormController info banner
+            // NimvelloFormController info banner
             Container(
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 20),
@@ -41,7 +41,7 @@ class EditProfilePage extends GetView<EditProfileController> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'This form uses VeloraFormController — submit with '
+                      'This form uses NimvelloFormController — submit with '
                       'blank or invalid fields to see server-side validation '
                       'errors rendered inline.',
                       style: textTheme.bodySmall?.copyWith(

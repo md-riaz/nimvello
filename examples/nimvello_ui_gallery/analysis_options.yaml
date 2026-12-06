@@ -1,0 +1,14 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+
+plugins:
+  nimvello_lints:
+    path: ../../packages/nimvello_lints
+
+linter:
+  rules:
+    prefer_single_quotes: true
+    require_trailing_commas: true

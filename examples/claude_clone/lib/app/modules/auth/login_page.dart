@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
 import '../settings/settings_controller.dart';

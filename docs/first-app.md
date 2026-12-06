@@ -1,4 +1,4 @@
-# Build your first Flutter app with Velora
+# Build your first Flutter app with Nimvello
 
 Run a users list with sample data, show an email under each name, then connect the same screen to your API.
 
@@ -8,9 +8,9 @@ Install [Flutter and Chrome](https://docs.flutter.dev/platform-integration/web/s
 
 ```sh
 git clone https://github.com/md-riaz/velora-flutter.git
-cd velora-flutter/packages/velora_cli
+cd velora-flutter/packages/nimvello_cli
 dart pub get
-dart run velora_cli new ../../users_demo --platforms=web --with-users
+dart run nimvello_cli new ../../users_demo --platforms=web --with-users
 cd ../../users_demo
 flutter pub get
 flutter run -d chrome
@@ -64,7 +64,7 @@ Add this function to `users_module.dart`:
 
 ```dart
 Future<List<User>> loadApiUsers() async {
-  final response = await Velora.api.get<List<User>>(
+  final response = await Nimvello.api.get<List<User>>(
     '/users',
     parser: (value) => (value as List<Object?>).map((item) {
       final json = item as Map<String, dynamic>;
@@ -89,4 +89,4 @@ Replace `https://api.example.com` with your API base URL. Change a name in the A
 
 The page displays rows. The controller loads them and handles the loading and error states. The module factory chooses the function the controller calls. When a feature grows to include business rules, caching, or several data sources, see where those responsibilities go in the [architecture guide](architecture.md) and how to generate a complete feature in [scaffolding](scaffolding.md).
 
-Adding Velora to a Flutter project you already have? Start with [Install & Boot](getting-started.md).
+Adding Nimvello to a Flutter project you already have? Start with [Install & Boot](getting-started.md).

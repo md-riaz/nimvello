@@ -1,7 +1,7 @@
-# velora_app_updates
+# nimvello_app_updates
 
-`velora_app_updates` is an optional Flutter plugin for applications shipped through
-Google Play or the Microsoft Store. It works without `Velora.boot()`.
+`nimvello_app_updates` is an optional Flutter plugin for applications shipped through
+Google Play or the Microsoft Store. It works without `Nimvello.boot()`.
 
 ## Set up
 
@@ -11,9 +11,9 @@ Store links and their web fallbacks. Availability comes from the installed app's
 identity in the store.
 
 ```dart
-import 'package:velora_app_updates/velora_app_updates.dart';
+import 'package:nimvello_app_updates/nimvello_app_updates.dart';
 
-final updates = VeloraAppUpdates.official(
+final updates = NimvelloAppUpdates.official(
   androidPackageName: 'com.example.app',
   microsoftProductId: 'YOUR_STORE_PRODUCT_ID',
   shouldDefer: () => busy(),
@@ -29,7 +29,7 @@ install, an up-to-date install, an unsupported install, and a failed check.
 Android reports Play's available version code when present. The Microsoft Store
 check uses package applicability and may leave the version empty.
 
-For an available or downloaded update, use `showVeloraUpdateDialog` with your
+For an available or downloaded update, use `showNimvelloUpdateDialog` with your
 localized copy, or render your own prompt and call `update(offer)`. The defer
 callback is read before showing the built-in prompt and again when the user acts.
 If the app is busy, call `check()` and offer the update again once it is ready.
@@ -62,13 +62,13 @@ dependencies:
 
 Put the worker in `lib/update_checks.dart` and register it once in `main()`. Keep the callback at the top level so Workmanager can invoke it in a background isolate. The worker initializes its notification plugin in the background isolate before sending a notification. Add `POST_NOTIFICATIONS` to the Android manifest and request permission from foreground UI on Android 13+ before enabling checks; the worker also confirms notifications are enabled and leaves the version unrecorded if they are not. Turning checks off persists the setting and cancels the unique work. The callback only checks and notifies; it does not show UI or install an update.
 
-This recipe uses `SharedPreferencesAsync` for fresh reads and writes in both the foreground and worker. Its default Android backend is DataStore. If your app already keeps these settings in `Velora.storage`, use `VeloraStorageService.initialize()` in the callback so both sides use the legacy Android preferences file. Await `reload()` before reading settings written by the other isolate, as shown in the [storage background recipe](https://github.com/md-riaz/velora-flutter/tree/main/packages/velora_storage#background-isolates).
+This recipe uses `SharedPreferencesAsync` for fresh reads and writes in both the foreground and worker. Its default Android backend is DataStore. If your app already keeps these settings in `Nimvello.storage`, use `NimvelloStorageService.initialize()` in the callback so both sides use the legacy Android preferences file. Await `reload()` before reading settings written by the other isolate, as shown in the [storage background recipe](https://github.com/md-riaz/velora-flutter/tree/main/packages/nimvello_storage#background-isolates).
 
 ```dart
 // update_checks.dart
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:velora_app_updates/velora_app_updates.dart';
+import 'package:nimvello_app_updates/nimvello_app_updates.dart';
 import 'package:workmanager/workmanager.dart';
 
 const _dailyUpdateTask = 'officialStoreDailyUpdateCheck';
@@ -88,10 +88,10 @@ void updateCheckCallbackDispatcher() {
       ),
     );
     if (await notifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.areNotificationsEnabled() != true) return true;
-    final updates = VeloraAppUpdates.official(androidPackageName: 'com.example.app');
+    final updates = NimvelloAppUpdates.official(androidPackageName: 'com.example.app');
     final offer = await updates.check();
     final version = offer.version;
-    if (offer.status != VeloraUpdateStatus.available || version == null || version.isEmpty || await prefs.getString(_notifiedVersionKey) == version) return true;
+    if (offer.status != NimvelloUpdateStatus.available || version == null || version.isEmpty || await prefs.getString(_notifiedVersionKey) == version) return true;
     await notifications.show(
       id: 102,
       title: 'Update available',
@@ -169,7 +169,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:velora_app_updates/velora_app_updates.dart';
+import 'package:nimvello_app_updates/nimvello_app_updates.dart';
 
 const _enabledKey = 'official_update_checks_enabled';
 const _notifiedVersionKey = 'official_update_last_notified_version';
@@ -180,8 +180,8 @@ Future<void> setWindowsUpdateChecksEnabled(bool enabled) =>
 
 class DailyWindowsUpdateChecks {
   DailyWindowsUpdateChecks({required this.updates, required this.onAvailable});
-  final VeloraAppUpdates updates;
-  final Future<bool> Function(VeloraUpdateCheck offer) onAvailable;
+  final NimvelloAppUpdates updates;
+  final Future<bool> Function(NimvelloUpdateCheck offer) onAvailable;
   Timer? _timer;
   bool _checking = false;
   bool _pendingCheck = false;
@@ -204,11 +204,11 @@ class DailyWindowsUpdateChecks {
       final prefs = SharedPreferencesAsync();
       if (!(await prefs.getBool(_enabledKey) ?? false)) return;
       final offer = await updates.check();
-      if (offer.status == VeloraUpdateStatus.upToDate) {
+      if (offer.status == NimvelloUpdateStatus.upToDate) {
         await prefs.remove(_windowsAvailabilityKey);
         return;
       }
-      if (offer.status != VeloraUpdateStatus.available || updates.isDeferred) return;
+      if (offer.status != NimvelloUpdateStatus.available || updates.isDeferred) return;
       final version = offer.version;
       if (version != null && version.isNotEmpty) {
         if (await prefs.getString(_notifiedVersionKey) == version) return;
@@ -252,14 +252,14 @@ class WindowsUpdateCheckOwner extends StatefulWidget {
 }
 
 class _WindowsUpdateCheckOwnerState extends State<WindowsUpdateCheckOwner> with WidgetsBindingObserver {
-  late final VeloraAppUpdates updates;
+  late final NimvelloAppUpdates updates;
   late final DailyWindowsUpdateChecks checks;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    updates = VeloraAppUpdates.official(
+    updates = NimvelloAppUpdates.official(
       microsoftProductId: 'YOUR_STORE_PRODUCT_ID',
       shouldDefer: () => widget.callActive.value,
     );
@@ -298,9 +298,9 @@ class _WindowsUpdateCheckOwnerState extends State<WindowsUpdateCheckOwner> with 
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
       !widget.callActive.value;
 
-  Future<bool> _showOffer(VeloraUpdateCheck offer) async {
+  Future<bool> _showOffer(NimvelloUpdateCheck offer) async {
     if (!_canPrompt || updates.isDeferred) return false;
-    final action = await showVeloraUpdateDialog(
+    final action = await showNimvelloUpdateDialog(
       context,
       updates: updates,
       offer: offer,
@@ -309,7 +309,7 @@ class _WindowsUpdateCheckOwnerState extends State<WindowsUpdateCheckOwner> with 
       laterLabel: 'Later',
       storeLabel: 'Open Store',
     );
-    return action != VeloraUpdateAction.deferred;
+    return action != NimvelloUpdateAction.deferred;
   }
 
   @override

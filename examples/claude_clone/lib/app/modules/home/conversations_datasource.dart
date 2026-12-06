@@ -1,4 +1,4 @@
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import 'conversation_model.dart';
 
@@ -21,8 +21,8 @@ abstract class ConversationsDataSource {
 }
 
 /// In-memory mock that simulates the real `/api/conversations` REST endpoints
-/// via [VeloraMockApi].  Swap this with a [RemoteConversationsDataSource] that
-/// calls [Velora.api] to go live without changing anything upstream.
+/// via [NimvelloMockApi].  Swap this with a [RemoteConversationsDataSource] that
+/// calls [Nimvello.api] to go live without changing anything upstream.
 ///
 /// The store is static so [HomeController] and [ChatController] share state
 /// within a session without a real backend.
@@ -31,7 +31,7 @@ class MockConversationsDataSource implements ConversationsDataSource {
 
   @override
   Future<PaginatedData<ConversationModel>> getPage(int page) async {
-    final raw = await VeloraMockApi.paginated(
+    final raw = await NimvelloMockApi.paginated(
       _store.map((c) => c.toJson()).toList(),
       page: page,
       perPage: 5,
@@ -45,7 +45,7 @@ class MockConversationsDataSource implements ConversationsDataSource {
 
   @override
   Future<ConversationModel?> getById(String id) async {
-    await VeloraMockApi.ok<void>(null, delayMs: 50);
+    await NimvelloMockApi.ok<void>(null, delayMs: 50);
     try {
       return _store.firstWhere((c) => c.id == id);
     } catch (_) {
@@ -62,7 +62,7 @@ class MockConversationsDataSource implements ConversationsDataSource {
       updatedAt: DateTime.now(),
     );
     _store.insert(0, created);
-    return VeloraMockApi.ok<ConversationModel>(
+    return NimvelloMockApi.ok<ConversationModel>(
       created.toJson(),
       parser: (v) => ConversationModel.fromJson(v as Map<String, dynamic>),
     );
@@ -70,20 +70,20 @@ class MockConversationsDataSource implements ConversationsDataSource {
 
   @override
   Future<void> delete(String id) async {
-    await VeloraMockApi.ok<void>(null, delayMs: 200);
+    await NimvelloMockApi.ok<void>(null, delayMs: 200);
     _store.removeWhere((c) => c.id == id);
   }
 
   @override
   Future<void> rename(String id, String title) async {
-    await VeloraMockApi.ok<void>(null, delayMs: 150);
+    await NimvelloMockApi.ok<void>(null, delayMs: 150);
     final idx = _store.indexWhere((c) => c.id == id);
     if (idx != -1) _store[idx] = _store[idx].copyWith(title: title);
   }
 
   @override
   Future<void> toggleStar(String id) async {
-    await VeloraMockApi.ok<void>(null, delayMs: 100);
+    await NimvelloMockApi.ok<void>(null, delayMs: 100);
     final idx = _store.indexWhere((c) => c.id == id);
     if (idx != -1) {
       _store[idx] = _store[idx].copyWith(isStarred: !_store[idx].isStarred);
@@ -92,7 +92,7 @@ class MockConversationsDataSource implements ConversationsDataSource {
 
   @override
   Future<void> clearHistory(String id) async {
-    await VeloraMockApi.ok<void>(null, delayMs: 100);
+    await NimvelloMockApi.ok<void>(null, delayMs: 100);
     final idx = _store.indexWhere((c) => c.id == id);
     if (idx != -1) {
       _store[idx] = _store[idx].copyWith(
@@ -108,7 +108,7 @@ class MockConversationsDataSource implements ConversationsDataSource {
     String lastMessage, {
     DateTime? updatedAt,
   }) async {
-    await VeloraMockApi.ok<void>(null, delayMs: 50);
+    await NimvelloMockApi.ok<void>(null, delayMs: 50);
     final idx = _store.indexWhere((c) => c.id == id);
     if (idx != -1) {
       _store[idx] = _store[idx].copyWith(

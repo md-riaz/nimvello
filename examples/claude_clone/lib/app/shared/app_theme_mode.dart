@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 class AppThemeMode {
   static final mode = ThemeMode.system.obs;
   static void init() {
-    final saved = Velora.storage.get<String>('velora.theme.mode');
+    final saved = Nimvello.storage.get<String>('nimvello.theme.mode');
     mode.value = ThemeMode.values.firstWhere(
       (value) => value.name == saved,
       orElse: () => ThemeMode.system,
@@ -13,7 +13,7 @@ class AppThemeMode {
 
   static void setMode(ThemeMode value) {
     mode.value = value;
-    Velora.storage.set('velora.theme.mode', value.name);
+    Nimvello.storage.set('nimvello.theme.mode', value.name);
   }
 
   static void toggle() =>

@@ -6,8 +6,8 @@ analyzer:
     - windows/**
 
 plugins:
-  velora_lints:
-    path: ../../packages/velora_lints
+  nimvello_lints:
+    path: ../../packages/nimvello_lints
 
 linter:
   rules:

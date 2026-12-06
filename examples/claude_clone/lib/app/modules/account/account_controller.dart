@@ -1,16 +1,16 @@
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
-/// Demonstrates [AuthService] patterns in Velora.
+/// Demonstrates [AuthService] patterns in Nimvello.
 ///
 /// In a real app:
-///   1. Call [Velora.login] with credentials — it stores the token and user.
-///   2. Access the current user via [Velora.user] or [Velora.userAs<T>()].
-///   3. Call [Velora.logout] to clear the session.
-///   4. Guard routes with [Velora.authOnly] middleware.
-class AccountController extends VeloraController {
-  bool get isAuthenticated => Velora.auth.isAuthenticated.value;
+///   1. Call [Nimvello.login] with credentials — it stores the token and user.
+///   2. Access the current user via [Nimvello.user] or [Nimvello.userAs<T>()].
+///   3. Call [Nimvello.logout] to clear the session.
+///   4. Guard routes with [Nimvello.authOnly] middleware.
+class AccountController extends NimvelloController {
+  bool get isAuthenticated => Nimvello.auth.isAuthenticated.value;
 
-  VeloraUser? get currentUser => Velora.auth.user;
+  NimvelloUser? get currentUser => Nimvello.auth.user;
 
   /// Fallback user shown when no real session is active.
   static const mockUser = _MockUser(
@@ -21,7 +21,7 @@ class AccountController extends VeloraController {
   );
 
   Future<void> signOut() async {
-    final confirmed = await Velora.feedback.confirm(
+    final confirmed = await Nimvello.feedback.confirm(
       ConfirmationRequest(
         confirmLabel: 'Confirm',
         cancelLabel: 'Cancel',
@@ -35,7 +35,7 @@ class AccountController extends VeloraController {
     // down through the LogoutCoordinator — instead of this module hand-resetting
     // another module's state. The remote logout call is best-effort and is
     // skipped/ignored when offline or unauthenticated.
-    await Velora.logout();
+    await Nimvello.logout();
   }
 }
 

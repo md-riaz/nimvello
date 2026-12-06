@@ -1,7 +1,7 @@
 import '../../shared/app_theme_mode.dart';
 
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
 import 'settings_controller.dart';
@@ -18,7 +18,7 @@ class SettingsPage extends GetView<SettingsController> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () => Velora.nav.back(),
+          onPressed: () => Nimvello.nav.back(),
         ),
         title: const Text('Settings'),
       ),
@@ -157,7 +157,7 @@ class _FeaturesSection extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return Obx(() {
-      // Reading Velora.feature._enabled triggers rebuild via RxSet.
+      // Reading Nimvello.feature._enabled triggers rebuild via RxSet.
       // We call isEnabled() in the builder which reads from the reactive set.
       return Column(
         children: SettingsController.demoFeatures.map((f) {
@@ -205,7 +205,7 @@ class _AboutSection extends StatelessWidget {
           ),
         ),
         ListTile(
-          title: Text('Velora Flutter SDK', style: textTheme.bodyMedium),
+          title: Text('Nimvello Flutter SDK', style: textTheme.bodyMedium),
           trailing: Text(
             '1.0.0',
             style: textTheme.bodySmall?.copyWith(

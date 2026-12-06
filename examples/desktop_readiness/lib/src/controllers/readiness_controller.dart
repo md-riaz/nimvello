@@ -1,4 +1,4 @@
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../contracts/realtime_port.dart';
 import '../data/readiness_database.dart';
@@ -9,9 +9,9 @@ import '../services/readiness_coordinator.dart';
 /// Screen-local reactive controller for the desktop readiness app.
 ///
 /// All stream subscriptions are registered once in [onInit] via
-/// [VeloraController.listenStream] so they are automatically cancelled in
+/// [NimvelloController.listenStream] so they are automatically cancelled in
 /// [onClose] and never duplicated across rebuilds or tray hide/restore.
-class ReadinessController extends VeloraController {
+class ReadinessController extends NimvelloController {
   final ReadinessCoordinator coordinator;
   final ReadinessWorkStore store;
   final ReadinessDiagnosticsLog diagnosticsLog;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage publishable Velora packages in a new directory without uploading."""
+"""Stage publishable Nimvello packages in a new directory without uploading."""
 
 import argparse
 import re
@@ -13,7 +13,7 @@ REPOSITORY = "https://github.com/md-riaz/velora-flutter"
 SITE = "https://md-riaz.github.io/velora-flutter/"
 PACKAGE_FILES = {"README.md", "CHANGELOG.md", "LICENSE", "components.json"}
 PACKAGE_DIRS = {"lib", "bin", "example", "android", "ios", "linux", "macos", "web", "windows"}
-SIBLING = re.compile(r"^  (velora\w*):\n    path: \.\./(velora\w*)\n", re.M)
+SIBLING = re.compile(r"^  (nimvello\w*):\n    path: \.\./(nimvello\w*)\n", re.M)
 RELATIVE_LINK = re.compile(r"(\]\()((?:\.\./)+[^)]+)(\))")
 
 
@@ -44,7 +44,7 @@ def staged_manifest(source, versions):
 
     source = SIBLING.sub(use_hosted, source)
     source = re.sub(r"^(?:publish_to|homepage|repository|issue_tracker):[^\n]*\n", "", source, flags=re.M)
-    if name in {"velora_db", "velora_offline"}:
+    if name in {"nimvello_db", "nimvello_offline"}:
         source = source.split("\n# A real app depending on ", 1)[0]
     if re.search(r"^ {4,}(?:path|git):|^dependency_overrides:", source, re.M):
         raise ValueError(f"{name}: release manifest uses a local dependency or override")
@@ -85,7 +85,7 @@ def stage(output):
         staged[name], dependencies = staged_manifest(manifest, versions)
         graph.add(name, *sorted(dependencies))
     # The CLI generates hosted apps and installs the official packages.
-    graph.add("velora_cli", *sorted(set(manifests) - {"velora_cli"}))
+    graph.add("nimvello_cli", *sorted(set(manifests) - {"nimvello_cli"}))
     order = tuple(graph.static_order())
 
     output.mkdir(parents=True)
@@ -108,7 +108,7 @@ def stage(output):
     )
     for guide in filter(None, guides.decode().split("\0")):
         path = Path(guide)
-        target = output / "velora_cli" / "doc" / path.relative_to("docs")
+        target = output / "nimvello_cli" / "doc" / path.relative_to("docs")
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, target)
 

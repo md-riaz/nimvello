@@ -1,5 +1,5 @@
 name: claude_clone
-description: Claude AI mobile app clone — demonstrates Velora DX layer theming with a brand-specific color system, theme extensions, and light/dark mode persistence.
+description: Claude AI mobile app clone — demonstrates Nimvello DX layer theming with a brand-specific color system, theme extensions, and light/dark mode persistence.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -12,8 +12,8 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^2.0.0
   get: ^4.7.2
-  velora:
-    path: ../../packages/velora
+  nimvello:
+    path: ../../packages/nimvello
 
 dev_dependencies:
   flutter_test:

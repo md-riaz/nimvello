@@ -9,7 +9,7 @@
 Run this from your app root to generate the complete notifications module:
 
 ```sh
-dart run velora_cli make:notifications
+dart run nimvello_cli make:notifications
 ```
 
 This writes `lib/app/modules/notifications/` with:
@@ -32,7 +32,7 @@ NotificationRepository
   ↓
 NotificationRemoteDataSource
   ↓
-Velora.api
+Nimvello.api
   ↓
 Laravel API
 ```
@@ -43,10 +43,10 @@ Laravel is the notification source of truth — FCM is transport only. The servi
 
 ```sh
 # Firebase Cloud Messaging (Android, iOS, Web)
-dart run velora_cli install:push --fcm
+dart run nimvello_cli install:push --fcm
 
 # Local notifications only (no Firebase required)
-dart run velora_cli install:push --local
+dart run nimvello_cli install:push --local
 ```
 
 `install:push --fcm` writes `web/firebase-messaging-sw.js` and `docs/reminders/` with platform-specific checklists for Android, iOS, Web, and Laravel.
@@ -82,15 +82,15 @@ dart run velora_cli install:push --local
 
     Payload fields: `type`, `title`, `body`, `route`, `data`, `read_at`, timestamps.
 
-## Using `Velora.notify`
+## Using `Nimvello.notify`
 
 Once the generated service is bound, interact with it through the facade:
 
 ```dart
-Velora.notify.unreadCount;           // Rx<int> — reactive badge count
-Velora.notify.notifications;         // RxList<NotificationItem>
-await Velora.notify.markRead(id);
-await Velora.notify.markAllRead();
+Nimvello.notify.unreadCount;           // Rx<int> — reactive badge count
+Nimvello.notify.notifications;         // RxList<NotificationItem>
+await Nimvello.notify.markRead(id);
+await Nimvello.notify.markAllRead();
 ```
 
 ## Rules
@@ -110,17 +110,17 @@ final result = await const AndroidForegroundServiceGuard().start(
   () => platform.startForegroundService(),
 );
 switch (result) {
-  case VeloraAndroidForegroundStarted(): break;
-  case VeloraAndroidBackgroundStartBlocked(): // defer until user-visible
-  case VeloraAndroidForegroundStartFailed(:final error): // report failure
+  case NimvelloAndroidForegroundStarted(): break;
+  case NimvelloAndroidBackgroundStartBlocked(): // defer until user-visible
+  case NimvelloAndroidForegroundStartFailed(:final error): // report failure
 }
 ```
 
 The guard recognizes `ForegroundServiceStartNotAllowedException` and the
 equivalent platform-channel exception; other errors are returned as
-`VeloraAndroidForegroundStartFailed`.
+`NimvelloAndroidForegroundStartFailed`.
 
-For ongoing notifications, use `VeloraAndroidOngoingNotification` as the
+For ongoing notifications, use `NimvelloAndroidOngoingNotification` as the
 configuration alongside your foreground service notification. Set Android's
 `onlyAlertOnce: true` so updates do not repeatedly alert. Android 14+ permits
 users to dismiss some ongoing notifications; pass `onDismissed` to repost when
@@ -143,7 +143,7 @@ phone-call service, `MANAGE_OWN_CALLS` is also a prerequisite for the
 </application>
 ```
 
-`VeloraAndroidForegroundServiceType.phoneCall` exposes the manifest type and
+`NimvelloAndroidForegroundServiceType.phoneCall` exposes the manifest type and
 additional permissions. Android 15 further enforces foreground-service type
 and permission declarations; declare only types the service actually uses.
 

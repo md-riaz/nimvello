@@ -1,0 +1,113 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:get/get.dart' hide FormData, MultipartFile, Response;
+import 'package:nimvello_auth/nimvello_auth.dart';
+import 'package:nimvello_core/nimvello_core.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_http/nimvello_http.dart';
+import 'package:nimvello_storage/nimvello_storage.dart';
+
+import 'connectivity_service.dart';
+import 'connectivity_source.dart';
+import 'offline_first_repository.dart';
+import 'offline_queue_interceptor.dart';
+import 'offline_request_queue.dart';
+
+/// The first official Nimvello plugin: connectivity awareness plus an offline
+/// write queue that replays automatically on reconnect.
+///
+/// ```dart
+/// await Nimvello.boot(
+///   config: myConfig,
+///   plugins: [NimvelloOfflinePlugin()],
+/// );
+/// ```
+class NimvelloOfflinePlugin extends NimvelloPlugin {
+  final ConnectivitySource source;
+
+  /// Additional request paths to never queue, merged with the auth
+  /// endpoints ([NimvelloAuthConfig.loginEndpoint],
+  /// [NimvelloAuthConfig.logoutEndpoint], [NimvelloAuthConfig.meEndpoint]), which
+  /// are always excluded regardless of this set.
+  final Set<String> excludedPaths;
+
+  /// Optional additional predicate for excluding requests from the queue.
+  /// Return `false` to skip queuing a given request.
+  final bool Function(RequestOptions options)? shouldQueue;
+
+  NimvelloOfflinePlugin({
+    ConnectivitySource? source,
+    this.excludedPaths = const {},
+    this.shouldQueue,
+  }) : source = source ?? ConnectivityPlusSource();
+
+  @override
+  String get name => 'nimvello_offline';
+
+  @override
+  Future<void> register(NimvelloContext context) async {
+    final connectivity = await ConnectivityService(source).init();
+    context.put<ConnectivityService>(connectivity);
+
+    final queue = await OfflineRequestQueue(
+      storage: context.find<NimvelloStorageService>(),
+      api: context.find<NimvelloHttpClient>(),
+    ).load();
+    context.put<OfflineRequestQueue>(queue);
+
+    final NimvelloAuthConfig auth = context.config.auth;
+    context.find<NimvelloHttpClient>().addInterceptor(
+      OfflineQueueInterceptor(
+        queue,
+        excludedPaths: {
+          auth.loginEndpoint,
+          auth.logoutEndpoint,
+          auth.meEndpoint,
+          ...excludedPaths,
+        },
+        shouldQueue: shouldQueue,
+      ),
+    );
+
+    connectivity.onOnline(() => queue.flush());
+
+    context.onBeforeLogout(() async {
+      await queue.clear();
+    });
+
+    // Replay anything persisted from a previous session immediately if
+    // we're already online, rather than waiting for a connectivity cycle.
+    if (connectivity.isOnline.value && queue.pending.isNotEmpty) {
+      unawaited(queue.flush());
+    }
+  }
+}
+
+/// Package-level facade for the services [NimvelloOfflinePlugin] registers.
+/// Kept out of core `Nimvello` so the framework stays agnostic of this plugin.
+class NimvelloOffline {
+  const NimvelloOffline._();
+
+  static ConnectivityService get connectivity =>
+      Get.find<ConnectivityService>();
+
+  static bool get isOnline => connectivity.isOnline.value;
+
+  static OfflineRequestQueue get queue => Get.find<OfflineRequestQueue>();
+
+  /// Builds a [NimvelloOfflineFirstRepository] over [table], resolving the
+  /// registered [OfflineRequestQueue] and [ConnectivityService] from GetX.
+  /// Requires both NimvelloOfflinePlugin and NimvelloDbPlugin to have booted.
+  static NimvelloOfflineFirstRepository<T, ID> offlineFirst<T, ID>({
+    required NimvelloTable<T, ID> table,
+    required String endpoint,
+  }) {
+    return NimvelloOfflineFirstRepository<T, ID>(
+      table: table,
+      queue: queue,
+      connectivity: connectivity,
+      endpoint: endpoint,
+    );
+  }
+}

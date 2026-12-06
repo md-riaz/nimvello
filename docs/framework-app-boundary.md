@@ -1,13 +1,13 @@
 # Framework / App Layer Boundary
 
 The authoritative reference for deciding where new code lives.
-Written for developers and AI agents planning, implementing, or reviewing changes to the Velora DX layer and any app built on it.
+Written for developers and AI agents planning, implementing, or reviewing changes to the Nimvello DX layer and any app built on it.
 
 ---
 
 ## Core Principle
 
-> The framework owns **horizontal infrastructure** — capabilities any Velora-powered app could use regardless of domain, with no brand or business assumptions baked in. The app owns everything tied to a specific domain, user story, brand, or product decision.
+> The framework owns **horizontal infrastructure** — capabilities any Nimvello-powered app could use regardless of domain, with no brand or business assumptions baked in. The app owns everything tied to a specific domain, user story, brand, or product decision.
 
 A useful proxy: if you removed the framework code from a chat app and dropped it unchanged into a booking app, would it still compile and make sense? If yes, it belongs in the framework. If it references conversations, messages, or a brand color palette — it does not.
 
@@ -19,22 +19,22 @@ See [architecture](architecture.md) for the UI boundary.
 
 ## What the Framework Owns
 
-These categories live in `packages/velora/lib/src/` and are re-exported through `velora.dart`. They carry no assumptions about what kind of app consumes them.
+These categories live in `packages/nimvello/lib/src/` and are re-exported through `nimvello.dart`. They carry no assumptions about what kind of app consumes them.
 
 | Category | Key exports | Rule that places it here |
 |---|---|---|
-| **Bootstrap & DI** | `Velora.boot()`, `VeloraConfig` | Every app needs exactly one initialization path |
-| **HTTP client** | `VeloraApiService`, `ApiResponse`, `ApiException`, `VeloraApiInterceptor` | Domain-agnostic transport; apps configure base URL and interceptors, not the client |
-| **Mock utilities** | `MockApiService`, `VeloraMockApi` | Shared testing infrastructure; avoids each app re-implementing delay/error simulation |
-| **Auth** | `AuthService`, `VeloraUser`, `SessionState` | `VeloraUser` is a base type apps extend; the service manages tokens/session, not profile fields |
-| **Routing** | `VeloraNav`, `VeloraRouteGuard`, `VeloraAuthGuard` | Navigation primitives and guards are domain-agnostic plumbing |
-| **Storage** | `VeloraStorageService` | Key-value persistence abstraction — apps choose what to store, not how |
-| **Pagination** | `PaginatedData<T>`, `CursorPage<T,C>`, `VeloraPaginatedController`, `VeloraCursorController` | Generic data-loading contracts; zero knowledge of what `T` is |
-| **Feature flags** | `FeatureService`, `VeloraFeature` | Infrastructure for toggling capabilities; apps register and read flags, framework does not know their names |
+| **Bootstrap & DI** | `Nimvello.boot()`, `NimvelloConfig` | Every app needs exactly one initialization path |
+| **HTTP client** | `NimvelloApiService`, `ApiResponse`, `ApiException`, `NimvelloApiInterceptor` | Domain-agnostic transport; apps configure base URL and interceptors, not the client |
+| **Mock utilities** | `MockApiService`, `NimvelloMockApi` | Shared testing infrastructure; avoids each app re-implementing delay/error simulation |
+| **Auth** | `AuthService`, `NimvelloUser`, `SessionState` | `NimvelloUser` is a base type apps extend; the service manages tokens/session, not profile fields |
+| **Routing** | `NimvelloNav`, `NimvelloRouteGuard`, `NimvelloAuthGuard` | Navigation primitives and guards are domain-agnostic plumbing |
+| **Storage** | `NimvelloStorageService` | Key-value persistence abstraction — apps choose what to store, not how |
+| **Pagination** | `PaginatedData<T>`, `CursorPage<T,C>`, `NimvelloPaginatedController`, `NimvelloCursorController` | Generic data-loading contracts; zero knowledge of what `T` is |
+| **Feature flags** | `FeatureService`, `NimvelloFeature` | Infrastructure for toggling capabilities; apps register and read flags, framework does not know their names |
 | **Permissions** | `PermissionService` | Evaluates app-defined permission and role strings. See [Permissions](permissions.md). |
-| **Notifications** | `VeloraNotify`, `PushAdapter`, `NotificationEvent` | Infrastructure for delivery channels; payload content is app-defined |
-| **Media / uploads** | `VeloraMediaService`, `VeloraAttachment`, `VeloraAttachmentsMixin`, `VeloraUploadAdapter` | File-picking and upload normalization; apps plug in their own backend adapter |
-| **Controller bases** | `VeloraController`, `VeloraFormController` | Standardize `loading`/`error`/`run()` patterns; no domain methods |
+| **Notifications** | `NimvelloNotify`, `PushAdapter`, `NotificationEvent` | Infrastructure for delivery channels; payload content is app-defined |
+| **Media / uploads** | `NimvelloMediaService`, `NimvelloAttachment`, `NimvelloAttachmentsMixin`, `NimvelloUploadAdapter` | File-picking and upload normalization; apps plug in their own backend adapter |
+| **Controller bases** | `NimvelloController`, `NimvelloFormController` | Standardize `loading`/`error`/`run()` patterns; no domain methods |
 
 **Framework rule:** If adding a method or field to a framework class requires knowing the name of any route, model, or endpoint specific to one app, the code does not belong in the framework.
 
@@ -55,9 +55,9 @@ These live in the consuming app (`examples/claude_clone/` for the reference demo
 | **Feature flag names** | `'chat.voice'`, `'chat.canvas'`, etc. | Names are product vocabulary; the *service* that manages them is framework |
 | **Domain-specific UI** | Chat bubble, audio waveform, message input bar, conversation tile | Assumes a chat domain; a booking app's UI looks nothing like this |
 | **Connectivity banner** | `OfflineBanner` with chat-specific copy | Copy ("Messages will send when reconnected") is domain knowledge |
-| **Audio recording integration** | `record` package wiring, waveform widget, audio bubble | Assumes a messaging product; no second Velora app needs this in its current form |
+| **Audio recording integration** | `record` package wiring, waveform widget, audio bubble | Assumes a messaging product; no second Nimvello app needs this in its current form |
 | **Mock data seeds** | 22 quantum-entanglement messages, 8 seeded conversations | Content is always app-layer; seeds represent one specific domain narrative |
-| **App bootstrap config** | `Velora.boot(config: VeloraConfig(...))`, feature registration in `main()` | Configuration values are app decisions passed into framework services |
+| **App bootstrap config** | `Nimvello.boot(config: NimvelloConfig(...))`, feature registration in `main()` | Configuration values are app decisions passed into framework services |
 
 **App rule:** If the code would need to be rewritten from scratch for a task-management app vs. a chat app — even if the *pattern* is the same — it belongs in the app.
 
@@ -86,7 +86,7 @@ Apply in order. The first rule that fires determines placement. If two rules con
    - Yes → `APP`. Routes are app contracts. Framework navigation accepts route strings as arguments; it does not know them.
 
 7. **Brand token** — Is this a brand color, a specific radius value, or a design token?
-   - Yes → `APP` theme resources. The app owns its theme; optional presets live in `velora_flutter_ui`.
+   - Yes → `APP` theme resources. The app owns its theme; optional presets live in `nimvello_flutter_ui`.
 
 8. **Widget configurability** — Does the UI component need configuration to work in any context, or does it always look the same?
    - UI belongs in the app or an optional UI package.
@@ -100,13 +100,13 @@ Explicit rulings on cases that have been debated or are likely to come up again.
 | Capability | Verdict | Rationale |
 |---|---|---|
 | **Connectivity detection** (wrapping `connectivity_plus`, exposing `Rx<bool> isOnline`) | `FW` | Pure platform normalization with no domain knowledge. Any app might react to connectivity. Add as `ConnectivityService` in `src/connectivity/`. |
-| **Offline banner widget** (visual strip saying "You're offline") | `APP` | Generic in concept but the copy ("Messages will send when reconnected") is chat-domain specific. Promote to `VeloraOfflineBanner(message: String)` only when a second app needs it. |
-| **Audio recording** (`record` package, waveform, audio bubble) | `APP` | Only the chat module needs this. YAGNI applies. If a second Velora app needs audio, extract an abstract `VeloraAudioAdapter` at that point. The waveform UI and bubble are chat-domain widgets regardless. |
-| **Pending message queue** (offline-first send buffer) | `APP` | Queue mechanics depend entirely on the domain's entity graph. Extract a generic `VeloraOfflineQueue<T>` only after two distinct use cases appear. |
+| **Offline banner widget** (visual strip saying "You're offline") | `APP` | Generic in concept but the copy ("Messages will send when reconnected") is chat-domain specific. Promote to `NimvelloOfflineBanner(message: String)` only when a second app needs it. |
+| **Audio recording** (`record` package, waveform, audio bubble) | `APP` | Only the chat module needs this. YAGNI applies. If a second Nimvello app needs audio, extract an abstract `NimvelloAudioAdapter` at that point. The waveform UI and bubble are chat-domain widgets regardless. |
+| **Pending message queue** (offline-first send buffer) | `APP` | Queue mechanics depend entirely on the domain's entity graph. Extract a generic `NimvelloOfflineQueue<T>` only after two distinct use cases appear. |
 | **Rename dialog** (`_RenameDialog` StatefulWidget) | `APP` | The prompt, field hint, and target entity are chat-specific. Use an app-owned dialog. |
-| **Cursor pagination primitives** (`CursorPage<T,C>`, `VeloraCursorController`) | `FW` | Fully generic. The controller calls an abstract `fetchNextPage(C? cursor)`; the framework knows nothing about what `T` or `C` are. |
-| **Mock seeded data** (`MockMessagesDataSource._store`, 22 messages) | `APP` | `VeloraMockApi` (framework) provides delay/error mechanics. What you seed is domain content and lives in the app's data sources. |
-| **`VeloraUser` extension fields** (adding `plan`, `avatarUrl`, etc.) | `APP` | Extend `VeloraUser` in the app via a subclass or `Velora.userAs<T>()`. Base class stays lean. |
+| **Cursor pagination primitives** (`CursorPage<T,C>`, `NimvelloCursorController`) | `FW` | Fully generic. The controller calls an abstract `fetchNextPage(C? cursor)`; the framework knows nothing about what `T` or `C` are. |
+| **Mock seeded data** (`MockMessagesDataSource._store`, 22 messages) | `APP` | `NimvelloMockApi` (framework) provides delay/error mechanics. What you seed is domain content and lives in the app's data sources. |
+| **`NimvelloUser` extension fields** (adding `plan`, `avatarUrl`, etc.) | `APP` | Extend `NimvelloUser` in the app via a subclass or `Nimvello.userAs<T>()`. Base class stays lean. |
 | **Feature flag names** (`'chat.voice'`, `'chat.canvas'`) | `APP` | Names are product vocabulary. `FeatureService.register()` is framework; the flags registered via it are app config. Registration goes in `main()`, not in any controller. |
 | **Push notification payload shape** | `APP` | `NotificationPayload` (framework) carries the envelope. Parsing `data` into a `MessageNotification` domain object is app work. |
 
@@ -118,19 +118,19 @@ Explicit rulings on cases that have been debated or are likely to come up again.
 
 **Problem:** Registering flags inside a GetX controller re-registers on every navigation to the Settings screen, causing duplicate-registration warnings and non-deterministic flag state.
 
-**Decision:** App bootstrap (`main()`) is the one place that runs exactly once per session. Feature flags are registered there, after `Velora.boot()` completes. `SettingsController` only reads and toggles flags — it never owns their lifecycle.
+**Decision:** App bootstrap (`main()`) is the one place that runs exactly once per session. Feature flags are registered there, after `Nimvello.boot()` completes. `SettingsController` only reads and toggles flags — it never owns their lifecycle.
 
 **Principle reinforced:** Service registration is a bootstrap concern. Controllers are consumers, not registrars.
 
 ---
 
-### Audio recording kept out of the Velora framework
+### Audio recording kept out of the Nimvello framework
 
-**Request:** Add audio recording and an audio message feature to Velora as a framework service (`VeloraAudioService`).
+**Request:** Add audio recording and an audio message feature to Nimvello as a framework service (`NimvelloAudioService`).
 
 **Decision:** `APP` — implement directly in the demo app's chat module.
 
-**Reasoning:** Only one app currently needs audio recording. The `record` package integration, waveform widget, and audio bubble all assume a messaging context. Premature extraction into the framework would add surface area to a shared layer for a capability with a single consumer. If a second Velora-powered app needs audio, the pattern can be extracted at that point as a `VeloraAudioAdapter` abstract class — with the concrete implementation still living in each app.
+**Reasoning:** Only one app currently needs audio recording. The `record` package integration, waveform widget, and audio bubble all assume a messaging context. Premature extraction into the framework would add surface area to a shared layer for a capability with a single consumer. If a second Nimvello-powered app needs audio, the pattern can be extracted at that point as a `NimvelloAudioAdapter` abstract class — with the concrete implementation still living in each app.
 
 ---
 
@@ -157,7 +157,7 @@ await run(() async {
 });
 if (error.value.isNotEmpty) return; // ← always guard here
 localState.update();
-Velora.feedback.success('Done');
+Nimvello.feedback.success('Done');
 ```
 
 ---
@@ -182,11 +182,11 @@ WidgetsBinding.instance.addPostFrameCallback((_) {
 
 | Anti-pattern | Why it's wrong |
 |---|---|
-| **Domain model in the framework** — adding `MessageModel` to `packages/velora/lib/` | The framework must not know what entities an app manages. Use generic type parameters instead. |
-| **Endpoint path in a framework service** — adding `VeloraApiService.getConversations()` | `VeloraApiService` takes a path as a parameter; it does not know the API surface of any app. |
+| **Domain model in the framework** — adding `MessageModel` to `packages/nimvello/lib/` | The framework must not know what entities an app manages. Use generic type parameters instead. |
+| **Endpoint path in a framework service** — adding `NimvelloApiService.getConversations()` | `NimvelloApiService` takes a path as a parameter; it does not know the API surface of any app. |
 | **Brand color in framework theme** — hardcoding a brand color in core | The app owns its palette. |
-| **Feature flag names in `Velora.boot()` config** | Feature *registration* happens in the app's `main()`; the framework provides the mechanism only. |
-| **Domain logic in `VeloraController`** — adding `sendMessage()` to the base class | The base defines `run()`, `loading`, `error`. Domain behavior belongs in app controller subclasses. |
+| **Feature flag names in `Nimvello.boot()` config** | Feature *registration* happens in the app's `main()`; the framework provides the mechanism only. |
+| **Domain logic in `NimvelloController`** — adding `sendMessage()` to the base class | The base defines `run()`, `loading`, `error`. Domain behavior belongs in app controller subclasses. |
 | **Premature framework extraction** — promoting single-app features before a second consumer exists | YAGNI: extraction has a real cost (surface area, versioning, test burden) and should be deferred. |
-| **Service registration in a controller** — calling `Velora.feature.register()` in `onInit()` | Registration runs exactly once, in `main()`. Controllers only read and toggle. |
+| **Service registration in a controller** — calling `Nimvello.feature.register()` in `onInit()` | Registration runs exactly once, in `main()`. Controllers only read and toggle. |
 | **Hardcoded product copy in reusable UI** | Specific copy is an app decision. |

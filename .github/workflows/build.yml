@@ -85,25 +85,25 @@ jobs:
           flutter-version: 3.47.9
           cache: true
 
-      # velora_ui_gallery is a lib-only example (no platform folders checked
+      # nimvello_ui_gallery is a lib-only example (no platform folders checked
       # in), so generate the web platform files before building.
       - name: Generate web platform files
-        working-directory: examples/velora_ui_gallery
+        working-directory: examples/nimvello_ui_gallery
         run: flutter create --platforms=web .
 
       - name: Install dependencies
-        working-directory: examples/velora_ui_gallery
+        working-directory: examples/nimvello_ui_gallery
         run: flutter pub get
 
       - name: Build web
-        working-directory: examples/velora_ui_gallery
-        run: flutter build web --release --base-href /velora-ui-gallery/
+        working-directory: examples/nimvello_ui_gallery
+        run: flutter build web --release --base-href /nimvello-ui-gallery/
 
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
-          name: velora-ui-gallery-web
-          path: examples/velora_ui_gallery/build/web
+          name: nimvello-ui-gallery-web
+          path: examples/nimvello_ui_gallery/build/web
           retention-days: 30
 
   build-chat-web:
@@ -123,31 +123,31 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        working-directory: examples/velora_chat
+        working-directory: examples/nimvello_chat
         run: flutter pub get
 
-      # velora_db's web executor (drift WasmDatabase) fetches sqlite3.wasm and
+      # nimvello_db's web executor (drift WasmDatabase) fetches sqlite3.wasm and
       # drift_worker.dart.js at runtime, so they must sit next to the app or the
       # deployed demo 404s them and fails to boot. Copy both from the resolved
       # drift package (its bundled sqlite3.wasm is byte-identical to drift's
       # release asset, and drift_worker.js is the prebuilt compiled worker) so
       # the build is offline and version-locked — no drift_dev/codegen needed.
       - name: Bundle drift web assets
-        working-directory: examples/velora_chat
+        working-directory: examples/nimvello_chat
         run: |
           DRIFT_ROOT=$(python3 -c "import json; c=json.load(open('.dart_tool/package_config.json')); u=next(p['rootUri'] for p in c['packages'] if p['name']=='drift'); print(u[7:] if u.startswith('file://') else u)")
           cp "$DRIFT_ROOT/extension/devtools/build/sqlite3.wasm" web/sqlite3.wasm
           cp "$DRIFT_ROOT/drift_worker.js" web/drift_worker.dart.js
 
       - name: Build web
-        working-directory: examples/velora_chat
-        run: flutter build web --release --base-href /velora-chat/
+        working-directory: examples/nimvello_chat
+        run: flutter build web --release --base-href /nimvello-chat/
 
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
-          name: velora-chat-web
-          path: examples/velora_chat/build/web
+          name: nimvello-chat-web
+          path: examples/nimvello_chat/build/web
           retention-days: 30
 
   build-catalog-web:
@@ -167,28 +167,28 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        working-directory: examples/velora_catalog
+        working-directory: examples/nimvello_catalog
         run: flutter pub get
 
-      # See the chat job: velora_db's web executor needs sqlite3.wasm and
+      # See the chat job: nimvello_db's web executor needs sqlite3.wasm and
       # drift_worker.dart.js served alongside the app, copied from the resolved
       # drift package so the build stays offline and version-locked.
       - name: Bundle drift web assets
-        working-directory: examples/velora_catalog
+        working-directory: examples/nimvello_catalog
         run: |
           DRIFT_ROOT=$(python3 -c "import json; c=json.load(open('.dart_tool/package_config.json')); u=next(p['rootUri'] for p in c['packages'] if p['name']=='drift'); print(u[7:] if u.startswith('file://') else u)")
           cp "$DRIFT_ROOT/extension/devtools/build/sqlite3.wasm" web/sqlite3.wasm
           cp "$DRIFT_ROOT/drift_worker.js" web/drift_worker.dart.js
 
       - name: Build web
-        working-directory: examples/velora_catalog
-        run: flutter build web --release --base-href /velora-catalog/
+        working-directory: examples/nimvello_catalog
+        run: flutter build web --release --base-href /nimvello-catalog/
 
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
-          name: velora-catalog-web
-          path: examples/velora_catalog/build/web
+          name: nimvello-catalog-web
+          path: examples/nimvello_catalog/build/web
           retention-days: 30
 
   release:
@@ -204,7 +204,7 @@ jobs:
       - name: Read version from pubspec
         id: version
         run: |
-          VERSION=$(grep '^version:' packages/velora/pubspec.yaml | awk '{print $2}' | tr -d '\r')
+          VERSION=$(grep '^version:' packages/nimvello/pubspec.yaml | awk '{print $2}' | tr -d '\r')
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Check if tag already exists

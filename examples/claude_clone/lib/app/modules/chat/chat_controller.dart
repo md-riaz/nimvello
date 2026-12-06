@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../home/conversation_model.dart';
 import '../home/conversations_datasource.dart';
@@ -7,10 +7,10 @@ import 'chat_message.dart';
 import 'messages_datasource.dart';
 import 'widgets/rename_dialog.dart';
 
-class ChatController extends VeloraController with VeloraAttachmentsMixin {
+class ChatController extends NimvelloController with NimvelloAttachmentsMixin {
   @override
-  Future<List<VeloraAttachment>?> presentAttachmentPicker(
-    VeloraPickerConfig config,
+  Future<List<NimvelloAttachment>?> presentAttachmentPicker(
+    NimvelloPickerConfig config,
   ) async {
     final context = Get.context;
     if (context == null) return null;
@@ -38,9 +38,9 @@ class ChatController extends VeloraController with VeloraAttachmentsMixin {
     );
     if (source == 'photos')
       return config.allowMultiple
-          ? Velora.media.pickMultiImage(imageQuality: config.imageQuality)
+          ? Nimvello.media.pickMultiImage(imageQuality: config.imageQuality)
           : [
-              if (await Velora.media.pickImage(
+              if (await Nimvello.media.pickImage(
                     imageQuality: config.imageQuality,
                   )
                   case final image?)
@@ -48,11 +48,11 @@ class ChatController extends VeloraController with VeloraAttachmentsMixin {
             ];
     if (source == 'files')
       return config.allowMultiple
-          ? Velora.media.pickFiles(
+          ? Nimvello.media.pickFiles(
               allowedExtensions: config.allowedFileExtensions,
             )
           : [
-              if (await Velora.media.pickFile(
+              if (await Nimvello.media.pickFile(
                     allowedExtensions: config.allowedFileExtensions,
                   )
                   case final file?)
@@ -256,7 +256,7 @@ class ChatController extends VeloraController with VeloraAttachmentsMixin {
     });
     if (error.value.isNotEmpty) return;
     conversation.value = conversation.value.copyWith(title: trimmed);
-    Velora.feedback.success('Renamed');
+    Nimvello.feedback.success('Renamed');
   }
 
   Future<void> toggleStar() async {
@@ -270,17 +270,17 @@ class ChatController extends VeloraController with VeloraAttachmentsMixin {
       conversation.value = conversation.value.copyWith(isStarred: !newStarred);
       return;
     }
-    Velora.feedback.success(
+    Nimvello.feedback.success(
       newStarred ? 'Added to starred' : 'Removed from starred',
     );
   }
 
   Future<void> clearHistory() async {
     if (isTyping.value) {
-      Velora.feedback.success('Wait for the current reply to finish');
+      Nimvello.feedback.success('Wait for the current reply to finish');
       return;
     }
-    final confirmed = await Velora.feedback.confirm(
+    final confirmed = await Nimvello.feedback.confirm(
       ConfirmationRequest(
         confirmLabel: 'Confirm',
         cancelLabel: 'Cancel',
@@ -298,11 +298,11 @@ class ChatController extends VeloraController with VeloraAttachmentsMixin {
     hasEarlier.value = false;
     _earlierCursor = null;
     conversation.value = conversation.value.copyWith(lastMessage: '');
-    Velora.feedback.success('Chat history cleared');
+    Nimvello.feedback.success('Chat history cleared');
   }
 
   Future<void> deleteConversation() async {
-    final confirmed = await Velora.feedback.confirm(
+    final confirmed = await Nimvello.feedback.confirm(
       ConfirmationRequest(
         confirmLabel: 'Confirm',
         cancelLabel: 'Cancel',
@@ -316,8 +316,8 @@ class ChatController extends VeloraController with VeloraAttachmentsMixin {
       await _conversationsDs.delete(conversation.value.id);
     });
     if (error.value.isNotEmpty) return;
-    Velora.nav.back();
-    Velora.feedback.success('Conversation deleted');
+    Nimvello.nav.back();
+    Nimvello.feedback.success('Conversation deleted');
   }
 
   // ---------------------------------------------------------------------------

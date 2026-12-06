@@ -1,7 +1,7 @@
 import '../../shared/empty_state.dart';
 
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import 'notifications_controller.dart';
 
@@ -17,12 +17,12 @@ class NotificationsPage extends GetView<NotificationsController> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () => Velora.nav.back(),
+          onPressed: () => Nimvello.nav.back(),
         ),
         title: const Text('Notifications'),
         actions: [
           Obx(() {
-            final hasUnread = Velora.notify.unreadCount.value > 0;
+            final hasUnread = Nimvello.notify.unreadCount.value > 0;
             return TextButton(
               onPressed: hasUnread ? controller.markAllAsRead : null,
               child: const Text('Mark all read'),
@@ -31,7 +31,7 @@ class NotificationsPage extends GetView<NotificationsController> {
         ],
       ),
       body: Obx(() {
-        final notifications = Velora.notify.notifications;
+        final notifications = Nimvello.notify.notifications;
         if (notifications.isEmpty) {
           return const Center(
             child: AppEmptyState(
@@ -43,7 +43,7 @@ class NotificationsPage extends GetView<NotificationsController> {
         }
         return RefreshIndicator(
           onRefresh: () async {
-            // In a real app: await Velora.notify.fetch();
+            // In a real app: await Nimvello.notify.fetch();
           },
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -68,7 +68,7 @@ class NotificationsPage extends GetView<NotificationsController> {
 }
 
 class _NotificationTile extends StatelessWidget {
-  final VeloraNotification notification;
+  final NimvelloNotification notification;
   final ColorScheme scheme;
   final TextTheme textTheme;
   final VoidCallback onMarkRead;

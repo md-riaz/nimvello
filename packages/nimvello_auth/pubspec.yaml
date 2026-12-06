@@ -1,0 +1,17 @@
+name: nimvello_auth
+description: Domain-agnostic authentication and session state for Nimvello.
+version: 0.0.1
+publish_to: none
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+dependencies:
+  get: ^4.7.2
+  nimvello_http:
+    path: ../nimvello_http
+  nimvello_storage:
+    path: ../nimvello_storage
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

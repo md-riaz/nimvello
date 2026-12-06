@@ -1,36 +1,36 @@
 # Plugins
 
-**What you'll do:** Understand Velora's modular ecosystem model, author a `VeloraPlugin`, and register it via `Velora.boot(plugins: [...])`.
+**What you'll do:** Understand Nimvello's modular ecosystem model, author a `NimvelloPlugin`, and register it via `Nimvello.boot(plugins: [...])`.
 
 ---
 
 ## The model: lean core, official packages
 
-Velora's core (`package:velora`) stays deliberately small — auth, API client, permissions, notifications, storage, routing. Everything else is meant to ship as its own package: `velora_offline`, `velora_db`, `velora_analytics`, `velora_chat`, or whatever your app needs — installed from `pub.dev` and wired in at boot, the same way a Laravel app pulls in a Composer package and publishes its service provider.
+Nimvello's core (`package:nimvello`) stays deliberately small — auth, API client, permissions, notifications, storage, routing. Everything else is meant to ship as its own package: `nimvello_offline`, `nimvello_db`, `nimvello_analytics`, `nimvello_chat`, or whatever your app needs — installed from `pub.dev` and wired in at boot, the same way a Laravel app pulls in a Composer package and publishes its service provider.
 
 You've already seen this philosophy in a few places:
 
 - **`PushAdapter`** — swap in `FcmPushAdapter` or your own provider without touching `NotificationService`.
-- **`VeloraUploadAdapter`** — plug in S3, Cloudinary, or a local disk adapter for media uploads.
-- **`VeloraApiInterceptor`** — add logging, retries, or auth refresh to the shared Dio client.
+- **`NimvelloUploadAdapter`** — plug in S3, Cloudinary, or a local disk adapter for media uploads.
+- **`NimvelloApiInterceptor`** — add logging, retries, or auth refresh to the shared Dio client.
 
-`VeloraPlugin` generalizes this: instead of one extension point per subsystem, a plugin gets a single hook — `register(VeloraContext)` — that runs after all core services are wired, and from there can register its own services, add interceptors, and hook into logout, all through one typed surface.
+`NimvelloPlugin` generalizes this: instead of one extension point per subsystem, a plugin gets a single hook — `register(NimvelloContext)` — that runs after all core services are wired, and from there can register its own services, add interceptors, and hook into logout, all through one typed surface.
 
 ## Authoring a plugin
 
-Implement `VeloraPlugin`:
+Implement `NimvelloPlugin`:
 
 ```dart
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
-class OfflinePlugin extends VeloraPlugin {
+class OfflinePlugin extends NimvelloPlugin {
   const OfflinePlugin();
 
   @override
-  String get name => 'velora_offline';
+  String get name => 'nimvello_offline';
 
   @override
-  Future<void> register(VeloraContext context) async {
+  Future<void> register(NimvelloContext context) async {
     final queue = OfflineQueueService();
     context.put<OfflineQueueService>(queue);
 
@@ -45,26 +45,26 @@ class OfflinePlugin extends VeloraPlugin {
 }
 ```
 
-## `VeloraContext` API
+## `NimvelloContext` API
 
-`register` receives a `VeloraContext`, the only surface a plugin needs — it never touches GetX or `Velora.*` directly:
+`register` receives a `NimvelloContext`, the only surface a plugin needs — it never touches GetX or `Nimvello.*` directly:
 
 | Method | Purpose |
 |---|---|
-| `context.config` | The `VeloraConfig` passed to `boot()`. |
+| `context.config` | The `NimvelloConfig` passed to `boot()`. |
 | `context.put<T>(dependency)` | Register a permanent singleton, resolvable elsewhere via `Get.find<T>()` or your own facade getter. |
 | `context.find<T>()` / `context.isRegistered<T>()` | Resolve or probe for a dependency (yours or core's). |
-| `context.addInterceptor(interceptor)` | Add a `VeloraApiInterceptor` to the shared API client, after the built-in auth injector and any interceptors passed to `boot()`. |
-| `context.onLogout(participant)` | Register a `VeloraLogoutAware` participant with the logout lifecycle registry. |
+| `context.addInterceptor(interceptor)` | Add a `NimvelloApiInterceptor` to the shared API client, after the built-in auth injector and any interceptors passed to `boot()`. |
+| `context.onLogout(participant)` | Register a `NimvelloLogoutAware` participant with the logout lifecycle registry. |
 | `context.onBeforeLogout(hook)` | Shorthand for a `beforeLogout`-only hook — the common case (clear caches, cancel timers). |
-| `context.configExtension<T>()` | Retrieve a typed `VeloraConfigExtension` the app registered on `VeloraConfig.extensions`, so your plugin can read its own config without a bespoke parameter on `boot()`. |
+| `context.configExtension<T>()` | Retrieve a typed `NimvelloConfigExtension` the app registered on `NimvelloConfig.extensions`, so your plugin can read its own config without a bespoke parameter on `boot()`. |
 
 ## Registering plugins
 
-Pass instances to `Velora.boot`:
+Pass instances to `Nimvello.boot`:
 
 ```dart
-await Velora.boot(
+await Nimvello.boot(
   config: myConfig,
   plugins: [
     const OfflinePlugin(),
@@ -73,34 +73,34 @@ await Velora.boot(
 );
 ```
 
-Plugins register in list order, after every core service (auth, API, storage, notifications, media, etc.) is already available — so a plugin's `register` can safely call `context.find<VeloraApiService>()` or any other core service.
+Plugins register in list order, after every core service (auth, API, storage, notifications, media, etc.) is already available — so a plugin's `register` can safely call `context.find<NimvelloApiService>()` or any other core service.
 
 ## Introspection
 
 ```dart
-Velora.plugins;                    // List<VeloraPlugin> — all registered, in order
-Velora.plugin<OfflinePlugin>();    // OfflinePlugin? — typed lookup, or null if absent
+Nimvello.plugins;                    // List<NimvelloPlugin> — all registered, in order
+Nimvello.plugin<OfflinePlugin>();    // OfflinePlugin? — typed lookup, or null if absent
 ```
 
 This lets shared UI (e.g. a settings screen) conditionally show plugin-specific sections without a hard dependency on the plugin package.
 
 ## The official packages
 
-Six official packages are installable with `velora install <package>`:
+Six official packages are installable with `nimvello install <package>`:
 
-- [`velora_offline`](packages/offline.md) — the reference implementation: connectivity awareness plus an offline write queue, installed as `plugins: [VeloraOfflinePlugin()]`.
-- [`velora_db`](packages/db.md) — a cross-platform local database with an Eloquent-style query API, installed as `plugins: [VeloraDbPlugin()]`.
-- [`velora_env`](packages/env.md) — Laravel-style `.env` config and dev/staging/prod flavors, installed as `plugins: [VeloraEnvPlugin()]`.
-- [`velora_fcm`](packages/fcm.md) — a Firebase Cloud Messaging `PushAdapter`, wired as `Velora.boot(pushAdapter: VeloraFcmAdapter())`.
-- [`velora_local_notifications`](packages/local-notifications.md) — a `flutter_local_notifications`-backed `LocalNotificationAdapter`, wired as `Velora.boot(localAdapter: VeloraLocalNotificationsAdapter())`.
-- [`velora_flutter_ui`](packages/ui.md) — the design system. Not a plugin and not a boot argument: it is applied through your app's `theme:`.
+- [`nimvello_offline`](packages/offline.md) — the reference implementation: connectivity awareness plus an offline write queue, installed as `plugins: [NimvelloOfflinePlugin()]`.
+- [`nimvello_db`](packages/db.md) — a cross-platform local database with an Eloquent-style query API, installed as `plugins: [NimvelloDbPlugin()]`.
+- [`nimvello_env`](packages/env.md) — Laravel-style `.env` config and dev/staging/prod flavors, installed as `plugins: [NimvelloEnvPlugin()]`.
+- [`nimvello_fcm`](packages/fcm.md) — a Firebase Cloud Messaging `PushAdapter`, wired as `Nimvello.boot(pushAdapter: NimvelloFcmAdapter())`.
+- [`nimvello_local_notifications`](packages/local-notifications.md) — a `flutter_local_notifications`-backed `LocalNotificationAdapter`, wired as `Nimvello.boot(localAdapter: NimvelloLocalNotificationsAdapter())`.
+- [`nimvello_flutter_ui`](packages/ui.md) — the design system. Not a plugin and not a boot argument: it is applied through your app's `theme:`.
 
-`velora_offline`, `velora_db`, and `velora_env` are built on the `VeloraPlugin`/`VeloraContext` contract described above, and `velora install <package>` can fully auto-wire them into `plugins: [...]`. `velora_fcm` and `velora_local_notifications` are a different shape: instead of a `VeloraPlugin`, each ships a single adapter class passed to a *named* `Velora.boot()` argument (`pushAdapter:`/`localAdapter:` — the same extension points `PushAdapter`/`LocalNotificationAdapter` mentioned earlier on this page). `wirePluginIntoBoot` only knows how to splice into the `plugins:` list, so it cannot auto-wire a named argument — and `velora_fcm` additionally requires manual Firebase platform setup (`flutterfire configure`, `Firebase.initializeApp()`) that no CLI can perform for you anyway. For those two, `velora install <package>` adds the pub dependency and prints the manual wiring/setup steps instead of touching `main()`.
+`nimvello_offline`, `nimvello_db`, and `nimvello_env` are built on the `NimvelloPlugin`/`NimvelloContext` contract described above, and `nimvello install <package>` can fully auto-wire them into `plugins: [...]`. `nimvello_fcm` and `nimvello_local_notifications` are a different shape: instead of a `NimvelloPlugin`, each ships a single adapter class passed to a *named* `Nimvello.boot()` argument (`pushAdapter:`/`localAdapter:` — the same extension points `PushAdapter`/`LocalNotificationAdapter` mentioned earlier on this page). `wirePluginIntoBoot` only knows how to splice into the `plugins:` list, so it cannot auto-wire a named argument — and `nimvello_fcm` additionally requires manual Firebase platform setup (`flutterfire configure`, `Firebase.initializeApp()`) that no CLI can perform for you anyway. For those two, `nimvello install <package>` adds the pub dependency and prints the manual wiring/setup steps instead of touching `main()`.
 
-Note that `velora_env` is a special case even among the plugin-wired packages: its primary API, the static `VeloraEnv` facade, is designed to be used in `main()` *before* `Velora.boot()` runs at all (e.g. to build `VeloraConfig.apiBaseUrl` from a loaded `.env` value) — `VeloraEnvPlugin` itself is only needed for DI/introspection. See [velora_env →](packages/env.md) for the full boot sequence.
+Note that `nimvello_env` is a special case even among the plugin-wired packages: its primary API, the static `NimvelloEnv` facade, is designed to be used in `main()` *before* `Nimvello.boot()` runs at all (e.g. to build `NimvelloConfig.apiBaseUrl` from a loaded `.env` value) — `NimvelloEnvPlugin` itself is only needed for DI/introspection. See [nimvello_env →](packages/env.md) for the full boot sequence.
 
 Read any of the five pages alongside this one as a worked example of everything above.
 
 ---
 
-**See also:** [API Client →](api-client.md) for `VeloraApiInterceptor`, [Framework / App Boundary →](framework-app-boundary.md) for how core and app-owned code stay decoupled, [velora_offline →](packages/offline.md), [velora_db →](packages/db.md), [velora_env →](packages/env.md), [velora_fcm →](packages/fcm.md), and [velora_local_notifications →](packages/local-notifications.md) for real packages built on these contracts.
+**See also:** [API Client →](api-client.md) for `NimvelloApiInterceptor`, [Framework / App Boundary →](framework-app-boundary.md) for how core and app-owned code stay decoupled, [nimvello_offline →](packages/offline.md), [nimvello_db →](packages/db.md), [nimvello_env →](packages/env.md), [nimvello_fcm →](packages/fcm.md), and [nimvello_local_notifications →](packages/local-notifications.md) for real packages built on these contracts.

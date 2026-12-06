@@ -1,24 +1,24 @@
 import 'dart:async';
 
-import 'package:velora_realtime/velora_realtime.dart';
+import 'package:nimvello_realtime/nimvello_realtime.dart';
 
 import '../diagnostics/diagnostics_log.dart';
 
 /// An isolated, in-memory demonstration of the package's recovery client.
 class RealtimeReadinessScenario
-    implements VeloraRealtimeCheckpointStore, VeloraRealtimeReconciler {
+    implements NimvelloRealtimeCheckpointStore, NimvelloRealtimeReconciler {
   RealtimeReadinessScenario({
-    required VeloraRealtimeConnection connection,
+    required NimvelloRealtimeConnection connection,
     required this.diagnostics,
     required Future<void> Function(String, Map<String, Object?>) subscribe,
     required Future<void> Function(String) unsubscribe,
   }) {
-    client = VeloraRealtimeClient(
+    client = NimvelloRealtimeClient(
       connection: connection,
       scope: 'desktop-readiness',
       checkpoints: this,
       reconciler: this,
-      decode: (frame) => frame as VeloraRealtimeMessage,
+      decode: (frame) => frame as NimvelloRealtimeMessage,
       accept: (message) async {
         acceptedIds.add(message.id);
         diagnostics.record('realtime-client', 'Accepted simulated event');
@@ -29,8 +29,8 @@ class RealtimeReadinessScenario
   }
 
   final ReadinessDiagnosticsLog diagnostics;
-  late final VeloraRealtimeClient client;
-  final List<VeloraRealtimeMessage> history = [];
+  late final NimvelloRealtimeClient client;
+  final List<NimvelloRealtimeMessage> history = [];
   final Set<String> acceptedIds = {};
   String? cursor;
 
@@ -49,7 +49,7 @@ class RealtimeReadinessScenario
   }
 
   @override
-  Future<List<VeloraRealtimeMessage>> fetchAfter({
+  Future<List<NimvelloRealtimeMessage>> fetchAfter({
     required String scope,
     required String? cursor,
   }) async {
@@ -62,25 +62,27 @@ class RealtimeReadinessScenario
 }
 
 /// Deterministic transport for the sample; no socket or network is opened.
-class SimulatedPackageConnection implements VeloraRealtimeConnection {
-  final _states = StreamController<VeloraRealtimeState>.broadcast(sync: true);
+class SimulatedPackageConnection implements NimvelloRealtimeConnection {
+  final _states = StreamController<NimvelloRealtimeState>.broadcast(sync: true);
   final _messages = StreamController<Object>.broadcast(sync: true);
-  final _errors = StreamController<VeloraRealtimeFailure>.broadcast(sync: true);
-  VeloraRealtimeState _state = VeloraRealtimeState.disconnected;
+  final _errors = StreamController<NimvelloRealtimeFailure>.broadcast(
+    sync: true,
+  );
+  NimvelloRealtimeState _state = NimvelloRealtimeState.disconnected;
   bool _started = false;
   bool _online = true;
   bool _closed = false;
 
   @override
-  VeloraRealtimeState get state => _state;
+  NimvelloRealtimeState get state => _state;
   @override
-  Stream<VeloraRealtimeState> get states => _states.stream;
+  Stream<NimvelloRealtimeState> get states => _states.stream;
   @override
   Stream<Object> get messages => _messages.stream;
   @override
-  Stream<VeloraRealtimeFailure> get errors => _errors.stream;
+  Stream<NimvelloRealtimeFailure> get errors => _errors.stream;
 
-  void _setState(VeloraRealtimeState state) {
+  void _setState(NimvelloRealtimeState state) {
     if (_closed || _state == state) return;
     _state = state;
     _states.add(state);
@@ -91,29 +93,29 @@ class SimulatedPackageConnection implements VeloraRealtimeConnection {
     if (_closed || _started) return;
     _started = true;
     _setState(
-      _online ? VeloraRealtimeState.connected : VeloraRealtimeState.paused,
+      _online ? NimvelloRealtimeState.connected : NimvelloRealtimeState.paused,
     );
   }
 
   @override
   void reconnect() {
     if (_closed || !_started || !_online) return;
-    _setState(VeloraRealtimeState.reconnecting);
-    _setState(VeloraRealtimeState.connected);
+    _setState(NimvelloRealtimeState.reconnecting);
+    _setState(NimvelloRealtimeState.connected);
   }
 
   @override
   void offline() {
     if (_closed || !_online) return;
     _online = false;
-    _setState(VeloraRealtimeState.paused);
+    _setState(NimvelloRealtimeState.paused);
   }
 
   @override
   void online() {
     if (_closed || _online) return;
     _online = true;
-    if (_started) _setState(VeloraRealtimeState.connected);
+    if (_started) _setState(NimvelloRealtimeState.connected);
   }
 
   @override
@@ -121,19 +123,19 @@ class SimulatedPackageConnection implements VeloraRealtimeConnection {
 
   @override
   void send(Object frame) {
-    if (_state != VeloraRealtimeState.connected) {
+    if (_state != NimvelloRealtimeState.connected) {
       throw StateError('Disconnected');
     }
   }
 
-  void emit(VeloraRealtimeMessage message) {
-    if (_state == VeloraRealtimeState.connected) _messages.add(message);
+  void emit(NimvelloRealtimeMessage message) {
+    if (_state == NimvelloRealtimeState.connected) _messages.add(message);
   }
 
   @override
   Future<void> close() async {
     if (_closed) return;
-    _setState(VeloraRealtimeState.closed);
+    _setState(NimvelloRealtimeState.closed);
     _closed = true;
     await _states.close();
     await _messages.close();

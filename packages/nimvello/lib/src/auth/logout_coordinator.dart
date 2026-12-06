@@ -1,0 +1,80 @@
+import 'package:get/get.dart';
+
+import '../core/nimvello_lifecycle.dart';
+import '../routing/nimvello_nav.dart';
+
+import 'package:nimvello_auth/nimvello_auth.dart';
+
+class LogoutCoordinator extends GetxService implements NimvelloLogoutHandler {
+  final NimvelloLifecycleRegistry lifecycle;
+  final AuthService auth;
+  final NimvelloNav nav;
+  final String logoutRedirectRoute;
+  Future<void>? _running;
+
+  LogoutCoordinator({
+    required this.lifecycle,
+    required this.auth,
+    required this.nav,
+    required this.logoutRedirectRoute,
+  });
+
+  final RxBool isRunning = false.obs;
+
+  @override
+  Future<void> run({
+    required Future<void> Function() remoteLogout,
+    required Future<void> Function() clearSession,
+  }) {
+    final inFlight = _running;
+    if (inFlight != null) return inFlight;
+
+    final logout = _run(remoteLogout: remoteLogout, clearSession: clearSession);
+    _running = logout;
+    return logout.whenComplete(() {
+      _running = null;
+    });
+  }
+
+  Future<void> _run({
+    required Future<void> Function() remoteLogout,
+    required Future<void> Function() clearSession,
+  }) async {
+    isRunning.value = true;
+    auth.state.value = SessionState.loggingOut;
+
+    try {
+      await lifecycle.beforeLogout();
+
+      try {
+        await remoteLogout();
+      } catch (_) {
+        // Local logout is security-critical and must continue offline.
+      }
+
+      await _navigateToGuestRoute();
+      await _nextFrame();
+      await lifecycle.afterLogoutNavigation();
+      try {
+        await clearSession();
+      } finally {
+        await lifecycle.onLogoutDispose();
+      }
+    } finally {
+      auth.state.value = SessionState.guest;
+      isRunning.value = false;
+    }
+  }
+
+  Future<void> _navigateToGuestRoute() async {
+    try {
+      await nav.offAll<void>(logoutRedirectRoute);
+    } catch (_) {
+      // Navigation is best-effort in tests and headless runtimes.
+    }
+  }
+
+  Future<void> _nextFrame() async {
+    await Future<void>.delayed(Duration.zero);
+  }
+}

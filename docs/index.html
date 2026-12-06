@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Velora — Laravel-like Flutter Framework</title>
-  <meta name="description" content="Build Flutter apps with Velora. Scaffold features, connect JSON APIs, manage sessions, and add offline data, notifications, or desktop support as your app grows.">
+  <title>Nimvello — Laravel-like Flutter Framework</title>
+  <meta name="description" content="Build Flutter apps with Nimvello. Scaffold features, connect JSON APIs, manage sessions, and add offline data, notifications, or desktop support as your app grows.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -520,7 +520,7 @@
   <div class="nav-inner">
     <a class="nav-logo" href="#">
       <span class="nav-logo-mark" aria-hidden="true">Vl</span>
-      Velora
+      Nimvello
     </a>
     <span class="nav-divider" aria-hidden="true"></span>
     <span class="nav-version">v0.0.1</span>
@@ -566,14 +566,14 @@
   <section class="hero" aria-labelledby="hero-heading">
     <div>
       <h1 class="hero-title" id="hero-heading">Build Flutter apps with less setup.</h1>
-      <p class="hero-desc">Velora brings Laravel-style conventions to Flutter. Start with a working screen, connect your API, and add offline data or notifications as your app grows.</p>
+      <p class="hero-desc">Nimvello brings Laravel-style conventions to Flutter. Start with a working screen, connect your API, and add offline data or notifications as your app grows.</p>
       <div class="hero-actions">
         <a class="btn-primary" href="docs/first-app/">Build your first app</a>
         <a class="btn-outline" href="docs/getting-started/">Add to an existing app</a>
       </div>
-      <p class="command-label">From <code>packages/velora_cli</code> in your Velora checkout</p>
+      <p class="command-label">From <code>packages/nimvello_cli</code> in your Nimvello checkout</p>
       <div class="command">
-        <code id="starter-command">dart run velora_cli new <span>../../users_demo</span> <span>--platforms=web</span> <span>--with-users</span></code>
+        <code id="starter-command">dart run nimvello_cli new <span>../../users_demo</span> <span>--platforms=web</span> <span>--with-users</span></code>
         <button type="button" id="copy-command" aria-label="Copy the starter command" hidden>Copy</button>
       </div>
       <span class="copy-status" id="copy-status" role="status"></span>
@@ -600,7 +600,7 @@
   <div class="feature-grid">
     <article class="feature-item">
       <h3><a href="docs/scaffolding/">Feature scaffolding</a></h3>
-      <p>Run <code>velora make:module posts --crud</code> to generate list, detail, create, and edit screens with a starter test.</p>
+      <p>Run <code>nimvello make:module posts --crud</code> to generate list, detail, create, and edit screens with a starter test.</p>
     </article>
     <article class="feature-item">
       <h3><a href="docs/auth/">Sign-in and sessions</a></h3>
@@ -629,7 +629,7 @@
   <section class="features offline-feature" aria-labelledby="offline-heading">
     <div>
       <h2 class="section-title" id="offline-heading">Keep your app useful offline</h2>
-      <p class="section-intro">Read from local SQLite with <code>velora_db</code> and let the screen update as records change. Add <code>velora_offline</code> to queue edits and send them when the connection returns.</p>
+      <p class="section-intro">Read from local SQLite with <code>nimvello_db</code> and let the screen update as records change. Add <code>nimvello_offline</code> to queue edits and send them when the connection returns.</p>
       <a class="btn-outline" href="docs/packages/offline/">How offline data works</a>
     </div>
     <ol class="offline-flow" role="list">
@@ -642,7 +642,7 @@
 
 <section class="features" aria-labelledby="packages-heading">
   <h2 class="section-title" id="packages-heading">Add what your app needs</h2>
-  <p class="section-intro">Use <code>velora install &lt;package&gt;</code> to add an official package to your app.</p>
+  <p class="section-intro">Use <code>nimvello install &lt;package&gt;</code> to add an official package to your app.</p>
   <div class="guides-grid">
     <a class="guide-card" href="docs/notifications/">
       <div class="guide-card-body">
@@ -716,14 +716,14 @@
     <a class="guide-card" href="gallery/" rel="noopener">
       <div class="guide-card-body">
         <h3>UI Gallery</h3>
-        <p>Explore Velora’s UI components with light and dark themes.</p>
+        <p>Explore Nimvello’s UI components with light and dark themes.</p>
       </div>
       <span class="guide-arrow" aria-hidden="true">→</span>
     </a>
 
     <a class="guide-card" href="chat/" rel="noopener">
       <div class="guide-card-body">
-        <h3>Velora Chat</h3>
+        <h3>Nimvello Chat</h3>
         <p>Switch the demo offline and send a message to see the write queue in action.</p>
       </div>
       <span class="guide-arrow" aria-hidden="true">→</span>
@@ -731,7 +731,7 @@
 
     <a class="guide-card" href="catalog/" rel="noopener">
       <div class="guide-card-body">
-        <h3>Velora Catalog</h3>
+        <h3>Nimvello Catalog</h3>
         <p>Open an article, then see how the reader falls back to its local cache.</p>
       </div>
       <span class="guide-arrow" aria-hidden="true">→</span>
@@ -755,7 +755,7 @@
     <div class="footer-left">
       <a class="footer-logo" href="#">
         <span class="footer-logo-mark" aria-hidden="true">Vl</span>
-        Velora
+        Nimvello
       </a>
       <span class="footer-copy">v0.0.1 · Developer Preview</span>
     </div>
@@ -785,7 +785,7 @@
   }
 
   (function () {
-    var stored = localStorage.getItem('velora-theme');
+    var stored = localStorage.getItem('nimvello-theme');
     if (stored) document.documentElement.setAttribute('data-theme', stored);
   })();
 
@@ -796,7 +796,7 @@
     var isDark = current === 'dark' || (!current && prefersDark);
     var next = isDark ? 'light' : 'dark';
     html.setAttribute('data-theme', next);
-    localStorage.setItem('velora-theme', next);
+    localStorage.setItem('nimvello-theme', next);
   });
 </script>
 </body>

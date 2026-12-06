@@ -1,0 +1,22 @@
+name: nimvello_ui_gallery
+description: A ThemePreset showcase for native Material and retained nimvello_flutter_ui components.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  nimvello_flutter_ui:
+    path: ../../packages/nimvello_flutter_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

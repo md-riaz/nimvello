@@ -1,11 +1,11 @@
-# velora_flutter_ui
+# nimvello_flutter_ui
 
-An optional Material theme foundation independent of core and usable alongside other UI libraries. Use Flutter's native widgets for standard controls. The package re-exports `package:material_ui/material_ui.dart` from its `velora_flutter_ui.dart` entrypoint, so one `package:velora_flutter_ui/velora_flutter_ui.dart` import provides both Material widgets and Velora UI APIs. See [architecture](../architecture.md).
+An optional Material theme foundation independent of core and usable alongside other UI libraries. Use Flutter's native widgets for standard controls. The package re-exports `package:material_ui/material_ui.dart` from its `nimvello_flutter_ui.dart` entrypoint, so one `package:nimvello_flutter_ui/nimvello_flutter_ui.dart` import provides both Material widgets and Nimvello UI APIs. See [architecture](../architecture.md).
 
-<!-- generated:ui-layers source=packages/velora_flutter_ui/components.json — do not edit; run tool/check_docs.sh --write -->
+<!-- generated:ui-layers source=packages/nimvello_flutter_ui/components.json — do not edit; run tool/check_docs.sh --write -->
 | Layer | Focus | Exports |
 |---|---|---|
-| 1 | Theme and components | `ThemePreset`, `ResponsiveDensity`, `DesignTokens`, `StatusTone`, `StatusColors`, `StatusColorPair`, `AdaptiveShell`, `AdaptiveCard`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `VeloraSearchField`, `ExpansionSection` |
+| 1 | Theme and components | `ThemePreset`, `ResponsiveDensity`, `DesignTokens`, `StatusTone`, `StatusColors`, `StatusColorPair`, `AdaptiveShell`, `AdaptiveCard`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `NimvelloSearchField`, `ExpansionSection` |
 <!-- /generated:ui-layers -->
 
 ## Presets and native widgets
@@ -35,7 +35,7 @@ MaterialApp(
 
 `DesignTokens.of(context)` reads spacing, radius, elevation and motion. `StatusColors.of(context)` provides success, warning, info and error `StatusColorPair`s; select one with `forTone(StatusTone.warning)`. Both require a preset theme.
 
-Composite exports: `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `VeloraSearchField`, and `ExpansionSection`.
+Composite exports: `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `NimvelloSearchField`, and `ExpansionSection`.
 
 `ContextMenuRegion` opens its caller-provided menu on secondary click or touch long press. Focus a child trigger to invoke it with the platform context-menu key or Shift+F10; an optional `semanticLabel` exposes the same action to assistive technology without adding a tab stop:
 
@@ -56,10 +56,10 @@ The shell preserves its `body` subtree across width changes. To keep each tab mo
 
 ## Search and form sections
 
-`VeloraSearchField` provides a themed, borderless search pill with clear and submit actions:
+`NimvelloSearchField` provides a themed, borderless search pill with clear and submit actions:
 
 ```dart
-VeloraSearchField(
+NimvelloSearchField(
   hintText: 'Search contacts',
   onChanged: controller.filter,
   onSearch: controller.search,
@@ -97,10 +97,10 @@ Presets use the platform font. Declare your font under `flutter: fonts:` in the 
 
 ## Persist theme mode
 
-After `Velora.boot`, store the mode name in `VeloraStorageService` and bind it to the app root. Missing or unknown values fall back to system mode.
+After `Nimvello.boot`, store the mode name in `NimvelloStorageService` and bind it to the app root. Missing or unknown values fall back to system mode.
 
 ```dart
-final storage = Velora.storage;
+final storage = Nimvello.storage;
 final saved = storage.get<String>('themeMode');
 final mode = ThemeMode.values.firstWhere(
   (value) => value.name == saved,
@@ -123,17 +123,17 @@ Obx(() => GetMaterialApp(
 
 | Removed | Flutter replacement |
 |---|---|
-| `VeloraButton` | `FilledButton`, `OutlinedButton`, `TextButton` |
-| `VeloraTextField` | `TextField`, `TextFormField` |
-| `VeloraCard` | `Card` |
-| `VeloraCheckbox`, `VeloraSwitch`, `VeloraRadioGroup` | `Checkbox`, `Switch`, `RadioGroup` and `Radio` |
-| `VeloraSelect`, `VeloraSelectOption` | `DropdownMenu` |
-| `VeloraChip`, `VeloraBadge`, `VeloraAvatar` | `Chip`, `Badge`, `CircleAvatar` |
-| `VeloraDivider`, `VeloraTooltip` | `Divider`, `Tooltip` |
-| `VeloraDialog`, `VeloraBottomSheet`, `VeloraToast` | `showDialog`, `showModalBottomSheet`, `ScaffoldMessenger.showSnackBar` |
-| `VeloraNavRail`, `VeloraNavBar` | `NavigationRail`, `NavigationBar` |
-| `VeloraTabs`, `VeloraStepper`, `VeloraProgress`, `VeloraListTile` | `TabBar`, `Stepper`, progress indicators, `ListTile` |
-| `VeloraScaffold` | `Scaffold` |
-| `VeloraSectionHeader` | `Row` with `TextTheme.titleMedium` |
+| `NimvelloButton` | `FilledButton`, `OutlinedButton`, `TextButton` |
+| `NimvelloTextField` | `TextField`, `TextFormField` |
+| `NimvelloCard` | `Card` |
+| `NimvelloCheckbox`, `NimvelloSwitch`, `NimvelloRadioGroup` | `Checkbox`, `Switch`, `RadioGroup` and `Radio` |
+| `NimvelloSelect`, `NimvelloSelectOption` | `DropdownMenu` |
+| `NimvelloChip`, `NimvelloBadge`, `NimvelloAvatar` | `Chip`, `Badge`, `CircleAvatar` |
+| `NimvelloDivider`, `NimvelloTooltip` | `Divider`, `Tooltip` |
+| `NimvelloDialog`, `NimvelloBottomSheet`, `NimvelloToast` | `showDialog`, `showModalBottomSheet`, `ScaffoldMessenger.showSnackBar` |
+| `NimvelloNavRail`, `NimvelloNavBar` | `NavigationRail`, `NavigationBar` |
+| `NimvelloTabs`, `NimvelloStepper`, `NimvelloProgress`, `NimvelloListTile` | `TabBar`, `Stepper`, progress indicators, `ListTile` |
+| `NimvelloScaffold` | `Scaffold` |
+| `NimvelloSectionHeader` | `Row` with `TextTheme.titleMedium` |
 
 See the [migration guide](../migration/v-next.md) for breaking changes.

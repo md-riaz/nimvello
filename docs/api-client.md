@@ -1,23 +1,23 @@
 # 4 — API Client
 
-**What you'll do:** Call your Laravel endpoints through `Velora.api`, unwrap `ApiResponse<T>` generics, handle validation errors, and swap in mock data sources for testing.
+**What you'll do:** Call your Laravel endpoints through `Nimvello.api`, unwrap `ApiResponse<T>` generics, handle validation errors, and swap in mock data sources for testing.
 
 ---
 
-## The `Velora.api` facade
+## The `Nimvello.api` facade
 
-`Velora.api` is a `GetxService` wrapping Dio. It applies your configured base URL, injects the stored bearer token on every request, and normalizes Laravel validation errors into `ApiException`.
+`Nimvello.api` is a `GetxService` wrapping Dio. It applies your configured base URL, injects the stored bearer token on every request, and normalizes Laravel validation errors into `ApiException`.
 
-To use these HTTP primitives independently of `Velora.boot()`, construct a
-[`VeloraHttpClient`](packages/http.md).
+To use these HTTP primitives independently of `Nimvello.boot()`, construct a
+[`NimvelloHttpClient`](packages/http.md).
 
-Never call Dio directly from a controller or service — always go through a repository → data source → `Velora.api`.
+Never call Dio directly from a controller or service — always go through a repository → data source → `Nimvello.api`.
 
 ## Making requests
 
 ```dart
 // GET with a typed parser
-final res = await Velora.api.get<List<User>>(
+final res = await Nimvello.api.get<List<User>>(
   '/users',
   parser: (json) => (json as List)
       .map((e) => User.fromJson(e as Map<String, dynamic>))
@@ -26,22 +26,22 @@ final res = await Velora.api.get<List<User>>(
 final users = res.data ?? [];
 
 // GET with query parameters
-final res = await Velora.api.get<List<User>>(
+final res = await Nimvello.api.get<List<User>>(
   '/users',
   queryParameters: {'page': 1, 'per_page': 20},
   parser: (json) => (json as List).map((e) => User.fromJson(e)).toList(),
 );
 
 // POST
-final res = await Velora.api.post<User>(
+final res = await Nimvello.api.post<User>(
   '/users',
   data: {'name': 'Jane', 'email': 'jane@example.com'},
   parser: (json) => User.fromJson(json as Map<String, dynamic>),
 );
 
 // PUT / DELETE
-await Velora.api.put('/users/$id', data: {'name': 'Updated'});
-await Velora.api.delete('/users/$id');
+await Nimvello.api.put('/users/$id', data: {'name': 'Updated'});
+await Nimvello.api.delete('/users/$id');
 ```
 
 ## `ApiResponse<T>`
@@ -49,7 +49,7 @@ await Velora.api.delete('/users/$id');
 Every call returns `ApiResponse<T>`, not the data directly:
 
 ```dart
-final res = await Velora.api.get<User>('/users/1', parser: User.fromJson);
+final res = await Nimvello.api.get<User>('/users/1', parser: User.fromJson);
 
 res.data;       // T? — parsed response body
 res.message;    // String? — top-level "message" from Laravel response
@@ -61,17 +61,17 @@ Always check `res.data` for null — a `204 No Content` response has a non-null 
 
 ## Error handling
 
-`Velora.api` normalizes Laravel's `422 Unprocessable Entity` shape into `ApiException`. Inside `VeloraController.run()`, exceptions are caught automatically and written to `error.value`:
+`Nimvello.api` normalizes Laravel's `422 Unprocessable Entity` shape into `ApiException`. Inside `NimvelloController.run()`, exceptions are caught automatically and written to `error.value`:
 
 ```dart
-class UsersController extends VeloraController {
+class UsersController extends NimvelloController {
   Future<void> createUser(String name, String email) async {
     await run(() async {
       final user = await _dataSource.create(name: name, email: email);
       users.add(user);
     });
     if (error.value.isNotEmpty) return; // validation/network error shown by UI
-    Velora.feedback.success('User created');
+    Nimvello.feedback.success('User created');
   }
 }
 ```
@@ -80,7 +80,7 @@ class UsersController extends VeloraController {
 
 ## The data source pattern
 
-Data sources are the only layer that calls `Velora.api`. Define an abstract interface and bind implementations in your feature `Binding`:
+Data sources are the only layer that calls `Nimvello.api`. Define an abstract interface and bind implementations in your feature `Binding`:
 
 ```dart
 // Contract — what controllers and services depend on
@@ -93,7 +93,7 @@ abstract class UsersDataSource {
 class UsersRemoteDataSource implements UsersDataSource {
   @override
   Future<List<User>> list() async {
-    final res = await Velora.api.get<List<User>>(
+    final res = await Nimvello.api.get<List<User>>(
       '/users',
       parser: (json) => (json as List).map((e) => User.fromJson(e)).toList(),
     );
@@ -102,7 +102,7 @@ class UsersRemoteDataSource implements UsersDataSource {
 
   @override
   Future<User> create({required String name, required String email}) async {
-    final res = await Velora.api.post<User>(
+    final res = await Nimvello.api.post<User>(
       '/users',
       data: {'name': name, 'email': email},
       parser: (json) => User.fromJson(json as Map<String, dynamic>),
@@ -117,14 +117,14 @@ class MockUsersDataSource implements UsersDataSource {
 
   @override
   Future<List<User>> list() async {
-    await VeloraMockApi.ok<void>(null, delayMs: 120);
+    await NimvelloMockApi.ok<void>(null, delayMs: 120);
     return List.of(_store);
   }
 
   @override
   Future<User> create({required String name, required String email}) async {
     final user = User(id: '${_store.length + 1}', name: name, email: email);
-    await VeloraMockApi.ok(user, delayMs: 80);
+    await NimvelloMockApi.ok(user, delayMs: 80);
     _store.add(user);
     return user;
   }

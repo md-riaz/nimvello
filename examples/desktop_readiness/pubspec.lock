@@ -685,6 +685,97 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.2"
+  nimvello:
+    dependency: "direct main"
+    description:
+      path: "../../packages/nimvello"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_auth:
+    dependency: transitive
+    description:
+      path: "../../packages/nimvello_auth"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_core:
+    dependency: transitive
+    description:
+      path: "../../packages/nimvello_core"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_db:
+    dependency: "direct main"
+    description:
+      path: "../../packages/nimvello_db"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_desktop:
+    dependency: "direct main"
+    description:
+      path: "../../packages/nimvello_desktop"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_flutter_ui:
+    dependency: "direct main"
+    description:
+      path: "../../packages/nimvello_flutter_ui"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_http:
+    dependency: transitive
+    description:
+      path: "../../packages/nimvello_http"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_local_notifications:
+    dependency: "direct main"
+    description:
+      path: "../../packages/nimvello_local_notifications"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_media:
+    dependency: transitive
+    description:
+      path: "../../packages/nimvello_media"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_notifications:
+    dependency: transitive
+    description:
+      path: "../../packages/nimvello_notifications"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_offline:
+    dependency: "direct main"
+    description:
+      path: "../../packages/nimvello_offline"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_realtime:
+    dependency: "direct main"
+    description:
+      path: "../../packages/nimvello_realtime"
+      relative: true
+    source: path
+    version: "0.0.1"
+  nimvello_storage:
+    dependency: transitive
+    description:
+      path: "../../packages/nimvello_storage"
+      relative: true
+    source: path
+    version: "0.0.1"
   nm:
     dependency: transitive
     description:
@@ -978,97 +1069,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.4.4"
-  velora:
-    dependency: "direct main"
-    description:
-      path: "../../packages/velora"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_auth:
-    dependency: transitive
-    description:
-      path: "../../packages/velora_auth"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_core:
-    dependency: transitive
-    description:
-      path: "../../packages/velora_core"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_db:
-    dependency: "direct main"
-    description:
-      path: "../../packages/velora_db"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_desktop:
-    dependency: "direct main"
-    description:
-      path: "../../packages/velora_desktop"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_flutter_ui:
-    dependency: "direct main"
-    description:
-      path: "../../packages/velora_flutter_ui"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_http:
-    dependency: transitive
-    description:
-      path: "../../packages/velora_http"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_local_notifications:
-    dependency: "direct main"
-    description:
-      path: "../../packages/velora_local_notifications"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_media:
-    dependency: transitive
-    description:
-      path: "../../packages/velora_media"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_notifications:
-    dependency: transitive
-    description:
-      path: "../../packages/velora_notifications"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_offline:
-    dependency: "direct main"
-    description:
-      path: "../../packages/velora_offline"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_realtime:
-    dependency: "direct main"
-    description:
-      path: "../../packages/velora_realtime"
-      relative: true
-    source: path
-    version: "0.0.1"
-  velora_storage:
-    dependency: transitive
-    description:
-      path: "../../packages/velora_storage"
-      relative: true
-    source: path
-    version: "0.0.1"
   vm_service:
     dependency: transitive
     description:
