@@ -1,63 +1,63 @@
 # 2 — Architecture
 
-**What you'll learn:** How a Velora feature is actually wired together — controller, service, repository, data source — why the framework's default for assembling a feature is plain constructor injection, and how that sits alongside the GetX you already know.
+**What you'll learn:** How a Nimvello feature is actually wired together — controller, service, repository, data source — why the framework's default for assembling a feature is plain constructor injection, and how that sits alongside the GetX you already know.
 
 ---
 
 ## UI boundary
 
-Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Velora.boot. Without a presenter, messages are no-ops and confirmation throws. velora_ui is an optional Material theme foundation; see [velora_ui](packages/ui.md).
+Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Nimvello.boot. Without a presenter, messages are no-ops and confirmation throws. nimvello_flutter_ui is an optional Material theme foundation; see [nimvello_flutter_ui](packages/ui.md).
 
-[velora_core](packages/core.md) owns the shared plugin and logout lifecycle
+[nimvello_core](packages/core.md) owns the shared plugin and logout lifecycle
 contracts. The umbrella composes configuration and HTTP integration.
 
-File and image picking and attachment state live in [velora_media](packages/media.md).
+File and image picking and attachment state live in [nimvello_media](packages/media.md).
 The umbrella re-exports those APIs and wires the default picker service into
-`Velora.boot()`.
+`Nimvello.boot()`.
 
-[velora_http](packages/http.md) owns the HTTP client, response types, and
+[nimvello_http](packages/http.md) owns the HTTP client, response types, and
 interceptors. The umbrella supplies its API configuration and token reader
-when it creates `Velora.api`.
+when it creates `Nimvello.api`.
 
-[velora_auth](packages/auth.md) owns the auth service, settings, user/session
+[nimvello_auth](packages/auth.md) owns the auth service, settings, user/session
 types, and the logout-handler contract. The umbrella still owns
 `LogoutCoordinator`, which composes the auth service with routing and
 participant-based lifecycle teardown.
 
 ## The stack
 
-Every Velora feature follows the same vertical slice, from a user action down to the network:
+Every Nimvello feature follows the same vertical slice, from a user action down to the network:
 
 ```text
 View
   ↓  user events, navigation
-Controller (extends VeloraController / VeloraFormController / VeloraPaginatedController)
+Controller (extends NimvelloController / NimvelloFormController / NimvelloPaginatedController)
   ↓  owns screen-local Rx state (loading, error, items, ...); delegates business logic
 Service (plain Dart class — NOT GetxService)
   ↓  business logic / orchestration, injected by constructor
-Repository (implements VeloraRepository<T, ID>)
+Repository (implements NimvelloRepository<T, ID>)
   ↓  data-access contract
-RemoteDataSource (implements VeloraRemoteDataSource<T, ID>)
+RemoteDataSource (implements NimvelloRemoteDataSource<T, ID>)
   ↓  knows where data actually comes from
-Velora.api / Velora.storage
+Nimvello.api / Nimvello.storage
 ```
 
-The convention: **each layer talks to the layer directly below it.** A view goes through a controller rather than calling a repository; a controller goes through a service rather than calling `Velora.api` directly (`examples/claude_clone`'s `HomeController` is a deliberate, documented exception — see below). Keeping the seams in one direction is what makes a feature easy to read, test, and swap pieces of.
+The convention: **each layer talks to the layer directly below it.** A view goes through a controller rather than calling a repository; a controller goes through a service rather than calling `Nimvello.api` directly (`examples/claude_clone`'s `HomeController` is a deliberate, documented exception — see below). Keeping the seams in one direction is what makes a feature easy to read, test, and swap pieces of.
 
-## Velora and GetX
+## Nimvello and GetX
 
-Velora is built **on** GetX, not against it — if you know GetX, most of what you know carries straight over. Velora keeps:
+Nimvello is built **on** GetX, not against it — if you know GetX, most of what you know carries straight over. Nimvello keeps:
 
 - **GetX reactivity** (`.obs` / `Rx` / `Obx`, and workers like `ever` / `debounce`) as the state-binding model, everywhere.
 - **`GetxService`** for genuinely app-wide *session* state — the framework's own `AuthService`, `FeatureService`, and `ConnectivityService` are `GetxService`s, and your session services (current org, current user) belong at that same tier.
 - **GetX routing** (`GetPage` / `AppPages`, route middleware) wherever an app wants declarative routes — `examples/claude_clone` uses exactly that.
 - **`Get.put` / `Get.find`** under the hood — the plugin system registers app-wide services this way, and the session-service facade shown later reads them back with `Get.find`.
 
-Velora adds an opinion in exactly one place: **assembling a feature's dependencies**. For that one job it recommends a plain per-module factory (constructor injection) over `Bindings` + `Get.find` service-location, and it recommends keeping per-module *business* logic in plain classes rather than `GetxService`. That's a default with a rationale — explained in the next section — not a rule against GetX. Where GetX's idioms shine (reactivity, routing, app-wide singletons) they stay first-class. So when this guide says "prefer the module factory," read it as *this is the recommended default and here's why*, not *the GetX way is forbidden*.
+Nimvello adds an opinion in exactly one place: **assembling a feature's dependencies**. For that one job it recommends a plain per-module factory (constructor injection) over `Bindings` + `Get.find` service-location, and it recommends keeping per-module *business* logic in plain classes rather than `GetxService`. That's a default with a rationale — explained in the next section — not a rule against GetX. Where GetX's idioms shine (reactivity, routing, app-wide singletons) they stay first-class. So when this guide says "prefer the module factory," read it as *this is the recommended default and here's why*, not *the GetX way is forbidden*.
 
 ## Wiring: plain constructor injection (the default)
 
-To assemble a module, Velora's default is a hand-written factory rather than `Get.lazyPut` / `Get.find()` / a `Bindings` subclass — for the concrete reason spelled out just below. Every module `velora new` / `make:module` generates ships a `{name}_module.dart` factory that wires dependencies by hand:
+To assemble a module, Nimvello's default is a hand-written factory rather than `Get.lazyPut` / `Get.find()` / a `Bindings` subclass — for the concrete reason spelled out just below. Every module `nimvello new` / `make:module` generates ships a `{name}_module.dart` factory that wires dependencies by hand:
 
 ```dart
 class UsersModule {
@@ -78,10 +78,10 @@ Services in this pattern are **plain Dart classes — not `GetxService`** — th
 
 ## Controllers own their own Rx state
 
-`VeloraController` gives every controller `loading` (`RxBool`) and `error` (`RxString`), plus a `run()` helper that wraps async work with loading/error bookkeeping and optional success/error reporting through FeedbackPresenter:
+`NimvelloController` gives every controller `loading` (`RxBool`) and `error` (`RxString`), plus a `run()` helper that wraps async work with loading/error bookkeeping and optional success/error reporting through FeedbackPresenter:
 
 ```dart
-class UsersController extends VeloraController {
+class UsersController extends NimvelloController {
   final UsersService service;
   UsersController(this.service);
 
@@ -92,9 +92,9 @@ class UsersController extends VeloraController {
 }
 ```
 
-For list screens, `VeloraPaginatedController<T>` (page-number pagination) and `VeloraCursorController<T, C>` (cursor pagination) add `items`, `hasMore`, `reload()`, and `loadMore()` on top of the same `loading`/`error`/`run()` base — **the controller itself owns that screen's Rx list**, not a separate service. For forms, `VeloraFormController` adds an `errors` map keyed by field name. This screen-local Rx state (`loading`/`error`/`items`/`errors`) is the only state a controller should own directly; shared or cross-screen data belongs elsewhere — a reactive query, a plain feature service, or a session service depending on its scope — never duplicated across controllers. [Where shared state lives](#where-shared-state-lives) covers which is which.
+For list screens, `NimvelloPaginatedController<T>` (page-number pagination) and `NimvelloCursorController<T, C>` (cursor pagination) add `items`, `hasMore`, `reload()`, and `loadMore()` on top of the same `loading`/`error`/`run()` base — **the controller itself owns that screen's Rx list**, not a separate service. For forms, `NimvelloFormController` adds an `errors` map keyed by field name. This screen-local Rx state (`loading`/`error`/`items`/`errors`) is the only state a controller should own directly; shared or cross-screen data belongs elsewhere — a reactive query, a plain feature service, or a session service depending on its scope — never duplicated across controllers. [Where shared state lives](#where-shared-state-lives) covers which is which.
 
-For binding a reactive source — e.g. a `velora_db`/`velora_offline` `watch*` stream — into that Rx state, `VeloraController.listenStream(stream, onData)` subscribes and automatically cancels the subscription when the controller is disposed, so a controller never has to hand-manage a `StreamSubscription` field or an `onClose` cancel call itself.
+For binding a reactive source — e.g. a `nimvello_db`/`nimvello_offline` `watch*` stream — into that Rx state, `NimvelloController.listenStream(stream, onData)` subscribes and automatically cancels the subscription when the controller is disposed, so a controller never has to hand-manage a `StreamSubscription` field or an `onClose` cancel call itself.
 
 ## Where shared state lives
 
@@ -102,17 +102,17 @@ For binding a reactive source — e.g. a `velora_db`/`velora_offline` `watch*` s
 
 | State | Home | Example |
 |---|---|---|
-| One screen's UI state | The **controller** (`VeloraController` Rx fields) | `loading`, `error`, the current list/page, form `errors` |
+| One screen's UI state | The **controller** (`NimvelloController` Rx fields) | `loading`, `error`, the current list/page, form `errors` |
 | Shared **records**, **in memory** (no persistence needed) | An **app- or feature-scoped service** holding reactive collections (`RxList`/`RxMap`), fed by your source (websocket/poll/fetch) — the single source of truth | Live chat threads, or a cart, shared by a list screen and a detail screen |
-| Shared records that must **persist / work offline / survive restart** | The **reactive data layer** (`velora_db` / `velora_offline`) | Message history, a cached catalog |
+| Shared records that must **persist / work offline / survive restart** | The **reactive data layer** (`nimvello_db` / `nimvello_offline`) | Message history, a cached catalog |
 | **Session / app-wide** value tied to login↔logout | A **session service** (a `GetxService`, or a plain class held app-wide) | Current org/tenant, current user, feature flags, locale |
 | **Derived** cross-page aggregates | A **reactive query/stream/getter over whichever owner above holds the truth** — never a hand-incremented counter duplicated per page | Unread count, cart total, an app-bar badge |
 
-> **In practice, most shared state lives in memory — start there.** The common home for shared data is an in-memory service holding reactive state: an app-wide **session service** (current user, org, settings — the kind of state nearly every app has and every screen reads; see [current-org](#example-current-org-session-state--a-session-service) below) for truly global state, or a plain feature-scoped store for a few related screens. **`velora_db` is the exception, not the default** — reach for it *only* when that state must **persist**, work **offline**, or survive a **restart**. It's a durability add-on layered under the same reactive reads, not the default home for shared data. Don't reach for a database just to share data between two screens.
+> **In practice, most shared state lives in memory — start there.** The common home for shared data is an in-memory service holding reactive state: an app-wide **session service** (current user, org, settings — the kind of state nearly every app has and every screen reads; see [current-org](#example-current-org-session-state--a-session-service) below) for truly global state, or a plain feature-scoped store for a few related screens. **`nimvello_db` is the exception, not the default** — reach for it *only* when that state must **persist**, work **offline**, or survive a **restart**. It's a durability add-on layered under the same reactive reads, not the default home for shared data. Don't reach for a database just to share data between two screens.
 
 Two rules cut through most confusion:
 
-- **Reactivity does not require `GetxService`.** `.obs` / `Rx` / `Rxn` — or even a plain `ValueNotifier` — work in any plain class (the generated notifications module holds its `unreadCount` as a `ValueNotifier<int>`). `GetxService` buys you three specific things: an app-wide lifetime managed outside the widget tree, lifecycle hooks (`onInit`/`onClose` and **logout teardown** via `VeloraLogoutAware`), and global access without threading the instance through factories. Reach for it only when you need those.
+- **Reactivity does not require `GetxService`.** `.obs` / `Rx` / `Rxn` — or even a plain `ValueNotifier` — work in any plain class (the generated notifications module holds its `unreadCount` as a `ValueNotifier<int>`). `GetxService` buys you three specific things: an app-wide lifetime managed outside the widget tree, lifecycle hooks (`onInit`/`onClose` and **logout teardown** via `NimvelloLogoutAware`), and global access without threading the instance through factories. Reach for it only when you need those.
 - **The "no app-level `GetxService`" rule is about per-module *business* services** (the `UsersService` kind — those stay plain classes). It is **not** a ban on genuinely app-wide *session* state, which is the same tier as the framework's own `AuthService` / `FeatureService` / `ConnectivityService`.
 
 ### Example: current-org (session state → a session service)
@@ -120,7 +120,7 @@ Two rules cut through most confusion:
 A "current organization" that every page can read without re-fetching is session state: one instance, app-wide lifetime, set at login/switch, cleared at logout. Reach for a `GetxService` when you want framework-managed lifetime, global access, or a logout-teardown hook — a plain class held app-wide works too when you don't. Here it's a `GetxService` so the logout hook comes for free:
 
 ```dart
-class CurrentOrgService extends GetxService with VeloraLogoutAwareDefaults {
+class CurrentOrgService extends GetxService with NimvelloLogoutAwareDefaults {
   final _current = Rxn<Org>();
 
   Org? get current => _current.value;    // one-shot read, no re-fetch
@@ -134,12 +134,12 @@ class CurrentOrgService extends GetxService with VeloraLogoutAwareDefaults {
 }
 ```
 
-Register it in a tiny `VeloraPlugin` (so it joins boot + logout teardown) and expose a facade for ergonomic access, mirroring `Velora.auth` / `VeloraOffline.connectivity`:
+Register it in a tiny `NimvelloPlugin` (so it joins boot + logout teardown) and expose a facade for ergonomic access, mirroring `Nimvello.auth` / `NimvelloOffline.connectivity`:
 
 ```dart
-class CurrentOrgPlugin extends VeloraPlugin {
+class CurrentOrgPlugin extends NimvelloPlugin {
   @override
-  Future<void> register(VeloraContext context) async {
+  Future<void> register(NimvelloContext context) async {
     final service = CurrentOrgService();
     context.put<CurrentOrgService>(service);
     context.onLogout(service);   // its onLogoutDispose() clears it at logout
@@ -155,11 +155,11 @@ Now any page reads `Session.org.current`, binds `Obx(() => Text(Session.org.rx.v
 
 ### Example: unread counts & badges (derived state → a reactive query)
 
-When the underlying records already live in the reactive data layer, cross-page aggregates are **derived views**, not a second copy of the state. An unread-message count on a dashboard and the same figure as an app-bar badge are both just another `watch*` query over the same `velora_db` tables the conversation screens read:
+When the underlying records already live in the reactive data layer, cross-page aggregates are **derived views**, not a second copy of the state. An unread-message count on a dashboard and the same figure as an app-bar badge are both just another `watch*` query over the same `nimvello_db` tables the conversation screens read:
 
 ```dart
-class DashboardController extends VeloraController {
-  final VeloraTable<Message, String> _messages;
+class DashboardController extends NimvelloController {
+  final NimvelloTable<Message, String> _messages;
   DashboardController(this._messages);
 
   final unreadCount = 0.obs;
@@ -181,7 +181,7 @@ For a badge whose source isn't a table — e.g. the notification bell — bind t
 
 ### Example: an in-memory shared store (no database)
 
-When two screens share live data but you **don't** need persistence, offline, or restart-survival, skip `velora_db` — hold the state in memory in one shared service and let both screens read the same reactive collections. A cart is feature data, so this is a **plain class** — not a `GetxService` (that tier is for genuinely app-wide *session* state like current-org above). Reactivity comes from `.obs`, which needs no `GetxService`:
+When two screens share live data but you **don't** need persistence, offline, or restart-survival, skip `nimvello_db` — hold the state in memory in one shared service and let both screens read the same reactive collections. A cart is feature data, so this is a **plain class** — not a `GetxService` (that tier is for genuinely app-wide *session* state like current-org above). Reactivity comes from `.obs`, which needs no `GetxService`:
 
 ```dart
 class CartStore {
@@ -210,11 +210,11 @@ class CartFeature {
 
 Construct `CartFeature` once and keep it for the feature's lifetime (hold it wherever the feature is composed — e.g. a parent module retained across those routes); both routes then pull their controller from that same instance, so they share one cart. The cart badge is `Obx(() => Badge(cart.count))`; the totals line is `Obx(() => Text('\$${cart.total}'))`. Nothing is fetched twice, and no page keeps its own copy. A live chat store is identical — swap `items` for `RxList<Message>` threads fed by your websocket.
 
-Two scope calls to make explicitly: reach for `velora_db` only when this in-memory state also needs to persist or work offline; and promote the store to a **session service** (the `GetxService` + facade approach from the current-org example) only if it's genuinely app-wide — read from a global app bar on every screen and cleared on logout — rather than shared by a handful of related screens.
+Two scope calls to make explicitly: reach for `nimvello_db` only when this in-memory state also needs to persist or work offline; and promote the store to a **session service** (the `GetxService` + facade approach from the current-org example) only if it's genuinely app-wide — read from a global app bar on every screen and cleared on logout — rather than shared by a handful of related screens.
 
 ## Reacting to state changes (triggers & effects)
 
-Sometimes changing one store should **automatically** trigger logic elsewhere — add an item to the cart and recompute shipping, sync the cart to the server, fire analytics, or re-check a "free shipping" promo. Velora offers a spectrum from explicit to fully decoupled; pick by how many reactors there are and how coupled they should be.
+Sometimes changing one store should **automatically** trigger logic elsewhere — add an item to the cart and recompute shipping, sync the cart to the server, fire analytics, or re-check a "free shipping" promo. Nimvello offers a spectrum from explicit to fully decoupled; pick by how many reactors there are and how coupled they should be.
 
 1. **Explicit call — the default.** If the follow-up is a direct, always-happens consequence, just call it from the method that mutates the state. It's the most traceable and matches the framework's "explicit wiring, no hidden magic" bias:
 
@@ -255,7 +255,7 @@ Sometimes changing one store should **automatically** trigger logic elsewhere �
 
    The feature composition root (the same retained object that holds the shared `CartStore`) constructs `CartSyncService`, calls `start()` once after wiring, and `dispose()` when the feature is torn down.
 
-3. **A named `onX(callback)` hook — the framework's own idiom.** When you want an intentional extension point multiple modules can opt into, expose a registration method on the store, exactly like `ConnectivityService.onOnline(...)` (`velora_offline`) or `context.onLogout(...)`. The store keeps a listener list and notifies them; reactors hook in without the store knowing who they are.
+3. **A named `onX(callback)` hook — the framework's own idiom.** When you want an intentional extension point multiple modules can opt into, expose a registration method on the store, exactly like `ConnectivityService.onOnline(...)` (`nimvello_offline`) or `context.onLogout(...)`. The store keeps a listener list and notifies them; reactors hook in without the store knowing who they are.
 
 4. **A typed domain-event stream.** For decoupled cross-module fan-out, have the store emit typed events on a broadcast `Stream` (`ItemAdded`, `CartCleared`, ...); a long-lived **service** subscribes and calls the relevant business service. The store emits; it never knows who reacts:
 
@@ -274,7 +274,7 @@ Sometimes changing one store should **automatically** trigger logic elsewhere �
      void dispose() => _sub?.cancel();
    }
    ```
-   A *controller* may also subscribe (via `VeloraController.listenStream`, auto-cancelled on dispose) — but only to update **its own** screen's UI, never to drive another module's controller.
+   A *controller* may also subscribe (via `NimvelloController.listenStream`, auto-cancelled on dispose) — but only to update **its own** screen's UI, never to drive another module's controller.
 
 **Choosing:** a single, direct consequence → **call it explicitly** (1). A cross-cutting effect that should fire regardless of the mutation site, or needs debounce/throttle → a **worker** (2). A named extension point several modules opt into → an **`onX` hook** (3). Decoupled cross-module fan-out with typed events → an **event stream** (4).
 
@@ -285,17 +285,17 @@ Two rules keep reactions safe:
 
 ## A concrete example: the generated `users` module
 
-This is what `dart run velora_cli make:module users --crud` actually produces (see [Scaffolding](scaffolding.md) for the full file tree):
+This is what `dart run nimvello_cli make:module users --crud` actually produces (see [Scaffolding](scaffolding.md) for the full file tree):
 
 ```dart
-// 1. Remote data source — the only layer that calls Velora.api
-class UsersRemoteDataSource implements VeloraRemoteDataSource<UsersModel, int> {
+// 1. Remote data source — the only layer that calls Nimvello.api
+class UsersRemoteDataSource implements NimvelloRemoteDataSource<UsersModel, int> {
   final String endpoint;
   const UsersRemoteDataSource({this.endpoint = '/users'});
 
   @override
   Future<List<UsersModel>> index() async {
-    final response = await Velora.api.get<List<UsersModel>>(
+    final response = await Nimvello.api.get<List<UsersModel>>(
       endpoint,
       parser: (value) => /* ... */ [],
     );
@@ -304,8 +304,8 @@ class UsersRemoteDataSource implements VeloraRemoteDataSource<UsersModel, int> {
   // show / store / update / destroy follow the same shape.
 }
 
-// 2. Repository — implements the shared VeloraRepository contract
-class UsersRepository implements VeloraRepository<UsersModel, int> {
+// 2. Repository — implements the shared NimvelloRepository contract
+class UsersRepository implements NimvelloRepository<UsersModel, int> {
   final UsersRemoteDataSource remoteDataSource;
   const UsersRepository(this.remoteDataSource);
 
@@ -324,7 +324,7 @@ class UsersService {
 }
 
 // 4. Controller — owns loading/error, delegates to the service
-class UsersController extends VeloraController {
+class UsersController extends NimvelloController {
   final UsersService service;
   UsersController(this.service);
 
@@ -352,7 +352,7 @@ class UsersModule {
 Because the repository and service depend on a constructor-supplied instance — not something resolved through a locator — you swap implementations by changing what `${ClassName}Module.controller()` constructs, with zero changes to the controller or service. `examples/claude_clone`'s `HomeController` uses exactly this: it accepts an optional data source in its constructor,
 
 ```dart
-class HomeController extends VeloraPaginatedController<ConversationModel> {
+class HomeController extends NimvelloPaginatedController<ConversationModel> {
   final ConversationsDataSource _dataSource;
 
   HomeController({ConversationsDataSource? dataSource})
@@ -370,7 +370,7 @@ so a test, or a different environment, can pass a `RemoteConversationsDataSource
 
 The generated scaffold above is the minimal shape `make:module` produces. `examples/claude_clone` is a larger, hand-built app that follows the same DI philosophy but adapts it per screen — it's a richer reference, not the CLI's baseline:
 
-- `HomeController extends VeloraPaginatedController<ConversationModel>` talks directly to a `ConversationsDataSource`, skipping a dedicated repository/service layer for that screen, and overrides `fetchPage` to get pagination for free.
+- `HomeController extends NimvelloPaginatedController<ConversationModel>` talks directly to a `ConversationsDataSource`, skipping a dedicated repository/service layer for that screen, and overrides `fetchPage` to get pagination for free.
 - Routing uses GetX's declarative `GetPage`/`AppPages` list. Each route's `binding: BindingsBuilder(...)` is *only* how that route constructs its page's controller — a routing convenience, not a dependency-injection strategy:
 
   ```dart
@@ -378,20 +378,20 @@ The generated scaffold above is the minimal shape `make:module` produces. `examp
     name: AppRoutes.home,
     page: () => const HomePage(),
     binding: BindingsBuilder(() => Get.lazyPut(() => HomeController(), fenix: true)),
-    middlewares: Velora.authOnly,
+    middlewares: Nimvello.authOnly,
   ),
   ```
 
-  This is different from the minimal `velora new` scaffold, which wires a `MaterialApp` to a hand-written `switch` in `AppRouter.onGenerateRoute` and constructs controllers straight from a `{name}_module.dart` factory (see [Scaffolding](scaffolding.md)). Here `BindingsBuilder`/`Get.lazyPut` does one narrow job — construct *this route's* controller as part of GetX's declarative routing — and that's a perfectly good use of GetX. The recommendation is simply not to *generalize* it into your app's dependency-injection strategy: keep dependency assembly in the module factory (below), where the graph is explicit and compile-checked, and let `BindingsBuilder` stay a routing detail.
+  This is different from the minimal `nimvello new` scaffold, which wires a `MaterialApp` to a hand-written `switch` in `AppRouter.onGenerateRoute` and constructs controllers straight from a `{name}_module.dart` factory (see [Scaffolding](scaffolding.md)). Here `BindingsBuilder`/`Get.lazyPut` does one narrow job — construct *this route's* controller as part of GetX's declarative routing — and that's a perfectly good use of GetX. The recommendation is simply not to *generalize* it into your app's dependency-injection strategy: keep dependency assembly in the module factory (below), where the graph is explicit and compile-checked, and let `BindingsBuilder` stay a routing detail.
 
 The recommended pattern, everywhere, is the module factory: `{ClassName}Module.controller()` constructs the full dependency chain by hand and hands the caller a ready controller, exactly as shown in the generated `users` module example above. Notice that even inside `claude_clone`'s `BindingsBuilder`, the thing actually being constructed is still `HomeController()` — a plain constructor call, not a service-locator lookup of something pre-registered elsewhere. The trade-off the default is optimizing for: reaching for `Get.lazyPut`/`Get.find()` as a general-purpose locator, or an app-level `Bindings` subclass that resolves dependencies implicitly across the app, costs you that explicit, compile-checked graph — which is why the module factory stays the recommendation whichever routing style you pick.
 
 ## Key rules
 
-- **Controllers** must not call `Velora.api` directly — go through a service and repository, or (for a simple screen like `claude_clone`'s `HomeController`) directly through a data source.
+- **Controllers** must not call `Nimvello.api` directly — go through a service and repository, or (for a simple screen like `claude_clone`'s `HomeController`) directly through a data source.
 - **Services**, when used, must not call `Get.back()`, push routes, or show dialogs — those are controller/navigation concerns.
 - **Data sources** are the only layer that knows whether data comes from the network, local storage, or a mock/fake.
-- **`VeloraController.run()`** (and the `reload()`/`loadMore()` it powers on `VeloraPaginatedController`/`VeloraCursorController`) is the standard wrapper for async work — use it everywhere loading/error state is needed.
+- **`NimvelloController.run()`** (and the `reload()`/`loadMore()` it powers on `NimvelloPaginatedController`/`NimvelloCursorController`) is the standard wrapper for async work — use it everywhere loading/error state is needed.
 - **Wiring is explicit and constructor-based**: a per-module factory (`{name}_module.dart`) constructs and injects dependencies by hand. This is the recommended DI pattern for app **modules** — preferred over a service locator or a `Bindings` subclass because the dependency graph stays explicit and compile-checked. (Genuinely app-wide *session* state is the one case registered as a singleton rather than constructor-wired — see [Where shared state lives](#where-shared-state-lives). And `claude_clone`'s per-route `BindingsBuilder` is a GetX routing convenience for constructing that route's controller — fine as routing, just keep it out of your app-wide dependency wiring.)
 
 ---

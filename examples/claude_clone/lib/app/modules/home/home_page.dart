@@ -2,7 +2,7 @@ import '../../shared/empty_state.dart';
 import '../../shared/app_theme_mode.dart';
 
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
 import '../../routes/app_routes.dart';
@@ -51,10 +51,10 @@ class HomePage extends GetView<HomeController> {
             actions: [
               // Notification bell with unread badge
               Obx(() {
-                final count = Velora.notify.unreadCount.value;
+                final count = Nimvello.notify.unreadCount.value;
                 return IconButton(
                   tooltip: 'Notifications',
-                  onPressed: () => Velora.nav.to(AppRoutes.notifications),
+                  onPressed: () => Nimvello.nav.to(AppRoutes.notifications),
                   icon: Stack(
                     clipBehavior: Clip.none,
                     children: [
@@ -208,7 +208,7 @@ class HomePage extends GetView<HomeController> {
                 final tile = _ConversationTile(
                   conversation: conv,
                   onTap: () =>
-                      Velora.nav.to('/chat/${conv.id}', arguments: conv),
+                      Nimvello.nav.to('/chat/${conv.id}', arguments: conv),
                 );
                 if (index == items.length - 1) return tile;
                 return Column(
@@ -315,7 +315,7 @@ class _AppDrawer extends StatelessWidget {
                     ),
                     onTap: () {
                       Navigator.pop(context);
-                      Velora.nav.to('/chat/${conv.id}', arguments: conv);
+                      Nimvello.nav.to('/chat/${conv.id}', arguments: conv);
                     },
                     dense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -333,7 +333,7 @@ class _AppDrawer extends StatelessWidget {
               title: const Text('Settings'),
               onTap: () {
                 Navigator.pop(context);
-                Velora.nav.to(AppRoutes.settings);
+                Nimvello.nav.to(AppRoutes.settings);
               },
             ),
 
@@ -343,7 +343,7 @@ class _AppDrawer extends StatelessWidget {
               title: const Text('Account'),
               onTap: () {
                 Navigator.pop(context);
-                Velora.nav.to(AppRoutes.account);
+                Nimvello.nav.to(AppRoutes.account);
               },
             ),
 

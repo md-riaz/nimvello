@@ -1,49 +1,49 @@
-# velora_realtime
+# nimvello_realtime
 
-`velora_realtime` is a standalone Dart runtime with cursor polling and raw live WebSocket connections. It has no Velora framework or backend-protocol dependency. Live connections use the exactly pinned `resilient_ws 0.1.0` recovery package; see the [dependency decision](../decisions/realtime-package.md). The polling implementation is unchanged.
+`nimvello_realtime` is a standalone Dart runtime with cursor polling and raw live WebSocket connections. It has no Nimvello framework or backend-protocol dependency. Live connections use the exactly pinned `resilient_ws 0.1.0` recovery package; see the [dependency decision](../decisions/realtime-package.md). The polling implementation is unchanged.
 
 ## Install
 
-The package is unpublished. If your app uses a path or git source for `velora`, `velora install velora_realtime` derives the sibling `velora_realtime` source from that same checkout. With hosted `velora`, skip the unavailable hosted lookup first:
+The package is unpublished. If your app uses a path or git source for `nimvello`, `nimvello install nimvello_realtime` derives the sibling `nimvello_realtime` source from that same checkout. With hosted `nimvello`, skip the unavailable hosted lookup first:
 
 ```sh
-velora install --no-pub-get velora_realtime
+nimvello install --no-pub-get nimvello_realtime
 ```
 
 Then replace the generated version entry in `pubspec.yaml` with a Git source and resolve it:
 
 ```yaml
-velora_realtime:
+nimvello_realtime:
   git:
     url: https://github.com/md-riaz/velora-flutter.git
     ref: main
-    path: packages/velora_realtime
+    path: packages/nimvello_realtime
 ```
 
-Run `flutter pub get` after adding the source. Pin a reviewed commit when deploying. A local checkout can use a path relative to the app, such as `../../packages/velora_realtime` for an app under `examples/`.
+Run `flutter pub get` after adding the source. Pin a reviewed commit when deploying. A local checkout can use a path relative to the app, such as `../../packages/nimvello_realtime` for an app under `examples/`.
 
 ## App integration
 
-Realtime deliberately ships as a standalone Dart package with explicit host wiring. `velora install velora_realtime` adds the dependency. There is no `VeloraPlugin` or automatic `Velora.boot()` registration.
+Realtime deliberately ships as a standalone Dart package with explicit host wiring. `nimvello install nimvello_realtime` adds the dependency. There is no `NimvelloPlugin` or automatic `Nimvello.boot()` registration.
 
-Import `package:velora_realtime/velora_realtime.dart`, construct the poller, connection, or client in the app, and inject it where needed through [constructor injection](../architecture.md). The app forwards connectivity and resume signals and calls `close()` on logout or quit. Await `close()` for the live connection or client. An app-owned plugin can register this teardown with `context.onBeforeLogout(...)`. See the [plugin lifecycle API](../plugins.md#veloracontext-api).
+Import `package:nimvello_realtime/nimvello_realtime.dart`, construct the poller, connection, or client in the app, and inject it where needed through [constructor injection](../architecture.md). The app forwards connectivity and resume signals and calls `close()` on logout or quit. Await `close()` for the live connection or client. An app-owned plugin can register this teardown with `context.onBeforeLogout(...)`. See the [plugin lifecycle API](../plugins.md#nimvellocontext-api).
 
 ## Cursor polling
 
-Construct `VeloraRealtimePoller(transport: VeloraRealtimeTransport.polling, ...)` explicitly.
+Construct `NimvelloRealtimePoller(transport: NimvelloRealtimeTransport.polling, ...)` explicitly.
 
-The app owns the GET or POST request through a `VeloraRealtimeFetch` callback, including URL, authentication, body/response mapping, and server cursor semantics. Use `VeloraHttpClient` there if desired; it is not a core dependency. The app also owns acceptance and cursor persistence callbacks.
+The app owns the GET or POST request through a `NimvelloRealtimeFetch` callback, including URL, authentication, body/response mapping, and server cursor semantics. Use `NimvelloHttpClient` there if desired; it is not a core dependency. The app also owns acceptance and cursor persistence callbacks.
 
 `start()` begins immediately and then uses the configured interval. `offline()` cancels the timer and prevents new work; `resume()` schedules an immediate poll, including after any poll already in progress settles. Requests do not overlap. Each poll drains `hasMore` pages before waiting for the next interval. Failures retry with exponential backoff capped by `maxRetryDelay`. `close()` is terminal; an in-flight fetch or cursor checkpoint callback cannot be cancelled and may finish, but no additional event acceptance, checkpoint, or request begins after it settles.
 
 The checkpoint callback runs after all events in a page are accepted. A crash after acceptance but before durable checkpoint can replay that page, so delivery is at-least-once. Use stable event IDs and deduplicate with app-owned durable storage; atomically persist accepted effects and cursor when possible. Exactly-once effects across app and server crashes are not promised. Empty pages with `hasMore` stop draining to avoid a non-progressing server loop; an advancing empty-page cursor is checkpointed so the next scheduled poll can continue past filtered records. Pages containing events must advance the server-owned cursor, including terminal pages; an unchanged terminal empty page is valid. Stalled continuations and cursor cycles within a 64-cursor history are rejected before accepting the invalid page; cursors are compared only for equality, never sorted.
 
-Package integration tests exercise real `VeloraHttpClient` GET and POST requests against a local server. Endpoint and wire format stay in the host callback.
+Package integration tests exercise real `NimvelloHttpClient` GET and POST requests against a local server. Endpoint and wire format stay in the host callback.
 
 ## Live connection contract
 
 ```dart
-final connection = VeloraRealtimeConnection(
+final connection = NimvelloRealtimeConnection(
   endpoint: Uri.parse('wss://example.com/events'),
   tokenProvider: readCurrentToken, // FutureOr<String?>; called for every attempt
   maxAttempts: 5,
@@ -64,27 +64,27 @@ The factory is lazy. `connect()` starts once; control methods return immediately
 
 `offline()` immediately invalidates the old socket and any pending credential/handshake result, and pauses the dependency's retries. Repeated offline/online signals are harmless. `online()` permits an immediate attempt if started; it does not prove reachability. `resume()` forces a new socket and new credentials when started and online; duplicate resume signals coalesce until a connection opens. Resume does not override offline state. `reconnect()` does nothing until the first explicit `connect()`; after startup it explicitly replaces even an in-flight attempt and is the credential-replacement seam. Resolve endpoint changes by closing the old instance and constructing a new one.
 
-The dependency owns jittered exponential retry (default 1 second, doubling to a 30-second cap with 20% jitter), a 10-second handshake timeout, and consecutive attempt counting. `maxAttempts` must be positive and defaults to 5; success resets the failure count. Credential providers must bound their own asynchronous work. No Velora timer, heartbeat engine, outgoing queue, backend wire format, or second automatic reconnect loop is added.
+The dependency owns jittered exponential retry (default 1 second, doubling to a 30-second cap with 20% jitter), a 10-second handshake timeout, and consecutive attempt counting. `maxAttempts` must be positive and defaults to 5; success resets the failure count. Credential providers must bound their own asynchronous work. No Nimvello timer, heartbeat engine, outgoing queue, backend wire format, or second automatic reconnect loop is added.
 
-Credentials are optional native bearer headers. Use `wss` for authenticated remote services; browsers do not support these headers. Return `null` only when anonymous connection is intended, or throw `const VeloraRealtimeUnauthorized()` to terminally reject a session. Post-upgrade close codes 4401/4403 yield `unauthorized`; policy close 1008 and exhausted attempts yield `closed`. Unknown upgrade errors, including HTTP 401/403, are indistinguishable from network errors and retry only up to the configured limit. No exception-string parsing is used. Terminal states cannot be revived by connectivity or lifecycle signals; create a new instance after session recovery. `close()` is idempotent and terminal, and closes the streams; an unauthorized outcome remains visible.
+Credentials are optional native bearer headers. Use `wss` for authenticated remote services; browsers do not support these headers. Return `null` only when anonymous connection is intended, or throw `const NimvelloRealtimeUnauthorized()` to terminally reject a session. Post-upgrade close codes 4401/4403 yield `unauthorized`; policy close 1008 and exhausted attempts yield `closed`. Unknown upgrade errors, including HTTP 401/403, are indistinguishable from network errors and retry only up to the configured limit. No exception-string parsing is used. Terminal states cannot be revived by connectivity or lifecycle signals; create a new instance after session recovery. `close()` is idempotent and terminal, and closes the streams; an unauthorized outcome remains visible.
 
-`errors` exposes only `VeloraRealtimeFailure.connection`, `.unauthorized`, `.retryLimit`, or `.protocol`. Endpoint, token, raw error, stack trace and close reason are never included. Application frames deliberately contain application data; do not log them as diagnostics.
+`errors` exposes only `NimvelloRealtimeFailure.connection`, `.unauthorized`, `.retryLimit`, or `.protocol`. Endpoint, token, raw error, stack trace and close reason are never included. Application frames deliberately contain application data; do not log them as diagnostics.
 
 ## Missed-event recovery client
 
-`VeloraRealtimeClient` exclusively owns an injected `VeloraRealtimeConnection`
+`NimvelloRealtimeClient` exclusively owns an injected `NimvelloRealtimeConnection`
 and serializes ordered history and live delivery for one immutable `scope`.
 Construct it before connecting; use its lifecycle methods and close it on logout.
 Use a separate scope and client for each account/tenant/history cursor domain.
 Do not share the connection or checkpoint scope with another active client.
 
 ```dart
-final client = VeloraRealtimeClient(
-  connection: VeloraRealtimeConnection(endpoint: endpoint),
+final client = NimvelloRealtimeClient(
+  connection: NimvelloRealtimeConnection(endpoint: endpoint),
   scope: sessionScope,
-  checkpoints: checkpointStore, // implements VeloraRealtimeCheckpointStore
-  reconciler: historyAdapter, // implements VeloraRealtimeReconciler
-  decode: decodeFrame, // Object -> VeloraRealtimeMessage?; null for control frames
+  checkpoints: checkpointStore, // implements NimvelloRealtimeCheckpointStore
+  reconciler: historyAdapter, // implements NimvelloRealtimeReconciler
+  decode: decodeFrame, // Object -> NimvelloRealtimeMessage?; null for control frames
   accept: persistEvent, // Future<void>; completes after durable acceptance
   onSubscribe: subscribeOnServer, // completes when subscription is ready
   onUnsubscribe: unsubscribeOnServer,
@@ -154,7 +154,7 @@ live decode/accept failure, or inbound backlog exceeding `maxPendingFrames`
 failed event. Fix the host failure, then explicitly `reconnect()` to retry from
 the durable checkpoint, or let the next transport connection trigger recovery.
 There is no client retry timer or outgoing mutation queue. Pass an optional
-`VeloraRealtimeHeartbeat` to `VeloraRealtimeConnection(...)` to enable
+`NimvelloRealtimeHeartbeat` to `NimvelloRealtimeConnection(...)` to enable
 application-level ping/pong idle-dead-connection detection (defaulting to
 `{"type":"ping"}` every 25s and a 10s timeout; any inbound frame proves
 liveness and `isPong` frames are consumed without reaching `messages`).
@@ -162,7 +162,7 @@ All limits must be positive. The host must bound history response size.
 
 ## Evidence and remaining scope
 
-`dart analyze` and `flutter test` in `packages/velora_realtime` cover the polling regressions, eleven deterministic live-contract cases using fake time, and public native socket send/receive, bearer replacement and resume against loopback. Unit tests do not access the network or sleep; integration tests wait on events, not timing assumptions.
+`dart analyze` and `flutter test` in `packages/nimvello_realtime` cover the polling regressions, eleven deterministic live-contract cases using fake time, and public native socket send/receive, bearer replacement and resume against loopback. Unit tests do not access the network or sleep; integration tests wait on events, not timing assumptions.
 
 Client tests additionally use fake transports, completers and microtask flushing
 to cover history/live overlap, acceptance/checkpoint failures, stale recovery,

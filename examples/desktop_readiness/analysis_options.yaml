@@ -1,13 +1,13 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
-  errors:
-    analysis_options_deprecated_plugins: ignore
   exclude:
     - build/**
     - windows/**
-  plugins:
-    - custom_lint
+
+plugins:
+  nimvello_lints:
+    path: ../../packages/nimvello_lints
 
 linter:
   rules:

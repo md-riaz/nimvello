@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verifies the Velora toolchain baseline (see docs/toolchain.md):
+# Verifies the Nimvello toolchain baseline (see docs/toolchain.md):
 #   1. the active Flutter and Dart SDKs are at or above the minimum,
 #   2. every tracked pubspec.yaml declares the baseline constraints,
 #   3. no source file imports a deprecated desktop `legacy.dart` library.

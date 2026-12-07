@@ -55,11 +55,11 @@ jobs:
         run: mkdocs build
 
       - name: Install dependencies
-        working-directory: packages/velora
+        working-directory: packages/nimvello
         run: flutter pub get
 
       - name: Generate API docs
-        working-directory: packages/velora
+        working-directory: packages/nimvello
         run: dart doc --output=../../_site/api
 
       # The landing page advertises all four demos as live links, so a missing
@@ -86,40 +86,40 @@ jobs:
         uses: dawidd6/action-download-artifact@v6
         with:
           workflow: build.yml
-          name: velora-ui-gallery-web
+          name: nimvello-ui-gallery-web
           path: _site/gallery
           run_id: ${{ github.event.workflow_run.id }}
           search_artifacts: true
           if_no_artifact_found: fail
 
       - name: Fix gallery base href for Pages
-        run: sed -i 's|<base href="/velora-ui-gallery/">|<base href="/velora-flutter/gallery/">|' _site/gallery/index.html
+        run: sed -i 's|<base href="/nimvello-ui-gallery/">|<base href="/velora-flutter/gallery/">|' _site/gallery/index.html
 
       - name: Download chat web artifacts
         uses: dawidd6/action-download-artifact@v6
         with:
           workflow: build.yml
-          name: velora-chat-web
+          name: nimvello-chat-web
           path: _site/chat
           run_id: ${{ github.event.workflow_run.id }}
           search_artifacts: true
           if_no_artifact_found: fail
 
       - name: Fix chat base href for Pages
-        run: sed -i 's|<base href="/velora-chat/">|<base href="/velora-flutter/chat/">|' _site/chat/index.html
+        run: sed -i 's|<base href="/nimvello-chat/">|<base href="/velora-flutter/chat/">|' _site/chat/index.html
 
       - name: Download catalog web artifacts
         uses: dawidd6/action-download-artifact@v6
         with:
           workflow: build.yml
-          name: velora-catalog-web
+          name: nimvello-catalog-web
           path: _site/catalog
           run_id: ${{ github.event.workflow_run.id }}
           search_artifacts: true
           if_no_artifact_found: fail
 
       - name: Fix catalog base href for Pages
-        run: sed -i 's|<base href="/velora-catalog/">|<base href="/velora-flutter/catalog/">|' _site/catalog/index.html
+        run: sed -i 's|<base href="/nimvello-catalog/">|<base href="/velora-flutter/catalog/">|' _site/catalog/index.html
 
       - name: Copy landing page
         run: cp docs/index.html _site/index.html

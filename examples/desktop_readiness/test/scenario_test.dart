@@ -9,24 +9,24 @@ import 'package:desktop_readiness/src/services/readiness_coordinator.dart';
 import 'package:desktop_readiness/src/services/realtime_readiness_scenario.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:velora/velora.dart';
-import 'package:velora_db/velora_db.dart';
-import 'package:velora_desktop/velora_desktop.dart';
-import 'package:velora_local_notifications/velora_local_notifications.dart';
-import 'package:velora_offline/velora_offline.dart';
-import 'package:velora_realtime/velora_realtime.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+import 'package:nimvello_realtime/nimvello_realtime.dart';
 
 class _TestHarness {
   final FakeWindowPort window;
   final FakeTrayPort tray;
   final FakePowerPort power;
-  final VeloraDesktopCoordinator desktop;
+  final NimvelloDesktopCoordinator desktop;
   final FakeNativeNotifications notifications;
   final ToggleConnectivitySource connectivity;
   final SimulatedRealtimeAdapter realtime;
   final SimulatedRemoteGateway gateway;
   final ReadinessDiagnosticsLog diagnostics;
-  final VeloraDatabase database;
+  final NimvelloDatabase database;
   final ReadinessWorkStore store;
   final ReadinessCoordinator coordinator;
   final ReadinessController controller;
@@ -50,18 +50,18 @@ class _TestHarness {
   });
 
   static Future<_TestHarness> create({
-    VeloraDatabase? existingDatabase,
+    NimvelloDatabase? existingDatabase,
     bool online = true,
   }) async {
     Get.testMode = true;
     final window = FakeWindowPort();
     final tray = FakeTrayPort();
     final power = FakePowerPort();
-    final desktop = VeloraDesktopCoordinator(
-      config: const VeloraDesktopConfig(
+    final desktop = NimvelloDesktopCoordinator(
+      config: const NimvelloDesktopConfig(
         appId: 'test.readiness',
         appName: 'Test Readiness',
-        tray: VeloraTrayConfig(iconAsset: 'assets/tray.ico'),
+        tray: NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
         closeToTray: true,
         singleInstance: false,
       ),
@@ -91,7 +91,7 @@ class _TestHarness {
 
     final database =
         existingDatabase ??
-        await VeloraDatabase.inMemory(readinessDbSchema).open();
+        await NimvelloDatabase.inMemory(readinessDbSchema).open();
 
     final store = ReadinessWorkStore(
       database: database,
@@ -233,7 +233,7 @@ void main() {
         }
       });
 
-      final db1 = await VeloraDatabase(
+      final db1 = await NimvelloDatabase(
         databaseName: readinessDbSchema.databaseName,
         version: readinessDbSchema.version,
         migrations: readinessDbSchema.migrations,
@@ -260,7 +260,7 @@ void main() {
       await h1.dispose(closeDb: true);
 
       // Simulate process restart with a fresh database handle to the same file.
-      final db2 = await VeloraDatabase(
+      final db2 = await NimvelloDatabase(
         databaseName: readinessDbSchema.databaseName,
         version: readinessDbSchema.version,
         migrations: readinessDbSchema.migrations,
@@ -351,7 +351,7 @@ void main() {
       await h.coordinator.setNetworkOnline(false);
       expect(h.realtimeScenario.client.state.name, 'paused');
       h.realtimeScenario.history.add(
-        const VeloraRealtimeMessage(
+        const NimvelloRealtimeMessage(
           id: 'offline',
           topic: 'work-items',
           cursor: 'offline',
@@ -364,8 +364,8 @@ void main() {
         await Future<void>.value();
       }
       expect(h.realtimeScenario.acceptedIds, contains('offline'));
-      h.power.add(VeloraPowerSignal.suspending);
-      h.power.add(VeloraPowerSignal.resumed);
+      h.power.add(NimvelloPowerSignal.suspending);
+      h.power.add(NimvelloPowerSignal.resumed);
       for (var i = 0; i < 30; i++) {
         await Future<void>.value();
       }
@@ -382,8 +382,8 @@ void main() {
       final epochBeforeSleep = h.realtime.connectionEpoch;
 
       // Duplicate suspend signals.
-      h.power.add(VeloraPowerSignal.suspending);
-      h.power.add(VeloraPowerSignal.suspending);
+      h.power.add(NimvelloPowerSignal.suspending);
+      h.power.add(NimvelloPowerSignal.suspending);
       await Future<void>.delayed(const Duration(milliseconds: 20));
 
       expect(h.realtime.currentState, ReadinessRealtimeState.disconnected);
@@ -423,8 +423,8 @@ void main() {
       );
 
       // Duplicate resume signals.
-      h.power.add(VeloraPowerSignal.resumed);
-      h.power.add(VeloraPowerSignal.resumed);
+      h.power.add(NimvelloPowerSignal.resumed);
+      h.power.add(NimvelloPowerSignal.resumed);
       await Future<void>.delayed(const Duration(milliseconds: 30));
 
       expect(h.realtime.currentState, ReadinessRealtimeState.connected);
@@ -445,7 +445,7 @@ void main() {
 
       // Foreground activation.
       h.notifications.simulateActivation(
-        const VeloraNotificationActivation(
+        const NimvelloNotificationActivation(
           id: 'act-1',
           payload: {'activationId': 'act-1', 'itemId': 'WI-102'},
         ),
@@ -459,7 +459,7 @@ void main() {
         h.controller.items.firstWhere((i) => i.id == 'WI-101'),
       );
       h.notifications.simulateActivation(
-        const VeloraNotificationActivation(
+        const NimvelloNotificationActivation(
           id: 'act-1',
           payload: {'activationId': 'act-1', 'itemId': 'WI-102'},
         ),
@@ -471,7 +471,7 @@ void main() {
       await h.coordinator.hideToTray();
       expect(h.window.visible, isFalse);
       h.notifications.simulateActivation(
-        const VeloraNotificationActivation(
+        const NimvelloNotificationActivation(
           id: 'act-2',
           payload: {'activationId': 'act-2', 'itemId': 'WI-103'},
         ),
@@ -483,7 +483,7 @@ void main() {
 
       // Malformed payload is safely ignored.
       h.notifications.simulateActivation(
-        const VeloraNotificationActivation(
+        const NimvelloNotificationActivation(
           id: 'act-bad',
           payload: {'activationId': 'act-bad', 'itemId': 999},
         ),

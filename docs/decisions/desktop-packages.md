@@ -1,11 +1,11 @@
-# ADR: Desktop package selection for velora_desktop
+# ADR: Desktop package selection for nimvello_desktop
 
-**Status**: Accepted  
+**Status**: Accepted
 **Date**: 2024-11-11
 
 ## Context
 
-Velora needs a desktop lifecycle package that covers window management, tray icons, single instance, deep links, auto-start, and power events. The selected packages must resolve together on the baseline (Flutter >=3.47.0, Dart >=3.13.0) without version conflicts.
+Nimvello needs a desktop lifecycle package that covers window management, tray icons, single instance, deep links, auto-start, and power events. The selected packages must resolve together on the baseline (Flutter >=3.47.0, Dart >=3.13.0) without version conflicts.
 
 ## Decision
 
@@ -20,11 +20,11 @@ Velora needs a desktop lifecycle package that covers window management, tray ico
 
 ### Rejected: launch_at_startup
 
-`launch_at_startup ^0.5.1` depends on `win32 ^5.x`. `flutter_secure_storage ^11.x` (used by velora for secure token storage) depends on `win32 ^6.x`. These ranges are incompatible. nativeapi's `LaunchAtLogin` provides the same API without the conflict.
+`launch_at_startup ^0.5.1` depends on `win32 ^5.x`. `flutter_secure_storage ^11.x` (used by nimvello for secure token storage) depends on `win32 ^6.x`. These ranges are incompatible. nativeapi's `LaunchAtLogin` provides the same API without the conflict.
 
 ### Rejected: session lock/unlock
 
-No stable Flutter package provides session lock/unlock on Windows. `VeloraDesktopCapabilities.lockEvents` is `false` and can be implemented later without breaking changes.
+No stable Flutter package provides session lock/unlock on Windows. `NimvelloDesktopCapabilities.lockEvents` is `false` and can be implemented later without breaking changes.
 
 ## Consequences
 

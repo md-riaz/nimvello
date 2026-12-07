@@ -4,20 +4,20 @@ import 'package:desktop_readiness/src/data/readiness_database.dart';
 import 'package:desktop_readiness/src/diagnostics/diagnostics_log.dart';
 import 'package:desktop_readiness/src/services/readiness_coordinator.dart';
 import 'package:desktop_readiness/src/ui/readiness_app.dart';
-import 'package:velora_ui/velora_ui.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:velora/velora.dart';
-import 'package:velora_db/velora_db.dart';
-import 'package:velora_desktop/velora_desktop.dart';
-import 'package:velora_local_notifications/velora_local_notifications.dart';
-import 'package:velora_offline/velora_offline.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
 
 Future<({ReadinessController controller, Future<void> Function() dispose})>
 _createAppController() async {
   Get.testMode = true;
-  final desktop = VeloraDesktopCoordinator(
-    config: const VeloraDesktopConfig(
+  final desktop = NimvelloDesktopCoordinator(
+    config: const NimvelloDesktopConfig(
       appId: 'test.widget',
       appName: 'Test Widget',
       singleInstance: false,
@@ -38,7 +38,7 @@ _createAppController() async {
   final realtime = SimulatedRealtimeAdapter();
   final gateway = SimulatedRemoteGateway();
   final diagnostics = ReadinessDiagnosticsLog();
-  final db = await VeloraDatabase.inMemory(readinessDbSchema).open();
+  final db = await NimvelloDatabase.inMemory(readinessDbSchema).open();
 
   final store = ReadinessWorkStore(
     database: db,

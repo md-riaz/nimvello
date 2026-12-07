@@ -1,0 +1,94 @@
+{
+  "layers": [
+    {
+      "layer": 1,
+      "title": "Theme and components",
+      "components": [
+        {
+          "name": "ThemePreset",
+          "file": "src/theme/nimvello_theme.dart"
+        },
+        {
+          "name": "ResponsiveDensity",
+          "file": "src/theme/nimvello_theme.dart"
+        },
+        {
+          "name": "DesignTokens",
+          "file": "src/tokens/nimvello_tokens.dart"
+        },
+        {
+          "name": "StatusTone",
+          "file": "src/components/nimvello_status.dart"
+        },
+        {
+          "name": "StatusColors",
+          "file": "src/components/nimvello_status.dart"
+        },
+        {
+          "name": "StatusColorPair",
+          "file": "src/components/nimvello_status.dart"
+        },
+        {
+          "name": "AdaptiveShell",
+          "file": "src/components/nimvello_adaptive_shell.dart"
+        },
+        {
+          "name": "AdaptiveCard",
+          "file": "src/components/nimvello_adaptive_card.dart"
+        },
+        {
+          "name": "ShellBreakpoint",
+          "file": "src/components/nimvello_adaptive_shell.dart"
+        },
+        {
+          "name": "ShellDestination",
+          "file": "src/components/nimvello_nav_destination.dart"
+        },
+        {
+          "name": "ResponsiveDataTable",
+          "file": "src/components/nimvello_data_table.dart"
+        },
+        {
+          "name": "ResponsiveDataColumn",
+          "file": "src/components/nimvello_data_table.dart"
+        },
+        {
+          "name": "TableSortState",
+          "file": "src/components/nimvello_data_table.dart"
+        },
+        {
+          "name": "Skeleton",
+          "file": "src/components/nimvello_skeleton.dart"
+        },
+        {
+          "name": "EmptyState",
+          "file": "src/components/nimvello_empty_state.dart"
+        },
+        {
+          "name": "InlineAlert",
+          "file": "src/components/nimvello_alert.dart"
+        },
+        {
+          "name": "MasterDetail",
+          "file": "src/components/nimvello_master_detail.dart"
+        },
+        {
+          "name": "SurfaceCard",
+          "file": "src/components/nimvello_surface_card.dart"
+        },
+        {
+          "name": "ContextMenuRegion",
+          "file": "src/components/nimvello_context_menu.dart"
+        },
+        {
+          "name": "NimvelloSearchField",
+          "file": "src/components/nimvello_search_field.dart"
+        },
+        {
+          "name": "ExpansionSection",
+          "file": "src/components/nimvello_expansion_section.dart"
+        }
+      ]
+    }
+  ]
+}

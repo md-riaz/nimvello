@@ -1,0 +1,37 @@
+name: nimvello
+description: Laravel-like productivity for Flutter apps.
+version: 0.0.1
+publish_to: none
+homepage:
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dio: ^5.9.0
+  get: ^4.7.2
+  nimvello_core:
+    path: ../nimvello_core
+  nimvello_http:
+    path: ../nimvello_http
+  nimvello_auth:
+    path: ../nimvello_auth
+  nimvello_media:
+    path: ../nimvello_media
+  nimvello_notifications:
+    path: ../nimvello_notifications
+  nimvello_storage:
+    path: ../nimvello_storage
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  shared_preferences: ^2.5.3
+  flutter_lints: ^6.0.0
+  material_ui: ^1.11.1
+
+flutter:

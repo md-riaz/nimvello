@@ -3,9 +3,9 @@ hide:
   - toc
 ---
 
-# Velora
+# Nimvello
 
-Velora gives Flutter apps a starting point for routing, sign-in, API requests, and common screen states. It draws on Laravel's conventions and works with any JSON API.
+Nimvello gives Flutter apps a starting point for routing, sign-in, API requests, and common screen states. It draws on Laravel's conventions and works with any JSON API.
 
 [Build your first app](first-app.md){ .md-button .md-button--primary }
 [Add to an existing app](getting-started.md){ .md-button }

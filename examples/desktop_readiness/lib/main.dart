@@ -1,12 +1,12 @@
 import 'dart:io';
 
-import 'package:velora_ui/velora_ui.dart';
-import 'package:velora/velora.dart';
-import 'package:velora_db/velora_db.dart';
-import 'package:velora_desktop/velora_desktop.dart';
-import 'package:velora_local_notifications/velora_local_notifications.dart';
-import 'package:velora_offline/velora_offline.dart';
-import 'package:velora_realtime/velora_realtime.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+import 'package:nimvello_realtime/nimvello_realtime.dart';
 
 import 'src/contracts/realtime_port.dart';
 import 'src/controllers/readiness_controller.dart';
@@ -20,12 +20,12 @@ import 'src/ui/readiness_app.dart';
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  const desktopConfig = VeloraDesktopConfig(
-    appId: 'dev.velora.desktop_readiness',
-    appName: 'Velora Desktop Readiness',
-    tray: VeloraTrayConfig(
+  const desktopConfig = NimvelloDesktopConfig(
+    appId: 'dev.nimvello.desktop_readiness',
+    appName: 'Nimvello Desktop Readiness',
+    tray: NimvelloTrayConfig(
       iconAsset: 'windows/runner/resources/app_icon.ico',
-      tooltip: 'Velora Desktop Readiness',
+      tooltip: 'Nimvello Desktop Readiness',
     ),
     closeToTray: true,
     singleInstance: false,
@@ -33,15 +33,15 @@ Future<void> main(List<String> args) async {
     initialSize: Size(1100, 760),
   );
 
-  await Velora.boot(
-    config: const VeloraConfig(
-      appName: 'Velora Desktop Readiness',
+  await Nimvello.boot(
+    config: const NimvelloConfig(
+      appName: 'Nimvello Desktop Readiness',
       apiBaseUrl: 'http://localhost',
-      notifications: VeloraNotificationConfig(enabled: false),
+      notifications: NimvelloNotificationConfig(enabled: false),
     ),
     plugins: [
-      VeloraDbPlugin.fromSchema(readinessDbSchema),
-      VeloraDesktopPlugin(config: desktopConfig),
+      NimvelloDbPlugin.fromSchema(readinessDbSchema),
+      NimvelloDesktopPlugin(config: desktopConfig),
     ],
   );
 
@@ -58,10 +58,10 @@ Future<void> main(List<String> args) async {
     },
     unsubscribe: (topic) async {},
   );
-  final database = Get.find<VeloraDatabase>();
-  final desktop = Get.find<VeloraDesktopService>();
+  final database = Get.find<NimvelloDatabase>();
+  final desktop = Get.find<NimvelloDesktopService>();
 
-  VeloraNativeNotifications notifications;
+  NimvelloNativeNotifications notifications;
   if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
     try {
       notifications = FlutterLocalNotificationsNativeAdapter();
@@ -116,7 +116,7 @@ Future<void> main(List<String> args) async {
       },
       onEmitRemoteEvent: () {
         final seq = remoteCounter++;
-        final message = VeloraRealtimeMessage(
+        final message = NimvelloRealtimeMessage(
           id: 'evt-sim-$seq',
           topic: 'work-items',
           cursor: 'cur-sim-$seq',

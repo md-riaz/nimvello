@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../../routes/app_routes.dart';
 import '../settings/settings_controller.dart';
 
-/// Demonstrates the Velora auth flow with a mock (no real backend).
+/// Demonstrates the Nimvello auth flow with a mock (no real backend).
 ///
-/// In production, replace [_mockLogin] with [Velora.login(credentials)].
+/// In production, replace [_mockLogin] with [Nimvello.login(credentials)].
 /// Feature flags toggled here persist for the session and are visible on
 /// the Settings page.
-class LoginController extends VeloraController {
+class LoginController extends NimvelloController {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
@@ -24,25 +24,25 @@ class LoginController extends VeloraController {
     super.onClose();
   }
 
-  bool featureEnabled(String id) => Velora.feature.enabled(id);
+  bool featureEnabled(String id) => Nimvello.feature.enabled(id);
 
   void toggleFeature(String id) {
-    if (Velora.feature.enabled(id)) {
-      Velora.feature.disable(id);
+    if (Nimvello.feature.enabled(id)) {
+      Nimvello.feature.disable(id);
     } else {
-      Velora.feature.enable(id);
+      Nimvello.feature.enable(id);
     }
   }
 
   Future<void> login() async {
     final email = emailController.text.trim();
     if (email.isEmpty) {
-      Velora.feedback.error('Enter an email to continue');
+      Nimvello.feedback.error('Enter an email to continue');
       return;
     }
     await run(() => _mockLogin(email));
     if (error.value.isNotEmpty) return;
-    Velora.nav.offAll(AppRoutes.home);
+    Nimvello.nav.offAll(AppRoutes.home);
   }
 
   Future<void> _mockLogin(String email) async {
@@ -50,11 +50,11 @@ class LoginController extends VeloraController {
     await Future<void>.delayed(const Duration(milliseconds: 700));
     final name = email.contains('@') ? email.split('@').first : email;
     final enabledFeatures = SettingsController.demoFeatures
-        .where((f) => Velora.feature.enabled(f.id))
+        .where((f) => Nimvello.feature.enabled(f.id))
         .map((f) => f.id)
         .toList();
     final isAdmin = loginAsAdmin.value;
-    Velora.auth.currentUser.value = AuthUser(
+    Nimvello.auth.currentUser.value = AuthUser(
       id: 1,
       name: _capitalise(name),
       email: email,
@@ -64,7 +64,7 @@ class LoginController extends VeloraController {
           : const ['notifications.view'],
       features: enabledFeatures,
     );
-    Velora.auth.state.value = SessionState.authenticated;
+    Nimvello.auth.state.value = SessionState.authenticated;
   }
 
   static String _capitalise(String s) =>

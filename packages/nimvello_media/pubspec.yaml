@@ -1,0 +1,20 @@
+name: nimvello_media
+description: File and image picking, reactive attachments, and upload contracts.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  file_picker: ^13.3.3
+  get: ^4.7.2
+  image_picker: ^1.0.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

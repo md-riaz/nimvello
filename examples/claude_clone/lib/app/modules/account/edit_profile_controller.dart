@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
-/// Demonstrates [VeloraFormController] — the Velora form-layer base class.
+/// Demonstrates [NimvelloFormController] — the Nimvello form-layer base class.
 ///
-/// [VeloraFormController.setErrors] populates field-level errors returned by
+/// [NimvelloFormController.setErrors] populates field-level errors returned by
 /// a server (e.g. a Laravel validation response). [firstError] reads the first
 /// message for a given field so the UI can show it inline.
-class EditProfileController extends VeloraFormController {
+class EditProfileController extends NimvelloFormController {
   late final TextEditingController nameController;
   late final TextEditingController emailController;
 
@@ -15,7 +15,7 @@ class EditProfileController extends VeloraFormController {
   @override
   void onInit() {
     super.onInit();
-    final user = Velora.auth.user;
+    final user = Nimvello.auth.user;
     nameController = TextEditingController(
       text: user is AuthUser ? user.name : '',
     );
@@ -55,9 +55,9 @@ class EditProfileController extends VeloraFormController {
     loading.value = true;
     try {
       await Future<void>.delayed(const Duration(milliseconds: 600));
-      final current = Velora.auth.user;
+      final current = Nimvello.auth.user;
       if (current is AuthUser) {
-        Velora.auth.currentUser.value = AuthUser(
+        Nimvello.auth.currentUser.value = AuthUser(
           id: current.id,
           name: name,
           email: email,
@@ -65,15 +65,15 @@ class EditProfileController extends VeloraFormController {
           permissions: current.permissions,
           features: current.features,
         );
-        Velora.feedback.success('Profile updated');
-        Velora.nav.back();
+        Nimvello.feedback.success('Profile updated');
+        Nimvello.nav.back();
       } else {
-        Velora.feedback.error(
+        Nimvello.feedback.error(
           'Failed to update profile: User session not found',
         );
       }
     } catch (e) {
-      Velora.feedback.error(e.toString());
+      Nimvello.feedback.error(e.toString());
     } finally {
       loading.value = false;
     }

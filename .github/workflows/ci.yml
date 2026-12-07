@@ -39,6 +39,9 @@ jobs:
       - name: Check docs match shipped code
         run: tool/check_docs.sh
 
+      - name: Stage pub.dev packages
+        run: python3 tool/stage_pub_release.py "$RUNNER_TEMP/nimvello-pub-release"
+
   changes:
     name: Find affected packages
     runs-on: ubuntu-latest
@@ -99,7 +102,7 @@ jobs:
       # Packages that depend on nativeapi/cnativeapi need the GTK 3, X11 and
       # Xi development headers for the native build hook.
       - name: Install Linux desktop dependencies
-        if: contains(fromJSON('["packages/velora_desktop", "examples/desktop_readiness"]'), matrix.package)
+        if: contains(fromJSON('["packages/nimvello_desktop", "examples/desktop_readiness"]'), matrix.package)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
@@ -118,20 +121,13 @@ jobs:
       - name: Analyze
         run: |
           if grep -qE '^\s+sdk: flutter\s*$' pubspec.yaml; then
-            flutter analyze --no-fatal-infos
+            if grep -qE '^  nimvello_lints:' analysis_options.yaml; then
+              flutter analyze --no-fatal-infos --no-fatal-warnings
+            else
+              flutter analyze --no-fatal-infos
+            fi
           else
             dart analyze
-          fi
-
-      # velora_lints defines the rules; every other package that lists
-      # custom_lint runs them.
-      - name: Lint (custom_lint)
-        if: matrix.package != 'packages/velora_lints'
-        run: |
-          if grep -qE '^\s+custom_lint:' pubspec.yaml; then
-            dart run custom_lint --no-fatal-warnings
-          else
-            echo "custom_lint not configured — skipping"
           fi
 
       - name: Test

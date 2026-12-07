@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:velora_desktop/velora_desktop.dart';
-import 'package:velora_local_notifications/velora_local_notifications.dart';
-import 'package:velora_offline/velora_offline.dart';
+import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
 
 import '../contracts/realtime_port.dart';
 import '../data/readiness_database.dart';
@@ -13,8 +13,8 @@ import 'realtime_readiness_scenario.dart';
 /// orchestrates desktop lifecycle, native notification activations,
 /// connectivity/reachability, realtime transport, and durable outbox replay.
 class ReadinessCoordinator {
-  final VeloraDesktopService desktop;
-  final VeloraNativeNotifications notifications;
+  final NimvelloDesktopService desktop;
+  final NimvelloNativeNotifications notifications;
   final ReadinessRealtimePort realtime;
   final ReadinessRemoteGateway gateway;
   final ReadinessWorkStore store;
@@ -263,9 +263,9 @@ class ReadinessCoordinator {
     await store.reconcile(sinceCursor: cursor, events: [event]);
   }
 
-  Future<void> _handleDesktopEvent(VeloraDesktopEvent event) async {
+  Future<void> _handleDesktopEvent(NimvelloDesktopEvent event) async {
     switch (event.type) {
-      case VeloraDesktopEventType.closeRequested:
+      case NimvelloDesktopEventType.closeRequested:
         final hidden = event.data['hidden'] == true;
         if (hidden) {
           _setHiddenToTray(true);
@@ -274,7 +274,7 @@ class ReadinessCoordinator {
           diagnostics.record('lifecycle', 'Close requested');
         }
 
-      case VeloraDesktopEventType.suspending:
+      case NimvelloDesktopEventType.suspending:
         if (_isSuspended) {
           diagnostics.record('power', 'Coalesced duplicate suspend signal');
           return;
@@ -286,7 +286,7 @@ class ReadinessCoordinator {
           'System suspending; invalidated old realtime connection',
         );
 
-      case VeloraDesktopEventType.resumed:
+      case NimvelloDesktopEventType.resumed:
         if (!_isSuspended) {
           diagnostics.record('power', 'Coalesced duplicate resume signal');
           return;
@@ -295,21 +295,21 @@ class ReadinessCoordinator {
         _resumeQueue = _resumeQueue.then((_) => _performResumeRecovery());
         await _resumeQueue;
 
-      case VeloraDesktopEventType.notificationActivation:
+      case NimvelloDesktopEventType.notificationActivation:
         await _routeNotificationActivation(
           activationId:
               (event.data['activationId'] as String?) ?? event.id ?? '',
           itemId: event.data['itemId'],
         );
 
-      case VeloraDesktopEventType.protocolActivation:
+      case NimvelloDesktopEventType.protocolActivation:
         final itemId = event.uri?.queryParameters['itemId'];
         await _routeNotificationActivation(
           activationId: event.id ?? 'proto-${event.uri}',
           itemId: itemId,
         );
 
-      case VeloraDesktopEventType.secondaryLaunch:
+      case NimvelloDesktopEventType.secondaryLaunch:
         await restoreFromTray();
         diagnostics.record(
           'lifecycle',
@@ -328,7 +328,7 @@ class ReadinessCoordinator {
   }
 
   Future<void> _handleNativeNotificationActivation(
-    VeloraNotificationActivation activation,
+    NimvelloNotificationActivation activation,
   ) async {
     final activationId =
         (activation.payload['activationId'] as String?) ?? activation.id;

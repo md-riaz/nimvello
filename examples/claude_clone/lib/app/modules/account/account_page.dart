@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
 import '../../routes/app_routes.dart';
@@ -17,7 +17,7 @@ class AccountPage extends GetView<AccountController> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () => Velora.nav.back(),
+          onPressed: () => Nimvello.nav.back(),
         ),
         title: const Text('Account'),
       ),
@@ -46,7 +46,7 @@ class AccountPage extends GetView<AccountController> {
           // Admin-only section (permission role check)
           // ----------------------------------------------------------------
           Obx(
-            () => Velora.permission.hasRole('admin')
+            () => Nimvello.permission.hasRole('admin')
                 ? _AdminSection(scheme: scheme, textTheme: textTheme)
                 : const SizedBox.shrink(),
           ),
@@ -64,8 +64,8 @@ class AccountPage extends GetView<AccountController> {
           ListTile(
             leading: const Icon(Icons.edit_outlined),
             title: const Text('Edit profile'),
-            subtitle: const Text('Demonstrates VeloraFormController'),
-            onTap: () => Velora.nav.to(AppRoutes.editProfile),
+            subtitle: const Text('Demonstrates NimvelloFormController'),
+            onTap: () => Nimvello.nav.to(AppRoutes.editProfile),
           ),
           ListTile(
             leading: const Icon(Icons.logout),
@@ -276,7 +276,7 @@ class _SessionSection extends StatelessWidget {
           ListTile(
             title: Text('User object', style: textTheme.bodyMedium),
             trailing: Text(
-              controller.currentUser != null ? 'VeloraUser' : 'null',
+              controller.currentUser != null ? 'NimvelloUser' : 'null',
               style: textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -295,7 +295,7 @@ class _SessionSection extends StatelessWidget {
                 ),
                 child: Text(
                   'No active session — profile data above is mock. '
-                  'Call Velora.login() to authenticate and populate Velora.auth.user.',
+                  'Call Nimvello.login() to authenticate and populate Nimvello.auth.user.',
                   style: textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -326,7 +326,7 @@ class _SdkPatternsSection extends StatelessWidget {
         _CodeCard(
           title: 'Login',
           code:
-              'await Velora.login({\n'
+              'await Nimvello.login({\n'
               "  'email': email,\n"
               "  'password': password,\n"
               '});',
@@ -336,9 +336,9 @@ class _SdkPatternsSection extends StatelessWidget {
         _CodeCard(
           title: 'Access current user',
           code:
-              'final user = Velora.user;\n'
+              'final user = Nimvello.user;\n'
               '// or cast to your model:\n'
-              'final appUser = Velora.userAs<AppUser>();',
+              'final appUser = Nimvello.userAs<AppUser>();',
           scheme: scheme,
           textTheme: textTheme,
         ),
@@ -348,7 +348,7 @@ class _SdkPatternsSection extends StatelessWidget {
               'GetPage(\n'
               "  name: '/home',\n"
               '  page: () => HomePage(),\n'
-              '  middlewares: Velora.authOnly,\n'
+              '  middlewares: Nimvello.authOnly,\n'
               ')',
           scheme: scheme,
           textTheme: textTheme,
@@ -357,7 +357,7 @@ class _SdkPatternsSection extends StatelessWidget {
           title: 'React to auth state',
           code:
               'Obx(() {\n'
-              '  if (!Velora.auth.isAuthenticated.value)\n'
+              '  if (!Nimvello.auth.isAuthenticated.value)\n'
               '    return LoginPrompt();\n'
               '  return ProfileBody();\n'
               '})',
@@ -367,12 +367,12 @@ class _SdkPatternsSection extends StatelessWidget {
         _CodeCard(
           title: 'Custom user model',
           code:
-              'class AppUser implements VeloraUser {\n'
+              'class AppUser implements NimvelloUser {\n'
               '  // your fields ...\n'
               '  static AppUser fromJson(Map<String, dynamic> j) => ...;\n'
               '}\n\n'
-              '// Configure in VeloraAuthConfig:\n'
-              'VeloraAuthConfig(userParser: AppUser.fromJson)',
+              '// Configure in NimvelloAuthConfig:\n'
+              'NimvelloAuthConfig(userParser: AppUser.fromJson)',
           scheme: scheme,
           textTheme: textTheme,
         ),
@@ -390,9 +390,9 @@ class _SdkPatternsSection extends StatelessWidget {
           textTheme: textTheme,
         ),
         _CodeCard(
-          title: 'Form validation (VeloraFormController)',
+          title: 'Form validation (NimvelloFormController)',
           code:
-              'class ProfileController extends VeloraFormController {\n'
+              'class ProfileController extends NimvelloFormController {\n'
               '  Future<void> save() async {\n'
               '    // Server returns field-level errors:\n'
               "    setErrors({'email': ['Already taken']});\n"
@@ -406,7 +406,7 @@ class _SdkPatternsSection extends StatelessWidget {
           title: 'Repository pattern',
           code:
               'class UserRepository {\n'
-              '  final VeloraHttp http;\n'
+              '  final NimvelloHttp http;\n'
               '  UserRepository(this.http);\n\n'
               '  Future<List<User>> index() =>\n'
               "    http.get('/users').then((r) =>\n"
@@ -418,11 +418,11 @@ class _SdkPatternsSection extends StatelessWidget {
         _CodeCard(
           title: 'Logout coordinator',
           code:
-              'await Velora.logoutCoordinator.run(\n'
+              'await Nimvello.logoutCoordinator.run(\n'
               '  remoteLogout: () => repository.logout(token),\n'
               '  clearSession: () async {\n'
-              '    await Velora.storage.clearToken();\n'
-              '    Velora.auth.currentUser.value = null;\n'
+              '    await Nimvello.storage.clearToken();\n'
+              '    Nimvello.auth.currentUser.value = null;\n'
               '  },\n'
               ');',
           scheme: scheme,
@@ -489,11 +489,11 @@ class _AdminSection extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Obx(
-                () => Velora.permission.can('users.manage')
+                () => Nimvello.permission.can('users.manage')
                     ? _AdminAction(
                         icon: Icons.people_outline,
                         label: 'Manage users',
-                        description: 'Visible via Velora.permission.can(\'users.manage\')',
+                        description: 'Visible via Nimvello.permission.can(\'users.manage\')',
                         scheme: scheme,
                         textTheme: textTheme,
                       )

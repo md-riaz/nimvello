@@ -1,12 +1,12 @@
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../../shared/feature_ids.dart';
 
-/// Demonstrates [NotificationService] patterns in Velora.
+/// Demonstrates [NotificationService] patterns in Nimvello.
 ///
-/// In a real app [Velora.notify.fetch()] loads notifications from the server.
+/// In a real app [Nimvello.notify.fetch()] loads notifications from the server.
 /// Here we seed the list directly so the demo works without a backend.
-class NotificationsController extends VeloraController {
+class NotificationsController extends NimvelloController {
   @override
   void onInit() {
     super.onInit();
@@ -15,10 +15,10 @@ class NotificationsController extends VeloraController {
 
   void _seedMockNotifications() {
     // Only seed once — avoids duplicate entries if the controller is hot-reloaded.
-    if (Velora.notify.notifications.isNotEmpty) return;
+    if (Nimvello.notify.notifications.isNotEmpty) return;
 
     final now = DateTime.now();
-    Velora.notify.notifications.assignAll([
+    Nimvello.notify.notifications.assignAll([
       AppNotification(
         id: 'n1',
         type: 'system',
@@ -54,9 +54,9 @@ class NotificationsController extends VeloraController {
     _recalculateUnread();
   }
 
-  Future<void> markAsRead(VeloraNotification notification) async {
+  Future<void> markAsRead(NimvelloNotification notification) async {
     if (notification.isRead) return;
-    final notifications = Velora.notify.notifications;
+    final notifications = Nimvello.notify.notifications;
     final index = notifications.indexWhere((n) => n.id == notification.id);
     if (index == -1) return;
     notifications[index] = notification.copyWith(readAt: DateTime.now());
@@ -64,19 +64,19 @@ class NotificationsController extends VeloraController {
   }
 
   Future<void> markAllAsRead() async {
-    if (Velora.notify.unreadCount.value == 0) return;
+    if (Nimvello.notify.unreadCount.value == 0) return;
     final now = DateTime.now();
-    Velora.notify.notifications.assignAll(
-      Velora.notify.notifications
+    Nimvello.notify.notifications.assignAll(
+      Nimvello.notify.notifications
           .map((n) => n.isUnread ? n.copyWith(readAt: now) : n)
           .toList(growable: false),
     );
-    Velora.notify.unreadCount.value = 0;
-    Velora.feedback.success('All notifications marked as read');
+    Nimvello.notify.unreadCount.value = 0;
+    Nimvello.feedback.success('All notifications marked as read');
   }
 
   void _recalculateUnread() {
-    Velora.notify.unreadCount.value = Velora.notify.notifications
+    Nimvello.notify.unreadCount.value = Nimvello.notify.notifications
         .where((n) => n.isUnread)
         .length;
   }

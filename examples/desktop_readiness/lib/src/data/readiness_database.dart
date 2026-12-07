@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show TableUpdate, Variable;
-import 'package:velora_db/velora_db.dart';
-import 'package:velora_offline/velora_offline.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
 
 import '../contracts/realtime_port.dart';
 import '../diagnostics/diagnostics_log.dart';
@@ -10,14 +10,14 @@ import '../models/work_item.dart';
 
 /// Migration creating durable work items, outbox mutations, cursors, and
 /// processed event IDs tables.
-class CreateReadinessTablesMigration extends VeloraMigration {
+class CreateReadinessTablesMigration extends NimvelloMigration {
   const CreateReadinessTablesMigration();
 
   @override
   int get version => 1;
 
   @override
-  Future<void> up(VeloraMigrationContext context) async {
+  Future<void> up(NimvelloMigrationContext context) async {
     await context.execute('''
       CREATE TABLE IF NOT EXISTS work_items (
         id TEXT PRIMARY KEY,
@@ -63,7 +63,7 @@ class CreateReadinessTablesMigration extends VeloraMigration {
 }
 
 /// Declarative database schema shared between production boot and tests.
-const VeloraDbSchema readinessDbSchema = VeloraDbSchema(
+const NimvelloDbSchema readinessDbSchema = NimvelloDbSchema(
   databaseName: 'desktop_readiness.db',
   version: 1,
   migrations: [CreateReadinessTablesMigration()],
@@ -89,13 +89,13 @@ final class OutboxFlushReport {
 class ReadinessWorkStore implements ReadinessCursorStore, ReadinessReconciler {
   static const String _defaultStreamKey = 'work_items';
 
-  final VeloraDatabase database;
+  final NimvelloDatabase database;
   final ToggleConnectivitySource connectivity;
   final ReadinessRemoteGateway gateway;
   final ReadinessDiagnosticsLog diagnostics;
   final DateTime Function() _now;
 
-  late final VeloraTable<WorkItem, String> _itemsTable;
+  late final NimvelloTable<WorkItem, String> _itemsTable;
   int _keyCounter = 0;
 
   ReadinessWorkStore({
@@ -105,7 +105,7 @@ class ReadinessWorkStore implements ReadinessCursorStore, ReadinessReconciler {
     required this.diagnostics,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now {
-    _itemsTable = VeloraTable<WorkItem, String>(
+    _itemsTable = NimvelloTable<WorkItem, String>(
       db: database.db,
       table: 'work_items',
       fromMap: WorkItem.fromMap,

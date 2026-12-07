@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
 import '../../../resources/theme/claude_extensions.dart';
@@ -178,7 +178,7 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
     return AppBar(
       leading: IconButton(
         icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-        onPressed: () => Velora.nav.back(),
+        onPressed: () => Nimvello.nav.back(),
       ),
       title: Obx(
         () => Column(

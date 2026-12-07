@@ -1,5 +1,5 @@
-import 'package:velora/velora.dart';
-import 'package:velora_ui/velora_ui.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 
 import '../contracts/realtime_port.dart';
 import '../controllers/readiness_controller.dart';
@@ -7,7 +7,7 @@ import '../models/work_item.dart';
 
 /// Root UI for the Desktop Readiness application.
 ///
-/// Strictly decoupled from `velora_desktop`, `flutter_local_notifications`,
+/// Strictly decoupled from `nimvello_desktop`, `flutter_local_notifications`,
 /// and `drift` — all platform interactions go through [ReadinessController].
 class ReadinessApp extends StatelessWidget {
   final ReadinessController controller;
@@ -54,7 +54,7 @@ class ReadinessApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Velora Desktop Readiness',
+      title: 'Nimvello Desktop Readiness',
       debugShowCheckedModeBanner: false,
       theme: ThemePreset.aurora.light(),
       darkTheme: ThemePreset.aurora.dark(),
@@ -105,7 +105,7 @@ class _ReadinessHome extends StatelessWidget {
         selectedIndex: tab,
         onDestinationSelected: controller.selectTab,
         appBar: AppBar(
-          title: const Text('Velora Desktop Readiness'),
+          title: const Text('Nimvello Desktop Readiness'),
           actions: [
             IconButton(
               tooltip: 'Sync now',

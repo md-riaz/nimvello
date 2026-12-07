@@ -1,7 +1,7 @@
 import '../../shared/app_theme_mode.dart';
 
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../../shared/feature_ids.dart';
 
@@ -10,7 +10,7 @@ import '../../shared/feature_ids.dart';
 /// Demo features are registered once at app startup (see [main]) so they
 /// persist across [SettingsController] lifecycles.  The controller toggles
 /// them with [FeatureService.enable] / [FeatureService.disable].
-class SettingsController extends VeloraController {
+class SettingsController extends NimvelloController {
   // ---------------------------------------------------------------------------
   // Theme
   // ---------------------------------------------------------------------------
@@ -48,13 +48,13 @@ class SettingsController extends VeloraController {
     ),
   ];
 
-  bool isEnabled(String featureId) => Velora.feature.enabled(featureId);
+  bool isEnabled(String featureId) => Nimvello.feature.enabled(featureId);
 
   void toggle(String featureId) {
-    if (Velora.feature.enabled(featureId)) {
-      Velora.feature.disable(featureId);
+    if (Nimvello.feature.enabled(featureId)) {
+      Nimvello.feature.disable(featureId);
     } else {
-      Velora.feature.enable(featureId);
+      Nimvello.feature.enable(featureId);
     }
   }
 }

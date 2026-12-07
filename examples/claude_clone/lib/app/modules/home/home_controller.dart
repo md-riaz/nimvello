@@ -1,14 +1,14 @@
 import 'package:flutter/widgets.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import 'conversation_model.dart';
 import 'conversations_datasource.dart';
 
-/// Manages the conversations list using [VeloraPaginatedController].
+/// Manages the conversations list using [NimvelloPaginatedController].
 ///
 /// Swapping [MockConversationsDataSource] with a [RemoteConversationsDataSource]
 /// is the only change needed to go from prototype to production.
-class HomeController extends VeloraPaginatedController<ConversationModel> {
+class HomeController extends NimvelloPaginatedController<ConversationModel> {
   final ConversationsDataSource _dataSource;
 
   final searchQuery = ''.obs;
@@ -67,7 +67,7 @@ class HomeController extends VeloraPaginatedController<ConversationModel> {
   Future<void> startNewChat() async {
     final conv = await run(() => _dataSource.create('New conversation'));
     if (conv == null) return;
-    await Velora.nav.to('/chat/${conv.id}', arguments: conv);
+    await Nimvello.nav.to('/chat/${conv.id}', arguments: conv);
     await reload();
   }
 
@@ -90,7 +90,7 @@ class HomeController extends VeloraPaginatedController<ConversationModel> {
   }
 
   Future<void> deleteConversation(String id) async {
-    final confirmed = await Velora.feedback.confirm(
+    final confirmed = await Nimvello.feedback.confirm(
       ConfirmationRequest(
         confirmLabel: 'Confirm',
         cancelLabel: 'Cancel',
@@ -102,6 +102,6 @@ class HomeController extends VeloraPaginatedController<ConversationModel> {
     await run(() => _dataSource.delete(id));
     if (error.value.isNotEmpty) return;
     items.removeWhere((c) => c.id == id);
-    Velora.feedback.success('Conversation deleted');
+    Nimvello.feedback.success('Conversation deleted');
   }
 }

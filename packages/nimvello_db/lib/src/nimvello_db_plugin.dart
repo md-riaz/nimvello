@@ -1,0 +1,175 @@
+import 'package:drift/drift.dart';
+import 'package:get/get.dart';
+import 'package:nimvello_core/nimvello_core.dart';
+
+import 'migration/nimvello_migration.dart';
+import 'query/sql_identifier.dart';
+import 'query/nimvello_table.dart';
+import 'nimvello_database.dart';
+import 'nimvello_db_schema.dart';
+import 'nimvello_sql_database.dart';
+
+/// An official Nimvello plugin that opens a drift-backed, reactive
+/// [NimvelloDatabase] and registers it for the app's lifetime.
+///
+/// ```dart
+/// await Nimvello.boot(
+///   config: myConfig,
+///   plugins: [
+///     NimvelloDbPlugin(
+///       databaseName: 'app.db',
+///       version: 1,
+///       migrations: [CreateTodosTable()],
+///       clearOnLogout: ['messages', 'permission_cache'],
+///     ),
+///   ],
+/// );
+/// ```
+///
+/// [databaseName], [version], and [migrations] all have defaults —
+/// `NimvelloDbPlugin()` alone is a valid, installable plugin that opens an
+/// empty database named `app.db` at version 1 (an empty migration list is a
+/// no-op `onCreate`). This is what `nimvello install nimvello_db` wires into
+/// `Nimvello.boot()`; add real migrations once you know what tables you need.
+///
+/// ## Connection vs. data lifetime
+///
+/// The database **connection** is app-lifetime: it is opened once in
+/// [register] and is never closed on logout, unlike
+/// `NimvelloOfflinePlugin`'s queue. But some of the **data** in it is
+/// user-scoped — a permission cache, cached message/SMS history, or other
+/// per-account rows must not leak to the next account on a shared device.
+/// [clearOnLogout] and [onLogout] exist for exactly that: they run during the
+/// logout `beforeLogout` phase, deleting rows (schema and connection
+/// untouched) rather than tearing anything down.
+class NimvelloDbPlugin extends NimvelloPlugin {
+  final String databaseName;
+  final int version;
+  final List<NimvelloMigration> migrations;
+
+  /// Optional injected drift [QueryExecutor], overriding the platform
+  /// default. Used by tests (e.g. `NativeDatabase.memory()`); real apps
+  /// normally leave this `null`.
+  final QueryExecutor? executor;
+
+  /// Table names whose rows are deleted on logout (`DELETE FROM "<table>"` —
+  /// all rows, schema and connection preserved), all inside a single
+  /// transaction so a failure partway through rolls back every delete rather
+  /// than leaving some tables cleared and others not. Use this for simple
+  /// "wipe the whole table" cases; for anything more selective (a `WHERE`
+  /// clause, a `VACUUM`, etc.) use [onLogout] instead or in addition.
+  ///
+  /// Table names are allowlisted against [isValidSqlIdentifier] (see
+  /// [register]) before being interpolated into the (double-quoted)
+  /// `DELETE FROM` statement -- they can't be bound as query parameters the
+  /// way values can.
+  final List<String> clearOnLogout;
+
+  /// Optional callback for logout-time data clearing that needs more nuance
+  /// than a blanket per-table delete (selective/per-user `WHERE` deletes,
+  /// vacuuming, etc.). Runs after [clearOnLogout]'s deletes.
+  final Future<void> Function(NimvelloSqlDatabase db)? onLogout;
+
+  NimvelloDbPlugin({
+    this.databaseName = 'app.db',
+    this.version = 1,
+    this.migrations = const [],
+    this.executor,
+    this.clearOnLogout = const [],
+    this.onLogout,
+  });
+
+  /// Creates a [NimvelloDbPlugin] configured from a declarative [NimvelloDbSchema].
+  NimvelloDbPlugin.fromSchema(
+    NimvelloDbSchema schema, {
+    QueryExecutor? executor,
+    Future<void> Function(NimvelloSqlDatabase db)? onLogout,
+  }) : this(
+         databaseName: schema.databaseName,
+         version: schema.version,
+         migrations: schema.migrations,
+         clearOnLogout: schema.clearOnLogout,
+         executor: executor,
+         onLogout: onLogout,
+       );
+
+  @override
+  String get name => 'nimvello_db';
+
+  @override
+  Future<void> register(NimvelloContext context) async {
+    final db = await NimvelloDatabase(
+      databaseName: databaseName,
+      version: version,
+      migrations: migrations,
+      executor: executor,
+    ).open();
+    context.put<NimvelloDatabase>(db);
+
+    if (clearOnLogout.isNotEmpty || onLogout != null) {
+      for (final table in clearOnLogout) {
+        validateSqlIdentifier(table, argumentName: 'clearOnLogout');
+      }
+
+      context.onBeforeLogout(() async {
+        // Run every clearOnLogout delete inside a single transaction: if a
+        // later DELETE throws, earlier ones roll back too, rather than
+        // leaving some tables cleared and others not -- logout's caller
+        // swallows exceptions from this hook, so a partial failure here
+        // would otherwise complete "successfully" with residual data.
+        final clearedTables = <String>{};
+        await db.db.transaction(() async {
+          for (final table in clearOnLogout) {
+            // Table name is double-quoted as a SQL identifier (not a bound
+            // parameter -- identifiers can't be bound) so a valid-but-SQL-
+            // keyword table name (e.g. `order`) still works; the
+            // validateSqlIdentifier() allowlist above already rejects
+            // anything a `"`-quoted identifier wouldn't safely contain.
+            final affected = await db.db.customUpdate(
+              'DELETE FROM "$table"',
+              updateKind: UpdateKind.delete,
+            );
+            if (affected > 0) {
+              clearedTables.add(table);
+            }
+          }
+        });
+        // Notify only after the transaction has committed, so watchers never
+        // see a "table changed" event for a delete that ends up rolled back.
+        if (clearedTables.isNotEmpty) {
+          db.db.notifyUpdates({
+            for (final table in clearedTables)
+              TableUpdate(table, kind: UpdateKind.delete),
+          });
+        }
+        await onLogout?.call(db.db);
+      });
+    }
+  }
+}
+
+/// Package-level facade for the database [NimvelloDbPlugin] registers. Kept
+/// out of core `Nimvello` so the framework stays agnostic of this plugin.
+class NimvelloDb {
+  const NimvelloDb._();
+
+  static NimvelloDatabase get instance => Get.find<NimvelloDatabase>();
+
+  static NimvelloSqlDatabase get db => instance.db;
+
+  /// Binds a [NimvelloTable] to the registered [NimvelloDatabase].
+  static NimvelloTable<T, ID> table<T, ID>({
+    required String table,
+    required T Function(Map<String, dynamic>) fromMap,
+    required Map<String, dynamic> Function(T) toMap,
+    String primaryKey = 'id',
+  }) {
+    return NimvelloTable<T, ID>(
+      db: db,
+      table: table,
+      fromMap: fromMap,
+      toMap: toMap,
+      primaryKey: primaryKey,
+    );
+  }
+}

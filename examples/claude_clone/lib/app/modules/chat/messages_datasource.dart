@@ -1,4 +1,4 @@
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import 'chat_message.dart';
 
@@ -85,7 +85,7 @@ class MockMessagesDataSource implements MessagesDataSource {
       createdAt: DateTime.now(),
     );
     bucket.add(assistantMsg);
-    return VeloraMockApi.ok<ChatMessage>(
+    return NimvelloMockApi.ok<ChatMessage>(
       assistantMsg.toJson(),
       parser: (v) => ChatMessage.fromJson(v as Map<String, dynamic>),
       delayMs: 100,
@@ -94,21 +94,21 @@ class MockMessagesDataSource implements MessagesDataSource {
 
   @override
   Future<void> clearMessages(String conversationId) async {
-    await VeloraMockApi.ok<void>(null, delayMs: 200);
+    await NimvelloMockApi.ok<void>(null, delayMs: 200);
     _store[conversationId]?.clear();
   }
 
   @override
   Future<void> rename(String conversationId, String title) =>
-      VeloraMockApi.ok<void>(null, delayMs: 150);
+      NimvelloMockApi.ok<void>(null, delayMs: 150);
 
   @override
   Future<void> toggleStar(String conversationId) =>
-      VeloraMockApi.ok<void>(null, delayMs: 100);
+      NimvelloMockApi.ok<void>(null, delayMs: 100);
 
   @override
   Future<void> delete(String conversationId) async {
-    await VeloraMockApi.ok<void>(null, delayMs: 200);
+    await NimvelloMockApi.ok<void>(null, delayMs: 200);
     _store.remove(conversationId);
   }
 
@@ -125,15 +125,15 @@ class MockMessagesDataSource implements MessagesDataSource {
       return 'I can see you\'ve shared ${count == 1 ? 'a file' : '$count files'}. '
           'In a real integration I\'d analyse the content with Claude\'s vision '
           'and document-understanding capabilities. The attachment URLs were uploaded '
-          'via `VeloraAttachmentsMixin.uploadAll()` and are now available in your '
+          'via `NimvelloAttachmentsMixin.uploadAll()` and are now available in your '
           "controller's `uploadedUrls` getter.";
     }
     final lower = input.toLowerCase();
     if (lower.contains('hello') || lower.contains('hi')) {
       return "Hello! I'm Claude, made by Anthropic. How can I help you today?";
     }
-    if (lower.contains('theme') || lower.contains('velora')) {
-      return 'This demo is built with the **Velora Flutter DX layer**.\n\n'
+    if (lower.contains('theme') || lower.contains('nimvello')) {
+      return 'This demo is built with the **Nimvello Flutter DX layer**.\n\n'
           'The theming system builds an app-owned `ThemeData` from a hand-crafted '
           '`ColorScheme` to precisely match Claude\'s warm copper-and-cream brand '
           'palette. Custom tokens (message bubbles, code blocks, input bar) live '
@@ -144,7 +144,7 @@ class MockMessagesDataSource implements MessagesDataSource {
         lower.contains('earlier') ||
         lower.contains('cursor')) {
       return 'Message history uses **cursor/keyset pagination** via '
-          '`CursorPage<T, C>` from Velora.\n\n'
+          '`CursorPage<T, C>` from Nimvello.\n\n'
           'Each `getPage()` call returns a batch and a `nextCursor` — the ID of '
           'the oldest message in the batch. Pass it as `beforeId` on the next '
           '"load earlier" request. When `nextCursor` is null the start of history '

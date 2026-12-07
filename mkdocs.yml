@@ -1,8 +1,8 @@
-site_name: Velora
+site_name: Nimvello
 site_description: Auth, API client, permissions, notifications, and scaffolded modules for Flutter — structured the way you already think after years of Laravel.
 site_url: https://md-riaz.github.io/velora-flutter/
 repo_url: https://github.com/md-riaz/velora-flutter
-repo_name: velora-flutter
+repo_name: Nimvello
 edit_uri: blob/main/docs/
 
 docs_dir: docs
@@ -58,7 +58,7 @@ markdown_extensions:
   - pymdownx.inlinehilite
 
 extra_css:
-  - assets/velora.css
+  - assets/nimvello.css
 
 nav:
   - Overview: index.md
@@ -79,25 +79,26 @@ nav:
     - Plugins: plugins.md
     - Web & PWA: pwa.md
   - Official Packages:
-    - velora_core: packages/core.md
-    - velora_realtime: packages/realtime.md
-    - velora_auth: packages/auth.md
-    - velora_offline: packages/offline.md
-    - velora_db: packages/db.md
-    - velora_fcm: packages/fcm.md
-    - velora_local_notifications: packages/local-notifications.md
-    - velora_env: packages/env.md
-    - velora_ui: packages/ui.md
-    - velora_desktop: packages/desktop.md
-    - velora_app_updates: packages/app-updates.md
-    - velora_media: packages/media.md
-    - velora_http: packages/http.md
+    - nimvello_core: packages/core.md
+    - nimvello_realtime: packages/realtime.md
+    - nimvello_auth: packages/auth.md
+    - nimvello_offline: packages/offline.md
+    - nimvello_db: packages/db.md
+    - nimvello_fcm: packages/fcm.md
+    - nimvello_local_notifications: packages/local-notifications.md
+    - nimvello_env: packages/env.md
+    - nimvello_flutter_ui: packages/ui.md
+    - nimvello_desktop: packages/desktop.md
+    - nimvello_app_updates: packages/app-updates.md
+    - nimvello_media: packages/media.md
+    - nimvello_http: packages/http.md
   - Decisions:
     - Desktop Packages: decisions/desktop-packages.md
   - Examples:
     - Example apps: examples.md
   - Project:
     - Contributing: contributing.md
+    - Pub.dev Release: publishing.md
     - Toolchain Baseline: toolchain.md
     - ADR 0001 — Package Graph: adr/0001-package-graph.md
     - Roadmap: roadmap.md

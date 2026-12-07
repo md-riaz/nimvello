@@ -1,13 +1,13 @@
 # AGENTS.md
 
-## Velora rules
+## Nimvello rules
 
-- Follow `velora.md` and `velora.part2.md` for historical planning context.
-- For **architecture**, the canonical source of truth is `docs/architecture.md` (the shipped, corrected layering) — not the `velora.md` / `velora.part2.md` planning docs, which are historical and may conflict with it. For logout safety, the source of truth is the shipped implementation in `packages/velora/lib/src/auth/logout_coordinator.dart` (participant-based teardown via `VeloraLifecycleRegistry`), not either planning doc.
-- **Default architecture is plain constructor dependency injection.** App controllers extend `VeloraController` / `VeloraFormController` / `VeloraPaginatedController` and own their own screen-local Rx state. Per-module *business* services are plain classes (not `GetxService`), wired by constructor injection in each module's factory (`{name}_module.dart`), exactly as `velora new` / `make:module` generate — preferred over `Bindings` + `Get.find` service-location because the dependency graph stays explicit and compile-checked. The one place app code legitimately uses `GetxService` is genuinely app-wide *session* state (current org, current user, feature flags), the same tier as the framework's own `AuthService`/`FeatureService`. This is an opinion about DI **only** — Velora otherwise builds on GetX (reactivity, routing, `GetxService` for session state, and `Get.put`/`Get.find` under the hood). Default to plain classes + module factories for per-module business services and constructor injection over Bindings-based DI; see `docs/architecture.md` → *Velora and GetX* and *Where shared state lives* for the rationale.
+- Follow `nimvello.md` and `nimvello.part2.md` for historical planning context.
+- For **architecture**, the canonical source of truth is `docs/architecture.md` (the shipped, corrected layering) — not the `nimvello.md` / `nimvello.part2.md` planning docs, which are historical and may conflict with it. For logout safety, the source of truth is the shipped implementation in `packages/nimvello/lib/src/auth/logout_coordinator.dart` (participant-based teardown via `NimvelloLifecycleRegistry`), not either planning doc.
+- **Default architecture is plain constructor dependency injection.** App controllers extend `NimvelloController` / `NimvelloFormController` / `NimvelloPaginatedController` and own their own screen-local Rx state. Per-module *business* services are plain classes (not `GetxService`), wired by constructor injection in each module's factory (`{name}_module.dart`), exactly as `nimvello new` / `make:module` generate — preferred over `Bindings` + `Get.find` service-location because the dependency graph stays explicit and compile-checked. The one place app code legitimately uses `GetxService` is genuinely app-wide *session* state (current org, current user, feature flags), the same tier as the framework's own `AuthService`/`FeatureService`. This is an opinion about DI **only** — Nimvello otherwise builds on GetX (reactivity, routing, `GetxService` for session state, and `Get.put`/`Get.find` under the hood). Default to plain classes + module factories for per-module business services and constructor injection over Bindings-based DI; see `docs/architecture.md` → *Nimvello and GetX* and *Where shared state lives* for the rationale.
 - Controllers contain local UI state and screen actions only.
 - Repositories/data sources handle data access only.
-- Keep MVP focused: no Supabase, GraphQL, payments, chat, or visual builders. But several capabilities beyond the original MVP ARE shipped and must not be treated as out of scope: offline support via the installable `packages/velora_offline` plugin (`velora install velora_offline`) — now an offline-first data layer (reactive local reads + optimistic writes + write outbox) over `packages/velora_db`; the reactive local database `velora_db` itself (drift; native and web WASM SQLite, with `watch*` reactive reads); push/on-device notifications via `make:notifications` / `install:push --fcm|--local` (see `docs/notifications.md`; FCM push ships as the optional `velora_fcm` adapter, so Firebase is out of scope only as a general backend, not for push); and installable, offline-capable web (PWA) via `velora make:pwa` (see `docs/pwa.md`).
+- Keep MVP focused: no Supabase, GraphQL, payments, chat, or visual builders. But several capabilities beyond the original MVP ARE shipped and must not be treated as out of scope: offline support via the installable `packages/nimvello_offline` plugin (`nimvello install nimvello_offline`) — now an offline-first data layer (reactive local reads + optimistic writes + write outbox) over `packages/nimvello_db`; the reactive local database `nimvello_db` itself (drift; native and web WASM SQLite, with `watch*` reactive reads); push/on-device notifications via `make:notifications` / `install:push --fcm|--local` (see `docs/notifications.md`; FCM push ships as the optional `nimvello_fcm` adapter, so Firebase is out of scope only as a general backend, not for push); and installable, offline-capable web (PWA) via `nimvello make:pwa` (see `docs/pwa.md`).
 - Public API should remain facade-like and simple.
 
 ## Framework / App layer boundary
@@ -15,7 +15,7 @@
 Before adding or moving any code, read [`docs/framework-app-boundary.md`](docs/framework-app-boundary.md).
 
 The short version:
-- **Framework** (`packages/velora/`) owns horizontal infrastructure: HTTP, auth, routing, storage, theme, pagination, feature flags, permissions, notifications, generic UI primitives, controller bases. Zero domain or brand knowledge.
+- **Framework** (`packages/nimvello/`) owns horizontal infrastructure: HTTP, auth, routing, storage, theme, pagination, feature flags, permissions, notifications, generic UI primitives, controller bases. Zero domain or brand knowledge.
 - **App** owns domain models, data sources, controllers, pages, brand theme, route definitions, and any capability needed by only one app (YAGNI).
 
 **Decision shortcut** — if the code would need to be rewritten for a different-domain app, it's app-layer. If it references a domain model, route name, or brand token, it's app-layer. When unsure, consult the gray-zone verdicts table in the doc.
@@ -28,7 +28,7 @@ Key patterns enforced in the demo (`examples/claude_clone/`):
 
 ## GetX reactive patterns — traps worth knowing
 
-Velora uses GetX reactivity, and these are correctness traps, not style
+Nimvello uses GetX reactivity, and these are correctness traps, not style
 preferences: each one produces **silent runtime breakage in release mode** —
 no red error widget, just blank grey areas, stale values, or memory leaks.
 They're spelled out with the *why* so the model is easy to reason about; learn
@@ -50,12 +50,12 @@ Flagged by the `obx_missing_reactive_read` lint rule.
 
 ```dart
 // WRONG: RxList object passed; no .value read → no subscription registered
-Obx(() => VeloraAttachmentStrip(attachments: controller.attachments))
+Obx(() => NimvelloAttachmentStrip(attachments: controller.attachments))
 
 // CORRECT: .isEmpty reads the reactive value; subscription is registered
 Obx(() {
   if (controller.attachments.isEmpty) return const SizedBox.shrink();
-  return VeloraAttachmentStrip(attachments: controller.attachments);
+  return NimvelloAttachmentStrip(attachments: controller.attachments);
 })
 ```
 
@@ -95,7 +95,7 @@ Widget build(BuildContext context) {
 @override
 void onInit() {
   super.onInit();
-  ever(error, (v) { if ((v as String).isNotEmpty) Velora.feedback.error(v); });
+  ever(error, (v) { if ((v as String).isNotEmpty) Nimvello.feedback.error(v); });
 }
 ```
 
@@ -131,23 +131,16 @@ Future<void> toggleStar() async {
 
 ---
 
-### `velora_lints` enforcement
+### `nimvello_lints` enforcement
 
-Anti-patterns 1 and 3 above are enforced by `packages/velora_lints`.
-Add to any app that uses Velora:
-
-```yaml
-# pubspec.yaml dev_dependencies
-custom_lint: ^0.6.0
-velora_lints:
-  path: ../../packages/velora_lints   # adjust path as needed
-```
+Anti-patterns 1 and 3 above are enforced by `packages/nimvello_lints`.
+Enable the Dart analyzer plugin in apps that use Nimvello:
 
 ```yaml
 # analysis_options.yaml
-analyzer:
-  plugins:
-    - custom_lint
+plugins:
+  nimvello_lints:
+    path: ../../packages/nimvello_lints # relative to analysis_options.yaml
 ```
 
 Run `flutter analyze` — violations surface as warnings/errors at the call site.
@@ -158,9 +151,9 @@ Docs must match shipped code; `tool/check_docs.sh` enforces it in CI. A PR that 
 
 | Change | Update |
 |---|---|
-| New, renamed, or removed `velora_ui` export | `packages/velora_ui/components.json` and `docs/packages/ui.md` |
-| New CLI command or flag | `veloraCommands` in `packages/velora_cli/lib/velora_cli.dart` |
-| New installable package | `veloraPackageCatalog`, a `docs/packages/` page, the `mkdocs.yml` nav, a package `README.md` |
+| New, renamed, or removed `nimvello_flutter_ui` export | `packages/nimvello_flutter_ui/components.json` and `docs/packages/ui.md` |
+| New CLI command or flag | `nimvelloCommands` in `packages/nimvello_cli/lib/nimvello_cli.dart` |
+| New installable package | `nimvelloPackageCatalog`, a `docs/packages/` page, the `mkdocs.yml` nav, a package `README.md` |
 | New generated file or `.ai/` template | `docs/scaffolding.md` / `docs/ai-ready.md` |
 | Constructor, enum, or behavior change in a documented API | the page that documents it |
 | Architecture change | `docs/architecture.md` (link to it; do not restate it elsewhere) |
@@ -182,7 +175,7 @@ The workspace baseline is Flutter >=3.47.0 / Dart >=3.13.0 (see `docs/toolchain.
 ```sh
 tool/check_baseline.sh
 tool/check_docs.sh
-flutter analyze packages/velora
+flutter analyze packages/nimvello
 flutter analyze examples/claude_clone
-dart analyze packages/velora_cli
+dart analyze packages/nimvello_cli
 ```

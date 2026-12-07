@@ -1,7 +1,7 @@
 import 'package:desktop_readiness/src/diagnostics/diagnostics_log.dart';
 import 'package:desktop_readiness/src/services/realtime_readiness_scenario.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:velora_realtime/velora_realtime.dart';
+import 'package:nimvello_realtime/nimvello_realtime.dart';
 
 Future<void> settle() async {
   for (var i = 0; i < 30; i++) {
@@ -27,7 +27,7 @@ void main() {
         await diagnostics.dispose();
       });
 
-      VeloraRealtimeMessage event(String id) => VeloraRealtimeMessage(
+      NimvelloRealtimeMessage event(String id) => NimvelloRealtimeMessage(
         id: id,
         topic: 'work-items',
         cursor: id,
@@ -36,7 +36,7 @@ void main() {
 
       await scenario.start(online: true);
       await settle();
-      expect(connection.state, VeloraRealtimeState.connected);
+      expect(connection.state, NimvelloRealtimeState.connected);
       expect(subscriptions, ['work-items']);
 
       final first = event('1');
@@ -52,7 +52,7 @@ void main() {
       connection.emit(missed);
       await settle();
       expect(scenario.acceptedIds, {'1'});
-      expect(connection.state, VeloraRealtimeState.paused);
+      expect(connection.state, NimvelloRealtimeState.paused);
 
       scenario.client.online();
       await settle();
@@ -89,10 +89,10 @@ void main() {
       });
       await scenario.start(online: false);
       await settle();
-      expect(connection.state, VeloraRealtimeState.paused);
+      expect(connection.state, NimvelloRealtimeState.paused);
       expect(subscriptions, 0);
       scenario.client.resume();
-      expect(connection.state, VeloraRealtimeState.paused);
+      expect(connection.state, NimvelloRealtimeState.paused);
       scenario.client.online();
       await settle();
       expect(subscriptions, 1);

@@ -2,7 +2,7 @@ import 'material_feedback_presenter.dart';
 import 'app/shared/app_theme_mode.dart';
 
 import 'package:flutter/material.dart';
-import 'package:velora/velora.dart';
+import 'package:nimvello/nimvello.dart';
 
 import 'app/modules/settings/settings_controller.dart';
 import 'app/routes/app_pages.dart';
@@ -12,13 +12,13 @@ import 'resources/theme/claude_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Velora.boot(
+  await Nimvello.boot(
     feedback: const MaterialFeedbackPresenter(),
-    config: const VeloraConfig(
+    config: const NimvelloConfig(
       appName: 'Claude Demo',
       // No real API needed — all data is mocked in controllers.
       apiBaseUrl: 'https://api.anthropic.com',
-      notifications: VeloraNotificationConfig(
+      notifications: NimvelloNotificationConfig(
         enabled: false,
         provider: PushProvider.none,
       ),
@@ -36,7 +36,7 @@ Future<void> main() async {
 
 void _registerAppFeatures() {
   for (final f in SettingsController.demoFeatures) {
-    Velora.feature.register(VeloraFeature(id: f.id, name: f.label));
+    Nimvello.feature.register(NimvelloFeature(id: f.id, name: f.label));
   }
 }
 
@@ -48,7 +48,7 @@ class ClaudeApp extends StatelessWidget {
     return Obx(
       () => GetMaterialApp(
         title: 'Claude',
-        initialRoute: Velora.auth.check ? AppRoutes.home : AppRoutes.login,
+        initialRoute: Nimvello.auth.check ? AppRoutes.home : AppRoutes.login,
         getPages: AppPages.routes,
         theme: ClaudeTheme.light(),
         darkTheme: ClaudeTheme.dark(),

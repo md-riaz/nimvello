@@ -1,5 +1,5 @@
 name: desktop_readiness
-description: Integrated desktop readiness example proving Velora contracts under tray lifecycle, offline durable replay, sleep/resume, and notification activation.
+description: Integrated desktop readiness example proving Nimvello contracts under tray lifecycle, offline durable replay, sleep/resume, and notification activation.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -12,28 +12,25 @@ dependencies:
     sdk: flutter
   get: ^4.7.2
   drift: ^2.34.2
-  velora:
-    path: ../../packages/velora
-  velora_db:
-    path: ../../packages/velora_db
-  velora_desktop:
-    path: ../../packages/velora_desktop
-  velora_local_notifications:
-    path: ../../packages/velora_local_notifications
-  velora_offline:
-    path: ../../packages/velora_offline
-  velora_realtime:
-    path: ../../packages/velora_realtime
-  velora_ui:
-    path: ../../packages/velora_ui
+  nimvello:
+    path: ../../packages/nimvello
+  nimvello_db:
+    path: ../../packages/nimvello_db
+  nimvello_desktop:
+    path: ../../packages/nimvello_desktop
+  nimvello_local_notifications:
+    path: ../../packages/nimvello_local_notifications
+  nimvello_offline:
+    path: ../../packages/nimvello_offline
+  nimvello_realtime:
+    path: ../../packages/nimvello_realtime
+  nimvello_flutter_ui:
+    path: ../../packages/nimvello_flutter_ui
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  custom_lint: ^0.6.0
-  velora_lints:
-    path: ../../packages/velora_lints
   shared_preferences: ^2.5.3
 
 flutter:

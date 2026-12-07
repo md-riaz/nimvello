@@ -1,0 +1,74 @@
+# nimvello_desktop
+
+Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol activation, auto-start, and suspend/resume as one event stream.
+
+## Overview
+
+`nimvello_desktop` wraps six desktop packages behind port interfaces so the coordinator (all policy, zero native code) is testable in-memory, and the app gets one `Stream<NimvelloDesktopEvent>` for everything:
+
+| Capability | Package | Port |
+|---|---|---|
+| Window close interception, show/hide | nativeapi 0.5.x (via window_manager 0.6) | `NimvelloDesktopWindowPort` |
+| Tray icon and context menu | nativeapi 0.5.x (via tray_manager 0.8) | `NimvelloDesktopTrayPort` |
+| Launch at login | nativeapi 0.5.x (`LaunchAtLogin`) | `NimvelloDesktopAutoStartPort` |
+| Single instance | windows_single_instance 1.2 | `NimvelloDesktopSingleInstancePort` |
+| Protocol / deep links | app_links 7.2 | `NimvelloDesktopLinkPort` |
+| Sleep / wake | power_state_monitor 0.1 | `NimvelloDesktopPowerPort` |
+
+## Usage
+
+```dart
+import 'package:nimvello_desktop/nimvello_desktop.dart';
+
+final desktop = NimvelloDesktopCoordinator(
+  config: NimvelloDesktopConfig(
+    appId: 'com.example.myapp',
+    appName: 'My App',
+    tray: NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
+    closeToTray: true,
+    singleInstance: true,
+    protocolSchemes: {'myapp'},
+  ),
+  window: WindowManagerAdapter(),
+  tray: TrayManagerAdapter(),
+  autoStart: NativeApiAutoStartAdapter(),
+  singleInstance: WindowsSingleInstanceAdapter(),
+  links: AppLinksAdapter(),
+  power: PowerStateMonitorAdapter(),
+);
+
+await desktop.initialize();
+desktop.events.listen((event) {
+  switch (event.type) {
+    case NimvelloDesktopEventType.closeRequested:
+      // event.data['hidden'] == true when hidden to tray
+    case NimvelloDesktopEventType.protocolActivation:
+      // event.uri holds the deep link
+    case NimvelloDesktopEventType.secondaryLaunch:
+      // event.arguments holds the command line
+    case NimvelloDesktopEventType.suspending:
+    case NimvelloDesktopEventType.resumed:
+      // lifecycle
+    case NimvelloDesktopEventType.notificationActivation:
+      // event.id and event.data identify the notification
+  }
+});
+```
+
+## Testing
+
+Use the in-memory fakes from `package:nimvello_desktop/src/testing.dart`:
+
+```dart
+import 'package:nimvello_desktop/src/testing.dart';
+
+final window = FakeWindowPort();
+final tray = FakeTrayPort();
+// ... wire into NimvelloDesktopCoordinator
+```
+
+## Design decisions
+
+- **nativeapi over launch_at_startup**: `launch_at_startup ^0.5.1` requires `win32 ^5.x` which conflicts with `flutter_secure_storage ^11.x` (`win32 ^6.x`). nativeapi's `LaunchAtLogin` provides the same capability without the conflict.
+- **Port architecture**: each native capability has an interface, implemented once over a real package and once as a fake, so the coordinator is testable without native dependencies.
+- **Graceful degradation**: a port that fails during `initialize()` is listed in `capabilities.problems`; the rest keeps working.

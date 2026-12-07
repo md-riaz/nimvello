@@ -1,19 +1,19 @@
 # 3 — Auth
 
-**What you'll do:** Wire a login screen to `Velora.auth`, protect routes with a guard, read session state anywhere in the app, and implement safe logout.
+**What you'll do:** Wire a login screen to `Nimvello.auth`, protect routes with a guard, read session state anywhere in the app, and implement safe logout.
 
 ---
 
 ## Configure auth endpoints
 
-`AuthService` works with any bearer-token API. Override the defaults in `VeloraConfig` if your Laravel routes differ:
+`AuthService` works with any bearer-token API. Override the defaults in `NimvelloConfig` if your Laravel routes differ:
 
 ```dart
-await Velora.boot(
-  config: const VeloraConfig(
+await Nimvello.boot(
+  config: const NimvelloConfig(
     appName: 'My App',
     apiBaseUrl: 'https://api.example.com/api',
-    auth: VeloraAuthConfig(
+    auth: NimvelloAuthConfig(
       loginPath: '/auth/login',    // default
       logoutPath: '/auth/logout',  // default
       mePath: '/auth/me',          // default
@@ -26,16 +26,16 @@ For a standard Laravel Sanctum setup the defaults work with no overrides.
 
 ## Login
 
-Pass credentials to `Velora.auth.login()`. It POSTs to your login endpoint, stores the returned token, and fetches the current user via `/auth/me`:
+Pass credentials to `Nimvello.auth.login()`. It POSTs to your login endpoint, stores the returned token, and fetches the current user via `/auth/me`:
 
 ```dart
-class LoginController extends VeloraController {
+class LoginController extends NimvelloController {
   Future<void> submit(String email, String password) async {
     await run(() async {
-      await Velora.auth.login({'email': email, 'password': password});
+      await Nimvello.auth.login({'email': email, 'password': password});
     });
     if (error.value.isNotEmpty) return; // UI shows error.value reactively
-    Velora.nav.offAll('/home');
+    Nimvello.nav.offAll('/home');
   }
 }
 ```
@@ -47,31 +47,31 @@ class LoginController extends VeloraController {
 Once logged in, session state is available from anywhere:
 
 ```dart
-Velora.auth.check;         // bool — true when authenticated
-Velora.auth.user;          // VeloraUser? — current user
-Velora.auth.sessionState;  // SessionState enum
+Nimvello.auth.check;         // bool — true when authenticated
+Nimvello.auth.user;          // NimvelloUser? — current user
+Nimvello.auth.sessionState;  // SessionState enum
 ```
 
-`Velora.auth.user` carries the roles and permissions that power the [Permissions](permissions.md) system.
+`Nimvello.auth.user` carries the roles and permissions that power the [Permissions](permissions.md) system.
 
 ## Protect routes
 
-Wrap authenticated routes with `VeloraAuthGuard` to redirect unauthenticated users to `/login`:
+Wrap authenticated routes with `NimvelloAuthGuard` to redirect unauthenticated users to `/login`:
 
 ```dart
 GetPage(
   name: '/home',
   page: () => const HomePage(),
-  middlewares: [VeloraAuthGuard()],
+  middlewares: [NimvelloAuthGuard()],
 ),
 ```
 
 ## Logout
 
-Logout is a lifecycle transaction, not a plain token clear. Call `Velora.auth.logout()` — it delegates to `LogoutCoordinator` which enforces a safe teardown order:
+Logout is a lifecycle transaction, not a plain token clear. Call `Nimvello.auth.logout()` — it delegates to `LogoutCoordinator` which enforces a safe teardown order:
 
 ```dart
-await Velora.auth.logout();
+await Nimvello.auth.logout();
 ```
 
 The coordinator runs in order:
@@ -86,7 +86,7 @@ The coordinator runs in order:
 8. Clears token, user, permissions, and private user cache.
 9. Disposes user-scope and feature-scope dependencies.
 
-**Never** call `Velora.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
+**Never** call `Nimvello.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
 
 ### Session states
 
@@ -119,7 +119,7 @@ Services that need to clean up user data implement logout-aware hooks:
 
 ## Mock auth
 
-In mock mode, `Velora.auth.login()` accepts any credentials and seeds a configurable `VeloraUser` with roles and permissions — no backend required while building your UI.
+In mock mode, `Nimvello.auth.login()` accepts any credentials and seeds a configurable `NimvelloUser` with roles and permissions — no backend required while building your UI.
 
 ---
 

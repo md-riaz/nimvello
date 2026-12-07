@@ -1,57 +1,57 @@
 # Agent Tooling
 
-The CLI answers questions about Velora from the packages a project has installed, so a developer, a coding agent, and a CI job all read the same facts. Nothing here calls a model or edits application code.
+The CLI answers questions about Nimvello from the packages a project has installed, so a developer, a coding agent, and a CI job all read the same facts. Nothing here calls a model or edits application code.
 
 | Command | Answers from |
 |---|---|
-| `velora search <query>` | The installed `velora_ui`, plus the CLI's command, package, and docs registries. |
-| `velora component [<name>]` | The installed `velora_ui`: `components.json` and the declaring source file. |
-| `velora docs [<topic>]` | The `docs/` directory of the checkout the project's Velora packages come from. |
-| `velora manifest` | The CLI's own registries. |
-| `velora mcp` | Read-only MCP tools backed by the same registries and installed packages. |
-| `velora make:agents` | Writes the managed section below into `AGENTS.md`. |
+| `nimvello search <query>` | The installed `nimvello_flutter_ui`, plus the CLI's command, package, and docs registries. |
+| `nimvello component [<name>]` | The installed `nimvello_flutter_ui`: `components.json` and the declaring source file. |
+| `nimvello docs [<topic>]` | The `docs/` directory of the checkout the project's Nimvello packages come from. |
+| `nimvello manifest` | The CLI's own registries. |
+| `nimvello mcp` | Read-only MCP tools backed by the same registries and installed packages. |
+| `nimvello make:agents` | Writes the managed section below into `AGENTS.md`. |
 
-Run them from the app directory (or any directory below it), after `flutter pub get`. `velora new` adds `velora_cli` to the app's `dev_dependencies`, so `dart run velora_cli <command>` works from the app root and resolves the same checkout as the app's other Velora packages. An app created before this needs that dev dependency added by hand.
+Run them from the app directory (or any directory below it), after `flutter pub get`. `nimvello new` adds `nimvello_cli` to the app's `dev_dependencies`, so `dart run nimvello_cli <command>` works from the app root and resolves the same checkout as the app's other Nimvello packages. An app created before this needs that dev dependency added by hand.
 
 ## Version authority
 
-The project's `.dart_tool/package_config.json` decides which package directories are read. `velora component VeloraButton` in an app pinned to an older `velora_ui` prints that version's constructor, because it parses that version's source file.
+The project's `.dart_tool/package_config.json` decides which package directories are read. `nimvello component NimvelloButton` in an app pinned to an older `nimvello_flutter_ui` prints that version's constructor, because it parses that version's source file.
 
 - Outside a project, `component` fails with `ERR_PROJECT_REQUIRED`. `search` still covers commands, packages, and docs topics and reports that components were left out. `manifest` reports a `null` component count.
-- A project without `velora_ui` gets `ERR_PACKAGE_NOT_INSTALLED` from `component`.
+- A project without `nimvello_flutter_ui` gets `ERR_PACKAGE_NOT_INSTALLED` from `component`.
 - `docs <topic>` prints the page only when the installed packages carry `docs/`, which path and git dependencies do. For a package without it, the command prints the online URL and says that the online page describes the latest version.
 
-## `velora search`
+## `nimvello search`
 
 ```bash
-velora search data-table
-velora search offline --type package,docs --limit 5
-velora search buton --json
+nimvello search data-table
+nimvello search offline --type package,docs --limit 5
+nimvello search buton --json
 ```
 
-`--type` takes one or more of `component`, `docs`, `package`, `command`, comma-separated. `--limit` defaults to 10. Matching ignores case, punctuation, and a leading `Velora`; a name match outranks a description match, and a near miss is returned with `reason: "similar name"`.
+`--type` takes one or more of `component`, `docs`, `package`, `command`, comma-separated. `--limit` defaults to 10. Matching ignores case, punctuation, and a leading `Nimvello`; a name match outranks a description match, and a near miss is returned with `reason: "similar name"`.
 
-## `velora component`
+## `nimvello component`
 
 ```bash
-velora component                      # list every export by layer
-velora component VeloraDataTable      # full description
-velora component datatable --detail brief
-velora component VeloraButton --source
-velora component VeloraButton --json
+nimvello component                      # list every export by layer
+nimvello component NimvelloDataTable      # full description
+nimvello component datatable --detail brief
+nimvello component NimvelloButton --source
+nimvello component NimvelloButton --json
 ```
 
-The description is read from the Dart source: the doc comment, each public constructor with its parameters (type, required, default, and the field's doc comment), static methods such as `VeloraDialog.show`, enum values, and extension members. `--detail brief` leaves out the long description and per-parameter docs. `--source` prints the path of the declaring file.
+The description is read from the Dart source: the doc comment, each public constructor with its parameters (type, required, default, and the field's doc comment), static methods such as `NimvelloDialog.show`, enum values, and extension members. `--detail brief` leaves out the long description and per-parameter docs. `--source` prints the path of the declaring file.
 
-The scanner covers the declaration shapes `velora_ui` uses. A parameter type it cannot read is reported as `null` rather than guessed; a test fails if that happens for any registered component.
+The scanner covers the declaration shapes `nimvello_flutter_ui` uses. A parameter type it cannot read is reported as `null` rather than guessed; a test fails if that happens for any registered component.
 
-Not included yet: theme tokens used, accessibility and keyboard notes as structured fields, stability levels, and runnable examples. Those facts are in the doc comments and in [velora_ui](packages/ui.md).
+Not included yet: theme tokens used, accessibility and keyboard notes as structured fields, stability levels, and runnable examples. Those facts are in the doc comments and in [nimvello_flutter_ui](packages/ui.md).
 
-## `velora docs`
+## `nimvello docs`
 
-`velora docs` lists the topics; `velora docs <topic>` prints the page.
+`nimvello docs` lists the topics; `nimvello docs <topic>` prints the page.
 
-<!-- generated:docs-topics source=packages/velora_cli/lib/src/discovery.dart — do not edit; run tool/check_docs.sh --write -->
+<!-- generated:docs-topics source=packages/nimvello_cli/lib/src/discovery.dart — do not edit; run tool/check_docs.sh --write -->
 | Topic | Page |
 |---|---|
 | `getting-started` | [Install and boot](getting-started.md) |
@@ -74,13 +74,13 @@ Not included yet: theme tokens used, accessibility and keyboard notes as structu
 | `toolchain` | [Toolchain baseline](toolchain.md) |
 <!-- /generated:docs-topics -->
 
-## `velora manifest`
+## `nimvello manifest`
 
-`velora manifest --json` lists the commands (and which accept `--json`), installable packages, docs topics, output types, error codes, the JSON `apiVersion`, and the minimum Flutter and Dart versions.
+`nimvello manifest --json` lists the commands (and which accept `--json`), installable packages, docs topics, output types, error codes, the JSON `apiVersion`, and the minimum Flutter and Dart versions.
 
 ## Local MCP server
 
-Run `dart run velora_cli mcp` from the app directory, or pass `--project <path>` to select it. Configure an MCP client to start that command over stdio. The server exposes `search`, `component_get`, `template_get`, `docs_get`, `package_get`, and `doctor_summary`; it does not generate or modify files. Responses use the same versioned envelopes and installed-package metadata as the CLI. Documentation pages are available locally only when the installed packages include the checkout's docs.
+Run `dart run nimvello_cli mcp` from the app directory, or pass `--project <path>` to select it. Configure an MCP client to start that command over stdio. The server exposes `search`, `component_get`, `template_get`, `docs_get`, `package_get`, and `doctor_summary`; it does not generate or modify files. Responses use the same versioned envelopes and installed-package metadata as the CLI. Documentation pages come from the project's installed CLI release or Nimvello checkout when available.
 
 ## JSON output
 
@@ -95,14 +95,14 @@ Run `dart run velora_cli mcp` from the app directory, or pass `--project <path>`
     "answeredBy": {
       "cli": "0.0.1",
       "project": true,
-      "packages": {"velora_ui": "0.0.1"}
+      "packages": {"nimvello_flutter_ui": "0.0.1"}
     }
   }
 }
 ```
 
 - `type` is one of `manifest`, `search.results`, `component.list`, `component.detail`, `docs.list`, `docs.page`.
-- `meta.answeredBy.packages` holds the resolved version of each Velora package in the project. `project` is `false` when the command ran outside one.
+- `meta.answeredBy.packages` holds the resolved version of each Nimvello package in the project. `project` is `false` when the command ran outside one.
 - `apiVersion` changes only for a breaking change to the envelope or a `data` shape. Fields may be added without a bump.
 
 A failure exits with code 64 and, under `--json`, prints:
@@ -110,19 +110,19 @@ A failure exits with code 64 and, under `--json`, prints:
 ```json
 {
   "apiVersion": 1,
-  "error": "No component named VeloraDatTable in velora_ui 0.0.1",
+  "error": "No component named NimvelloDatTable in nimvello_flutter_ui 0.0.1",
   "code": "ERR_UNKNOWN_COMPONENT",
-  "suggestions": [{"name": "VeloraDataTable", "reason": "similar name"}]
+  "suggestions": [{"name": "NimvelloDataTable", "reason": "similar name"}]
 }
 ```
 
 Branch on `code`. The `error` text can change between releases.
 
-<!-- generated:error-codes source=packages/velora_cli/lib/src/discovery.dart — do not edit; run tool/check_docs.sh --write -->
+<!-- generated:error-codes source=packages/nimvello_cli/lib/src/discovery.dart — do not edit; run tool/check_docs.sh --write -->
 | Code | Reported when |
 |---|---|
-| `ERR_UNKNOWN_COMMAND` | The first argument is not a Velora command. |
-| `ERR_UNKNOWN_COMPONENT` | No `velora_ui` export has that name in the installed version. |
+| `ERR_UNKNOWN_COMMAND` | The first argument is not a Nimvello command. |
+| `ERR_UNKNOWN_COMPONENT` | No `nimvello_flutter_ui` export has that name in the installed version. |
 | `ERR_UNKNOWN_DOCS_TOPIC` | No documentation topic has that id. |
 | `ERR_UNKNOWN_TEMPLATE` | No template has that id. |
 | `ERR_TEMPLATE_CONFLICT` | A template output already exists. |
@@ -136,31 +136,31 @@ The scaffolding commands (`new`, `make:*`, `install`, `doctor`) do not take `--j
 
 ## The managed `AGENTS.md` section
 
-`velora new` writes an `AGENTS.md` with this section, and `velora make:agents` adds it to an existing file or refreshes it. Only the text between the two markers is replaced; everything else in the file is left as it is. `velora doctor` warns when the section differs from what the installed CLI writes.
+`nimvello new` writes an `AGENTS.md` with this section, and `nimvello make:agents` adds it to an existing file or refreshes it. Only the text between the two markers is replaced; everything else in the file is left as it is. `nimvello doctor` warns when the section differs from what the installed CLI writes.
 
 The section points at the lookup commands instead of listing components, so it stays correct across upgrades.
 
-<!-- generated:agents-section source=packages/velora_cli/lib/src/discovery.dart — do not edit; run tool/check_docs.sh --write -->
+<!-- generated:agents-section source=packages/nimvello_cli/lib/src/discovery.dart — do not edit; run tool/check_docs.sh --write -->
 ````markdown
-<!-- velora:agents:start -->
-## Velora
+<!-- nimvello:agents:start -->
+## Nimvello
 
-This app uses Velora. Look things up from the installed version instead of guessing:
+This app uses Nimvello. Look things up from the installed version instead of guessing:
 
-- `dart run velora_cli search <query>` finds components, docs, packages, and commands. Search before writing a new widget.
-- `dart run velora_cli component <Name>` prints a component's constructor parameters and docs. Read it before using an unfamiliar API; do not guess parameters.
-- `dart run velora_cli docs <topic>` prints a guide. Read `architecture` and `boundary` before moving code between layers.
-- `dart run velora_cli doctor` checks wiring and the SDK baseline.
+- `dart run nimvello_cli search <query>` finds components, docs, packages, and commands. Search before writing a new widget.
+- `dart run nimvello_cli component <Name>` prints a component's constructor parameters and docs. Read it before using an unfamiliar API; do not guess parameters.
+- `dart run nimvello_cli docs <topic>` prints a guide. Read `architecture` and `boundary` before moving code between layers.
+- `dart run nimvello_cli doctor` checks wiring and the SDK baseline.
 - Add `--json` to `search`, `component`, `docs`, or `manifest` for a versioned envelope. Branch on the error `code`, not the message.
 
 Rules:
 
 - Domain models, routes, endpoints, permissions, copy, and brand stay in the app.
-- `velora_ui` components are controlled: the caller owns values and callbacks.
+- `nimvello_flutter_ui` components are controlled: the caller owns values and callbacks.
 - UI permission checks are not backend authorization.
 - No secrets in this file or in `.ai/`.
 - After a change run `dart format .`, `flutter analyze`, and the tests for what you touched.
-<!-- velora:agents:end -->
+<!-- nimvello:agents:end -->
 ````
 <!-- /generated:agents-section -->
 
