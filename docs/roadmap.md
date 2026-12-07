@@ -27,9 +27,9 @@
 - Provider-neutral native notifications (`NimvelloNativeNotifications`) with action buttons, text inputs, activation tracking, and Windows toast support via `flutter_local_notifications 23.0.1`.
 - CRUD scaffolding with an adaptive app shell, a responsive data table, and Material detail and form pages. `nimvello make:module <name> --crud` registers the index and child routes in a generated app's router. See [Scaffolding](scaffolding.md#scaffold-a-crud-module).
 - Six GetX and UI lint rules load through Dart's native analyzer plugin API. See [Toolchain baseline](toolchain.md#analyzer-plugin).
+- Installed component guidance for the adaptive shell, data table, search field, and expandable form sections: keyboard behavior, caller-supplied labels, and supported theme overrides in human and JSON `nimvello component` details. See [Agent Tooling](agent-tooling.md#nimvello-component).
 
 ## Later
 
-1. **Make component guidance discoverable.** Surface keyboard behavior, labels callers need to supply, and theme overrides in the installed component registry. Start with the adaptive shell, data table, and form components, then expose the metadata through `nimvello component`.
-2. **Support durable outgoing realtime mutations.** Define what gets persisted, when a mutation is acknowledged, and how retries avoid duplicate writes. Keep backend-specific protocols as a separate follow-up.
-3. **Add backend presets as integrations need them.** Each preset should include an end-to-end example and document its auth and response formats.
+1. **Support durable outgoing realtime mutations.** Define what gets persisted, when a mutation is acknowledged, and how retries avoid duplicate writes. Keep backend-specific protocols as a separate follow-up.
+2. **Add backend presets as integrations need them.** Each preset should include an end-to-end example and document its auth and response formats.

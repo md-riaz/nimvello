@@ -46,7 +46,7 @@ Directory _realProject() => _project({
 });
 
 /// A stand-in `nimvello_flutter_ui` at another version with a different API.
-String _fakeUi() {
+String _fakeUi({Object? guidance}) {
   final dir = Directory.systemTemp.createTempSync('nimvello_ui_fake_');
   addTearDown(() => dir.deleteSync(recursive: true));
   File(p.join(dir.path, 'pubspec.yaml'))
@@ -58,7 +58,11 @@ String _fakeUi() {
           'layer': 1,
           'title': 'Fake',
           'components': [
-            {'name': 'NimvelloButton', 'file': 'src/button.dart'},
+            {
+              'name': 'NimvelloButton',
+              'file': 'src/button.dart',
+              'guidance': ?guidance,
+            },
           ],
         },
       ],
@@ -216,6 +220,65 @@ typedef Callback = void Function(int);
   });
 
   group('installed nimvello_flutter_ui', () {
+    test(
+      'curated guidance covers the shipped shell, table, and form surfaces',
+      () {
+        final catalog = NimvelloUiCatalog.load(
+          NimvelloProject.find(_realProject().path),
+        );
+        for (final name in [
+          'AdaptiveShell',
+          'ResponsiveDataTable',
+          'NimvelloSearchField',
+          'ExpansionSection',
+        ]) {
+          final component = catalog.find(name);
+          expect(component.guidance.keys, [
+            'keyboard',
+            'labels',
+            'themeOverrides',
+          ]);
+          for (final notes in component.guidance.values) {
+            expect(notes, isNotEmpty, reason: name);
+            expect(notes.every((note) => note.trim().isNotEmpty), isTrue);
+          }
+          expect(catalog.detail(component)['guidance'], component.guidance);
+          expect(
+            catalog.detail(component, full: false)['guidance'],
+            component.guidance,
+          );
+        }
+        expect(
+          catalog.detail(catalog.find('ThemePreset')),
+          isNot(contains('guidance')),
+        );
+      },
+    );
+
+    test('malformed guidance is an invalid registry', () {
+      for (final guidance in [
+        'not a map',
+        {'keyboard': 'not a list'},
+        {
+          'keyboard': [1],
+        },
+      ]) {
+        final project = _project({
+          'nimvello_flutter_ui': _fakeUi(guidance: guidance),
+        });
+        expect(
+          () => NimvelloUiCatalog.load(NimvelloProject.find(project.path)),
+          throwsA(
+            isA<NimvelloCliError>().having(
+              (error) => error.code,
+              'code',
+              NimvelloErrorCode.invalidRegistry,
+            ),
+          ),
+        );
+      }
+    });
+
     test('every registered component is described with typed parameters', () {
       final project = NimvelloProject.find(_realProject().path);
       final catalog = NimvelloUiCatalog.load(project);
@@ -466,6 +529,42 @@ typedef Callback = void Function(int);
       final unknown = await _cli(dir, ['template', 'missing', '--json']);
       expect(_json(unknown)['code'], 'ERR_UNKNOWN_TEMPLATE');
     });
+    test(
+      'component renders installed guidance in human and JSON formats',
+      () async {
+        final guidance = {
+          'keyboard': ['Installed-version keyboard note'],
+          'labels': ['Installed-version label note'],
+          'themeOverrides': ['Installed-version theme note'],
+        };
+        final project = _project({
+          'nimvello_flutter_ui': _fakeUi(guidance: guidance),
+        });
+        for (final detail in ['brief', 'full']) {
+          final json = await _cli(project, [
+            'component',
+            'NimvelloButton',
+            '--detail',
+            detail,
+            '--json',
+          ]);
+          expect(json.exitCode, 0, reason: json.stderr.toString());
+          expect((_json(json)['data'] as Map)['guidance'], guidance);
+          final human = await _cli(project, [
+            'component',
+            'NimvelloButton',
+            '--detail',
+            detail,
+          ]);
+          expect(human.exitCode, 0, reason: human.stderr.toString());
+          for (final entry in guidance.entries) {
+            expect(human.stdout, contains('Guidance (${entry.key}):'));
+            expect(human.stdout, contains(entry.value.single));
+          }
+        }
+      },
+    );
+
     test('component --json answers from the installed version', () async {
       final real = await _cli(_realProject(), [
         'component',
@@ -508,6 +607,7 @@ typedef Callback = void Function(int);
         ['caption'],
       );
       expect(fakeData.containsKey('documentation'), isFalse);
+      expect(fakeData.containsKey('guidance'), isFalse);
       expect(
         (((fakeEnvelope['meta'] as Map)['answeredBy'] as Map)['packages']
             as Map)['nimvello_flutter_ui'],

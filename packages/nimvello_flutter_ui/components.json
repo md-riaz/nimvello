@@ -30,7 +30,19 @@
         },
         {
           "name": "AdaptiveShell",
-          "file": "src/components/nimvello_adaptive_shell.dart"
+          "file": "src/components/nimvello_adaptive_shell.dart",
+          "guidance": {
+            "keyboard": [
+              "NavigationBar and NavigationRail use Material focus traversal and activation; AdaptiveShell adds no global destination shortcuts. Keep body and slot actions keyboard reachable."
+            ],
+            "labels": [
+              "Supply meaningful ShellDestination.label text; it labels compact navigation and the rail. Label caller-built icon actions in compactActions, railLeading, railTrailing, and other slots with tooltips or semantics."
+            ],
+            "themeOverrides": [
+              "Use ThemeData.navigationBarTheme and navigationRailTheme for navigation styling. The rail explicitly uses colorScheme.surfaceContainerLow and the divider uses outlineVariant, so override those ColorScheme values for those colors.",
+              "Use backgroundColor for the Scaffold surface; style a supplied appBar and slot widgets in the app."
+            ]
+          }
         },
         {
           "name": "AdaptiveCard",
@@ -46,7 +58,21 @@
         },
         {
           "name": "ResponsiveDataTable",
-          "file": "src/components/nimvello_data_table.dart"
+          "file": "src/components/nimvello_data_table.dart",
+          "guidance": {
+            "keyboard": [
+              "Up/Down move focus between rows. Enter invokes onRowTap when supplied, otherwise activates selection when enabled; Space toggles selection when onSelectionChanged is supplied. Row checkboxes are excluded from separate focus traversal.",
+              "Tab reaches sortable headers and select-all controls in wide layout, and the Sort menu in compact layout. Sorting requires sortable columns and onSortChanged; callers apply the requested sort and selection state."
+            ],
+            "labels": [
+              "Supply descriptive ResponsiveDataColumn.label values and rowLabel for selection announcements; without rowLabel, selection labels fall back to row N. Label custom cell content and rowActions, including icon-button tooltips.",
+              "Built-in Select all rows and Sort labels are English and have no per-instance localization override."
+            ],
+            "themeOverrides": [
+              "Use the surrounding Theme colorScheme and textTheme plus the DesignTokens ThemeExtension for spacingSm, spacingXs, radiusSm, and radiusMd. This is a custom table, not a Material DataTable; dataTableTheme does not style it.",
+              "The focus ring uses colorScheme.primary; selected rows use primaryContainer and compact cards use surfaceContainerLow. Use compactBreakpoint and minColumnWidth for layout; style cells, rowActions, and footer in the app."
+            ]
+          }
         },
         {
           "name": "ResponsiveDataColumn",
@@ -82,11 +108,33 @@
         },
         {
           "name": "NimvelloSearchField",
-          "file": "src/components/nimvello_search_field.dart"
+          "file": "src/components/nimvello_search_field.dart",
+          "guidance": {
+            "keyboard": [
+              "Uses TextField editing and focus behavior with TextInputAction.search. Keyboard submission calls both onSubmitted and onSearch when supplied; avoid wiring the same side effect twice. The clear button is available only while text is nonempty."
+            ],
+            "labels": [
+              "Supply a descriptive hintText such as Search contacts. For a persistent accessibility label, wrap the field with app-owned Semantics; there is no labelText or semanticLabel parameter. The clear button tooltip is fixed English text: Clear search."
+            ],
+            "themeOverrides": [
+              "The field reads the surrounding Theme colorScheme: surfaceContainerHighest for fill and primary for the focus border. It explicitly sets a 32-pixel radius, borders, and 16/12-pixel content padding; InputDecorationTheme cannot override those explicit values. No per-instance decoration or DesignTokens override is exposed."
+            ]
+          }
         },
         {
           "name": "ExpansionSection",
-          "file": "src/components/nimvello_expansion_section.dart"
+          "file": "src/components/nimvello_expansion_section.dart",
+          "guidance": {
+            "keyboard": [
+              "Delegates expansion, focus, and keyboard activation to Material ExpansionTile. Child fields use their own focus and submission behavior; the section does not validate or submit a form."
+            ],
+            "labels": [
+              "Supply a readable title and label each child TextFormField or DropdownButtonFormField through InputDecoration.labelText. Give custom leading or trailing actions their own accessible labels; custom trailing content replaces the default expansion icon."
+            ],
+            "themeOverrides": [
+              "Use the surrounding ThemeData.expansionTileTheme for the underlying ExpansionTile. childrenPadding is explicitly 16/24/16/16 by default; override the constructor value, keeping enough top space for floating labels at large text scales. Child form fields use their own InputDecorationTheme and decoration."
+            ]
+          }
         }
       ]
     }
