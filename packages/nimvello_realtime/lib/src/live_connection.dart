@@ -53,7 +53,8 @@ final class LiveConnection implements NimvelloRealtimeConnection {
           ws.ConnectionStatus.idle => NimvelloRealtimeState.disconnected,
           ws.ConnectionStatus.connecting => NimvelloRealtimeState.connecting,
           ws.ConnectionStatus.open => NimvelloRealtimeState.connected,
-          ws.ConnectionStatus.reconnecting => NimvelloRealtimeState.reconnecting,
+          ws.ConnectionStatus.reconnecting =>
+            NimvelloRealtimeState.reconnecting,
           ws.ConnectionStatus.closed => NimvelloRealtimeState.closed,
         });
         if (_state == NimvelloRealtimeState.connected) _resuming = false;
@@ -68,11 +69,13 @@ final class LiveConnection implements NimvelloRealtimeConnection {
           unawaited(_socket.close());
         }
         _errors.add(switch (error) {
-          NimvelloRealtimeUnauthorized() => NimvelloRealtimeFailure.unauthorized,
+          NimvelloRealtimeUnauthorized() =>
+            NimvelloRealtimeFailure.unauthorized,
           ws.PermanentCloseException(:final code)
               when code == 4401 || code == 4403 =>
             NimvelloRealtimeFailure.unauthorized,
-          ws.RetryLimitExceededException() => NimvelloRealtimeFailure.retryLimit,
+          ws.RetryLimitExceededException() =>
+            NimvelloRealtimeFailure.retryLimit,
           FormatException() => NimvelloRealtimeFailure.protocol,
           _ => NimvelloRealtimeFailure.connection,
         });
@@ -118,7 +121,9 @@ final class LiveConnection implements NimvelloRealtimeConnection {
   void reconnect() {
     if (_terminal || !_started) return;
     _setState(
-      _online ? NimvelloRealtimeState.reconnecting : NimvelloRealtimeState.paused,
+      _online
+          ? NimvelloRealtimeState.reconnecting
+          : NimvelloRealtimeState.paused,
     );
     _socket.reconnect();
   }

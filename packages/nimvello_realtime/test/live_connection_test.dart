@@ -59,8 +59,9 @@ void main() {
 
   test('public factory validates endpoint without leaking it', () {
     expect(
-      () =>
-          NimvelloRealtimeConnection(endpoint: Uri.parse('https://secret.test')),
+      () => NimvelloRealtimeConnection(
+        endpoint: Uri.parse('https://secret.test'),
+      ),
       throwsA(
         isA<ArgumentError>().having(
           (e) => e.toString(),

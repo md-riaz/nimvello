@@ -47,7 +47,8 @@ class NotificationService {
     this.onNotificationTap,
   });
 
-  final RxList<NimvelloNotification> notifications = <NimvelloNotification>[].obs;
+  final RxList<NimvelloNotification> notifications =
+      <NimvelloNotification>[].obs;
   final RxInt unreadCount = 0.obs;
   final RxBool permissionGranted = false.obs;
   final RxBool initialized = false.obs;

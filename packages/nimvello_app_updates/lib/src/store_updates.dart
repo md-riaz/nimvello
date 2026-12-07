@@ -112,7 +112,8 @@ class NimvelloAppUpdates {
 
   Future<NimvelloUpdateCheck> _check() async {
     try {
-      return await adapter?.check() ?? _result(NimvelloUpdateStatus.unsupported);
+      return await adapter?.check() ??
+          _result(NimvelloUpdateStatus.unsupported);
     } catch (error) {
       return _result(NimvelloUpdateStatus.failed, error: error);
     }

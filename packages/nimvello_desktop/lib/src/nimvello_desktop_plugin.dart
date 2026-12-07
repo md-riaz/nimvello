@@ -84,7 +84,8 @@ class _InertDesktopService implements NimvelloDesktopService {
   final NimvelloTitleBarTheme? _initialTitleBarTheme;
   final _events = StreamController<NimvelloDesktopEvent>.broadcast();
   final _titleBarNotifier = ValueNotifier<int>(0);
-  NimvelloDesktopCapabilities _capabilities = const NimvelloDesktopCapabilities();
+  NimvelloDesktopCapabilities _capabilities =
+      const NimvelloDesktopCapabilities();
   NimvelloTitleBarTheme? _titleBarTheme;
   bool _initialized = false;
 

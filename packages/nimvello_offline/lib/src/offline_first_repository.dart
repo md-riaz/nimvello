@@ -55,7 +55,8 @@ import 'offline_request_queue.dart';
 /// attempted. Pick [NimvelloCachedRepository] when the server should always win
 /// when reachable; pick this class when the local store should always be
 /// what the UI renders, network or not.
-class NimvelloOfflineFirstRepository<T, ID> implements NimvelloRepository<T, ID> {
+class NimvelloOfflineFirstRepository<T, ID>
+    implements NimvelloRepository<T, ID> {
   final NimvelloTable<T, ID> table;
   final OfflineRequestQueue queue;
   final ConnectivityService connectivity;

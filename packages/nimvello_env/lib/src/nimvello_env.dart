@@ -55,9 +55,8 @@ class NimvelloEnv {
   /// explicitly given, so [pick]/[isDev]/[isStaging]/[isProd] reflect the
   /// loaded config. It can also be set directly (e.g. in tests, to mock the
   /// active environment without a compile-time define).
-  static NimvelloEnvironment get current => _current ??= NimvelloEnvironment.parse(
-    const String.fromEnvironment('NIMVELLO_ENV'),
-  );
+  static NimvelloEnvironment get current => _current ??=
+      NimvelloEnvironment.parse(const String.fromEnvironment('NIMVELLO_ENV'));
 
   /// Overrides [current]. Intended for tests (to mock the active
   /// environment) and is also how [load]/[loadFromString] keep [current] in

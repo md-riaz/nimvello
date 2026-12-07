@@ -6,7 +6,10 @@ enum NimvelloAndroidForegroundServiceType {
   mediaPlayback('mediaPlayback', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK'),
   phoneCall('phoneCall', 'FOREGROUND_SERVICE_PHONE_CALL');
 
-  const NimvelloAndroidForegroundServiceType(this.manifestName, this.permission);
+  const NimvelloAndroidForegroundServiceType(
+    this.manifestName,
+    this.permission,
+  );
   final String manifestName;
   final String permission;
 

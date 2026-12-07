@@ -10,7 +10,8 @@ import 'desktop_service.dart';
 class NimvelloDesktop {
   const NimvelloDesktop._();
 
-  static NimvelloDesktopService get service => Get.find<NimvelloDesktopService>();
+  static NimvelloDesktopService get service =>
+      Get.find<NimvelloDesktopService>();
 
   static Stream<NimvelloDesktopEvent> get events => service.events;
 

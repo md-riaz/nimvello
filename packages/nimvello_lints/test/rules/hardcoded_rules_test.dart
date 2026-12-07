@@ -35,7 +35,9 @@ void main() {
   test(
     'reports UI color and spacing warnings and honors file exclusions',
     () async {
-      final workspace = Directory.systemTemp.createTempSync('nimvello_ui_lints_');
+      final workspace = Directory.systemTemp.createTempSync(
+        'nimvello_ui_lints_',
+      );
       addTearDown(() => workspace.deleteSync(recursive: true));
       final cases = {
         'lib/pages/home.dart': (colors: 2, spacing: 4),

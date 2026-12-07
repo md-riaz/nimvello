@@ -60,7 +60,9 @@ void main() {
     );
   }
 
-  testWidgets('same NimvelloController renders with MaterialApp', (tester) async {
+  testWidgets('same NimvelloController renders with MaterialApp', (
+    tester,
+  ) async {
     final presenter = _RecordingFeedbackPresenter('material');
     await bootWithPresenter(tester, presenter);
     final controller = _CounterController();
@@ -112,28 +114,29 @@ void main() {
     expect(presenter.events, ['cupertino:success:Incremented']);
   });
 
-  testWidgets('same NimvelloController renders with custom non-Material UI kit', (
-    tester,
-  ) async {
-    final presenter = _RecordingFeedbackPresenter('shad-like');
-    await bootWithPresenter(tester, presenter);
-    final controller = _CounterController();
+  testWidgets(
+    'same NimvelloController renders with custom non-Material UI kit',
+    (tester) async {
+      final presenter = _RecordingFeedbackPresenter('shad-like');
+      await bootWithPresenter(tester, presenter);
+      final controller = _CounterController();
 
-    await tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: Obx(
-          () => GestureDetector(
-            onTap: controller.increment,
-            child: Text('Count: ${controller.count.value}'),
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Obx(
+            () => GestureDetector(
+              onTap: controller.increment,
+              child: Text('Count: ${controller.count.value}'),
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('Count: 0'));
-    await tester.pump();
-    expect(find.text('Count: 1'), findsOneWidget);
-    expect(presenter.events, ['shad-like:success:Incremented']);
-  });
+      await tester.tap(find.text('Count: 0'));
+      await tester.pump();
+      expect(find.text('Count: 1'), findsOneWidget);
+      expect(presenter.events, ['shad-like:success:Incremented']);
+    },
+  );
 }

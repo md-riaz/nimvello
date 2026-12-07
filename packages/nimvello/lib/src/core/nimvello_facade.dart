@@ -50,7 +50,8 @@ class Nimvello {
   static LogoutCoordinator get logoutCoordinator =>
       Get.find<LogoutCoordinator>();
   static NimvelloNotify get notify => Get.find<NimvelloNotify>();
-  static NimvelloStorageService get storage => Get.find<NimvelloStorageService>();
+  static NimvelloStorageService get storage =>
+      Get.find<NimvelloStorageService>();
   static NimvelloNav get nav => Get.find<NimvelloNav>();
   static FeedbackPresenter get feedback => Get.isRegistered<FeedbackPresenter>()
       ? Get.find<FeedbackPresenter>()

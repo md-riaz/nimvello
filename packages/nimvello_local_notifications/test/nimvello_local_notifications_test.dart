@@ -233,7 +233,9 @@ void main() {
       // no in-memory state carried over) must hash the same string id to
       // the same int.
       final freshClient = _FakeLocalNotificationsClient();
-      final freshAdapter = NimvelloLocalNotificationsAdapter(client: freshClient);
+      final freshAdapter = NimvelloLocalNotificationsAdapter(
+        client: freshClient,
+      );
       await freshAdapter.schedule(
         id: 'stable-id',
         title: 'x',

@@ -246,7 +246,10 @@ FOO=bar
         expect(NimvelloEnvironment.parse(''), NimvelloEnvironment.dev);
         expect(NimvelloEnvironment.parse('nonsense'), NimvelloEnvironment.dev);
         expect(
-          NimvelloEnvironment.parse('nonsense', fallback: NimvelloEnvironment.prod),
+          NimvelloEnvironment.parse(
+            'nonsense',
+            fallback: NimvelloEnvironment.prod,
+          ),
           NimvelloEnvironment.prod,
         );
       },
@@ -276,7 +279,10 @@ FOO=bar
     test('a missing flavor asset is tolerated', () async {
       final bundle = _FakeAssetBundle({'assets/env/.env': 'SHARED=base'});
 
-      await NimvelloEnv.load(environment: NimvelloEnvironment.prod, bundle: bundle);
+      await NimvelloEnv.load(
+        environment: NimvelloEnvironment.prod,
+        bundle: bundle,
+      );
 
       expect(NimvelloEnv.get('SHARED'), 'base');
       expect(NimvelloEnv.isLoaded, isTrue);
@@ -287,7 +293,10 @@ FOO=bar
         'assets/env/.env.dev': 'ONLY=dev-value',
       });
 
-      await NimvelloEnv.load(environment: NimvelloEnvironment.dev, bundle: bundle);
+      await NimvelloEnv.load(
+        environment: NimvelloEnvironment.dev,
+        bundle: bundle,
+      );
 
       expect(NimvelloEnv.get('ONLY'), 'dev-value');
     });
@@ -348,7 +357,10 @@ FOO=bar
         'assets/env/.env.prod': 'API_URL=https://prod-short.example.test',
       });
 
-      await NimvelloEnv.load(environment: NimvelloEnvironment.prod, bundle: bundle);
+      await NimvelloEnv.load(
+        environment: NimvelloEnvironment.prod,
+        bundle: bundle,
+      );
 
       expect(NimvelloEnv.get('API_URL'), 'https://prod-short.example.test');
     });
@@ -360,7 +372,10 @@ FOO=bar
         'assets/env/.env.production': 'API_URL=https://long.example.test',
       });
 
-      await NimvelloEnv.load(environment: NimvelloEnvironment.prod, bundle: bundle);
+      await NimvelloEnv.load(
+        environment: NimvelloEnvironment.prod,
+        bundle: bundle,
+      );
 
       expect(NimvelloEnv.get('API_URL'), 'https://short.example.test');
     });
@@ -475,19 +490,24 @@ FOO=bar
       expect(Get.find<NimvelloEnvService>(), isA<NimvelloEnvService>());
     });
 
-    test('register() skips loading when NimvelloEnv is already loaded', () async {
-      NimvelloEnv.loadFromMap({'ALREADY': 'loaded'});
+    test(
+      'register() skips loading when NimvelloEnv is already loaded',
+      () async {
+        NimvelloEnv.loadFromMap({'ALREADY': 'loaded'});
 
-      const config = _Config();
-      final context = NimvelloContext(config);
+        const config = _Config();
+        final context = NimvelloContext(config);
 
-      final plugin = NimvelloEnvPlugin(asset: 'assets/definitely-missing.env');
-      await plugin.register(context);
+        final plugin = NimvelloEnvPlugin(
+          asset: 'assets/definitely-missing.env',
+        );
+        await plugin.register(context);
 
-      // Still loaded with the pre-existing value -- the plugin didn't
-      // attempt (and fail/override via) its own load call.
-      expect(NimvelloEnv.get('ALREADY'), 'loaded');
-    });
+        // Still loaded with the pre-existing value -- the plugin didn't
+        // attempt (and fail/override via) its own load call.
+        expect(NimvelloEnv.get('ALREADY'), 'loaded');
+      },
+    );
   });
 }
 

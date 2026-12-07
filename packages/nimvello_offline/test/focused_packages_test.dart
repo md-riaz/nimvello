@@ -27,8 +27,9 @@ void main() {
       Get.put<NimvelloLifecycleRegistry>(NimvelloLifecycleRegistry());
       final config = _Config();
 
-      await NimvelloOfflinePlugin(source: ToggleConnectivitySource(online: false))
-          .register(NimvelloContext(config));
+      await NimvelloOfflinePlugin(
+        source: ToggleConnectivitySource(online: false),
+      ).register(NimvelloContext(config));
 
       final interceptor = api.dio.interceptors
           .whereType<OfflineQueueInterceptor>()

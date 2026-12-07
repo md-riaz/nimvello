@@ -501,7 +501,10 @@ void main() {
         notifications: notificationConfig,
       );
 
-      await Nimvello.login({'email': 'admin@example.test', 'password': 'secret'});
+      await Nimvello.login({
+        'email': 'admin@example.test',
+        'password': 'secret',
+      });
 
       expect(auth.check, isTrue);
       expect(notify.initialized.value, isTrue);
@@ -599,7 +602,8 @@ void main() {
       // Booted (AuthService present) but config unavailable → must still deny.
       Get.put<AuthService>(await _authService());
       expect(
-        const NimvelloAuthGuard(fallbackRoute: '/signin').redirect('/dashboard'),
+        const NimvelloAuthGuard(fallbackRoute: '/signin')
+            .redirect('/dashboard'),
         '/signin',
       );
     },

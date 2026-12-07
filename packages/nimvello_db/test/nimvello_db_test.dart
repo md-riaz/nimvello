@@ -588,49 +588,52 @@ void main() {
   });
 
   group('NimvelloDbPlugin', () {
-    test('a bare NimvelloDbPlugin(executor: ...) — all other params defaulted — '
-        'registers and opens a working empty database', () async {
-      // This mirrors exactly what `nimvello install nimvello_db` wires into
-      // `Nimvello.boot(plugins: [NimvelloDbPlugin()])` — no databaseName,
-      // version, or migrations supplied — except an in-memory executor is
-      // injected here so the test runs headless and never touches disk.
-      const config = NimvelloConfig(
-        appName: 'Test',
-        apiBaseUrl: 'https://example.test',
-      );
-      final context = NimvelloContext(config);
-      Get.put<NimvelloLifecycleRegistry>(NimvelloLifecycleRegistry());
+    test(
+      'a bare NimvelloDbPlugin(executor: ...) — all other params defaulted — '
+      'registers and opens a working empty database',
+      () async {
+        // This mirrors exactly what `nimvello install nimvello_db` wires into
+        // `Nimvello.boot(plugins: [NimvelloDbPlugin()])` — no databaseName,
+        // version, or migrations supplied — except an in-memory executor is
+        // injected here so the test runs headless and never touches disk.
+        const config = NimvelloConfig(
+          appName: 'Test',
+          apiBaseUrl: 'https://example.test',
+        );
+        final context = NimvelloContext(config);
+        Get.put<NimvelloLifecycleRegistry>(NimvelloLifecycleRegistry());
 
-      final plugin = NimvelloDbPlugin(executor: NativeDatabase.memory());
-      await plugin.register(context);
+        final plugin = NimvelloDbPlugin(executor: NativeDatabase.memory());
+        await plugin.register(context);
 
-      expect(plugin.databaseName, 'app.db');
-      expect(plugin.version, 1);
-      expect(plugin.migrations, isEmpty);
-      expect(NimvelloDb.instance, isA<NimvelloDatabase>());
+        expect(plugin.databaseName, 'app.db');
+        expect(plugin.version, 1);
+        expect(plugin.migrations, isEmpty);
+        expect(NimvelloDb.instance, isA<NimvelloDatabase>());
 
-      // The empty database is still usable: create a table by hand and
-      // query it through the facade, proving the connection is live.
-      await NimvelloDb.db.customStatement('''
+        // The empty database is still usable: create a table by hand and
+        // query it through the facade, proving the connection is live.
+        await NimvelloDb.db.customStatement('''
           CREATE TABLE todos (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
             done INTEGER NOT NULL DEFAULT 0
           )
         ''');
-      final table = NimvelloDb.table<TodoModel, int>(
-        table: 'todos',
-        fromMap: TodoModel.fromJson,
-        toMap: (todo) => todo.toJson(),
-      );
-      final created = await table.create(
-        const TodoModel(title: 'default-ctor').toJson(),
-      );
-      expect(created.title, 'default-ctor');
-      expect(await table.count(), 1);
+        final table = NimvelloDb.table<TodoModel, int>(
+          table: 'todos',
+          fromMap: TodoModel.fromJson,
+          toMap: (todo) => todo.toJson(),
+        );
+        final created = await table.create(
+          const TodoModel(title: 'default-ctor').toJson(),
+        );
+        expect(created.title, 'default-ctor');
+        expect(await table.count(), 1);
 
-      await NimvelloDb.instance.close();
-    });
+        await NimvelloDb.instance.close();
+      },
+    );
 
     test('register opens a working, queryable database', () async {
       const config = NimvelloConfig(

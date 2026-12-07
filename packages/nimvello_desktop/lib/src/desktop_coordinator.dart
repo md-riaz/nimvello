@@ -53,7 +53,8 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   final Map<String, DateTime> _seen = {};
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
-  NimvelloDesktopCapabilities _capabilities = const NimvelloDesktopCapabilities();
+  NimvelloDesktopCapabilities _capabilities =
+      const NimvelloDesktopCapabilities();
   Future<void>? _initializing;
   bool _trayReady = false;
   bool _quitting = false;
@@ -314,7 +315,8 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       try {
         await _window.setTitleBarStyle(style);
       } catch (_) {
-        if (_titleBarCaptionMode == NimvelloTitleBarCaptionMode.flutterFallback) {
+        if (_titleBarCaptionMode ==
+            NimvelloTitleBarCaptionMode.flutterFallback) {
           try {
             await _window.setTitleBarStyle(NimvelloTitleBarStyle.hidden);
           } catch (_) {}
@@ -416,7 +418,8 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
         return;
       }
       try {
-        if (_titleBarCaptionMode != NimvelloTitleBarCaptionMode.flutterFallback &&
+        if (_titleBarCaptionMode !=
+                NimvelloTitleBarCaptionMode.flutterFallback &&
             _titleBarStyle != NimvelloTitleBarStyle.hidden) {
           await _window.setTitleBarStyle(NimvelloTitleBarStyle.hidden);
         }
@@ -586,7 +589,8 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       }
       List<Rect>? areas;
       try {
-        areas = await (displayPort as NimvelloDesktopDisplayPort).getWorkAreas();
+        areas = await (displayPort as NimvelloDesktopDisplayPort)
+            .getWorkAreas();
       } on Object {
         // Display enumeration is optional; saved bounds remain usable as-is.
       }
@@ -722,7 +726,9 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
         // The system can announce one wake more than once.
         if (!_asleep) return;
         _asleep = false;
-        _emit(const NimvelloDesktopEvent(type: NimvelloDesktopEventType.resumed));
+        _emit(
+          const NimvelloDesktopEvent(type: NimvelloDesktopEventType.resumed),
+        );
     }
   }
 

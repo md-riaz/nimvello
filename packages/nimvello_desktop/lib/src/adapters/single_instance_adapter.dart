@@ -5,7 +5,8 @@ import 'package:windows_single_instance/windows_single_instance.dart';
 import '../desktop_ports.dart';
 
 /// [NimvelloDesktopSingleInstancePort] over `windows_single_instance`.
-class WindowsSingleInstanceAdapter implements NimvelloDesktopSingleInstancePort {
+class WindowsSingleInstanceAdapter
+    implements NimvelloDesktopSingleInstancePort {
   @override
   Future<bool> ensure({
     required String appId,

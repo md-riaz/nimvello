@@ -119,7 +119,10 @@ void main() {
   ) async {
     final adapter = _Adapter();
     var busy = false;
-    final updates = NimvelloAppUpdates(adapter: adapter, shouldDefer: () => busy);
+    final updates = NimvelloAppUpdates(
+      adapter: adapter,
+      shouldDefer: () => busy,
+    );
     Future<NimvelloUpdateAction?>? result;
     await tester.pumpWidget(
       MaterialApp(
