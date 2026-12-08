@@ -35,17 +35,19 @@ nimvello search buton --json
 
 ```bash
 nimvello component                      # list every export by layer
-nimvello component NimvelloDataTable      # full description
-nimvello component datatable --detail brief
-nimvello component NimvelloButton --source
-nimvello component NimvelloButton --json
+nimvello component ResponsiveDataTable   # full description and guidance
+nimvello component AdaptiveShell --detail brief
+nimvello component NimvelloSearchField --source
+nimvello component ExpansionSection --json
 ```
 
 The description is read from the Dart source: the doc comment, each public constructor with its parameters (type, required, default, and the field's doc comment), static methods such as `NimvelloDialog.show`, enum values, and extension members. `--detail brief` leaves out the long description and per-parameter docs. `--source` prints the path of the declaring file.
 
 The scanner covers the declaration shapes `nimvello_flutter_ui` uses. A parameter type it cannot read is reported as `null` rather than guessed; a test fails if that happens for any registered component.
 
-Not included yet: theme tokens used, accessibility and keyboard notes as structured fields, stability levels, and runnable examples. Those facts are in the doc comments and in [nimvello_flutter_ui](packages/ui.md).
+Curated guidance comes from the installed `components.json`, not inferred from parameter names. `AdaptiveShell`, `ResponsiveDataTable`, `NimvelloSearchField`, and `ExpansionSection` currently include `guidance.keyboard`, `guidance.labels`, and `guidance.themeOverrides`: lists of notes about actual behavior, caller-supplied accessibility labels, and supported theme overrides (including explicit values themes cannot override). Both human output and JSON component details include these notes, even with `--detail brief`; list/search summaries are unchanged. The read-only MCP component tool uses the same detail data.
+
+The registry keeps its existing `layers` / `components` / `name` / `file` structure. `guidance` is an optional additive object mapping section names to string lists; older registries and exports without guidance remain valid and omit the JSON field. Older readers can continue ignoring unknown fields. No `apiVersion` bump is needed for this additive metadata. This is curated guidance, not an exhaustive accessibility certification or automatic theme-token inventory. Stability levels and runnable examples are not included yet. See [nimvello_flutter_ui](packages/ui.md#component-guidance).
 
 ## `nimvello docs`
 
@@ -148,7 +150,7 @@ The section points at the lookup commands instead of listing components, so it s
 This app uses Nimvello. Look things up from the installed version instead of guessing:
 
 - `dart run nimvello_cli search <query>` finds components, docs, packages, and commands. Search before writing a new widget.
-- `dart run nimvello_cli component <Name>` prints a component's constructor parameters and docs. Read it before using an unfamiliar API; do not guess parameters.
+- `dart run nimvello_cli component <Name>` prints constructor parameters, docs, and any installed keyboard, label, and theme override guidance. Read it before using an unfamiliar API; do not guess parameters or assume guidance exists for every export.
 - `dart run nimvello_cli docs <topic>` prints a guide. Read `architecture` and `boundary` before moving code between layers.
 - `dart run nimvello_cli doctor` checks wiring and the SDK baseline.
 - Add `--json` to `search`, `component`, `docs`, or `manifest` for a versioned envelope. Branch on the error `code`, not the message.

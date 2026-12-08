@@ -423,6 +423,12 @@ void _component(_Args args) {
   }
   if (d.members.isNotEmpty) out.writeln('\nMembers: ${d.members.join(', ')}');
   stdout.write(out);
+  for (final entry in component.guidance.entries) {
+    stdout.writeln('\nGuidance (${entry.key}):');
+    for (final note in entry.value) {
+      stdout.writeln('  - $note');
+    }
+  }
 }
 
 void _docs(_Args args) {

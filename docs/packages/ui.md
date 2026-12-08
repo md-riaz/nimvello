@@ -54,6 +54,16 @@ ContextMenuRegion<String>(
 
 The shell preserves its `body` subtree across width changes. To keep each tab mounted when changing destinations, pass an `IndexedStack` as `body` and use the same selected index for the stack and shell. Keep the children in destination order, as in the `examples/desktop_readiness` app.
 
+## Component guidance
+
+Run `nimvello component AdaptiveShell`, `nimvello component ResponsiveDataTable`, `nimvello component NimvelloSearchField`, or `nimvello component ExpansionSection` before wiring these surfaces. Their installed registry entries include curated `keyboard`, `labels`, and `themeOverrides` notes, also available as `data.guidance` with `--json` and retained with `--detail brief`. See [Agent Tooling](../agent-tooling.md#nimvello-component) for the additive metadata contract.
+
+- **Adaptive shell:** Material navigation handles focus and activation; there are no shell-wide destination shortcuts. Supply meaningful `ShellDestination.label` text and label custom icon actions. Use navigation themes, `ColorScheme` (including the explicitly set rail surface), and `backgroundColor`, rather than assuming every color comes from a navigation theme.
+- **Data table:** Up/Down move between rows, Enter activates the row action (or selection fallback), and Space toggles enabled selection. Supply column labels, `rowLabel`, and accessible custom actions. This custom table reads `ColorScheme`, `TextTheme`, and `DesignTokens`, not `DataTableTheme`. Built-in selection and sorting copy is English without per-instance localization overrides.
+- **Existing form surfaces:** `NimvelloSearchField` submits to both supplied submit/search callbacks; avoid duplicate side effects. Supply a descriptive hint and app-owned semantics for a persistent label. Its clear tooltip and explicit decoration geometry are not configurable. `ExpansionSection` delegates interaction to `ExpansionTile`; label child Material form fields with `InputDecoration.labelText` and preserve floating-label space when overriding `childrenPadding`. General forms still use Material fields, not a separate Nimvello form-field API.
+
+These notes describe current APIs and limits; applications still verify keyboard traversal, screen-reader labels, contrast, and large text in their own compositions.
+
 ## Search and form sections
 
 `NimvelloSearchField` provides a themed, borderless search pill with clear and submit actions:
