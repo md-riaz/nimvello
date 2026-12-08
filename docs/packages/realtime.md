@@ -99,17 +99,20 @@ await sender.start(sessionScope);
 final mutationId = await sender.enqueue(jsonEncode(appPayload));
 ```
 
-`enqueue` copies text or binary payloads and atomically persists the scope, generated stable ID, and immutable payload before sending. The store defines FIFO order within each scope. The sender loads only the oldest row, permits one in flight, and deletes it only after the decoded commit ACK matches both scope and ID. A disconnect leaves the row intact; the next connected generation sends the same ID and payload again. `errors` reports only `store`, `protocol`, or `transport`; an enqueue storage failure is also returned to its caller. Call `retry()` after fixing a reported store or protocol failure.
+`enqueue` copies text or binary payloads and atomically persists the scope, generated stable ID, and immutable payload before sending. The store defines FIFO order within each scope. The sender loads only the oldest row, permits one in flight, and deletes it only after the decoded commit ACK matches both scope and ID. A disconnect leaves the row intact; the next connected generation sends the same ID and payload again. `errors` reports only `store`, `protocol`, or `transport`; an enqueue storage failure is also returned to its caller. Call `retry()` after a failure or when a commit ACK is overdue on an open socket. It resends the same unacknowledged mutation. If the ACK already arrived and removal failed, `retry()` attempts removal again without resending that mutation.
 
 The backend contract is mandatory: `(scope, id)` is an idempotency key; committing the domain write and recording that key must be one server transaction; a duplicate request returns the same commit ACK without applying the write again; and the ACK is emitted only after commit. A socket write, receipt ACK, or optimistic echo is not a commit ACK. Without that backend transaction, retries after a lost ACK can duplicate effects.
 
-The sender has a local session generation. `stop()` fences old callbacks, waits for already-queued sender/store work, and retains unacknowledged rows. Await it before deleting scoped data during logout, then start the next account scope explicitly:
+The sender has a local session generation. `stop()` fences old callbacks, waits for already-queued sender/store work, and retains unacknowledged rows. `close()` also stops the sender and releases its subscriptions. Create a fresh sender and connection for the next authenticated session. To discard queued work during logout, clear the current scope after the sender has stopped:
 
 ```dart
 context.onBeforeLogout(() async {
-  await sender.stop();
-  await connection.close();
-  await realtimeStore.clearScope(sessionScope);
+  try {
+    await sender.close();
+    await realtimeStore.clearScope(sessionScope);
+  } finally {
+    await connection.close();
+  }
 });
 ```
 

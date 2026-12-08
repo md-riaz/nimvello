@@ -62,6 +62,25 @@ void main() {
     await connection.close();
   });
 
+  test('retry resends an unacknowledged row on the same socket', () async {
+    final connection = FakeConnection()..open();
+    final store = MemoryStore();
+    var nextId = 0;
+    final sender = buildSender(connection, store, () => 'id-${++nextId}');
+    await sender.start('account-a');
+    await sender.enqueue('first');
+    await sender.enqueue('second');
+
+    await sender.retry();
+    expect(connection.sent, ['account-a|id-1|first', 'account-a|id-1|first']);
+    expect(store.rows.map((row) => row.id), ['id-1', 'id-2']);
+    connection.ack('account-a', 'id-1');
+    await flush();
+    expect(connection.sent.last, 'account-a|id-2|second');
+    await sender.close();
+    await connection.close();
+  });
+
   test('storage failures never lose or prematurely send a mutation', () async {
     final connection = FakeConnection()..open();
     final store = MemoryStore()..failAdd = true;
@@ -81,11 +100,28 @@ void main() {
     store.failRemove = false;
     await sender.retry();
     expect(store.rows, isEmpty);
+    expect(connection.sent, ['account-a|id|payload']);
     expect(failures, [
       NimvelloDurableRealtimeSenderFailure.store,
       NimvelloDurableRealtimeSenderFailure.store,
     ]);
     await sender.close();
+    await connection.close();
+  });
+
+  test('concurrent close waits for the same teardown', () async {
+    final connection = FakeConnection()..open();
+    final sender = buildSender(connection, MemoryStore(), () => 'id');
+    final subscription = sender.errors.listen((_) {})..pause();
+    await sender.start('account-a');
+
+    final closing = sender.close();
+    expect(sender.close(), same(closing));
+    await expectLater(sender.start('account-b'), throwsStateError);
+    await expectLater(sender.enqueue('after close'), throwsStateError);
+    expect(sender.close(), same(closing));
+    subscription.resume();
+    await closing;
     await connection.close();
   });
 

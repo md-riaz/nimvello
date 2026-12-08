@@ -82,6 +82,7 @@ final class NimvelloDurableRealtimeSender {
   int? _sentConnectionGeneration;
   bool _committed = false;
   bool _closed = false;
+  Future<void>? _closeFuture;
 
   Stream<NimvelloDurableRealtimeSenderFailure> get errors => _errors.stream;
 
@@ -123,21 +124,30 @@ final class NimvelloDurableRealtimeSender {
     });
   }
 
-  Future<void> retry() => _queue(() => _drive(_generation));
+  /// Retries the oldest row, resending it until a commit ACK is received.
+  Future<void> retry() => _queue(() {
+    _sentConnectionGeneration = null;
+    return _drive(_generation);
+  });
 
   /// Fences callbacks and waits for sender work before scoped data cleanup.
-  Future<void> stop() => _queue(() {
+  Future<void> stop() => _queue(_resetScope);
+
+  void _resetScope() {
     _generation++;
     _scope = null;
     _inFlight = null;
     _sentConnectionGeneration = null;
     _committed = false;
-  });
+  }
 
-  Future<void> close() async {
-    if (_closed) return;
-    await stop();
-    _closed = true;
+  Future<void> close() => _closeFuture ??= _close();
+
+  Future<void> _close() async {
+    await _queue(() {
+      _closed = true;
+      _resetScope();
+    });
     await _stateSubscription.cancel();
     await _messageSubscription.cancel();
     await _errors.close();
