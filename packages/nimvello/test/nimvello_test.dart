@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -567,6 +568,46 @@ void main() {
     expect(await storage.getToken(), isNull);
     expect(storage.getJson('velora.auth.user'), isNull);
   });
+  testWidgets('logout clears the session while the guest route stays mounted', (
+    tester,
+  ) async {
+    final storage = InMemoryStorage();
+    await storage.setToken('auth-token');
+    await storage.setJson('velora.auth.user', {
+      'id': 7,
+      'name': 'Admin',
+      'email': 'admin@example.test',
+    });
+    await Nimvello.testBoot(storage: storage);
+    Nimvello.api.dio.httpClientAdapter = _FakeAdapter((options) {
+      expect(options.path, '/auth/logout');
+      expect(options.headers['Authorization'], 'Bearer auth-token');
+      return _jsonResponse(200, {});
+    });
+    await tester.pumpWidget(
+      WidgetsApp(
+        navigatorKey: Get.key,
+        color: const Color(0xff000000),
+        home: const Text('Dashboard'),
+        routes: {'/login': (_) => const Text('Sign in')},
+        pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+          settings: settings,
+          pageBuilder: (context, _, _) => builder(context),
+        ),
+      ),
+    );
+
+    final logout = Nimvello.logout();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Dashboard'), findsNothing);
+    expect(Nimvello.auth.state.value, SessionState.guest);
+    expect(await storage.getToken(), isNull);
+    expect(storage.getJson('velora.auth.user'), isNull);
+    await logout;
+  });
+
   test('auth guard fails closed when Nimvello is not booted', () {
     // No AuthService registered → fail closed by default (redirect).
     expect(const NimvelloAuthGuard().redirect('/dashboard'), '/login');
