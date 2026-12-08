@@ -23,13 +23,13 @@
 - Installable, offline-capable web (PWA): `nimvello make:pwa` scaffolds a manifest and a service worker that caches the app shell and `nimvello_db`'s WASM assets.
 - Version-aware lookup in the CLI: `nimvello search`, `component`, `docs`, and `manifest` answer from a project's installed packages, with JSON envelopes and stable error codes — see [Agent Tooling](agent-tooling.md).
 - Source-owned page templates through `nimvello template` and a read-only stdio server through `nimvello mcp` — see [Commands](commands.md) and [Agent Tooling](agent-tooling.md).
-- Standalone realtime package with cursor polling, raw WebSocket connections, and missed-event recovery — see [nimvello_realtime](packages/realtime.md).
+- Standalone realtime package with cursor polling, raw WebSocket connections, missed-event recovery, and opt-in durable outgoing delivery with an app-owned store and server commit acknowledgements — see [nimvello_realtime](packages/realtime.md).
 - Provider-neutral native notifications (`NimvelloNativeNotifications`) with action buttons, text inputs, activation tracking, and Windows toast support via `flutter_local_notifications 23.0.1`.
 - CRUD scaffolding with an adaptive app shell, a responsive data table, and Material detail and form pages. `nimvello make:module <name> --crud` registers the index and child routes in a generated app's router. See [Scaffolding](scaffolding.md#scaffold-a-crud-module).
 - Six GetX and UI lint rules load through Dart's native analyzer plugin API. See [Toolchain baseline](toolchain.md#analyzer-plugin).
 - Installed component guidance for the adaptive shell, data table, search field, and expandable form sections: keyboard behavior, caller-supplied labels, and supported theme overrides in human and JSON `nimvello component` details. See [Agent Tooling](agent-tooling.md#nimvello-component).
+- [Authenticated Users walkthrough](first-app.md#authenticate-and-read-users-from-your-api) for the Laravel Sanctum scaffold, with endpoint and response contracts.
 
 ## Later
 
-1. **Support durable outgoing realtime mutations.** Define what gets persisted, when a mutation is acknowledged, and how retries avoid duplicate writes. Keep backend-specific protocols as a separate follow-up.
-2. **Add backend presets as integrations need them.** Each preset should include an end-to-end example and document its auth and response formats.
+- **Add backend presets as integrations need them.** Each preset should include an end-to-end example and document its auth and response formats.
