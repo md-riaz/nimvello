@@ -94,6 +94,8 @@ runApp(UsersDemoApp(initialRoute: initialRoute));
 
 Restore is local: boot reads the persisted bearer token and user. It does **not** call the configured `meEndpoint` automatically. Call `await Nimvello.auth.me()` explicitly after boot when startup must refresh the user from the server.
 
+The generated `test/widget_test.dart` boots a guest session. Change its startup assertion to `expect(find.text('Sign in'), findsOneWidget);`, then run `flutter test`.
+
 ### Connect the protected Users request
 
 Set up an HTTP endpoint at `GET /users` relative to your API base URL. It should return a JSON array like this:

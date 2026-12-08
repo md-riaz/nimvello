@@ -52,7 +52,7 @@ class LogoutCoordinator extends GetxService implements NimvelloLogoutHandler {
         // Local logout is security-critical and must continue offline.
       }
 
-      await _navigateToGuestRoute();
+      _navigateToGuestRoute();
       await _nextFrame();
       await lifecycle.afterLogoutNavigation();
       try {
@@ -66,9 +66,10 @@ class LogoutCoordinator extends GetxService implements NimvelloLogoutHandler {
     }
   }
 
-  Future<void> _navigateToGuestRoute() async {
+  void _navigateToGuestRoute() {
     try {
-      await nav.offAll<void>(logoutRedirectRoute);
+      // The navigation future completes when the new route is removed.
+      nav.offAll<void>(logoutRedirectRoute)?.ignore();
     } catch (_) {
       // Navigation is best-effort in tests and headless runtimes.
     }
