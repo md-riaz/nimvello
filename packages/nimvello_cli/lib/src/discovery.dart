@@ -350,8 +350,15 @@ class NimvelloComponent {
   final String file;
   final int layer;
   final String category;
+  final Map<String, List<String>> guidance;
 
-  const NimvelloComponent(this.name, this.file, this.layer, this.category);
+  const NimvelloComponent(
+    this.name,
+    this.file,
+    this.layer,
+    this.category, {
+    this.guidance = const {},
+  });
 }
 
 /// The installed `nimvello_flutter_ui`: its registry and declaration sources.
@@ -400,6 +407,10 @@ class NimvelloUiCatalog {
               c['file'] as String,
               layer['layer'] as int,
               layer['title'] as String,
+              guidance: {
+                for (final entry in ((c['guidance'] as Map?) ?? {}).entries)
+                  entry.key as String: List<String>.from(entry.value as List),
+              },
             ),
       ];
       return NimvelloUiCatalog._(package, components);
@@ -476,6 +487,7 @@ class NimvelloUiCatalog {
       'category': component.category,
       'source': p.posix.join('lib', component.file),
       'summary': d.summary,
+      if (component.guidance.isNotEmpty) 'guidance': component.guidance,
       if (full) 'documentation': d.documentation,
       if (d.on != null) 'on': d.on,
       if (d.constructors.isNotEmpty)
@@ -710,7 +722,7 @@ $nimvelloAgentsStartMarker
 This app uses Nimvello. Look things up from the installed version instead of guessing:
 
 - `dart run nimvello_cli search <query>` finds components, docs, packages, and commands. Search before writing a new widget.
-- `dart run nimvello_cli component <Name>` prints a component's constructor parameters and docs. Read it before using an unfamiliar API; do not guess parameters.
+- `dart run nimvello_cli component <Name>` prints constructor parameters, docs, and any installed keyboard, label, and theme override guidance. Read it before using an unfamiliar API; do not guess parameters or assume guidance exists for every export.
 - `dart run nimvello_cli docs <topic>` prints a guide. Read `architecture` and `boundary` before moving code between layers.
 - `dart run nimvello_cli doctor` checks wiring and the SDK baseline.
 - Add `--json` to `search`, `component`, `docs`, or `manifest` for a versioned envelope. Branch on the error `code`, not the message.
