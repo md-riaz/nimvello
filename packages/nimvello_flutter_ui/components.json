@@ -66,7 +66,7 @@
             ],
             "labels": [
               "Supply descriptive ResponsiveDataColumn.label values and rowLabel for selection announcements; without rowLabel, selection labels fall back to row N. Label custom cell content and rowActions, including icon-button tooltips.",
-              "Built-in Select all rows and Sort labels are English and have no per-instance localization override."
+              "Built-in English text includes Loading, Select all rows, the Select prefix for row checkboxes, Sort, and sort-state labels (not sorted, sorted ascending, sorted descending, and compact ascending/descending suffixes). These have no per-instance localization override. Supply rowLabel to replace the row N fallback and empty to replace No results."
             ],
             "themeOverrides": [
               "Use the surrounding Theme colorScheme and textTheme plus the DesignTokens ThemeExtension for spacingSm, spacingXs, radiusSm, and radiusMd. This is a custom table, not a Material DataTable; dataTableTheme does not style it.",
