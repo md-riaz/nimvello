@@ -150,7 +150,8 @@ final class NimvelloDurableRealtimeSender {
     });
     await _stateSubscription.cancel();
     await _messageSubscription.cancel();
-    await _errors.close();
+    // A paused app listener must not delay sender teardown.
+    unawaited(_errors.close());
   }
 
   void _onState(NimvelloRealtimeState state) {

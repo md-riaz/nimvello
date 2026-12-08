@@ -113,16 +113,19 @@ void main() {
     final connection = FakeConnection()..open();
     final sender = buildSender(connection, MemoryStore(), () => 'id');
     final subscription = sender.errors.listen((_) {})..pause();
-    await sender.start('account-a');
+    try {
+      await sender.start('account-a');
 
-    final closing = sender.close();
-    expect(sender.close(), same(closing));
-    await expectLater(sender.start('account-b'), throwsStateError);
-    await expectLater(sender.enqueue('after close'), throwsStateError);
-    expect(sender.close(), same(closing));
-    subscription.resume();
-    await closing;
-    await connection.close();
+      final closing = sender.close();
+      expect(sender.close(), same(closing));
+      await expectLater(sender.start('account-b'), throwsStateError);
+      await expectLater(sender.enqueue('after close'), throwsStateError);
+      expect(sender.close(), same(closing));
+      await closing.timeout(const Duration(seconds: 1));
+    } finally {
+      await subscription.cancel();
+      await connection.close();
+    }
   });
 
   test('stop fences late ack before account switch', () async {
