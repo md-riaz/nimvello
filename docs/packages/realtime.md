@@ -70,6 +70,70 @@ Credentials are optional native bearer headers. Use `wss` for authenticated remo
 
 `errors` exposes only `NimvelloRealtimeFailure.connection`, `.unauthorized`, `.retryLimit`, or `.protocol`. Endpoint, token, raw error, stack trace and close reason are never included. Application frames deliberately contain application data; do not log them as diagnostics.
 
+## Durable outgoing mutations
+
+Raw `NimvelloRealtimeConnection.send` remains connected-only and unchanged. Apps that need durable outgoing delivery can opt into `NimvelloDurableRealtimeSender` with an app-owned transactional `NimvelloDurableRealtimeStore` and application-protocol encoder/ACK decoder:
+
+```dart
+final sender = NimvelloDurableRealtimeSender(
+  connection: connection,
+  store: realtimeStore,
+  createId: createCryptographicallyRandomId,
+  encode: (mutation) => jsonEncode({
+    'type': 'mutation',
+    'scope': mutation.scope,
+    'id': mutation.id,
+    'payload': mutation.payload,
+  }),
+  decodeAck: (frame) {
+    final value = jsonDecode(frame as String) as Map<String, Object?>;
+    if (value['type'] != 'mutation_committed') return null;
+    return NimvelloRealtimeCommitAck(
+      scope: value['scope']! as String,
+      id: value['id']! as String,
+    );
+  },
+);
+
+await sender.start(sessionScope);
+final mutationId = await sender.enqueue(jsonEncode(appPayload));
+```
+
+`enqueue` copies text or binary payloads and atomically persists the scope, generated stable ID, and immutable payload before sending. The store defines FIFO order within each scope. The sender loads only the oldest row, permits one in flight, and deletes it only after the decoded commit ACK matches both scope and ID. A disconnect leaves the row intact; the next connected generation sends the same ID and payload again. `errors` reports only `store`, `protocol`, or `transport`; an enqueue storage failure is also returned to its caller. Call `retry()` after fixing a reported store or protocol failure.
+
+The backend contract is mandatory: `(scope, id)` is an idempotency key; committing the domain write and recording that key must be one server transaction; a duplicate request returns the same commit ACK without applying the write again; and the ACK is emitted only after commit. A socket write, receipt ACK, or optimistic echo is not a commit ACK. Without that backend transaction, retries after a lost ACK can duplicate effects.
+
+The sender has a local session generation. `stop()` fences old callbacks, waits for already-queued sender/store work, and retains unacknowledged rows. Await it before deleting scoped data during logout, then start the next account scope explicitly:
+
+```dart
+context.onBeforeLogout(() async {
+  await sender.stop();
+  await connection.close();
+  await realtimeStore.clearScope(sessionScope);
+});
+```
+
+Late ACKs from an old account cannot delete the new account's row because scope and ID must both match the current in-flight mutation. Do not reuse the HTTP offline outbox for this contract: HTTP completion is not a correlated server commit ACK and its request ID is not automatically a realtime idempotency key.
+
+### SQLite store shape
+
+Keep the database adapter in the app layer so the app owns migrations and serialization. A `nimvello_db` migration can create this minimal table, and a store backed by `NimvelloSqlDatabase.transaction`, `customStatement`, and `customSelect` can implement the three atomic methods:
+
+```sql
+CREATE TABLE realtime_outbox (
+  sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+  scope TEXT NOT NULL,
+  mutation_id TEXT NOT NULL,
+  payload_kind INTEGER NOT NULL,
+  payload TEXT NOT NULL,
+  UNIQUE(scope, mutation_id)
+);
+CREATE INDEX realtime_outbox_scope_fifo
+  ON realtime_outbox(scope, sequence);
+```
+
+`add` inserts one complete row in a transaction. `readOldest` selects `WHERE scope = ? ORDER BY sequence LIMIT 1`. `remove` deletes `WHERE scope = ? AND mutation_id = ?`. Store strings directly and encode binary payloads as base64 with `payload_kind` distinguishing them. Never overwrite a duplicate ID. If logout policy clears account-local queued work, call `sender.stop()` first and delete only that scope; otherwise retain the rows for the next authenticated session of the same account.
+
 ## Missed-event recovery client
 
 `NimvelloRealtimeClient` exclusively owns an injected `NimvelloRealtimeConnection`
