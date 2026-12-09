@@ -24,6 +24,7 @@ class FakeWindowPort
   NimvelloTitleBarTheme? titleBarTheme;
   bool titleBarThemeSupported = true;
   bool windowButtonVisibility = true;
+  bool dockIconVisible = true;
 
   /// Set to `false` before [attach] to simulate a platform without a window.
   bool supported = true;
@@ -73,6 +74,11 @@ class FakeWindowPort
   }
 
   @override
+  Future<void> setDockIconVisible(bool visible) async {
+    dockIconVisible = visible;
+  }
+
+  @override
   Future<void> close() async {
     final mayClose = onCloseRequested?.call() ?? true;
     if (mayClose) closed = true;
@@ -117,14 +123,18 @@ class FakeTrayPort implements NimvelloDesktopTrayPort {
   bool supported = true;
 
   String? iconAsset;
+  bool isTemplate = false;
   String? tooltip;
   List<NimvelloTrayMenuItem> menuItems = [];
   void Function()? menuOnShow;
   void Function()? menuOnQuit;
 
   @override
-  Future<void> setIcon(String assetPath) async {
+  Future<void> setIcon(String assetPath, {bool? isTemplate}) async {
     iconAsset = assetPath;
+    if (isTemplate != null) {
+      this.isTemplate = isTemplate;
+    }
   }
 
   @override
@@ -154,6 +164,8 @@ class FakeTrayPort implements NimvelloDesktopTrayPort {
   }) async {
     if (!supported) return false;
     ready = true;
+    iconAsset = config.iconAsset;
+    isTemplate = config.isTemplate;
     this.onActivate = onActivate;
     this.onShow = onShow;
     this.onQuit = onQuit;

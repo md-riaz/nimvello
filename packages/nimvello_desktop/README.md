@@ -8,10 +8,10 @@ Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol ac
 
 | Capability | Package | Port |
 |---|---|---|
-| Window close interception, show/hide | nativeapi 0.5.x (via window_manager 0.6) | `NimvelloDesktopWindowPort` |
-| Tray icon and context menu | nativeapi 0.5.x (via tray_manager 0.8) | `NimvelloDesktopTrayPort` |
-| Launch at login | nativeapi 0.5.x (`LaunchAtLogin`) | `NimvelloDesktopAutoStartPort` |
-| Single instance | windows_single_instance 1.2 | `NimvelloDesktopSingleInstancePort` |
+| Window close interception, show/hide, Dock policy | nativeapi 0.6.x (via window_manager 0.7) | `NimvelloDesktopWindowPort` |
+| Tray icon (including macOS templates) and context menu | nativeapi 0.6.x (via tray_manager 0.9) | `NimvelloDesktopTrayPort` |
+| Launch at login | nativeapi 0.6.x (`LaunchAtLogin`) | `NimvelloDesktopAutoStartPort` |
+| Single instance | `windows_single_instance` 1.2 (Windows), `nativeapi` 0.6.x + macOS reopen plugin (macOS) | `NimvelloDesktopSingleInstancePort` |
 | Protocol / deep links | app_links 7.2 | `NimvelloDesktopLinkPort` |
 | Sleep / wake | power_state_monitor 0.1 | `NimvelloDesktopPowerPort` |
 
@@ -32,7 +32,7 @@ final desktop = NimvelloDesktopCoordinator(
   window: WindowManagerAdapter(),
   tray: TrayManagerAdapter(),
   autoStart: NativeApiAutoStartAdapter(),
-  singleInstance: WindowsSingleInstanceAdapter(),
+  singleInstance: SingleInstanceAdapter(),
   links: AppLinksAdapter(),
   power: PowerStateMonitorAdapter(),
 );

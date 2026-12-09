@@ -1,51 +1,78 @@
+import 'package:flutter/foundation.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:nativeapi_flutter/nativeapi_flutter.dart' show ImageAsset;
 
 import '../desktop_ports.dart';
 import '../desktop_service.dart';
 
-/// [NimvelloDesktopTrayPort] over nativeapi [nativeapi.TrayIcon].
-///
-/// tray_manager 0.8 re-exports nativeapi types — we go through nativeapi
-/// directly for the same reason as the window adapter.
-class TrayManagerAdapter implements NimvelloDesktopTrayPort {
-  TrayManagerAdapter();
-
-  nativeapi.TrayIcon? _icon;
-  nativeapi.ListenerId? _listenerId;
-
-  @override
-  Future<void> setIcon(String assetPath) async {
-    _icon?.icon = ImageAsset.fromAsset(assetPath);
-  }
-
-  @override
-  Future<void> setTooltip(String? tooltip) async {
-    _icon?.setTooltip(tooltip);
-  }
-
-  @override
-  Future<void> setMenuItems({
+/// Testable tray-icon backend abstraction used by [TrayManagerAdapter].
+@visibleForTesting
+abstract interface class TrayIconBackend {
+  bool create();
+  void setIcon(String assetPath, {bool? isTemplate});
+  void setTooltip(String? tooltip);
+  bool setMenu({
     required String showLabel,
     required String quitLabel,
     required List<NimvelloTrayMenuItem> items,
     required void Function() onShow,
     required void Function() onQuit,
-  }) async {
+  });
+  void addActivateListener(void Function() onActivate);
+  void dispose();
+}
+
+class _NativeTrayIconBackend implements TrayIconBackend {
+  nativeapi.TrayIcon? _icon;
+  nativeapi.ListenerId? _listenerId;
+
+  @override
+  bool create() {
+    _icon = nativeapi.TrayIcon.create();
+    return _icon != null;
+  }
+
+  @override
+  void setIcon(String assetPath, {bool? isTemplate}) {
     final icon = _icon;
     if (icon == null) return;
+    if (isTemplate != null) {
+      icon.isIconTemplate = isTemplate;
+    }
+    icon.icon = ImageAsset.fromAsset(assetPath);
+  }
+
+  @override
+  void setTooltip(String? tooltip) {
+    _icon?.setTooltip(tooltip);
+  }
+
+  @override
+  bool setMenu({
+    required String showLabel,
+    required String quitLabel,
+    required List<NimvelloTrayMenuItem> items,
+    required void Function() onShow,
+    required void Function() onQuit,
+  }) {
+    final icon = _icon;
+    if (icon == null) return false;
 
     final menu = nativeapi.Menu.create();
-    if (menu == null) return;
-
     final showItem = nativeapi.MenuItem.createWithLabelAndType(
       showLabel,
       nativeapi.MenuItemType.normal,
     );
-    showItem?.addListener((event) {
+    final quitItem = nativeapi.MenuItem.createWithLabelAndType(
+      quitLabel,
+      nativeapi.MenuItemType.normal,
+    );
+    if (menu == null || showItem == null || quitItem == null) return false;
+
+    showItem.addListener((event) {
       if (event is nativeapi.MenuItemClickedEvent) onShow();
     });
-    if (showItem != null) menu.addItem(showItem);
+    menu.addItem(showItem);
 
     if (items.isNotEmpty) {
       final sep = nativeapi.MenuItem.createWithLabelAndType(
@@ -85,16 +112,75 @@ class TrayManagerAdapter implements NimvelloDesktopTrayPort {
     );
     if (quitSep != null) menu.addItem(quitSep);
 
-    final quitItem = nativeapi.MenuItem.createWithLabelAndType(
-      quitLabel,
-      nativeapi.MenuItemType.normal,
-    );
-    quitItem?.addListener((event) {
+    quitItem.addListener((event) {
       if (event is nativeapi.MenuItemClickedEvent) onQuit();
     });
-    if (quitItem != null) menu.addItem(quitItem);
+    menu.addItem(quitItem);
 
     icon.setContextMenu(menu);
+    icon.setContextMenuTrigger(nativeapi.ContextMenuTrigger.rightClicked);
+    return true;
+  }
+
+  @override
+  void addActivateListener(void Function() onActivate) {
+    final icon = _icon;
+    if (icon == null) return;
+    _listenerId = icon.addListener((event) {
+      if (event is nativeapi.TrayIconClickedEvent ||
+          event is nativeapi.TrayIconDoubleClickedEvent) {
+        onActivate();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    final icon = _icon;
+    if (icon == null) return;
+    final id = _listenerId;
+    if (id != null) icon.removeListener(id);
+    _listenerId = null;
+    icon.dispose();
+    _icon = null;
+  }
+}
+
+/// [NimvelloDesktopTrayPort] over nativeapi [nativeapi.TrayIcon].
+///
+/// tray_manager 0.8 re-exports nativeapi types — we go through nativeapi
+/// directly for the same reason as the window adapter.
+class TrayManagerAdapter implements NimvelloDesktopTrayPort {
+  TrayManagerAdapter({@visibleForTesting TrayIconBackend? backend})
+    : _backend = backend ?? _NativeTrayIconBackend();
+
+  final TrayIconBackend _backend;
+
+  @override
+  Future<void> setIcon(String assetPath, {bool? isTemplate}) async {
+    _backend.setIcon(assetPath, isTemplate: isTemplate);
+  }
+
+  @override
+  Future<void> setTooltip(String? tooltip) async {
+    _backend.setTooltip(tooltip);
+  }
+
+  @override
+  Future<void> setMenuItems({
+    required String showLabel,
+    required String quitLabel,
+    required List<NimvelloTrayMenuItem> items,
+    required void Function() onShow,
+    required void Function() onQuit,
+  }) async {
+    _backend.setMenu(
+      showLabel: showLabel,
+      quitLabel: quitLabel,
+      items: items,
+      onShow: onShow,
+      onQuit: onQuit,
+    );
   }
 
   @override
@@ -104,56 +190,29 @@ class TrayManagerAdapter implements NimvelloDesktopTrayPort {
     required void Function() onShow,
     required void Function() onQuit,
   }) async {
-    _icon = nativeapi.TrayIcon.create();
-    if (_icon == null) return false;
+    if (!_backend.create()) return false;
 
-    _icon!.icon = ImageAsset.fromAsset(config.iconAsset);
-    if (config.tooltip != null) _icon!.setTooltip(config.tooltip);
+    _backend.setIcon(config.iconAsset, isTemplate: config.isTemplate);
+    if (config.tooltip != null) _backend.setTooltip(config.tooltip);
 
-    final showItem = nativeapi.MenuItem.createWithLabelAndType(
-      config.showLabel,
-      nativeapi.MenuItemType.normal,
+    final ok = _backend.setMenu(
+      showLabel: config.showLabel,
+      quitLabel: config.quitLabel,
+      items: const [],
+      onShow: onShow,
+      onQuit: onQuit,
     );
-    final separator = nativeapi.MenuItem.createWithLabelAndType(
-      '',
-      nativeapi.MenuItemType.separator,
-    );
-    final quitItem = nativeapi.MenuItem.createWithLabelAndType(
-      config.quitLabel,
-      nativeapi.MenuItemType.normal,
-    );
-    final menu = nativeapi.Menu.create();
-    if (menu == null || showItem == null || quitItem == null) return false;
+    if (!ok) {
+      _backend.dispose();
+      return false;
+    }
 
-    showItem.addListener((event) {
-      if (event is nativeapi.MenuItemClickedEvent) onShow();
-    });
-    quitItem.addListener((event) {
-      if (event is nativeapi.MenuItemClickedEvent) onQuit();
-    });
-    menu.addItem(showItem);
-    if (separator != null) menu.addItem(separator);
-    menu.addItem(quitItem);
-    _icon!.setContextMenu(menu);
-    _icon!.setContextMenuTrigger(nativeapi.ContextMenuTrigger.rightClicked);
-
-    _listenerId = _icon!.addListener((event) {
-      if (event is nativeapi.TrayIconClickedEvent ||
-          event is nativeapi.TrayIconDoubleClickedEvent) {
-        onActivate();
-      }
-    });
-
+    _backend.addActivateListener(onActivate);
     return true;
   }
 
   @override
   Future<void> dispose() async {
-    final icon = _icon;
-    if (icon == null) return;
-    final id = _listenerId;
-    if (id != null) icon.removeListener(id);
-    icon.dispose();
-    _icon = null;
+    _backend.dispose();
   }
 }

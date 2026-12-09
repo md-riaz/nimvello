@@ -28,8 +28,11 @@ class NimvelloDesktop {
     Map<String, Object?> data = const {},
   }) => service.reportNotificationActivation(id: id, data: data);
 
-  static Future<void> setTrayIcon(String assetPath) =>
-      service.setTrayIcon(assetPath);
+  static Future<void> setDockIconVisible(bool visible) =>
+      service.setDockIconVisible(visible);
+
+  static Future<void> setTrayIcon(String assetPath, {bool? isTemplate}) =>
+      service.setTrayIcon(assetPath, isTemplate: isTemplate);
 
   static Future<void> setTrayTooltip(String? tooltip) =>
       service.setTrayTooltip(tooltip);

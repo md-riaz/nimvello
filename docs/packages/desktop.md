@@ -41,14 +41,14 @@ Each native capability has a **port interface** in `desktop_ports.dart`, impleme
 
 | Capability | Package | Version | Notes |
 |---|---|---|---|
-| Window | window_manager (nativeapi) | 0.7.1 | nativeapi-backed; legacy API deprecated |
+| Window | window_manager (nativeapi) | 0.7.2 | nativeapi-backed; legacy API deprecated |
 | Windows caption colors | win32 | 6.4.0 | Applies DWM attributes to the nativeapi window |
-| Tray | tray_manager (nativeapi) | 0.9.1 | Re-exports nativeapi TrayIcon |
-| Auto-start | nativeapi `LaunchAtLogin` | 0.6.2 | Not `launch_at_startup` — see below |
+| Tray | tray_manager (nativeapi) | 0.9.2 | Re-exports nativeapi TrayIcon |
+| Auto-start | nativeapi `LaunchAtLogin` | 0.6.3 | Not `launch_at_startup` — see below |
 | Deep links | app_links | 7.2.2 | |
-| Single instance | windows_single_instance | 1.2.0 | Windows only |
+| Single instance | `windows_single_instance` (Windows), `nativeapi` + macOS reopen plugin (macOS) | 1.2.0 / 0.6.3 | `SingleInstanceAdapter` selects per OS |
 | Sleep/wake | power_state_monitor | 0.1.2 | Windows only |
-| Window storage | shared_preferences | 2.5.3 | Persists window bounds |
+| Window storage | shared_preferences | 2.5.6 | Persists window bounds |
 
 ### Why not launch_at_startup?
 
@@ -71,8 +71,12 @@ Each native capability has a **port interface** in `desktop_ports.dart`, impleme
 NimvelloDesktopConfig(
   appId: 'com.example.myapp',       // stable across releases
   appName: 'My App',                // shown in auto-start entry
-  tray: NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
+  tray: NimvelloTrayConfig(
+    iconAsset: 'assets/tray.ico',
+    isTemplate: true,               // monochrome template image on macOS
+  ),
   closeToTray: true,                // requires tray config
+  hideDockIconWhenHidden: true,     // macOS accessory policy while hidden
   singleInstance: true,
   protocolSchemes: {'myapp'},       // lower case, no ://
   autoStartArgument: '--autostart', // added to auto-start command
@@ -216,10 +220,11 @@ if (NimvelloDesktop.capabilities.tray) { /* ... */ }
 // Window control
 await NimvelloDesktop.show();
 await NimvelloDesktop.hide();
+await NimvelloDesktop.setDockIconVisible(false); // macOS accessory policy; no-op elsewhere
 await NimvelloDesktop.quit();
 
 // Dynamic tray updates (after setup)
-await NimvelloDesktop.setTrayIcon('assets/new_icon.ico');
+await NimvelloDesktop.setTrayIcon('assets/new_icon.png', isTemplate: true);
 await NimvelloDesktop.setTrayTooltip('Syncing…');
 await NimvelloDesktop.setTrayMenuItems([
   NimvelloTrayMenuItem(id: 'status', label: 'Online', enabled: false),
@@ -231,6 +236,12 @@ await NimvelloDesktop.setTrayMenuItems([
   ),
 ]);
 ```
+
+### macOS Dock icon & template tray icons
+
+- **Dock icon / activation policy**: Call `NimvelloDesktop.setDockIconVisible(false)` (or `NimvelloDesktop.service.setDockIconVisible(false)`) to switch a macOS app to `NSApplicationActivationPolicyAccessory` (hiding the Dock icon for menu-bar-first apps), and `setDockIconVisible(true)` to restore `NSApplicationActivationPolicyRegular`. Set `hideDockIconWhenHidden: true` on `NimvelloDesktopConfig` to switch automatically on `hide()` / `show()`. On Windows and Linux, `setDockIconVisible` is a safe no-op. Custom `NimvelloDesktopWindowPort` and `NimvelloDesktopService` implementations must implement `setDockIconVisible(bool visible)`.
+- **Template tray icons**: Set `isTemplate: true` on `NimvelloTrayConfig` (or pass `isTemplate:` to `setTrayIcon(...)`) so macOS adapts monochrome menu bar icons automatically between light and dark menu bars. Omitting `isTemplate` on `setTrayIcon` preserves the existing template setting.
+- **Single instance on macOS**: `SingleInstanceAdapter` (wired automatically by `NimvelloDesktopPlugin`) uses `MacosSingleInstanceAdapter` on macOS (`nativeapi`'s POSIX single-instance lock + Unix socket for secondary launch arguments, plus the macOS plugin's `NSRunningApplication` activation and `kAEReopenApplication` reopen forwarding) and `WindowsSingleInstanceAdapter` on Windows.
 
 ## Tray menu items
 
@@ -355,8 +366,8 @@ On unsupported platforms the capability degrades gracefully: `capabilities.power
 
 Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `testing.dart` with in-memory fakes of every port:
 
-- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, and button visibility
-- `FakeTrayPort` — exposes `onActivate`/`onShow`/`onQuit` triggers; tracks `iconAsset`, `tooltip`, `menuItems`
+- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, button visibility, and `dockIconVisible`
+- `FakeTrayPort` — exposes `onActivate`/`onShow`/`onQuit` triggers; tracks `iconAsset`, `isTemplate`, `tooltip`, `menuItems`
 - `FakeAutoStartPort` — in-memory enabled flag
 - `FakeSingleInstancePort` — controllable claim success
 - `FakeLinkPort` — settable initial link and stream
