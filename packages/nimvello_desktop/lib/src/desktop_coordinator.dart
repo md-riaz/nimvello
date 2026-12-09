@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'desktop_event.dart';
 import 'desktop_ports.dart';
 import 'desktop_service.dart';
+import 'overlay/overlay_hud.dart';
 
 /// The policy behind [NimvelloDesktopService]: it owns no native code and
 /// decides only what the ports are asked to do and which events are reported.
@@ -31,6 +32,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
     this._links,
     this._power,
     this._storage,
+    this._overlay,
     this._now = DateTime.now,
   });
 
@@ -42,6 +44,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   final NimvelloDesktopLinkPort? _links;
   final NimvelloDesktopPowerPort? _power;
   final NimvelloDesktopStoragePort? _storage;
+  final OverlayHudPort? _overlay;
 
   /// Storage key under which the window bounds are saved.
   static const boundsKey = 'velora_desktop.window_bounds';
@@ -57,6 +60,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       const NimvelloDesktopCapabilities();
   Future<void>? _initializing;
   bool _trayReady = false;
+  bool _overlayReady = false;
   bool _quitting = false;
   bool _asleep = false;
   bool _disposed = false;
@@ -241,6 +245,10 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       }
     }
 
+    final overlayPort = _overlay;
+    _overlayReady =
+        overlayPort != null && await attempt('overlay', overlayPort.setup);
+
     _capabilities = NimvelloDesktopCapabilities(
       window: window,
       tray: _trayReady,
@@ -248,6 +256,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       singleInstance: singleInstance,
       protocolLinks: links,
       powerEvents: power,
+      overlay: _overlayReady,
       titleBarCaptionMode: _titleBarCaptionMode,
       problems: Map.unmodifiable(problems),
     );
@@ -360,6 +369,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       singleInstance: current.singleInstance,
       protocolLinks: current.protocolLinks,
       powerEvents: current.powerEvents,
+      overlay: current.overlay,
       titleBarCaptionMode: _titleBarCaptionMode,
       problems: Map.unmodifiable(problems),
     );
@@ -521,6 +531,48 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   }
 
   @override
+  bool get isOverlayVisible => _overlayReady && (_overlay?.isVisible ?? false);
+
+  @override
+  OverlayHudState? get overlayState =>
+      _overlayReady ? _overlay?.currentState : null;
+
+  @override
+  Future<void> showOverlay(OverlayHudState state) async {
+    final port = _requireOverlayPort();
+    await port.show(state);
+  }
+
+  @override
+  Future<void> updateOverlay(OverlayHudState state) async {
+    final port = _requireOverlayPort();
+    await port.update(state);
+  }
+
+  @override
+  Future<void> setOverlayLevel(double? level) async {
+    final port = _requireOverlayPort();
+    await port.setLevel(clampOverlayUnit(level));
+  }
+
+  @override
+  Future<void> hideOverlay() async {
+    if (!_overlayReady) return;
+    await _overlay?.hide();
+  }
+
+  OverlayHudPort _requireOverlayPort() {
+    final port = _overlay;
+    if (port == null || !_overlayReady) {
+      final problem = _capabilities.problems['overlay'];
+      throw UnsupportedError(
+        'Overlay is not available${problem == null ? '' : ': $problem'}',
+      );
+    }
+    return port;
+  }
+
+  @override
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
@@ -535,10 +587,12 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       await subscription.cancel();
     }
     _subscriptions.clear();
+    await _ignoreErrors(() async => _overlay?.dispose());
     await _ignoreErrors(() async => _power?.stop());
     await _ignoreErrors(() async => _tray?.dispose());
     await _ignoreErrors(_window.detach);
     _trayReady = false;
+    _overlayReady = false;
     _titleBarNotifier.dispose();
     await _events.close();
   }

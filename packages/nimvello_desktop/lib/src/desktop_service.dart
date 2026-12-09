@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import 'desktop_event.dart';
+import 'overlay/overlay_hud.dart';
 
 /// Native title bar, no title bar, or content underneath the title bar.
 enum NimvelloTitleBarStyle { normal, hidden, customTitleBar }
@@ -98,6 +99,7 @@ final class NimvelloDesktopConfig {
     this.minimumSize,
     this.initialSize,
     this.persistWindowBounds = true,
+    this.overlay,
   }) : assert(
          !closeToTray || tray != null,
          'closeToTray needs a tray configuration',
@@ -161,6 +163,9 @@ final class NimvelloDesktopConfig {
   /// Whether window bounds are restored on startup and saved on quit.
   final bool persistWindowBounds;
 
+  /// Optional defaults for the floating overlay / HUD window.
+  final OverlayHudConfig? overlay;
+
   /// Whether this process was started by the auto-start entry.
   bool get launchedByAutoStart => launchArguments.contains(autoStartArgument);
 }
@@ -175,6 +180,7 @@ final class NimvelloDesktopCapabilities {
     this.singleInstance = false,
     this.protocolLinks = false,
     this.powerEvents = false,
+    this.overlay = false,
     this.titleBarCaptionMode = NimvelloTitleBarCaptionMode.system,
     this.problems = const {},
   });
@@ -188,6 +194,9 @@ final class NimvelloDesktopCapabilities {
 
   /// Suspend and resume.
   final bool powerEvents;
+
+  /// Non-activating floating overlay / HUD window.
+  final bool overlay;
 
   /// Active caption coloring implementation.
   final NimvelloTitleBarCaptionMode titleBarCaptionMode;
@@ -204,7 +213,7 @@ final class NimvelloDesktopCapabilities {
       'NimvelloDesktopCapabilities(window: $window, tray: $tray, '
       'autoStart: $autoStart, singleInstance: $singleInstance, '
       'protocolLinks: $protocolLinks, powerEvents: $powerEvents, '
-      'titleBarCaptionMode: $titleBarCaptionMode, '
+      'overlay: $overlay, titleBarCaptionMode: $titleBarCaptionMode, '
       'lockEvents: $lockEvents, problems: $problems)';
 }
 
@@ -286,6 +295,32 @@ abstract interface class NimvelloDesktopService {
   /// Replaces the custom menu entries between Show and Quit.
   /// Throws [UnsupportedError] when tray is off.
   Future<void> setTrayMenuItems(List<NimvelloTrayMenuItem> items);
+
+  /// Whether the floating overlay / HUD is currently visible.
+  bool get isOverlayVisible;
+
+  /// Current floating overlay state, or `null` when hidden.
+  OverlayHudState? get overlayState;
+
+  /// Shows (or updates while visible) the non-activating floating overlay
+  /// without stealing foreground focus.
+  /// Throws [UnsupportedError] when [NimvelloDesktopCapabilities.overlay] is
+  /// `false`.
+  Future<void> showOverlay(OverlayHudState state);
+
+  /// Updates the floating overlay state without stealing foreground focus.
+  /// Throws [UnsupportedError] when [NimvelloDesktopCapabilities.overlay] is
+  /// `false`.
+  Future<void> updateOverlay(OverlayHudState state);
+
+  /// Updates the normalized `0..1` meter/progress level on the floating overlay
+  /// without stealing focus.
+  /// Throws [UnsupportedError] when [NimvelloDesktopCapabilities.overlay] is
+  /// `false`.
+  Future<void> setOverlayLevel(double? level);
+
+  /// Hides the floating overlay if visible (no-op when unavailable or hidden).
+  Future<void> hideOverlay();
 
   Future<void> dispose();
 }

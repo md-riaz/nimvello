@@ -14,6 +14,7 @@ Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol ac
 | Single instance | windows_single_instance 1.2 | `NimvelloDesktopSingleInstancePort` |
 | Protocol / deep links | app_links 7.2 | `NimvelloDesktopLinkPort` |
 | Sleep / wake | power_state_monitor 0.1 | `NimvelloDesktopPowerPort` |
+| Floating overlay / HUD | nativeapi + win32 | `OverlayHudPort` |
 
 ## Usage
 
@@ -35,6 +36,7 @@ final desktop = NimvelloDesktopCoordinator(
   singleInstance: WindowsSingleInstanceAdapter(),
   links: AppLinksAdapter(),
   power: PowerStateMonitorAdapter(),
+  overlay: OverlayHudAdapter(),
 );
 
 await desktop.initialize();

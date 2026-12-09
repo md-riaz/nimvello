@@ -17,6 +17,8 @@ import 'desktop_config_extension.dart';
 import 'desktop_coordinator.dart';
 import 'desktop_event.dart';
 import 'desktop_service.dart';
+import 'overlay/adapter.dart';
+import 'overlay/overlay_hud.dart';
 
 /// Wires desktop lifecycle (close-to-tray, single instance, protocol links,
 /// auto-start, power events) into a Nimvello app.
@@ -62,6 +64,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         storage: SharedPreferencesStorageAdapter(prefs),
         links: AppLinksAdapter(),
         power: PowerStateMonitorAdapter(),
+        overlay: OverlayHudAdapter(config: resolved.overlay),
       );
     } else {
       service = _InertDesktopService(resolved?.titleBarTheme);
@@ -178,6 +181,30 @@ class _InertDesktopService implements NimvelloDesktopService {
   Future<void> setTrayMenuItems(List<NimvelloTrayMenuItem> items) async {
     throw UnsupportedError('Tray is not available on this platform.');
   }
+
+  @override
+  bool get isOverlayVisible => false;
+
+  @override
+  OverlayHudState? get overlayState => null;
+
+  @override
+  Future<void> showOverlay(OverlayHudState state) async {
+    throw UnsupportedError('Overlay is not available on this platform.');
+  }
+
+  @override
+  Future<void> updateOverlay(OverlayHudState state) async {
+    throw UnsupportedError('Overlay is not available on this platform.');
+  }
+
+  @override
+  Future<void> setOverlayLevel(double? level) async {
+    throw UnsupportedError('Overlay is not available on this platform.');
+  }
+
+  @override
+  Future<void> hideOverlay() async {}
 
   @override
   Future<void> dispose() async {

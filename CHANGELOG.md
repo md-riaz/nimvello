@@ -30,6 +30,7 @@
 - `nimvello_realtime` adds an injected recovery client with ordered history delivery, bounded stable-ID deduplication, lifecycle fencing, and checkpoints after accepted history events; the existing connection remains the sole transport/retry owner.
 
 - `nimvello_desktop` supports title bar style and native window button visibility configuration and runtime updates, plus an opt-in Windows 10 Flutter-rendered caption fallback (`NimvelloDesktopConfig.titleBarFallback`, `NimvelloTitleBarFrame`, and `NimvelloDesktopCapabilities.titleBarCaptionMode`) when native `DWMWA_CAPTION_COLOR` is unsupported.
+- `nimvello_desktop` adds a generic, non-activating floating overlay / HUD port (`OverlayHudPort`, `OverlayHudAdapter`, `OverlayHudState`, `OverlayHudConfig`, `FakeOverlayHudPort`) for Windows (`WS_EX_NOACTIVATE` / `WS_EX_TOPMOST`) and macOS (`NSPanel` with `NSWindowStyleMaskNonactivatingPanel`, `NSFloatingWindowLevel`, and `CanJoinAllSpaces` / `FullScreenAuxiliary`).
 
 - `nimvello search`, `nimvello component`, `nimvello docs`, and `nimvello manifest`: look up components, guides, packages, and commands from the versions a project has installed. Each takes `--json` and prints a versioned envelope; failures carry stable `ERR_*` codes. See `docs/agent-tooling.md`.
 - `nimvello make:agents` writes a managed lookup section into `AGENTS.md`; `nimvello new` includes it, and `nimvello doctor` warns when it is out of date.

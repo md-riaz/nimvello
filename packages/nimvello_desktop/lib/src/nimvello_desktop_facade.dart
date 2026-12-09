@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import 'desktop_event.dart';
 import 'desktop_service.dart';
+import 'overlay/overlay_hud.dart';
 
 /// Package-level facade for the service `NimvelloDesktopPlugin` registers.
 /// Kept out of core `Nimvello` so the framework stays agnostic of this plugin.
@@ -36,4 +37,19 @@ class NimvelloDesktop {
 
   static Future<void> setTrayMenuItems(List<NimvelloTrayMenuItem> items) =>
       service.setTrayMenuItems(items);
+
+  static bool get isOverlayVisible => service.isOverlayVisible;
+
+  static OverlayHudState? get overlayState => service.overlayState;
+
+  static Future<void> showOverlay(OverlayHudState state) =>
+      service.showOverlay(state);
+
+  static Future<void> updateOverlay(OverlayHudState state) =>
+      service.updateOverlay(state);
+
+  static Future<void> setOverlayLevel(double? level) =>
+      service.setOverlayLevel(level);
+
+  static Future<void> hideOverlay() => service.hideOverlay();
 }
