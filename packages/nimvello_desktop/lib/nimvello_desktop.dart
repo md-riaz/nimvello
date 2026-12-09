@@ -30,4 +30,6 @@ export 'src/permissions/windows.dart';
 export 'src/testing.dart';
 export 'src/nimvello_desktop_facade.dart';
 export 'src/nimvello_desktop_plugin.dart';
+export 'src/overlay/adapter.dart';
+export 'src/overlay/overlay_hud.dart';
 export 'src/widgets/nimvello_title_bar_frame.dart';

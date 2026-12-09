@@ -22,7 +22,7 @@ Any Nimvello app that ships a desktop build (Windows, macOS, Linux) and needs at
 ├──────────┬──────────┬────────────────┤
 │ WindowPort│ TrayPort │ AutoStartPort │
 │ LinkPort  │PowerPort │SingleInstance │
-│ HotkeyPort│          │                │
+│ HotkeyPort│OverlayHud │ StoragePort    │
 └──────────┴──────────┴────────────────┘
       ▲                      ▲
  Real adapters          Fake (testing)
@@ -509,6 +509,48 @@ if (result.succeeded) {
 
 On macOS, `AXUIElement` inspection and synthetic `CGEventPost` injection require Accessibility permission (`AXIsProcessTrusted`); when not granted, `checkFocusedField()` returns `SecureFieldStatus.unavailable`. On Linux and non-desktop platforms, these ports degrade gracefully and report `false` in `NimvelloDesktopCapabilities` (`foregroundDetection`, `clipboardPaste`, `textInjection`, `secureFieldGuard`).
 
+## Floating overlay / HUD
+
+`OverlayHudPort` (implemented by `OverlayHudAdapter`) manages a lightweight, non-activating floating HUD window for status indicators, activity meters (`0..1`), and progress feedback without stealing keyboard focus or foreground activation from the user's active application.
+
+```dart
+if (NimvelloDesktop.capabilities.overlay) {
+  await NimvelloDesktop.showOverlay(
+    const OverlayHudState(
+      status: 'Syncing',
+      detail: 'Uploading changes',
+      mode: OverlayHudMode.active,
+      level: 0.4,
+      anchor: OverlayHudAnchor.bottomCenter,
+    ),
+  );
+  await NimvelloDesktop.setOverlayLevel(0.85);
+  await NimvelloDesktop.updateOverlay(
+    const OverlayHudState(
+      status: 'Complete',
+      mode: OverlayHudMode.success,
+      progress: 1.0,
+    ),
+  );
+  await NimvelloDesktop.hideOverlay();
+}
+```
+
+| Type / Member | Purpose |
+|---|---|
+| `OverlayHudState` | Domain-agnostic state: `status`, `detail`, `mode`, `level` (`0..1`), `progress` (`0..1`), `anchor`, `margin`, `position`, `size`, `clickThrough`, `theme` |
+| `OverlayHudMode` | Presentation mode (`status`, `active`, `busy`, `progress`, `success`, `warning`, `error`) |
+| `OverlayHudAnchor` | Nine-point work-area anchor (`topLeft` through `bottomRight`) when `position` is `null` |
+| `OverlayHudTheme` | Optional `background`, `foreground`, `accent`, `trackColor`, and `opacity` |
+| `OverlayHudConfig` | Optional default layout/theme configuration (`NimvelloDesktopConfig.overlay`) |
+
+Platform behavior:
+
+- **Windows**: layered / topmost non-activating tool window (`WS_EX_NOACTIVATE`, `WS_EX_TOPMOST`, `WS_EX_LAYERED`, `WS_EX_TOOLWINDOW`, and `WS_EX_TRANSPARENT` when `clickThrough` is `true`), shown via `SW_SHOWNOACTIVATE`.
+- **macOS**: non-activating `NSPanel` (`NSWindowStyleMaskNonactivatingPanel`, `NSFloatingWindowLevel`, `NSWindowCollectionBehaviorCanJoinAllSpaces`, `NSWindowCollectionBehaviorFullScreenAuxiliary`, `hidesOnDeactivate = false`, and `VisualEffect.hud`), shown without activating the app.
+
+`showOverlay`, `updateOverlay`, and `setOverlayLevel` throw `UnsupportedError` when `capabilities.overlay` is `false`; `hideOverlay()` is a safe no-op when unavailable or already hidden. Custom `NimvelloDesktopService` implementations must implement the overlay getters and methods.
+
 ## Testing
 
 Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `testing.dart` with in-memory fakes of every port:
@@ -526,5 +568,6 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `
 - `FakeClipboardPastePort` — in-memory multi-format snapshot/restore with external-write simulation
 - `FakeTextInjectionPort` — records modifier waits, paste shortcuts, and Unicode typing in order
 - `FakeSecureFieldGuardPort` — controllable `SecureFieldStatus` (`standard`, `secure`, `unavailable`)
+- `FakeOverlayHudPort` — tracks show/hide/update/level history without stealing focus
 
 The coordinator is fully testable without native dependencies or a desktop environment.

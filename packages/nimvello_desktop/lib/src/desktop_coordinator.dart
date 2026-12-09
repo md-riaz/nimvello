@@ -13,6 +13,7 @@ import 'input/clipboard_paste.dart';
 import 'input/foreground_window.dart';
 import 'input/secure_field_guard.dart';
 import 'input/text_injection.dart';
+import 'overlay/overlay_hud.dart';
 
 /// The policy behind [NimvelloDesktopService]: it owns no native code and
 /// decides only what the ports are asked to do and which events are reported.
@@ -41,6 +42,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
     this._clipboard,
     this._textInjection,
     this._secureField,
+    this._overlay,
     this._now = DateTime.now,
   });
 
@@ -57,6 +59,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   final ClipboardPastePort? _clipboard;
   final TextInjectionPort? _textInjection;
   final SecureFieldGuardPort? _secureField;
+  final OverlayHudPort? _overlay;
 
   /// Storage key under which the window bounds are saved.
   static const boundsKey = 'velora_desktop.window_bounds';
@@ -73,6 +76,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   Future<void>? _initializing;
   bool _trayReady = false;
   bool _hotkeysAvailable = false;
+  bool _overlayReady = false;
   bool _quitting = false;
   bool _asleep = false;
   bool _disposed = false;
@@ -313,6 +317,10 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       }
     }
 
+    final overlayPort = _overlay;
+    _overlayReady =
+        overlayPort != null && await attempt('overlay', overlayPort.setup);
+
     _capabilities = NimvelloDesktopCapabilities(
       window: window,
       tray: _trayReady,
@@ -325,6 +333,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       clipboardPaste: _clipboard != null,
       textInjection: _textInjection != null,
       secureFieldGuard: _secureField != null,
+      overlay: _overlayReady,
       titleBarCaptionMode: _titleBarCaptionMode,
       problems: Map.unmodifiable(problems),
       hotkeyConflicts: Map.unmodifiable(_hotkeyConflicts),
@@ -458,6 +467,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       clipboardPaste: current.clipboardPaste,
       textInjection: current.textInjection,
       secureFieldGuard: current.secureFieldGuard,
+      overlay: current.overlay,
       titleBarCaptionMode: _titleBarCaptionMode,
       problems: problems == null
           ? current.problems
@@ -866,6 +876,48 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   }
 
   @override
+  bool get isOverlayVisible => _overlayReady && (_overlay?.isVisible ?? false);
+
+  @override
+  OverlayHudState? get overlayState =>
+      _overlayReady ? _overlay?.currentState : null;
+
+  @override
+  Future<void> showOverlay(OverlayHudState state) async {
+    final port = _requireOverlayPort();
+    await port.show(state);
+  }
+
+  @override
+  Future<void> updateOverlay(OverlayHudState state) async {
+    final port = _requireOverlayPort();
+    await port.update(state);
+  }
+
+  @override
+  Future<void> setOverlayLevel(double? level) async {
+    final port = _requireOverlayPort();
+    await port.setLevel(clampOverlayUnit(level));
+  }
+
+  @override
+  Future<void> hideOverlay() async {
+    if (!_overlayReady) return;
+    await _overlay?.hide();
+  }
+
+  OverlayHudPort _requireOverlayPort() {
+    final port = _overlay;
+    if (port == null || !_overlayReady) {
+      final problem = _capabilities.problems['overlay'];
+      throw UnsupportedError(
+        'Overlay is not available${problem == null ? '' : ': $problem'}',
+      );
+    }
+    return port;
+  }
+
+  @override
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
@@ -886,11 +938,13 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
     _hotkeyConflicts.clear();
     _heldHotkeys.clear();
     await _ignoreErrors(() async => _hotkeys?.stop());
+    await _ignoreErrors(() async => _overlay?.dispose());
     await _ignoreErrors(() async => _power?.stop());
     await _ignoreErrors(() async => _tray?.dispose());
     await _ignoreErrors(_window.detach);
     _trayReady = false;
     _hotkeysAvailable = false;
+    _overlayReady = false;
     _titleBarNotifier.dispose();
     await _events.close();
   }

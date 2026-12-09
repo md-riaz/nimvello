@@ -8,6 +8,7 @@ import 'desktop_service.dart';
 import 'input/foreground_window.dart';
 import 'input/secure_field_guard.dart';
 import 'input/text_injection.dart';
+import 'overlay/overlay_hud.dart';
 import 'permissions/permissions.dart';
 
 /// Package-level facade for the service `NimvelloDesktopPlugin` registers.
@@ -107,4 +108,19 @@ class NimvelloDesktop {
   ) => service.setHotkeys(hotkeys);
 
   static Future<void> unregisterAllHotkeys() => service.unregisterAllHotkeys();
+
+  static bool get isOverlayVisible => service.isOverlayVisible;
+
+  static OverlayHudState? get overlayState => service.overlayState;
+
+  static Future<void> showOverlay(OverlayHudState state) =>
+      service.showOverlay(state);
+
+  static Future<void> updateOverlay(OverlayHudState state) =>
+      service.updateOverlay(state);
+
+  static Future<void> setOverlayLevel(double? level) =>
+      service.setOverlayLevel(level);
+
+  static Future<void> hideOverlay() => service.hideOverlay();
 }

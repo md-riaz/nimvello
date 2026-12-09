@@ -14,6 +14,7 @@ import 'input/clipboard_paste.dart';
 import 'input/foreground_window.dart';
 import 'input/secure_field_guard.dart';
 import 'input/text_injection.dart';
+import 'overlay/overlay_hud.dart';
 import 'permissions/permissions.dart';
 
 /// In-memory [NimvelloDesktopWindowPort].
@@ -626,5 +627,87 @@ class FakeSecureFieldGuardPort implements SecureFieldGuardPort {
       reason: reason,
       controlType: controlType,
     );
+  }
+}
+
+/// In-memory [OverlayHudPort] for testing non-activating HUD lifecycles.
+class FakeOverlayHudPort implements OverlayHudPort {
+  bool ready = false;
+  bool supported = true;
+  bool disposed = false;
+
+  bool _visible = false;
+  OverlayHudState? _currentState;
+
+  int showCount = 0;
+  int updateCount = 0;
+  int setLevelCount = 0;
+  int hideCount = 0;
+  int activationCount = 0;
+  final List<OverlayHudState> history = [];
+
+  /// Always `false` — non-activating HUD overlays must never steal focus.
+  bool get stoleFocus => activationCount > 0;
+
+  @override
+  bool get isVisible => _visible;
+
+  @override
+  OverlayHudState? get currentState => _currentState;
+
+  @override
+  Future<bool> setup() async {
+    if (!supported) return false;
+    ready = true;
+    return true;
+  }
+
+  @override
+  Future<void> show(OverlayHudState state) async {
+    final normalized = state.normalized();
+    _currentState = normalized;
+    _visible = true;
+    showCount++;
+    history.add(normalized);
+  }
+
+  @override
+  Future<void> update(OverlayHudState state) async {
+    final normalized = state.normalized();
+    _currentState = normalized;
+    updateCount++;
+    if (_visible) {
+      history.add(normalized);
+    }
+  }
+
+  @override
+  Future<void> setLevel(double? level) async {
+    setLevelCount++;
+    final current = _currentState;
+    if (current == null) return;
+    final clamped = clampOverlayUnit(level);
+    final updated = current
+        .copyWith(level: clamped, clearLevel: clamped == null)
+        .normalized();
+    _currentState = updated;
+    if (_visible) {
+      history.add(updated);
+    }
+  }
+
+  @override
+  Future<void> hide() async {
+    hideCount++;
+    _visible = false;
+    _currentState = null;
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+    ready = false;
+    _visible = false;
+    _currentState = null;
   }
 }

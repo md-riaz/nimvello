@@ -22,6 +22,8 @@ import 'desktop_service.dart';
 import 'hotkey/hotkey.dart';
 import 'input/platform.dart';
 import 'input/text_injection.dart';
+import 'overlay/adapter.dart';
+import 'overlay/overlay_hud.dart';
 import 'permissions/permissions.dart';
 
 /// Wires desktop lifecycle (close-to-tray, single instance, protocol links,
@@ -84,6 +86,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         secureField: supportsAutomation
             ? const PlatformSecureFieldGuardAdapter()
             : null,
+        overlay: OverlayHudAdapter(config: resolved.overlay),
       );
       permissions = DesktopPermissions(
         port: permissionPort ?? PermissionsAdapter(),
@@ -240,6 +243,30 @@ class _InertDesktopService implements NimvelloDesktopService {
 
   @override
   Future<void> unregisterAllHotkeys() async {}
+
+  @override
+  bool get isOverlayVisible => false;
+
+  @override
+  OverlayHudState? get overlayState => null;
+
+  @override
+  Future<void> showOverlay(OverlayHudState state) async {
+    throw UnsupportedError('Overlay is not available on this platform.');
+  }
+
+  @override
+  Future<void> updateOverlay(OverlayHudState state) async {
+    throw UnsupportedError('Overlay is not available on this platform.');
+  }
+
+  @override
+  Future<void> setOverlayLevel(double? level) async {
+    throw UnsupportedError('Overlay is not available on this platform.');
+  }
+
+  @override
+  Future<void> hideOverlay() async {}
 
   @override
   Future<void> dispose() async {

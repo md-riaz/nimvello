@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'desktop_event.dart';
 import 'hotkey/hotkey.dart';
 import 'input/text_injection.dart';
+import 'overlay/overlay_hud.dart';
 
 /// Native title bar, no title bar, or content underneath the title bar.
 enum NimvelloTitleBarStyle { normal, hidden, customTitleBar }
@@ -108,6 +109,7 @@ final class NimvelloDesktopConfig {
     this.persistWindowBounds = true,
     this.hotkeys = const [],
     this.hideDockIconWhenHidden = false,
+    this.overlay,
   }) : assert(
          !closeToTray || tray != null,
          'closeToTray needs a tray configuration',
@@ -184,6 +186,9 @@ final class NimvelloDesktopConfig {
   /// shown). Ignored on platforms without a Dock.
   final bool hideDockIconWhenHidden;
 
+  /// Optional defaults for the floating overlay / HUD window.
+  final OverlayHudConfig? overlay;
+
   /// Whether this process was started by the auto-start entry.
   bool get launchedByAutoStart => launchArguments.contains(autoStartArgument);
 }
@@ -203,6 +208,7 @@ final class NimvelloDesktopCapabilities {
     this.clipboardPaste = false,
     this.textInjection = false,
     this.secureFieldGuard = false,
+    this.overlay = false,
     this.titleBarCaptionMode = NimvelloTitleBarCaptionMode.system,
     this.problems = const {},
     this.hotkeyConflicts = const {},
@@ -233,6 +239,9 @@ final class NimvelloDesktopCapabilities {
   /// Focused password / secure input detection.
   final bool secureFieldGuard;
 
+  /// Non-activating floating overlay / HUD window.
+  final bool overlay;
+
   /// Active caption coloring implementation.
   final NimvelloTitleBarCaptionMode titleBarCaptionMode;
 
@@ -254,7 +263,7 @@ final class NimvelloDesktopCapabilities {
       'hotkeysAvailable: $hotkeysAvailable, '
       'foregroundDetection: $foregroundDetection, '
       'clipboardPaste: $clipboardPaste, textInjection: $textInjection, '
-      'secureFieldGuard: $secureFieldGuard, '
+      'secureFieldGuard: $secureFieldGuard, overlay: $overlay, '
       'titleBarCaptionMode: $titleBarCaptionMode, '
       'lockEvents: $lockEvents, problems: $problems, '
       'hotkeyConflicts: $hotkeyConflicts)';
@@ -367,6 +376,32 @@ abstract interface class NimvelloDesktopService {
 
   /// Unregisters all currently active global hotkeys.
   Future<void> unregisterAllHotkeys();
+
+  /// Whether the floating overlay / HUD is currently visible.
+  bool get isOverlayVisible;
+
+  /// Current floating overlay state, or `null` when hidden.
+  OverlayHudState? get overlayState;
+
+  /// Shows (or updates while visible) the non-activating floating overlay
+  /// without stealing foreground focus.
+  /// Throws [UnsupportedError] when [NimvelloDesktopCapabilities.overlay] is
+  /// `false`.
+  Future<void> showOverlay(OverlayHudState state);
+
+  /// Updates the floating overlay state without stealing foreground focus.
+  /// Throws [UnsupportedError] when [NimvelloDesktopCapabilities.overlay] is
+  /// `false`.
+  Future<void> updateOverlay(OverlayHudState state);
+
+  /// Updates the normalized `0..1` meter/progress level on the floating overlay
+  /// without stealing focus.
+  /// Throws [UnsupportedError] when [NimvelloDesktopCapabilities.overlay] is
+  /// `false`.
+  Future<void> setOverlayLevel(double? level);
+
+  /// Hides the floating overlay if visible (no-op when unavailable or hidden).
+  Future<void> hideOverlay();
 
   Future<void> dispose();
 }

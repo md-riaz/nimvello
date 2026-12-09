@@ -20,6 +20,7 @@ Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol ac
 | Clipboard snapshot / restore | Win32 / AppKit FFI | `ClipboardPastePort` |
 | Paste shortcut & Unicode typing | Win32 `SendInput` / macOS `CGEvent` FFI | `TextInjectionPort` |
 | Password / secure-field guard | Win32 `IUIAutomation` / macOS `AXUIElement` FFI | `SecureFieldGuardPort` |
+| Floating overlay / HUD | nativeapi + win32 | `OverlayHudPort` |
 
 ## Usage
 
@@ -42,6 +43,7 @@ final desktop = NimvelloDesktopCoordinator(
   links: AppLinksAdapter(),
   power: PowerStateMonitorAdapter(),
   hotkeys: WindowsHotkeyAdapter(),
+  overlay: OverlayHudAdapter(),
 );
 
 await desktop.initialize();
