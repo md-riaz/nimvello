@@ -92,6 +92,9 @@ void main() {
       expect(config.initialSize, isNull);
       expect(config.persistWindowBounds, isTrue);
       expect(config.startHidden, isFalse);
+      expect(config.hideDockIconWhenHidden, isFalse);
+      const trayConfig = NimvelloTrayConfig(iconAsset: 'assets/tray.png');
+      expect(trayConfig.isTemplate, isFalse);
     });
 
     test('applies window configuration only when attached', () async {
@@ -387,9 +390,52 @@ void main() {
     test('fake tracks title bar and button changes', () async {
       await window.setTitleBarStyle(NimvelloTitleBarStyle.customTitleBar);
       await window.setWindowButtonVisibility(false);
+      await window.setDockIconVisible(false);
       expect(window.titleBarStyle, NimvelloTitleBarStyle.customTitleBar);
       expect(window.windowButtonVisibility, isFalse);
+      expect(window.dockIconVisible, isFalse);
     });
+
+    test('setDockIconVisible delegates to window port', () async {
+      final coordinator = buildCoordinator();
+      await coordinator.initialize();
+
+      await coordinator.setDockIconVisible(false);
+      expect(window.dockIconVisible, isFalse);
+
+      await coordinator.setDockIconVisible(true);
+      expect(window.dockIconVisible, isTrue);
+    });
+
+    test(
+      'hideDockIconWhenHidden toggles dock visibility on hide and show',
+      () async {
+        final coordinator = buildCoordinator(
+          config: NimvelloDesktopConfig(
+            appId: 'com.test.app',
+            appName: 'Test',
+            tray: const NimvelloTrayConfig(iconAsset: 'assets/tray.png'),
+            closeToTray: true,
+            hideDockIconWhenHidden: true,
+          ),
+        );
+        await coordinator.initialize();
+        expect(window.dockIconVisible, isTrue);
+
+        // Close-to-tray hides window and switches dock icon off.
+        final mayClose = window.onCloseRequested!();
+        expect(mayClose, isFalse);
+        await Future<void>.delayed(Duration.zero);
+        expect(window.visible, isFalse);
+        expect(window.dockIconVisible, isFalse);
+
+        // Restoring from tray restores dock icon before showing.
+        tray.onActivate!();
+        await Future<void>.delayed(Duration.zero);
+        expect(window.visible, isTrue);
+        expect(window.dockIconVisible, isTrue);
+      },
+    );
 
     test('sets up all ports and reports capabilities', () async {
       final coordinator = buildCoordinator();
@@ -1147,12 +1193,28 @@ void main() {
   });
 
   group('tray updates', () {
-    test('setTrayIcon delegates to port', () async {
-      final coordinator = buildCoordinator();
+    test('setTrayIcon delegates to port and updates template flag', () async {
+      final coordinator = buildCoordinator(
+        config: const NimvelloDesktopConfig(
+          appId: 'com.test.app',
+          appName: 'Test',
+          tray: NimvelloTrayConfig(
+            iconAsset: 'assets/tray.png',
+            isTemplate: true,
+          ),
+        ),
+      );
       await coordinator.initialize();
+      expect(tray.iconAsset, 'assets/tray.png');
+      expect(tray.isTemplate, isTrue);
 
-      await coordinator.setTrayIcon('assets/new_icon.ico');
-      expect(tray.iconAsset, 'assets/new_icon.ico');
+      await coordinator.setTrayIcon('assets/new_icon.png');
+      expect(tray.iconAsset, 'assets/new_icon.png');
+      expect(tray.isTemplate, isTrue);
+
+      await coordinator.setTrayIcon('assets/color_icon.png', isTemplate: false);
+      expect(tray.iconAsset, 'assets/color_icon.png');
+      expect(tray.isTemplate, isFalse);
     });
 
     test('setTrayTooltip delegates to port', () async {

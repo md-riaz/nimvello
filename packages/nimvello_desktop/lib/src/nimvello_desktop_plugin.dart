@@ -64,7 +64,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         window: WindowManagerAdapter(),
         tray: TrayManagerAdapter(),
         autoStart: NativeApiAutoStartAdapter(),
-        singleInstance: WindowsSingleInstanceAdapter(),
+        singleInstance: SingleInstanceAdapter(),
         storage: SharedPreferencesStorageAdapter(prefs),
         links: AppLinksAdapter(),
         power: PowerStateMonitorAdapter(),
@@ -160,6 +160,9 @@ class _InertDesktopService implements NimvelloDesktopService {
   Future<void> setWindowButtonVisibility(bool visible) async {}
 
   @override
+  Future<void> setDockIconVisible(bool visible) async {}
+
+  @override
   Future<void> quit() async {}
 
   @override
@@ -179,7 +182,7 @@ class _InertDesktopService implements NimvelloDesktopService {
   Future<bool> isAutoStartEnabled() async => false;
 
   @override
-  Future<void> setTrayIcon(String assetPath) async {
+  Future<void> setTrayIcon(String assetPath, {bool? isTemplate}) async {
     throw UnsupportedError('Tray is not available on this platform.');
   }
 

@@ -96,6 +96,10 @@ abstract interface class NimvelloDesktopWindowPort {
 
   Future<void> setWindowButtonVisibility(bool visible);
 
+  /// Shows or hides the Dock icon on platforms that support it (e.g. macOS
+  /// regular vs accessory activation policy).
+  Future<void> setDockIconVisible(bool visible);
+
   /// Asks the window to close; [attach]'s callback still decides.
   Future<void> close();
 
@@ -126,7 +130,10 @@ abstract interface class NimvelloDesktopTrayPort {
   });
 
   /// Replaces the tray icon image. [assetPath] is a Flutter asset path.
-  Future<void> setIcon(String assetPath);
+  ///
+  /// When [isTemplate] is provided, updates whether the image is rendered as a
+  /// template icon (used on macOS menu bars).
+  Future<void> setIcon(String assetPath, {bool? isTemplate});
 
   /// Updates the hover tooltip.
   Future<void> setTooltip(String? tooltip);

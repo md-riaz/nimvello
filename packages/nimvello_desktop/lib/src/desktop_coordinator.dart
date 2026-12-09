@@ -309,10 +309,20 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   }
 
   @override
-  Future<void> show({bool focus = true}) => _window.show(focus: focus);
+  Future<void> show({bool focus = true}) async {
+    if (config.hideDockIconWhenHidden) {
+      await _window.setDockIconVisible(true);
+    }
+    await _window.show(focus: focus);
+  }
 
   @override
-  Future<void> hide() => _window.hide();
+  Future<void> hide() async {
+    await _window.hide();
+    if (config.hideDockIconWhenHidden) {
+      await _window.setDockIconVisible(false);
+    }
+  }
 
   @override
   Future<void> setMinimumSize(Size size) => _window.setMinimumSize(size);
@@ -505,6 +515,10 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       _window.setWindowButtonVisibility(visible);
 
   @override
+  Future<void> setDockIconVisible(bool visible) =>
+      _window.setDockIconVisible(visible);
+
+  @override
   Future<void> quit() async {
     await _saveBounds();
     await _enqueueHotkeyUpdate(_quitHotkeys);
@@ -547,12 +561,12 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   }
 
   @override
-  Future<void> setTrayIcon(String assetPath) async {
+  Future<void> setTrayIcon(String assetPath, {bool? isTemplate}) async {
     final port = _tray;
     if (port == null || !_trayReady) {
       throw UnsupportedError('Tray is not available');
     }
-    await port.setIcon(assetPath);
+    await port.setIcon(assetPath, isTemplate: isTemplate);
   }
 
   @override

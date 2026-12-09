@@ -64,6 +64,7 @@ final class NimvelloTrayConfig {
     this.showLabel = 'Show',
     this.quitLabel = 'Quit',
     this.customItems = const [],
+    this.isTemplate = false,
   });
 
   /// Flutter asset path of the tray icon, e.g. `assets/tray.ico`.
@@ -78,6 +79,10 @@ final class NimvelloTrayConfig {
 
   /// Custom menu entries inserted between Show and Quit.
   final List<NimvelloTrayMenuItem> customItems;
+
+  /// Whether the tray icon is rendered as a monochrome template image (used on
+  /// macOS so the menu bar icon adapts to light and dark appearances).
+  final bool isTemplate;
 }
 
 /// How [NimvelloDesktopService] behaves for one app.
@@ -101,6 +106,7 @@ final class NimvelloDesktopConfig {
     this.initialSize,
     this.persistWindowBounds = true,
     this.hotkeys = const [],
+    this.hideDockIconWhenHidden = false,
   }) : assert(
          !closeToTray || tray != null,
          'closeToTray needs a tray configuration',
@@ -171,6 +177,11 @@ final class NimvelloDesktopConfig {
 
   /// Global hotkeys to register during [NimvelloDesktopService.initialize].
   final List<HotkeyDefinition> hotkeys;
+
+  /// Whether hiding the window also hides the macOS Dock icon (switching the
+  /// activation policy to accessory while hidden and back to regular when
+  /// shown). Ignored on platforms without a Dock.
+  final bool hideDockIconWhenHidden;
 
   /// Whether this process was started by the auto-start entry.
   bool get launchedByAutoStart => launchArguments.contains(autoStartArgument);
@@ -280,6 +291,10 @@ abstract interface class NimvelloDesktopService {
   /// Updates native window control button visibility.
   Future<void> setWindowButtonVisibility(bool visible);
 
+  /// Shows or hides the app's Dock icon (switching macOS activation policy
+  /// between regular and accessory). Clean no-op on platforms without a Dock.
+  Future<void> setDockIconVisible(bool visible);
+
   /// Closes the window for real, bypassing close-to-tray.
   Future<void> quit();
 
@@ -299,7 +314,10 @@ abstract interface class NimvelloDesktopService {
   });
 
   /// Replaces the tray icon. Throws [UnsupportedError] when tray is off.
-  Future<void> setTrayIcon(String assetPath);
+  ///
+  /// When [isTemplate] is provided, updates whether the icon is treated as a
+  /// monochrome template image (used on macOS menu bars).
+  Future<void> setTrayIcon(String assetPath, {bool? isTemplate});
 
   /// Updates the tray tooltip. Throws [UnsupportedError] when tray is off.
   Future<void> setTrayTooltip(String? tooltip);

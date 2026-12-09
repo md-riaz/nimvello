@@ -1,22 +1,34 @@
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:nativeapi_flutter/nativeapi_flutter.dart' show ImageAsset;
 
 import '../desktop_ports.dart';
 import '../desktop_service.dart';
 
-/// [NimvelloDesktopTrayPort] over nativeapi [nativeapi.TrayIcon].
-///
-/// tray_manager 0.8 re-exports nativeapi types — we go through nativeapi
-/// directly for the same reason as the window adapter.
-class TrayManagerAdapter implements NimvelloDesktopTrayPort {
-  TrayManagerAdapter({
-    @visibleForTesting nativeapi.TrayIcon? Function()? createTrayIcon,
-    @visibleForTesting nativeapi.Menu? Function()? createMenu,
-    @visibleForTesting
+/// Testable tray-icon backend abstraction used by [TrayManagerAdapter].
+@visibleForTesting
+abstract interface class TrayIconBackend {
+  bool create();
+  void setIcon(String assetPath, {bool? isTemplate});
+  void setTooltip(String? tooltip);
+  bool setMenu({
+    required String showLabel,
+    required String quitLabel,
+    required List<NimvelloTrayMenuItem> items,
+    required void Function() onShow,
+    required void Function() onQuit,
+  });
+  void addActivateListener(void Function() onActivate);
+  void dispose();
+}
+
+class _NativeTrayIconBackend implements TrayIconBackend {
+  _NativeTrayIconBackend({
+    nativeapi.TrayIcon? Function()? createTrayIcon,
+    nativeapi.Menu? Function()? createMenu,
     nativeapi.MenuItem? Function(String label, nativeapi.MenuItemType type)?
     createMenuItem,
-    @visibleForTesting nativeapi.Image? Function(String assetPath)? loadImage,
+    nativeapi.Image? Function(String assetPath)? loadImage,
   }) : _createTrayIcon = createTrayIcon ?? nativeapi.TrayIcon.create,
        _createMenu = createMenu ?? nativeapi.Menu.create,
        _createMenuItem =
@@ -37,25 +49,36 @@ class TrayManagerAdapter implements NimvelloDesktopTrayPort {
       [];
 
   @override
-  Future<void> setIcon(String assetPath) async {
-    _icon?.icon = _loadImage(assetPath);
+  bool create() {
+    _icon = _createTrayIcon();
+    return _icon != null;
   }
 
   @override
-  Future<void> setTooltip(String? tooltip) async {
+  void setIcon(String assetPath, {bool? isTemplate}) {
+    final icon = _icon;
+    if (icon == null) return;
+    if (isTemplate != null) {
+      icon.isIconTemplate = isTemplate;
+    }
+    icon.icon = _loadImage(assetPath);
+  }
+
+  @override
+  void setTooltip(String? tooltip) {
     _icon?.setTooltip(tooltip);
   }
 
   @override
-  Future<void> setMenuItems({
+  bool setMenu({
     required String showLabel,
     required String quitLabel,
     required List<NimvelloTrayMenuItem> items,
     required void Function() onShow,
     required void Function() onQuit,
-  }) async {
+  }) {
     final icon = _icon;
-    if (icon == null) return;
+    if (icon == null) return false;
 
     final built = _buildMenu(
       showLabel: showLabel,
@@ -64,123 +87,65 @@ class TrayManagerAdapter implements NimvelloDesktopTrayPort {
       onShow: onShow,
       onQuit: onQuit,
     );
-    if (built == null) return;
+    if (built == null) return false;
 
     _disposeMenuResources(clearContextMenu: true);
     _menu = built.menu;
     _menuItems.addAll(built.items);
     _menuItemListeners.addAll(built.listeners);
     icon.setContextMenu(built.menu);
+    icon.setContextMenuTrigger(nativeapi.ContextMenuTrigger.rightClicked);
+    return true;
   }
 
   @override
-  Future<bool> setup({
-    required NimvelloTrayConfig config,
-    required void Function() onActivate,
-    required void Function() onShow,
-    required void Function() onQuit,
-  }) async {
-    await dispose();
-
-    nativeapi.TrayIcon? icon;
-    nativeapi.ListenerId? listenerId;
-    ({
-      nativeapi.Menu menu,
-      List<nativeapi.MenuItem> items,
-      List<(nativeapi.MenuItem, nativeapi.ListenerId)> listeners,
-    })?
-    built;
-
-    void cleanupPartial() {
-      if (icon != null) {
-        if (listenerId != null) {
-          try {
-            icon.removeListener(listenerId);
-          } on Object {
-            // Best-effort cleanup during failed setup.
-          }
-        }
-        try {
-          icon.setContextMenu(null);
-        } on Object {
-          // Best-effort cleanup during failed setup.
-        }
-      }
-      if (built != null) {
-        _releaseMenu(
-          menu: built.menu,
-          items: built.items,
-          listeners: built.listeners,
-        );
-      }
+  void addActivateListener(void Function() onActivate) {
+    final icon = _icon;
+    if (icon == null) return;
+    final previousId = _listenerId;
+    if (previousId != null) {
       try {
-        icon?.dispose();
+        icon.removeListener(previousId);
       } on Object {
-        // Best-effort cleanup during failed setup.
+        // Best-effort cleanup before re-subscribing.
       }
-      _icon = null;
-      _listenerId = null;
-      _menu = null;
-      _menuItems.clear();
-      _menuItemListeners.clear();
     }
-
-    try {
-      icon = _createTrayIcon();
-      if (icon == null) return false;
-
-      icon.icon = _loadImage(config.iconAsset);
-      if (config.tooltip != null) icon.setTooltip(config.tooltip);
-
-      built = _buildMenu(
-        showLabel: config.showLabel,
-        quitLabel: config.quitLabel,
-        items: const [],
-        onShow: onShow,
-        onQuit: onQuit,
-      );
-      if (built == null) {
-        cleanupPartial();
-        return false;
+    _listenerId = icon.addListener((event) {
+      if (event is nativeapi.TrayIconClickedEvent ||
+          event is nativeapi.TrayIconDoubleClickedEvent) {
+        onActivate();
       }
-
-      icon.setContextMenu(built.menu);
-      icon.setContextMenuTrigger(nativeapi.ContextMenuTrigger.rightClicked);
-
-      listenerId = icon.addListener((event) {
-        if (event is nativeapi.TrayIconClickedEvent ||
-            event is nativeapi.TrayIconDoubleClickedEvent) {
-          onActivate();
-        }
-      });
-
-      if (!icon.setVisible(true)) {
-        cleanupPartial();
-        return false;
-      }
-
-      _icon = icon;
-      _listenerId = listenerId;
-      _menu = built.menu;
-      _menuItems.addAll(built.items);
-      _menuItemListeners.addAll(built.listeners);
-      return true;
-    } on Object {
-      cleanupPartial();
-      return false;
-    }
+    });
   }
 
+  bool setVisible(bool visible) => _icon?.setVisible(visible) ?? false;
+
   @override
-  Future<void> dispose() async {
+  void dispose() {
     final icon = _icon;
     final id = _listenerId;
     if (icon != null && id != null) {
-      icon.removeListener(id);
+      try {
+        icon.removeListener(id);
+      } on Object {
+        // Best-effort cleanup during teardown.
+      }
     }
     _listenerId = null;
-    _disposeMenuResources(clearContextMenu: icon != null);
-    icon?.dispose();
+    if (icon != null) {
+      try {
+        _disposeMenuResources(clearContextMenu: true);
+      } on Object {
+        _disposeMenuResources(clearContextMenu: false);
+      }
+      try {
+        icon.dispose();
+      } on Object {
+        // Best-effort cleanup during teardown.
+      }
+    } else {
+      _disposeMenuResources(clearContextMenu: false);
+    }
     _icon = null;
   }
 
@@ -312,5 +277,106 @@ class TrayManagerAdapter implements NimvelloDesktopTrayPort {
     _menuItemListeners.clear();
     _menuItems.clear();
     _menu = null;
+  }
+}
+
+/// [NimvelloDesktopTrayPort] over nativeapi [nativeapi.TrayIcon].
+///
+/// tray_manager 0.8 re-exports nativeapi types — we go through nativeapi
+/// directly for the same reason as the window adapter.
+class TrayManagerAdapter implements NimvelloDesktopTrayPort {
+  TrayManagerAdapter({
+    @visibleForTesting TrayIconBackend? backend,
+    @visibleForTesting nativeapi.TrayIcon? Function()? createTrayIcon,
+    @visibleForTesting nativeapi.Menu? Function()? createMenu,
+    @visibleForTesting
+    nativeapi.MenuItem? Function(String label, nativeapi.MenuItemType type)?
+    createMenuItem,
+    @visibleForTesting nativeapi.Image? Function(String assetPath)? loadImage,
+  }) : _backend =
+           backend ??
+           _NativeTrayIconBackend(
+             createTrayIcon: createTrayIcon,
+             createMenu: createMenu,
+             createMenuItem: createMenuItem,
+             loadImage: loadImage,
+           );
+
+  final TrayIconBackend _backend;
+
+  @override
+  Future<void> setIcon(String assetPath, {bool? isTemplate}) async {
+    _backend.setIcon(assetPath, isTemplate: isTemplate);
+  }
+
+  @override
+  Future<void> setTooltip(String? tooltip) async {
+    _backend.setTooltip(tooltip);
+  }
+
+  @override
+  Future<void> setMenuItems({
+    required String showLabel,
+    required String quitLabel,
+    required List<NimvelloTrayMenuItem> items,
+    required void Function() onShow,
+    required void Function() onQuit,
+  }) async {
+    _backend.setMenu(
+      showLabel: showLabel,
+      quitLabel: quitLabel,
+      items: items,
+      onShow: onShow,
+      onQuit: onQuit,
+    );
+  }
+
+  @override
+  Future<bool> setup({
+    required NimvelloTrayConfig config,
+    required void Function() onActivate,
+    required void Function() onShow,
+    required void Function() onQuit,
+  }) async {
+    await dispose();
+    if (!_backend.create()) return false;
+
+    try {
+      _backend.setIcon(
+        config.iconAsset,
+        isTemplate: config.isTemplate ? true : null,
+      );
+      if (config.tooltip != null) _backend.setTooltip(config.tooltip);
+
+      final ok = _backend.setMenu(
+        showLabel: config.showLabel,
+        quitLabel: config.quitLabel,
+        items: const [],
+        onShow: onShow,
+        onQuit: onQuit,
+      );
+      if (!ok) {
+        await dispose();
+        return false;
+      }
+
+      _backend.addActivateListener(onActivate);
+
+      final backend = _backend;
+      if (backend is _NativeTrayIconBackend && !backend.setVisible(true)) {
+        await dispose();
+        return false;
+      }
+
+      return true;
+    } on Object {
+      await dispose();
+      return false;
+    }
+  }
+
+  @override
+  Future<void> dispose() async {
+    _backend.dispose();
   }
 }

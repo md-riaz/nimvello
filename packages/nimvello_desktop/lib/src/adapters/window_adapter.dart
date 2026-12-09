@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:ffi/ffi.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:win32/win32.dart' as win32;
 
@@ -21,6 +21,8 @@ class WindowManagerAdapter
     @visibleForTesting int attachMaxAttempts = 10,
     @visibleForTesting
     Duration attachRetryDelay = const Duration(milliseconds: 50),
+    @visibleForTesting this._isMacOS,
+    @visibleForTesting this._setMacosDockIconVisible,
   }) : assert(attachMaxAttempts >= 1),
        assert(!attachRetryDelay.isNegative),
        _getCurrentWindow =
@@ -32,6 +34,8 @@ class WindowManagerAdapter
   final int _attachMaxAttempts;
   final Duration _attachRetryDelay;
 
+  final bool Function()? _isMacOS;
+  final bool Function(bool visible)? _setMacosDockIconVisible;
   nativeapi.Window? _window;
   bool Function()? _onCloseRequested;
   nativeapi.ListenerId? _listenerId;
@@ -191,6 +195,18 @@ class WindowManagerAdapter
   @override
   Future<void> setWindowButtonVisibility(bool visible) async {
     _window?.isWindowControlButtonsVisible = visible;
+  }
+
+  @override
+  Future<void> setDockIconVisible(bool visible) async {
+    final isMacOS = _isMacOS?.call() ?? Platform.isMacOS;
+    if (!isMacOS) return;
+    final apply =
+        _setMacosDockIconVisible ??
+        nativeapi.Application.instance.setDockIconVisible;
+    if (!apply(visible)) {
+      throw UnsupportedError('Dock icon visibility could not be updated.');
+    }
   }
 
   @override
