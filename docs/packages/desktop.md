@@ -197,11 +197,22 @@ On non-desktop platforms an inert service is registered — `NimvelloDesktop` ca
 
 ## NimvelloDesktop facade
 
-Static accessors for the registered desktop service:
+Static accessors for the registered desktop service and OS permissions facade:
 
 ```dart
 // Access the full service
 NimvelloDesktop.service
+
+// Check, request, and deep-link desktop OS permissions
+final status = await NimvelloDesktop.permissions.check(
+  DesktopPermission.microphone,
+);
+if (!status.isGranted) {
+  await NimvelloDesktop.permissions.request(
+    DesktopPermission.microphone,
+    openSettingsIfDenied: true,
+  );
+}
 
 // Listen to desktop lifecycle events
 NimvelloDesktop.events.listen((event) {
@@ -351,6 +362,39 @@ NimvelloDesktop.events.listen((event) {
 
 On unsupported platforms the capability degrades gracefully: `capabilities.powerEvents` is `false` and no events are emitted. The `problems` map says why.
 
+## Desktop OS permissions
+
+`NimvelloDesktop.permissions` (or a standalone `DesktopPermissions(port: ...)` instance) exposes a unified `check` / `request` / `openSettings` API for desktop OS permissions via `PermissionPort` (and `PermissionsAdapter`):
+
+```dart
+// Check one or all permissions without prompting
+final statuses = await NimvelloDesktop.permissions.checkAll();
+final ax = await NimvelloDesktop.permissions.check(
+  DesktopPermission.accessibility,
+);
+
+// Request access, optionally deep-linking to OS settings when denied
+final mic = await NimvelloDesktop.permissions.request(
+  DesktopPermission.microphone,
+  openSettingsIfDenied: true,
+);
+
+// Open the relevant OS privacy/accessibility pane directly
+await NimvelloDesktop.permissions.openSettings(
+  DesktopPermission.inputMonitoring,
+);
+```
+
+### Permission types and platform behavior
+
+| Permission (`DesktopPermission`) | macOS (`MacOsPermissionAdapter`) | Windows (`WindowsPermissionAdapter`) | Other platforms |
+|---|---|---|---|
+| `microphone` | `AVCaptureDevice.authorizationStatus(for: .audio)` / `requestAccess(for: .audio)` | Reads `CapabilityAccessManager\ConsentStore\microphone` (`HKLM`, `HKCU`, and `NonPackaged`) | `unsupported` |
+| `accessibility` | `AXIsProcessTrusted` / `AXIsProcessTrustedWithOptions` (`kAXTrustedCheckOptionPrompt`) | `granted` (no per-app OS prompt on Windows) | `unsupported` |
+| `inputMonitoring` | `CGPreflightListenEventAccess` / `CGRequestListenEventAccess` | `granted` (no per-app OS prompt on Windows) | `unsupported` |
+
+`openSettings` launches the corresponding macOS System Settings Privacy & Security pane (`Privacy_Microphone`, `Privacy_Accessibility`, `Privacy_ListenEvent`) or Windows Settings page (`ms-settings:privacy-microphone`, `ms-settings:easeofaccess`, `ms-settings:privacy`). On unsupported platforms, `check` and `request` return `PermissionStatus.unsupported` and `openSettings` returns `false`.
+
 ## Testing
 
 Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `testing.dart` with in-memory fakes of every port:
@@ -362,5 +406,6 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `
 - `FakeLinkPort` — settable initial link and stream
 - `FakePowerPort` — emits power signals on demand
 - `FakeDesktopStoragePort` — `Map<String, String>` backed storage
+- `FakePermissionPort` — controllable permission statuses, request outcomes, and settings deep-link tracking
 
 The coordinator is fully testable without native dependencies or a desktop environment.
