@@ -1,19 +1,20 @@
 # nimvello_desktop
 
-Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol activation, auto-start, and suspend/resume as one event stream.
+Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol activation, auto-start, global hotkeys, and suspend/resume as one event stream.
 
 ## Overview
 
-`nimvello_desktop` wraps six desktop packages behind port interfaces so the coordinator (all policy, zero native code) is testable in-memory, and the app gets one `Stream<NimvelloDesktopEvent>` for everything:
+`nimvello_desktop` wraps desktop platform capabilities behind port interfaces so the coordinator (all policy, zero native code) is testable in-memory, and the app gets one `Stream<NimvelloDesktopEvent>` for everything:
 
 | Capability | Package | Port |
 |---|---|---|
-| Window close interception, show/hide | nativeapi 0.5.x (via window_manager 0.6) | `NimvelloDesktopWindowPort` |
-| Tray icon and context menu | nativeapi 0.5.x (via tray_manager 0.8) | `NimvelloDesktopTrayPort` |
-| Launch at login | nativeapi 0.5.x (`LaunchAtLogin`) | `NimvelloDesktopAutoStartPort` |
+| Window close interception, show/hide | nativeapi 0.6.x (via window_manager 0.7) | `NimvelloDesktopWindowPort` |
+| Tray icon and context menu | nativeapi 0.6.x (via tray_manager 0.9) | `NimvelloDesktopTrayPort` |
+| Launch at login | nativeapi 0.6.x (`LaunchAtLogin`) | `NimvelloDesktopAutoStartPort` |
 | Single instance | windows_single_instance 1.2 | `NimvelloDesktopSingleInstancePort` |
 | Protocol / deep links | app_links 7.2 | `NimvelloDesktopLinkPort` |
 | Sleep / wake | power_state_monitor 0.1 | `NimvelloDesktopPowerPort` |
+| Global hotkeys | win32 6.4 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | `HotkeyPort` |
 
 ## Usage
 
@@ -35,6 +36,7 @@ final desktop = NimvelloDesktopCoordinator(
   singleInstance: WindowsSingleInstanceAdapter(),
   links: AppLinksAdapter(),
   power: PowerStateMonitorAdapter(),
+  hotkeys: WindowsHotkeyAdapter(),
 );
 
 await desktop.initialize();
@@ -51,6 +53,10 @@ desktop.events.listen((event) {
       // lifecycle
     case NimvelloDesktopEventType.notificationActivation:
       // event.id and event.data identify the notification
+    case NimvelloDesktopEventType.hotkeyTriggered:
+    case NimvelloDesktopEventType.hotkeyPressed:
+    case NimvelloDesktopEventType.hotkeyReleased:
+      // event.id identifies the global hotkey
   }
 });
 ```

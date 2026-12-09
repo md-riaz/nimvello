@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'desktop_event.dart';
 import 'desktop_ports.dart';
 import 'desktop_service.dart';
+import 'hotkey/hotkey.dart';
 
 /// The policy behind [NimvelloDesktopService]: it owns no native code and
 /// decides only what the ports are asked to do and which events are reported.
@@ -31,6 +32,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
     this._links,
     this._power,
     this._storage,
+    this._hotkeys,
     this._now = DateTime.now,
   });
 
@@ -42,6 +44,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   final NimvelloDesktopLinkPort? _links;
   final NimvelloDesktopPowerPort? _power;
   final NimvelloDesktopStoragePort? _storage;
+  final HotkeyPort? _hotkeys;
 
   /// Storage key under which the window bounds are saved.
   static const boundsKey = 'velora_desktop.window_bounds';
@@ -57,6 +60,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       const NimvelloDesktopCapabilities();
   Future<void>? _initializing;
   bool _trayReady = false;
+  bool _hotkeysAvailable = false;
   bool _quitting = false;
   bool _asleep = false;
   bool _disposed = false;
@@ -65,6 +69,11 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   WindowBounds? _normalBounds;
   Future<void> _compactToggle = Future<void>.value();
   Future<void> _titleBarUpdate = Future<void>.value();
+  Future<void> _hotkeyUpdate = Future<void>.value();
+  final Map<String, HotkeyDefinition> _desiredHotkeys = {};
+  final Map<String, HotkeyDefinition> _registeredHotkeys = {};
+  final Map<String, String> _hotkeyConflicts = {};
+  final Set<String> _heldHotkeys = {};
   late NimvelloTitleBarStyle _titleBarStyle = config.titleBarStyle;
   NimvelloTitleBarTheme? _titleBarTheme;
   NimvelloTitleBarCaptionMode _titleBarCaptionMode =
@@ -252,6 +261,38 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       }
     }
 
+    final hotkeyPort = _hotkeys;
+    StreamSubscription<HotkeySignal>? hotkeySub;
+    _hotkeysAvailable =
+        hotkeyPort != null &&
+        await attempt('hotkeys', () async {
+          if (!await hotkeyPort.start()) return false;
+          hotkeySub = hotkeyPort.signals.listen(
+            _onHotkeySignal,
+            onError: (_) {
+              /* degraded; stream stays open */
+            },
+          );
+          return true;
+        });
+    if (hotkeySub != null) {
+      if (_hotkeysAvailable) {
+        _subscriptions.add(hotkeySub!);
+      } else {
+        await hotkeySub!.cancel();
+      }
+    }
+
+    if (_hotkeysAvailable && config.hotkeys.isNotEmpty) {
+      for (final hotkey in config.hotkeys) {
+        if (hotkey.id.trim().isEmpty) continue;
+        _desiredHotkeys[hotkey.id] = hotkey;
+      }
+      for (final hotkey in List<HotkeyDefinition>.of(_desiredHotkeys.values)) {
+        await _registerSingleHotkey(hotkey);
+      }
+    }
+
     _capabilities = NimvelloDesktopCapabilities(
       window: window,
       tray: _trayReady,
@@ -259,8 +300,10 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       singleInstance: singleInstance,
       protocolLinks: links,
       powerEvents: power,
+      hotkeysAvailable: _hotkeysAvailable,
       titleBarCaptionMode: _titleBarCaptionMode,
       problems: Map.unmodifiable(problems),
+      hotkeyConflicts: Map.unmodifiable(_hotkeyConflicts),
     );
     _notifyTitleBarListeners();
   }
@@ -363,6 +406,11 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   }
 
   void _updateTitleBarCapabilities(Map<String, String> problems) {
+    _rebuildCapabilities(problems: problems);
+    _notifyTitleBarListeners();
+  }
+
+  void _rebuildCapabilities({Map<String, String>? problems}) {
     final current = _capabilities;
     _capabilities = NimvelloDesktopCapabilities(
       window: current.window,
@@ -371,10 +419,13 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       singleInstance: current.singleInstance,
       protocolLinks: current.protocolLinks,
       powerEvents: current.powerEvents,
+      hotkeysAvailable: _hotkeysAvailable,
       titleBarCaptionMode: _titleBarCaptionMode,
-      problems: Map.unmodifiable(problems),
+      problems: problems == null
+          ? current.problems
+          : Map.unmodifiable(problems),
+      hotkeyConflicts: Map.unmodifiable(_hotkeyConflicts),
     );
-    _notifyTitleBarListeners();
   }
 
   Future<void> _resolveTitleBarTheme(
@@ -456,6 +507,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   @override
   Future<void> quit() async {
     await _saveBounds();
+    await _enqueueHotkeyUpdate(_quitHotkeys);
     _quitting = true;
     await _window.close();
   }
@@ -532,6 +584,246 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   }
 
   @override
+  Map<String, HotkeyDefinition> get registeredHotkeys =>
+      Map.unmodifiable(_registeredHotkeys);
+
+  @override
+  Future<HotkeyRegistrationResult> registerHotkey(HotkeyDefinition hotkey) =>
+      _enqueueHotkeyUpdate(() => _performRegisterHotkey(hotkey));
+
+  @override
+  Future<void> unregisterHotkey(String id) =>
+      _enqueueHotkeyUpdate(() => _performUnregisterHotkey(id));
+
+  @override
+  Future<Map<String, HotkeyRegistrationResult>> setHotkeys(
+    List<HotkeyDefinition> hotkeys,
+  ) => _enqueueHotkeyUpdate(() => _performSetHotkeys(hotkeys));
+
+  @override
+  Future<void> unregisterAllHotkeys() =>
+      _enqueueHotkeyUpdate(_performUnregisterAllHotkeys);
+
+  Future<T> _enqueueHotkeyUpdate<T>(Future<T> Function() action) {
+    final next = _hotkeyUpdate.then((_) => action());
+    _hotkeyUpdate = next.then((_) {}, onError: (_) {});
+    return next;
+  }
+
+  Future<HotkeyRegistrationResult> _performRegisterHotkey(
+    HotkeyDefinition hotkey,
+  ) async {
+    await initialize();
+    if (_disposed) {
+      return HotkeyRegistrationResult(
+        id: hotkey.id,
+        shortcut: hotkey.shortcut,
+        status: HotkeyRegistrationStatus.failed,
+        error: 'Desktop coordinator has been disposed.',
+      );
+    }
+    if (hotkey.id.trim().isEmpty) {
+      return HotkeyRegistrationResult(
+        id: hotkey.id,
+        shortcut: hotkey.shortcut,
+        status: HotkeyRegistrationStatus.failed,
+        error: 'Hotkey id must not be empty.',
+      );
+    }
+    if (!_hotkeysAvailable || _hotkeys == null) {
+      return HotkeyRegistrationResult(
+        id: hotkey.id,
+        shortcut: hotkey.shortcut,
+        status: HotkeyRegistrationStatus.unsupported,
+        error: 'Global hotkeys are not available on this platform.',
+      );
+    }
+    _desiredHotkeys[hotkey.id] = hotkey;
+    if (_asleep) {
+      _releaseHeldHotkey(hotkey.id, reason: 'replaced');
+      _registeredHotkeys.remove(hotkey.id);
+      _hotkeyConflicts.remove(hotkey.id);
+      _rebuildCapabilities();
+      return HotkeyRegistrationResult(
+        id: hotkey.id,
+        shortcut: hotkey.shortcut,
+        status: HotkeyRegistrationStatus.registered,
+      );
+    }
+    final result = await _registerSingleHotkey(hotkey);
+    _rebuildCapabilities();
+    return result;
+  }
+
+  Future<void> _performUnregisterHotkey(String id) async {
+    await initialize();
+    if (_disposed) return;
+    _desiredHotkeys.remove(id);
+    _hotkeyConflicts.remove(id);
+    _releaseHeldHotkey(id, reason: 'unregistered');
+    if (_registeredHotkeys.remove(id) != null &&
+        _hotkeysAvailable &&
+        _hotkeys != null) {
+      await _ignoreErrors(() => _hotkeys.unregister(id));
+    }
+    _rebuildCapabilities();
+  }
+
+  Future<Map<String, HotkeyRegistrationResult>> _performSetHotkeys(
+    List<HotkeyDefinition> hotkeys,
+  ) async {
+    await initialize();
+    final results = <String, HotkeyRegistrationResult>{};
+    if (_disposed) {
+      for (final hotkey in hotkeys) {
+        results[hotkey.id] = HotkeyRegistrationResult(
+          id: hotkey.id,
+          shortcut: hotkey.shortcut,
+          status: HotkeyRegistrationStatus.failed,
+          error: 'Desktop coordinator has been disposed.',
+        );
+      }
+      return Map.unmodifiable(results);
+    }
+    if (!_hotkeysAvailable || _hotkeys == null) {
+      for (final hotkey in hotkeys) {
+        results[hotkey.id] = HotkeyRegistrationResult(
+          id: hotkey.id,
+          shortcut: hotkey.shortcut,
+          status: HotkeyRegistrationStatus.unsupported,
+          error: 'Global hotkeys are not available on this platform.',
+        );
+      }
+      return Map.unmodifiable(results);
+    }
+
+    final nextById = <String, HotkeyDefinition>{};
+    for (final hotkey in hotkeys) {
+      if (hotkey.id.trim().isEmpty) {
+        results[hotkey.id] = HotkeyRegistrationResult(
+          id: hotkey.id,
+          shortcut: hotkey.shortcut,
+          status: HotkeyRegistrationStatus.failed,
+          error: 'Hotkey id must not be empty.',
+        );
+        continue;
+      }
+      nextById[hotkey.id] = hotkey;
+    }
+
+    final existingIds = List<String>.of(_desiredHotkeys.keys);
+    for (final id in existingIds) {
+      final next = nextById[id];
+      if (next == null || _registeredHotkeys[id] != next) {
+        _desiredHotkeys.remove(id);
+        _hotkeyConflicts.remove(id);
+        _releaseHeldHotkey(
+          id,
+          reason: next == null ? 'unregistered' : 'replaced',
+        );
+        if (_registeredHotkeys.remove(id) != null && !_asleep) {
+          await _ignoreErrors(() => _hotkeys.unregister(id));
+        }
+      }
+    }
+
+    for (final hotkey in nextById.values) {
+      _desiredHotkeys[hotkey.id] = hotkey;
+      if (_asleep) {
+        results[hotkey.id] = HotkeyRegistrationResult(
+          id: hotkey.id,
+          shortcut: hotkey.shortcut,
+          status: HotkeyRegistrationStatus.registered,
+        );
+        continue;
+      }
+      if (_registeredHotkeys[hotkey.id] == hotkey) {
+        results[hotkey.id] = HotkeyRegistrationResult(
+          id: hotkey.id,
+          shortcut: hotkey.shortcut,
+          status: HotkeyRegistrationStatus.registered,
+        );
+        continue;
+      }
+      results[hotkey.id] = await _registerSingleHotkey(hotkey);
+    }
+
+    _rebuildCapabilities();
+    return Map.unmodifiable(results);
+  }
+
+  Future<void> _performUnregisterAllHotkeys() async {
+    await initialize();
+    if (_disposed) return;
+    _desiredHotkeys.clear();
+    _hotkeyConflicts.clear();
+    _releaseAllHeldHotkeys(reason: 'unregistered');
+    _registeredHotkeys.clear();
+    if (_hotkeysAvailable && _hotkeys != null) {
+      await _ignoreErrors(() => _hotkeys.unregisterAll());
+    }
+    _rebuildCapabilities();
+  }
+
+  Future<void> _quitHotkeys() async {
+    if (_disposed) return;
+    _desiredHotkeys.clear();
+    _hotkeyConflicts.clear();
+    _releaseAllHeldHotkeys(reason: 'quit');
+    _registeredHotkeys.clear();
+    if (_hotkeysAvailable && _hotkeys != null) {
+      await _ignoreErrors(() => _hotkeys.unregisterAll());
+    }
+    _rebuildCapabilities();
+  }
+
+  Future<HotkeyRegistrationResult> _registerSingleHotkey(
+    HotkeyDefinition hotkey,
+  ) async {
+    final port = _hotkeys;
+    if (port == null || !_hotkeysAvailable) {
+      return HotkeyRegistrationResult(
+        id: hotkey.id,
+        shortcut: hotkey.shortcut,
+        status: HotkeyRegistrationStatus.unsupported,
+        error: 'Global hotkeys are not available on this platform.',
+      );
+    }
+    if (_registeredHotkeys.containsKey(hotkey.id)) {
+      _releaseHeldHotkey(hotkey.id, reason: 'replaced');
+      await _ignoreErrors(() => port.unregister(hotkey.id));
+      _registeredHotkeys.remove(hotkey.id);
+    }
+    final HotkeyRegistrationResult result;
+    try {
+      result = await port.register(hotkey);
+    } on Object catch (error) {
+      _registeredHotkeys.remove(hotkey.id);
+      _hotkeyConflicts.remove(hotkey.id);
+      return HotkeyRegistrationResult(
+        id: hotkey.id,
+        shortcut: hotkey.shortcut,
+        status: HotkeyRegistrationStatus.failed,
+        error: '$error',
+      );
+    }
+    if (result.isRegistered) {
+      _registeredHotkeys[hotkey.id] = hotkey;
+      _hotkeyConflicts.remove(hotkey.id);
+    } else {
+      _registeredHotkeys.remove(hotkey.id);
+      if (result.isConflict) {
+        _hotkeyConflicts[hotkey.id] =
+            result.error ??
+            'Shortcut ${hotkey.shortcut.toAcceleratorString()} is already registered.';
+      } else {
+        _hotkeyConflicts.remove(hotkey.id);
+      }
+    }
+    return result;
+  }
+
+  @override
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
@@ -539,6 +831,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
     try {
       await _initializing;
       await _titleBarUpdate;
+      await _hotkeyUpdate;
     } on Object {
       // Initialization may have failed; still clean up whatever was set up.
     }
@@ -546,10 +839,16 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       await subscription.cancel();
     }
     _subscriptions.clear();
+    _desiredHotkeys.clear();
+    _registeredHotkeys.clear();
+    _hotkeyConflicts.clear();
+    _heldHotkeys.clear();
+    await _ignoreErrors(() async => _hotkeys?.stop());
     await _ignoreErrors(() async => _power?.stop());
     await _ignoreErrors(() async => _tray?.dispose());
     await _ignoreErrors(_window.detach);
     _trayReady = false;
+    _hotkeysAvailable = false;
     _titleBarNotifier.dispose();
     await _events.close();
   }
@@ -739,6 +1038,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
         _emit(
           const NimvelloDesktopEvent(type: NimvelloDesktopEventType.suspending),
         );
+        unawaited(_enqueueHotkeyUpdate(_suspendHotkeys));
       case NimvelloPowerSignal.resumed:
         // The system can announce one wake more than once.
         if (!_asleep) return;
@@ -746,6 +1046,85 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
         _emit(
           const NimvelloDesktopEvent(type: NimvelloDesktopEventType.resumed),
         );
+        unawaited(_enqueueHotkeyUpdate(_resumeHotkeys));
+    }
+  }
+
+  Future<void> _suspendHotkeys() async {
+    if (_disposed || !_hotkeysAvailable || _hotkeys == null) return;
+    _releaseAllHeldHotkeys(reason: 'suspending');
+    _registeredHotkeys.clear();
+    await _ignoreErrors(() => _hotkeys.unregisterAll());
+    _rebuildCapabilities();
+  }
+
+  Future<void> _resumeHotkeys() async {
+    if (_disposed || _quitting || _asleep) return;
+    if (!_hotkeysAvailable || _hotkeys == null) return;
+    for (final hotkey in List<HotkeyDefinition>.of(_desiredHotkeys.values)) {
+      await _registerSingleHotkey(hotkey);
+    }
+    _rebuildCapabilities();
+  }
+
+  void _onHotkeySignal(HotkeySignal signal) {
+    if (_disposed || _asleep) return;
+    final definition = _registeredHotkeys[signal.id];
+    if (definition == null) return;
+    final shortcutData = {'shortcut': definition.shortcut.toAcceleratorString()};
+    switch (signal.kind) {
+      case HotkeySignalKind.triggered:
+        if (definition.mode != HotkeyMode.trigger) return;
+        _emit(
+          NimvelloDesktopEvent(
+            type: NimvelloDesktopEventType.hotkeyTriggered,
+            id: definition.id,
+            data: shortcutData,
+          ),
+        );
+      case HotkeySignalKind.pressed:
+        if (definition.mode != HotkeyMode.hold) return;
+        if (!_heldHotkeys.add(definition.id)) return;
+        _emit(
+          NimvelloDesktopEvent(
+            type: NimvelloDesktopEventType.hotkeyPressed,
+            id: definition.id,
+            data: shortcutData,
+          ),
+        );
+      case HotkeySignalKind.released:
+        if (definition.mode != HotkeyMode.hold) return;
+        if (!_heldHotkeys.remove(definition.id)) return;
+        _emit(
+          NimvelloDesktopEvent(
+            type: NimvelloDesktopEventType.hotkeyReleased,
+            id: definition.id,
+            data: shortcutData,
+          ),
+        );
+    }
+  }
+
+  void _releaseHeldHotkey(String id, {required String reason}) {
+    if (!_heldHotkeys.remove(id)) return;
+    final definition = _registeredHotkeys[id] ?? _desiredHotkeys[id];
+    _emit(
+      NimvelloDesktopEvent(
+        type: NimvelloDesktopEventType.hotkeyReleased,
+        id: id,
+        data: {
+          if (definition != null)
+            'shortcut': definition.shortcut.toAcceleratorString(),
+          'cancelled': true,
+          'reason': reason,
+        },
+      ),
+    );
+  }
+
+  void _releaseAllHeldHotkeys({required String reason}) {
+    for (final id in List<String>.of(_heldHotkeys)) {
+      _releaseHeldHotkey(id, reason: reason);
     }
   }
 

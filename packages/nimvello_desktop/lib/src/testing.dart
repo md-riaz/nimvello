@@ -7,6 +7,7 @@ import 'dart:ui';
 
 import 'desktop_ports.dart';
 import 'desktop_service.dart';
+import 'hotkey/hotkey.dart';
 
 /// In-memory [NimvelloDesktopWindowPort].
 class FakeWindowPort
@@ -258,5 +259,107 @@ class FakePowerPort implements NimvelloDesktopPowerPort {
   Future<void> stop() async {
     started = false;
     await _controller.close();
+  }
+}
+
+/// In-memory [HotkeyPort].
+class FakeHotkeyPort implements HotkeyPort {
+  bool started = false;
+  bool stopped = false;
+  bool supported = true;
+
+  final Map<String, HotkeyDefinition> registered = {};
+  final Set<HotkeyShortcut> conflictingShortcuts = {};
+  final Set<HotkeyShortcut> unsupportedShortcuts = {};
+  final List<String> unregisteredIds = [];
+  int unregisterAllCalls = 0;
+
+  final StreamController<HotkeySignal> _controller =
+      StreamController<HotkeySignal>.broadcast();
+
+  @override
+  Future<bool> start() async {
+    if (!supported) return false;
+    started = true;
+    return true;
+  }
+
+  @override
+  Stream<HotkeySignal> get signals => _controller.stream;
+
+  @override
+  Future<HotkeyRegistrationResult> register(HotkeyDefinition hotkey) async {
+    if (!started || !supported) {
+      return HotkeyRegistrationResult(
+        id: hotkey.id,
+        shortcut: hotkey.shortcut,
+        status: HotkeyRegistrationStatus.unsupported,
+        error: 'Global hotkeys are not available.',
+      );
+    }
+    if (unsupportedShortcuts.contains(hotkey.shortcut)) {
+      return HotkeyRegistrationResult(
+        id: hotkey.id,
+        shortcut: hotkey.shortcut,
+        status: HotkeyRegistrationStatus.unsupported,
+        error:
+            'Shortcut ${hotkey.shortcut.toAcceleratorString()} is unsupported.',
+      );
+    }
+    final hasInternalConflict = registered.values.any(
+      (existing) =>
+          existing.id != hotkey.id && existing.shortcut == hotkey.shortcut,
+    );
+    if (hasInternalConflict || conflictingShortcuts.contains(hotkey.shortcut)) {
+      return HotkeyRegistrationResult(
+        id: hotkey.id,
+        shortcut: hotkey.shortcut,
+        status: HotkeyRegistrationStatus.conflict,
+        error:
+            'Shortcut ${hotkey.shortcut.toAcceleratorString()} is already registered.',
+      );
+    }
+    registered[hotkey.id] = hotkey;
+    return HotkeyRegistrationResult(
+      id: hotkey.id,
+      shortcut: hotkey.shortcut,
+      status: HotkeyRegistrationStatus.registered,
+    );
+  }
+
+  @override
+  Future<void> unregister(String id) async {
+    unregisteredIds.add(id);
+    registered.remove(id);
+  }
+
+  @override
+  Future<void> unregisterAll() async {
+    unregisterAllCalls++;
+    registered.clear();
+  }
+
+  void trigger(String id) => _controller.add(
+    HotkeySignal(id: id, kind: HotkeySignalKind.triggered),
+  );
+
+  void press(String id) => _controller.add(
+    HotkeySignal(id: id, kind: HotkeySignalKind.pressed),
+  );
+
+  void release(String id) => _controller.add(
+    HotkeySignal(id: id, kind: HotkeySignalKind.released),
+  );
+
+  void add(HotkeySignal signal) => _controller.add(signal);
+
+  @override
+  Future<void> stop() async {
+    stopped = true;
+    started = false;
+    registered.clear();
+    if (!_controller.isClosed) {
+      await _controller.close();
+    }
   }
 }

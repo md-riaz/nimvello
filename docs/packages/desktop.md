@@ -1,6 +1,6 @@
 # nimvello_desktop
 
-Desktop lifecycle for Nimvello apps — close-to-tray, single instance, protocol activation, auto-start, and suspend/resume as one event stream.
+Desktop lifecycle for Nimvello apps — close-to-tray, single instance, protocol activation, auto-start, global hotkeys, and suspend/resume as one event stream.
 
 ## When to use
 
@@ -10,6 +10,7 @@ Any Nimvello app that ships a desktop build (Windows, macOS, Linux) and needs at
 - Single instance enforcement (forward second launch to the first)
 - Protocol / deep-link activation
 - Launch-at-login
+- Global hotkeys (toggle/trigger and push-to-talk press/release)
 - Sleep / wake awareness
 
 ## Architecture
@@ -21,6 +22,7 @@ Any Nimvello app that ships a desktop build (Windows, macOS, Linux) and needs at
 ├──────────┬──────────┬────────────────┤
 │ WindowPort│ TrayPort │ AutoStartPort │
 │ LinkPort  │PowerPort │SingleInstance │
+│ HotkeyPort│          │                │
 └──────────┴──────────┴────────────────┘
       ▲                      ▲
  Real adapters          Fake (testing)
@@ -48,6 +50,7 @@ Each native capability has a **port interface** in `desktop_ports.dart`, impleme
 | Deep links | app_links | 7.2.2 | |
 | Single instance | windows_single_instance | 1.2.0 | Windows only |
 | Sleep/wake | power_state_monitor | 0.1.2 | Windows only |
+| Global hotkeys | win32 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | 6.4.0 | Windows only |
 | Window storage | shared_preferences | 2.5.3 | Persists window bounds |
 
 ### Why not launch_at_startup?
@@ -64,6 +67,9 @@ Each native capability has a **port interface** in `desktop_ports.dart`, impleme
 | `secondaryLaunch` | Another instance started | `arguments` |
 | `protocolActivation` | App opened via URI scheme | `uri`, `id` |
 | `notificationActivation` | App calls `reportNotificationActivation` when the user taps a notification | `id`, `data` |
+| `hotkeyTriggered` | A `trigger` global hotkey was activated | `id`, `data['shortcut']` |
+| `hotkeyPressed` | A `hold` (push-to-talk) global hotkey was pressed | `id`, `data['shortcut']` |
+| `hotkeyReleased` | A `hold` global hotkey was released or cancelled (`data['cancelled']`) | `id`, `data['shortcut']` |
 
 ## Configuration
 
@@ -83,6 +89,16 @@ NimvelloDesktopConfig(
   minimumSize: Size(640, 480),
   initialSize: Size(1024, 768),
   persistWindowBounds: true,
+  hotkeys: [
+    HotkeyDefinition(
+      id: 'ptt',
+      shortcut: HotkeyShortcut(
+        key: HotkeyKey.space,
+        modifiers: {HotkeyModifier.control, HotkeyModifier.shift},
+      ),
+      mode: HotkeyMode.hold,
+    ),
+  ],
 )
 ```
 
@@ -354,6 +370,59 @@ NimvelloDesktop.events.listen((event) {
 
 On unsupported platforms the capability degrades gracefully: `capabilities.powerEvents` is `false` and no events are emitted. The `problems` map says why.
 
+## Global hotkeys
+
+System-wide shortcuts support both one-shot trigger/toggle shortcuts (`HotkeyMode.trigger`) and press/release push-to-talk shortcuts (`HotkeyMode.hold`):
+
+```dart
+// Register at startup via NimvelloDesktopConfig.hotkeys, or dynamically from settings:
+final result = await NimvelloDesktop.registerHotkey(
+  const HotkeyDefinition(
+    id: 'ptt',
+    shortcut: HotkeyShortcut(
+      key: HotkeyKey.space,
+      modifiers: {
+        HotkeyModifier.control,
+        HotkeyModifier.shift,
+      },
+    ),
+    mode: HotkeyMode.hold,
+  ),
+);
+
+if (result.isConflict) {
+  // Shortcut is already claimed by another app or another hotkey id.
+}
+
+// Or sync a full list of configured hotkeys from user settings:
+final results = await NimvelloDesktop.setHotkeys(userHotkeys);
+
+// Listen to events:
+NimvelloDesktop.events.listen((event) {
+  switch (event.type) {
+    case NimvelloDesktopEventType.hotkeyTriggered:
+      toggleQuickWindow();
+    case NimvelloDesktopEventType.hotkeyPressed:
+      if (event.id == 'ptt') startRecording();
+    case NimvelloDesktopEventType.hotkeyReleased:
+      if (event.id == 'ptt') stopRecording();
+    default:
+      break;
+  }
+});
+```
+
+- **Availability & conflicts:** Check `NimvelloDesktop.capabilities.hotkeysAvailable` for platform support and `NimvelloDesktop.capabilities.hotkeyConflicts` (keyed by hotkey `id`) for registration conflicts. Use `HotkeyShortcut.tryParse('Ctrl+Shift+Space')` and `toJson()`/`fromJson()` to parse and persist user-configured shortcuts.
+- **Lifecycle:** Hotkeys stay active when hiding to the tray. On system suspend, any active hold is released (`data['cancelled'] == true`) and hotkeys are unregistered; on resume, desired hotkeys are re-registered and `hotkeyConflicts` is refreshed. On `quit()` and `dispose()`, all hotkeys are unregistered cleanly.
+
+### Platform support
+
+| Platform | Status | Implementation |
+|---|---|---|
+| **Windows** | Supported | Win32 `RegisterHotKey` + on-demand `WH_KEYBOARD_LL` / `GetAsyncKeyState` release tracking |
+| **macOS** | Not yet supported | `hotkeysAvailable` is `false` |
+| **Linux** | Not yet supported | `hotkeysAvailable` is `false` |
+
 ## Testing
 
 Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `testing.dart` with in-memory fakes of every port:
@@ -364,6 +433,7 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `
 - `FakeSingleInstancePort` — controllable claim success
 - `FakeLinkPort` — settable initial link and stream
 - `FakePowerPort` — emits power signals on demand
+- `FakeHotkeyPort` — simulates registrations, conflicts, and `trigger()`/`press()`/`release()` signals
 - `FakeDesktopStoragePort` — `Map<String, String>` backed storage
 
 The coordinator is fully testable without native dependencies or a desktop environment.

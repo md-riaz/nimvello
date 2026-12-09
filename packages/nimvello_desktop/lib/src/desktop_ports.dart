@@ -5,6 +5,7 @@ library;
 
 import 'dart:ui';
 
+import 'hotkey/hotkey.dart';
 import 'desktop_service.dart';
 
 /// A window's position and size in screen coordinates.
@@ -186,5 +187,48 @@ abstract interface class NimvelloDesktopPowerPort {
 
   Stream<NimvelloPowerSignal> get signals;
 
+  Future<void> stop();
+}
+
+/// Kind of input event emitted by [HotkeyPort].
+enum HotkeySignalKind { triggered, pressed, released }
+
+/// Raw activation or release signal from [HotkeyPort].
+final class HotkeySignal {
+  const HotkeySignal({required this.id, required this.kind});
+
+  final String id;
+  final HotkeySignalKind kind;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HotkeySignal && other.id == id && other.kind == kind;
+
+  @override
+  int get hashCode => Object.hash(id, kind);
+
+  @override
+  String toString() => 'HotkeySignal(id: $id, kind: ${kind.name})';
+}
+
+/// System-wide global hotkeys.
+abstract interface class HotkeyPort {
+  /// Starts listening for global hotkeys. Returns `false` when global hotkeys
+  /// are unsupported on this platform.
+  Future<bool> start();
+
+  /// Activation and press/release signals for registered hotkeys.
+  Stream<HotkeySignal> get signals;
+
+  /// Registers [hotkey] for global listening.
+  Future<HotkeyRegistrationResult> register(HotkeyDefinition hotkey);
+
+  /// Unregisters the hotkey with [id], if currently registered.
+  Future<void> unregister(String id);
+
+  /// Unregisters all currently registered hotkeys.
+  Future<void> unregisterAll();
+
+  /// Unregisters all hotkeys and tears down native resources.
   Future<void> stop();
 }

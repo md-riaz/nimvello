@@ -3,6 +3,7 @@
 library;
 
 export 'src/adapters/auto_start_adapter.dart';
+export 'src/adapters/hotkey_adapter.dart';
 export 'src/adapters/link_adapter.dart';
 export 'src/adapters/power_adapter.dart';
 export 'src/adapters/single_instance_adapter.dart';
@@ -14,6 +15,7 @@ export 'src/desktop_coordinator.dart';
 export 'src/desktop_event.dart';
 export 'src/desktop_ports.dart';
 export 'src/desktop_service.dart';
+export 'src/hotkey/hotkey.dart';
 export 'src/testing.dart';
 export 'src/nimvello_desktop_facade.dart';
 export 'src/nimvello_desktop_plugin.dart';
