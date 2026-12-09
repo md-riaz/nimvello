@@ -131,7 +131,7 @@ void main() {
       expect(saved, equals(window.currentBounds));
     });
 
-    test('does not save bounds when hiding to tray', () async {
+    test('saves bounds when hiding to tray', () async {
       window.currentBounds = const WindowBounds(
         x: 10,
         y: 20,
@@ -142,11 +142,17 @@ void main() {
       final coordinator = buildCoordinator();
       await coordinator.initialize();
 
-      // Trigger close with tray available → hides instead
+      // Trigger close with tray available → saves bounds then hides
       window.onCloseRequested?.call();
       await Future<void>.delayed(Duration.zero);
 
-      expect(storage.values[NimvelloDesktopCoordinator.boundsKey], isNull);
+      expect(window.visible, isFalse);
+      final raw = storage.values[NimvelloDesktopCoordinator.boundsKey];
+      expect(raw, isNotNull);
+      final saved = WindowBounds.fromJson(
+        jsonDecode(raw!) as Map<String, Object?>,
+      );
+      expect(saved, equals(window.currentBounds));
     });
   });
 

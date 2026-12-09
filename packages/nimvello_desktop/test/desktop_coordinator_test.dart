@@ -88,6 +88,7 @@ void main() {
       expect(config.minimumSize, isNull);
       expect(config.initialSize, isNull);
       expect(config.persistWindowBounds, isTrue);
+      expect(config.startHidden, isFalse);
     });
 
     test('applies window configuration only when attached', () async {
@@ -432,6 +433,67 @@ void main() {
       expect(coordinator.capabilities.powerEvents, isFalse);
       expect(coordinator.capabilities.problems, contains('powerEvents'));
     });
+
+    test('startHidden hides window with skipTaskbar when tray is ready and restores on show', () async {
+      final coordinator = buildCoordinator(
+        config: const NimvelloDesktopConfig(
+          appId: 'com.test.app',
+          appName: 'Test',
+          tray: NimvelloTrayConfig(iconAsset: 'assets/icon.ico'),
+          closeToTray: true,
+          startHidden: true,
+        ),
+      );
+      await coordinator.initialize();
+
+      expect(coordinator.capabilities.window, isTrue);
+      expect(coordinator.capabilities.tray, isTrue);
+      expect(window.visible, isFalse);
+      expect(window.skipTaskbar, isTrue);
+
+      tray.onActivate!();
+      await Future<void>.delayed(Duration.zero);
+      expect(window.visible, isTrue);
+      expect(window.focused, isTrue);
+      expect(window.skipTaskbar, isFalse);
+    });
+
+    test('startHidden keeps window visible when tray fails setup', () async {
+      tray.supported = false;
+      final coordinator = buildCoordinator(
+        config: const NimvelloDesktopConfig(
+          appId: 'com.test.app',
+          appName: 'Test',
+          tray: NimvelloTrayConfig(iconAsset: 'assets/icon.ico'),
+          closeToTray: true,
+          startHidden: true,
+        ),
+      );
+      await coordinator.initialize();
+
+      expect(coordinator.capabilities.tray, isFalse);
+      expect(window.visible, isTrue);
+      expect(window.skipTaskbar, isFalse);
+    });
+
+    test(
+      'startHidden keeps window visible and records problem when tray is null',
+      () async {
+        final coordinator = buildCoordinator(
+          config: const NimvelloDesktopConfig(
+            appId: 'com.test.app',
+            appName: 'Test',
+            startHidden: true,
+          ),
+        );
+        await coordinator.initialize();
+
+        expect(coordinator.capabilities.tray, isFalse);
+        expect(coordinator.capabilities.problems, contains('startHidden'));
+        expect(window.visible, isTrue);
+        expect(window.skipTaskbar, isFalse);
+      },
+    );
   });
 
   group('bounds restoration', () {
@@ -546,6 +608,8 @@ void main() {
       'wrong JSON shape': '[1,2,3]',
       'missing keys': '{}',
       'partial bounds': '{"x":10,"y":20}',
+      'sentinel bounds': '{"x":-32000,"y":-32000,"width":160,"height":28}',
+      'degenerate size': '{"x":10,"y":20,"width":0,"height":400}',
       'null storage value': null,
     };
 
@@ -765,6 +829,46 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(storage.values[NimvelloDesktopCoordinator.boundsKey], isNotNull);
       expect(window.closed, isTrue);
+    });
+
+    test('saves bounds before hiding to tray and preserves them if quit returns null bounds', () async {
+      final storage = FakeDesktopStoragePort();
+      window.currentBounds = const WindowBounds(
+        x: 50,
+        y: 60,
+        width: 900,
+        height: 650,
+      );
+      final coordinator = NimvelloDesktopCoordinator(
+        config: const NimvelloDesktopConfig(
+          appId: 'com.test.app',
+          appName: 'Test',
+          tray: NimvelloTrayConfig(iconAsset: 'assets/icon.ico'),
+          closeToTray: true,
+        ),
+        window: window,
+        tray: tray,
+        storage: storage,
+      );
+      await coordinator.initialize();
+
+      final mayClose = window.onCloseRequested!();
+      expect(mayClose, isFalse);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(window.visible, isFalse);
+      expect(
+        storage.values[NimvelloDesktopCoordinator.boundsKey],
+        '{"x":50.0,"y":60.0,"width":900.0,"height":650.0}',
+      );
+
+      // Simulate hidden window returning null bounds on subsequent quit.
+      window.currentBounds = null;
+      await coordinator.quit();
+      expect(
+        storage.values[NimvelloDesktopCoordinator.boundsKey],
+        '{"x":50.0,"y":60.0,"width":900.0,"height":650.0}',
+      );
     });
   });
 

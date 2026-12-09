@@ -73,6 +73,7 @@ NimvelloDesktopConfig(
   appName: 'My App',                // shown in auto-start entry
   tray: NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
   closeToTray: true,                // requires tray config
+  startHidden: false,               // true starts hidden in tray
   singleInstance: true,
   protocolSchemes: {'myapp'},       // lower case, no ://
   autoStartArgument: '--autostart', // added to auto-start command
@@ -89,7 +90,9 @@ Both sizes default to `null`, leaving the platform defaults unchanged. When set,
 
 The title bar defaults to `normal` and native window buttons default to visible. Non-default settings are applied after the window attaches. `hidden` removes the native title bar; `customTitleBar` places content under a transparent native title bar where supported. The native backend currently supports that overlay on macOS; unsupported platforms report the failure in `capabilities.problems['titleBarStyle']`. Hiding the title bar also hides its native buttons in the backend; call `setWindowButtonVisibility(true)` afterward if the platform supports showing them.
 
-At runtime use `NimvelloDesktop.service.setTitleBarStyle(style)` and `NimvelloDesktop.service.setWindowButtonVisibility(visible)`. Native appearance and button visibility depend on the platform. Custom `NimvelloDesktopWindowPort` and `NimvelloDesktopService` implementations must implement both methods.
+At runtime use `NimvelloDesktop.service.setTitleBarStyle(style)` and `NimvelloDesktop.service.setWindowButtonVisibility(visible)`. Native appearance and button visibility depend on the platform. Custom `NimvelloDesktopWindowPort` and `NimvelloDesktopService` implementations must implement both methods, and custom `NimvelloDesktopWindowPort` implementations must accept `{bool skipTaskbar = false}` on `hide`.
+
+Set `startHidden: true` to launch directly into the system tray without showing the main window or taskbar entry until `show()` is called (via tray activation, the Show menu item, or a secondary launch). It takes effect only when a tray icon is configured and ready; otherwise the window remains visible.
 
 ### Windows caption colors
 
@@ -276,7 +279,7 @@ display data, valid saved coordinates are restored as supplied.
 - **Storage key:** `velora_desktop.window_bounds`
 - **Format:** JSON `{ "x": ..., "y": ..., "width": ..., "height": ... }`
 - Corrupt or missing storage is handled gracefully — the configured initial size, or the OS default when unset, is used
-- Bounds are saved only on a real close or quit, not when hiding to tray
+- Bounds are saved when hiding to tray as well as on a real close or quit; minimized or invalid sentinel coordinates are ignored
 - If the app quits while in compact mode (`isCompactWindow == true`), the captured normal bounds are saved rather than the temporary compact size
 - Set `persistWindowBounds: false` to disable restoring and saving bounds
 

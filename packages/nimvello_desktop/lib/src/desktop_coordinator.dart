@@ -190,6 +190,17 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       });
     }
 
+    if (window && config.startHidden) {
+      if (_trayReady) {
+        await attempt('startHidden', () async {
+          await _window.hide(skipTaskbar: true);
+          return true;
+        });
+      } else if (trayConfig == null) {
+        problems['startHidden'] = 'Tray is not configured.';
+      }
+    }
+
     final autoStartPort = _autoStart;
     final autoStart =
         autoStartPort != null &&
@@ -562,12 +573,17 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       ),
     );
     if (hideInstead) {
-      unawaited(hide());
+      unawaited(_hideToTray());
     } else {
       // Defer to quit() so bounds are persisted before the window is destroyed.
       unawaited(quit());
     }
     return false;
+  }
+
+  Future<void> _hideToTray() async {
+    await _saveBounds();
+    await hide();
   }
 
   Future<void> _restoreBounds() async {
@@ -580,6 +596,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       final json = jsonDecode(raw);
       if (json is! Map<String, Object?>) return;
       final saved = WindowBounds.fromJson(json);
+      if (!saved.isValid) return;
       final rect = Rect.fromLTWH(saved.x, saved.y, saved.width, saved.height);
       if (!rect.isFinite || rect.isEmpty) return;
       final displayPort = _window;
@@ -658,7 +675,7 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       final bounds = _isCompactWindow
           ? _normalBounds
           : await _window.getBounds();
-      if (bounds == null) return;
+      if (bounds == null || !bounds.isValid) return;
       await storage.set(boundsKey, jsonEncode(bounds.toJson()));
     } on Object {
       // Closing must not depend on persistence.
