@@ -28,6 +28,21 @@ class WindowBounds {
   final double width;
   final double height;
 
+  /// Sentinel coordinate emitted by Windows for minimized windows (`-32000`).
+  static const double minValidCoordinate = -32000;
+
+  /// Whether all coordinates are finite, above the Windows minimized sentinel,
+  /// and represent a non-degenerate size.
+  bool get isValid =>
+      x.isFinite &&
+      y.isFinite &&
+      width.isFinite &&
+      height.isFinite &&
+      x > minValidCoordinate &&
+      y > minValidCoordinate &&
+      width > 0 &&
+      height > 0;
+
   Map<String, Object?> toJson() => {
     'x': x,
     'y': y,
@@ -66,7 +81,9 @@ abstract interface class NimvelloDesktopWindowPort {
 
   Future<void> show({required bool focus});
 
-  Future<void> hide();
+  /// Hides the window. When [skipTaskbar] is `true`, also removes the window
+  /// from the taskbar (used for tray-first startup).
+  Future<void> hide({bool skipTaskbar = false});
 
   Future<void> setMinimumSize(Size size);
 

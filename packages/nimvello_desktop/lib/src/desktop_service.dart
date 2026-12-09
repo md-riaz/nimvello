@@ -87,6 +87,7 @@ final class NimvelloDesktopConfig {
     this.launchArguments = const [],
     this.tray,
     this.closeToTray = false,
+    this.startHidden = false,
     this.singleInstance = true,
     this.protocolSchemes = const {},
     this.autoStartArgument = '--autostart',
@@ -119,6 +120,11 @@ final class NimvelloDesktopConfig {
   /// Hide the window to the tray when the user closes it. Applies only once
   /// the tray icon exists; otherwise the window closes normally.
   final bool closeToTray;
+
+  /// Start the app hidden in the system tray instead of showing the main
+  /// window on launch. Applies only when a tray icon is configured and ready;
+  /// otherwise the window remains visible.
+  final bool startHidden;
 
   /// Allow one running copy. A second launch hands its arguments to the first
   /// and exits.
@@ -158,7 +164,7 @@ final class NimvelloDesktopConfig {
   /// Startup size, overridden by saved window bounds when available.
   final Size? initialSize;
 
-  /// Whether window bounds are restored on startup and saved on quit.
+  /// Whether window bounds are restored on startup and saved on close or quit.
   final bool persistWindowBounds;
 
   /// Whether this process was started by the auto-start entry.

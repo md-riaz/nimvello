@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:win32/win32.dart' as win32;
 
@@ -15,19 +16,52 @@ import '../desktop_service.dart';
 /// nativeapi directly so the adapter has no dependency on the legacy surface.
 class WindowManagerAdapter
     implements NimvelloDesktopWindowPort, NimvelloDesktopDisplayPort {
-  WindowManagerAdapter();
+  WindowManagerAdapter({
+    @visibleForTesting nativeapi.Window? Function()? getCurrentWindow,
+    @visibleForTesting int attachMaxAttempts = 10,
+    @visibleForTesting
+    Duration attachRetryDelay = const Duration(milliseconds: 50),
+  }) : assert(attachMaxAttempts >= 1),
+       assert(!attachRetryDelay.isNegative),
+       _getCurrentWindow =
+           getCurrentWindow ?? nativeapi.WindowManager.instance.getCurrent,
+       _attachMaxAttempts = attachMaxAttempts,
+       _attachRetryDelay = attachRetryDelay;
+
+  final nativeapi.Window? Function() _getCurrentWindow;
+  final int _attachMaxAttempts;
+  final Duration _attachRetryDelay;
 
   nativeapi.Window? _window;
   bool Function()? _onCloseRequested;
   nativeapi.ListenerId? _listenerId;
   NimvelloTitleBarTheme? _titleBarTheme;
+  bool _skippedTaskbar = false;
+  int _attachGeneration = 0;
 
   @override
   Future<bool> attach({required bool Function() onCloseRequested}) async {
     _onCloseRequested = onCloseRequested;
-    _window = nativeapi.WindowManager.instance.getCurrent();
-    if (_window == null) return false;
-    _listenerId = _window!.addListener((event) {
+    if (_window != null) return true;
+
+    final generation = ++_attachGeneration;
+    nativeapi.Window? resolved;
+    for (var attempt = 0; attempt < _attachMaxAttempts; attempt++) {
+      if (generation != _attachGeneration) return false;
+      resolved = _getCurrentWindow();
+      if (resolved != null) break;
+      if (attempt + 1 < _attachMaxAttempts &&
+          _attachRetryDelay > Duration.zero) {
+        await Future<void>.delayed(_attachRetryDelay);
+      }
+    }
+    if (resolved == null || generation != _attachGeneration) {
+      _onCloseRequested = null;
+      return false;
+    }
+
+    _window = resolved;
+    _listenerId = resolved.addListener((event) {
       if (event is nativeapi.WindowCloseRequestedEvent) {
         final mayClose = _onCloseRequested?.call() ?? true;
         if (!mayClose) event.request.cancel();
@@ -40,6 +74,13 @@ class WindowManagerAdapter
   Future<void> show({required bool focus}) async {
     final w = _window;
     if (w == null) return;
+    if (w.isMinimized) {
+      w.restore();
+    }
+    if (_skippedTaskbar || !w.isVisibleInTaskbar) {
+      w.isVisibleInTaskbar = true;
+      _skippedTaskbar = false;
+    }
     if (focus) {
       w.show();
       w.focus();
@@ -49,7 +90,15 @@ class WindowManagerAdapter
   }
 
   @override
-  Future<void> hide() async => _window?.hide();
+  Future<void> hide({bool skipTaskbar = false}) async {
+    final w = _window;
+    if (w == null) return;
+    if (skipTaskbar) {
+      w.isVisibleInTaskbar = false;
+      _skippedTaskbar = true;
+    }
+    w.hide();
+  }
 
   @override
   Future<void> setMinimumSize(Size size) async {
@@ -149,9 +198,17 @@ class WindowManagerAdapter
 
   @override
   Future<WindowBounds?> getBounds() async {
-    final b = _window?.bounds;
-    if (b == null) return null;
-    return WindowBounds(x: b.x, y: b.y, width: b.width, height: b.height);
+    final w = _window;
+    if (w == null || w.isMinimized) return null;
+    final b = w.bounds;
+    final bounds = WindowBounds(
+      x: b.x,
+      y: b.y,
+      width: b.width,
+      height: b.height,
+    );
+    if (!bounds.isValid) return null;
+    return bounds;
   }
 
   @override
@@ -171,7 +228,9 @@ class WindowManagerAdapter
 
   @override
   Future<void> setBounds(WindowBounds bounds) async {
-    _window?.bounds = nativeapi.Rectangle(
+    final w = _window;
+    if (w == null || w.isMinimized || !bounds.isValid) return;
+    w.bounds = nativeapi.Rectangle(
       x: bounds.x,
       y: bounds.y,
       width: bounds.width,
@@ -181,11 +240,13 @@ class WindowManagerAdapter
 
   @override
   Future<void> detach() async {
+    _attachGeneration++;
     final id = _listenerId;
     if (id != null) _window?.removeListener(id);
     _listenerId = null;
     _onCloseRequested = null;
     _window = null;
     _titleBarTheme = null;
+    _skippedTaskbar = false;
   }
 }

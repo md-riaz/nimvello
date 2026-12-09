@@ -1,0 +1,299 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nativeapi/nativeapi.dart' as nativeapi;
+import 'package:nimvello_desktop/src/adapters/window_adapter.dart';
+import 'package:nimvello_desktop/src/desktop_ports.dart';
+
+class _FakeEventRequest implements nativeapi.EventRequest {
+  bool cancelled = false;
+
+  @override
+  bool cancel() {
+    cancelled = true;
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeNativeWindow implements nativeapi.Window {
+  @override
+  bool isMinimized = false;
+
+  @override
+  bool isVisibleInTaskbar = true;
+
+  @override
+  nativeapi.Rectangle bounds = const nativeapi.Rectangle(
+    x: 100,
+    y: 120,
+    width: 800,
+    height: 600,
+  );
+
+  int showCalls = 0;
+  int showInactiveCalls = 0;
+  int focusCalls = 0;
+  int hideCalls = 0;
+  int restoreCalls = 0;
+  int _nextListenerId = 1;
+  final Map<
+    nativeapi.ListenerId,
+    FutureOr<void> Function(nativeapi.WindowEvent)
+  >
+  listeners = {};
+  final List<nativeapi.ListenerId> removedListenerIds = [];
+
+  @override
+  void show() {
+    showCalls++;
+  }
+
+  @override
+  void showInactive() {
+    showInactiveCalls++;
+  }
+
+  @override
+  void focus() {
+    focusCalls++;
+  }
+
+  @override
+  void hide() {
+    hideCalls++;
+  }
+
+  @override
+  void restore() {
+    restoreCalls++;
+    isMinimized = false;
+  }
+
+  @override
+  nativeapi.ListenerId addListener(
+    FutureOr<void> Function(nativeapi.WindowEvent) callback,
+  ) {
+    final id = _nextListenerId++;
+    listeners[id] = callback;
+    return id;
+  }
+
+  @override
+  bool removeListener(nativeapi.ListenerId listenerId) {
+    removedListenerIds.add(listenerId);
+    return listeners.remove(listenerId) != null;
+  }
+
+  _FakeEventRequest emitCloseRequested() {
+    final request = _FakeEventRequest();
+    for (final cb in List.of(listeners.values)) {
+      cb(nativeapi.WindowCloseRequestedEvent(windowId: 1, request: request));
+    }
+    return request;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  group('WindowManagerAdapter.attach', () {
+    test('retries until native window becomes available', () async {
+      final nativeWindow = _FakeNativeWindow();
+      var attempts = 0;
+      final adapter = WindowManagerAdapter(
+        getCurrentWindow: () {
+          attempts++;
+          return attempts >= 3 ? nativeWindow : null;
+        },
+        attachMaxAttempts: 5,
+        attachRetryDelay: const Duration(milliseconds: 1),
+      );
+
+      final attached = await adapter.attach(onCloseRequested: () => false);
+      expect(attached, isTrue);
+      expect(attempts, 3);
+      expect(nativeWindow.listeners, hasLength(1));
+
+      final request = nativeWindow.emitCloseRequested();
+      expect(request.cancelled, isTrue);
+    });
+
+    test('returns false after exhausting retry attempts', () async {
+      var attempts = 0;
+      final adapter = WindowManagerAdapter(
+        getCurrentWindow: () {
+          attempts++;
+          return null;
+        },
+        attachMaxAttempts: 3,
+        attachRetryDelay: const Duration(milliseconds: 1),
+      );
+
+      final attached = await adapter.attach(onCloseRequested: () => true);
+      expect(attached, isFalse);
+      expect(attempts, 3);
+    });
+
+    test('aborts attach if detach is called mid-retry', () async {
+      final nativeWindow = _FakeNativeWindow();
+      var attempts = 0;
+      late final WindowManagerAdapter adapter;
+      adapter = WindowManagerAdapter(
+        getCurrentWindow: () {
+          attempts++;
+          if (attempts == 1) {
+            unawaited(adapter.detach());
+          }
+          return attempts >= 2 ? nativeWindow : null;
+        },
+        attachMaxAttempts: 4,
+        attachRetryDelay: const Duration(milliseconds: 1),
+      );
+
+      final attached = await adapter.attach(onCloseRequested: () => true);
+      expect(attached, isFalse);
+      expect(nativeWindow.listeners, isEmpty);
+    });
+  });
+
+  group('WindowManagerAdapter bounds guards', () {
+    late _FakeNativeWindow nativeWindow;
+    late WindowManagerAdapter adapter;
+
+    setUp(() async {
+      nativeWindow = _FakeNativeWindow();
+      adapter = WindowManagerAdapter(getCurrentWindow: () => nativeWindow);
+      await adapter.attach(onCloseRequested: () => true);
+    });
+
+    test('getBounds returns valid bounds including negative multi-monitor coordinates', () async {
+      nativeWindow.bounds = const nativeapi.Rectangle(
+        x: -1280,
+        y: 40,
+        width: 1024,
+        height: 768,
+      );
+      expect(
+        await adapter.getBounds(),
+        const WindowBounds(x: -1280, y: 40, width: 1024, height: 768),
+      );
+    });
+
+    test('getBounds returns null when minimized', () async {
+      nativeWindow.isMinimized = true;
+      expect(await adapter.getBounds(), isNull);
+    });
+
+    test(
+      'getBounds returns null for sentinel, non-finite, or degenerate bounds',
+      () async {
+        final invalidCases = [
+          const nativeapi.Rectangle(
+            x: -32000,
+            y: -32000,
+            width: 160,
+            height: 28,
+          ),
+          const nativeapi.Rectangle(x: -32001, y: 100, width: 800, height: 600),
+          const nativeapi.Rectangle(
+            x: double.nan,
+            y: 100,
+            width: 800,
+            height: 600,
+          ),
+          const nativeapi.Rectangle(
+            x: 100,
+            y: double.infinity,
+            width: 800,
+            height: 600,
+          ),
+          const nativeapi.Rectangle(x: 100, y: 100, width: 0, height: 600),
+          const nativeapi.Rectangle(x: 100, y: 100, width: 800, height: -10),
+        ];
+
+        for (final rect in invalidCases) {
+          nativeWindow.bounds = rect;
+          expect(await adapter.getBounds(), isNull);
+        }
+      },
+    );
+
+    test('setBounds ignores minimized windows and invalid bounds', () async {
+      const initial = nativeapi.Rectangle(
+        x: 50,
+        y: 60,
+        width: 800,
+        height: 600,
+      );
+      nativeWindow.bounds = initial;
+
+      nativeWindow.isMinimized = true;
+      await adapter.setBounds(
+        const WindowBounds(x: 10, y: 20, width: 900, height: 700),
+      );
+      expect(nativeWindow.bounds.x, 50);
+
+      nativeWindow.isMinimized = false;
+      for (final bad in const [
+        WindowBounds(x: -32000, y: -32000, width: 800, height: 600),
+        WindowBounds(x: double.nan, y: 20, width: 800, height: 600),
+        WindowBounds(x: 10, y: 20, width: 0, height: 600),
+        WindowBounds(x: 10, y: 20, width: 800, height: -1),
+      ]) {
+        await adapter.setBounds(bad);
+        expect(nativeWindow.bounds.x, 50);
+        expect(nativeWindow.bounds.width, 800);
+      }
+
+      await adapter.setBounds(
+        const WindowBounds(x: 10, y: 20, width: 900, height: 700),
+      );
+      expect(nativeWindow.bounds.x, 10);
+      expect(nativeWindow.bounds.y, 20);
+      expect(nativeWindow.bounds.width, 900);
+      expect(nativeWindow.bounds.height, 700);
+    });
+  });
+
+  group('WindowManagerAdapter show and hide', () {
+    test('hide(skipTaskbar: true) skips taskbar and show() restores minimized and un-skips taskbar', () async {
+      final nativeWindow = _FakeNativeWindow();
+      final adapter = WindowManagerAdapter(
+        getCurrentWindow: () => nativeWindow,
+      );
+      await adapter.attach(onCloseRequested: () => true);
+
+      await adapter.hide(skipTaskbar: true);
+      expect(nativeWindow.isVisibleInTaskbar, isFalse);
+      expect(nativeWindow.hideCalls, 1);
+
+      nativeWindow.isMinimized = true;
+      await adapter.show(focus: true);
+      expect(nativeWindow.restoreCalls, 1);
+      expect(nativeWindow.isMinimized, isFalse);
+      expect(nativeWindow.isVisibleInTaskbar, isTrue);
+      expect(nativeWindow.showCalls, 1);
+      expect(nativeWindow.focusCalls, 1);
+    });
+
+    test('show(focus: false) restores minimized window, un-skips taskbar, and calls showInactive', () async {
+      final nativeWindow = _FakeNativeWindow()
+        ..isMinimized = true
+        ..isVisibleInTaskbar = false;
+      final adapter = WindowManagerAdapter(
+        getCurrentWindow: () => nativeWindow,
+      );
+      await adapter.attach(onCloseRequested: () => true);
+
+      await adapter.show(focus: false);
+      expect(nativeWindow.restoreCalls, 1);
+      expect(nativeWindow.isVisibleInTaskbar, isTrue);
+      expect(nativeWindow.showInactiveCalls, 1);
+      expect(nativeWindow.focusCalls, 0);
+    });
+  });
+}

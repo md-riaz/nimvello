@@ -14,6 +14,8 @@ class FakeWindowPort
   bool attached = false;
   bool visible = true;
   bool focused = true;
+  bool minimized = false;
+  bool skipTaskbar = false;
   bool closed = false;
   bool Function()? onCloseRequested;
   WindowBounds? currentBounds;
@@ -38,14 +40,17 @@ class FakeWindowPort
 
   @override
   Future<void> show({required bool focus}) async {
+    minimized = false;
+    skipTaskbar = false;
     visible = true;
     if (focus) focused = true;
   }
 
   @override
-  Future<void> hide() async {
+  Future<void> hide({bool skipTaskbar = false}) async {
     visible = false;
     focused = false;
+    if (skipTaskbar) this.skipTaskbar = true;
   }
 
   @override
