@@ -16,6 +16,10 @@ Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol ac
 | Sleep / wake | power_state_monitor 0.1 | `NimvelloDesktopPowerPort` |
 | Global hotkeys | win32 6.4 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | `HotkeyPort` |
 | OS permissions (mic, accessibility, input) | Win32 / macOS FFI | `PermissionPort` |
+| Foreground window / app | Win32 / AppKit FFI | `ForegroundAppPort` |
+| Clipboard snapshot / restore | Win32 / AppKit FFI | `ClipboardPastePort` |
+| Paste shortcut & Unicode typing | Win32 `SendInput` / macOS `CGEvent` FFI | `TextInjectionPort` |
+| Password / secure-field guard | Win32 `IUIAutomation` / macOS `AXUIElement` FFI | `SecureFieldGuardPort` |
 
 ## Usage
 
@@ -64,7 +68,7 @@ desktop.events.listen((event) {
 
 ## Testing
 
-Use the in-memory fakes from `package:nimvello_desktop/src/testing.dart`:
+Use the in-memory fakes from `package:nimvello_desktop/nimvello_desktop.dart` (or `package:nimvello_desktop/src/testing.dart`):
 
 ```dart
 import 'package:nimvello_desktop/src/testing.dart';

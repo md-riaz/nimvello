@@ -3,11 +3,17 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'desktop_ports.dart';
 import 'desktop_service.dart';
 import 'hotkey/hotkey.dart';
+import 'input/clipboard_paste.dart';
+import 'input/foreground_window.dart';
+import 'input/secure_field_guard.dart';
+import 'input/text_injection.dart';
 import 'permissions/permissions.dart';
 
 /// In-memory [NimvelloDesktopWindowPort].
@@ -432,5 +438,193 @@ class FakePermissionPort implements PermissionPort {
     openedSettingsFor.add(permission);
     if (!supported) return false;
     return openSettingsResult;
+  }
+}
+
+/// In-memory [ForegroundAppPort].
+class FakeForegroundAppPort implements ForegroundAppPort {
+  bool appForeground = false;
+  bool supported = true;
+  ForegroundTarget? target;
+  int isAppForegroundCalls = 0;
+  int captureTargetCalls = 0;
+
+  @override
+  Future<bool> isAppForeground() async {
+    isAppForegroundCalls++;
+    if (!supported) return false;
+    return appForeground;
+  }
+
+  @override
+  Future<ForegroundTarget?> captureTarget() async {
+    captureTargetCalls++;
+    if (!supported) return null;
+    return target;
+  }
+}
+
+/// In-memory [ClipboardPastePort].
+class FakeClipboardPastePort implements ClipboardPastePort {
+  FakeClipboardPastePort({
+    this.plainText,
+    List<ClipboardEntry> entries = const [],
+    this.sequenceNumber = 0,
+  }) : entries = List<ClipboardEntry>.of(entries);
+
+  String? plainText;
+  List<ClipboardEntry> entries;
+  int sequenceNumber;
+  bool failOnWrite = false;
+  bool failOnRestore = false;
+  int readCalls = 0;
+  int writeCalls = 0;
+  int snapshotCalls = 0;
+  int restoreCalls = 0;
+
+  /// Simulates another application overwriting the clipboard concurrently.
+  void simulateExternalWrite(
+    String text, {
+    List<ClipboardEntry>? customEntries,
+  }) {
+    sequenceNumber++;
+    plainText = text;
+    entries =
+        customEntries ??
+        [
+          ClipboardEntry(
+            formatName: 'text/plain',
+            bytes: Uint8List.fromList(utf8.encode(text)),
+          ),
+        ];
+  }
+
+  @override
+  Future<String?> readText() async {
+    readCalls++;
+    return plainText;
+  }
+
+  @override
+  Future<int?> writeText(String text) async {
+    writeCalls++;
+    if (failOnWrite) {
+      throw StateError('Simulated clipboard write failure.');
+    }
+    sequenceNumber++;
+    plainText = text;
+    entries = [
+      ClipboardEntry(
+        formatName: 'text/plain',
+        bytes: Uint8List.fromList(utf8.encode(text)),
+      ),
+    ];
+    return sequenceNumber;
+  }
+
+  @override
+  Future<ClipboardSnapshot> snapshot() async {
+    snapshotCalls++;
+    return ClipboardSnapshot(
+      plainText: plainText,
+      entries: [
+        for (final entry in entries)
+          ClipboardEntry(
+            formatId: entry.formatId,
+            formatName: entry.formatName,
+            bytes: Uint8List.fromList(entry.bytes),
+          ),
+      ],
+      sequenceNumber: sequenceNumber,
+    );
+  }
+
+  @override
+  Future<bool> restore(
+    ClipboardSnapshot snapshot, {
+    int? expectedSequenceNumber,
+  }) async {
+    restoreCalls++;
+    if (failOnRestore) {
+      throw StateError('Simulated clipboard restore failure.');
+    }
+    if (expectedSequenceNumber != null &&
+        sequenceNumber != expectedSequenceNumber) {
+      return false;
+    }
+    sequenceNumber++;
+    plainText = snapshot.plainText;
+    entries = [
+      for (final entry in snapshot.entries)
+        ClipboardEntry(
+          formatId: entry.formatId,
+          formatName: entry.formatName,
+          bytes: Uint8List.fromList(entry.bytes),
+        ),
+    ];
+    return true;
+  }
+}
+
+/// In-memory [TextInjectionPort].
+class FakeTextInjectionPort implements TextInjectionPort {
+  bool modifiersReleased = true;
+  bool pasteSuccess = true;
+  bool typeSuccess = true;
+  bool throwOnPaste = false;
+  bool throwOnType = false;
+  int waitForModifiersCalls = 0;
+  int pasteShortcutCalls = 0;
+  final List<String> typedTexts = [];
+  final List<String> operations = [];
+  void Function()? onPasteShortcut;
+
+  @override
+  Future<bool> waitForModifiersRelease({
+    Duration timeout = const Duration(seconds: 2),
+    Duration pollInterval = const Duration(milliseconds: 15),
+  }) async {
+    waitForModifiersCalls++;
+    operations.add('waitForModifiers');
+    return modifiersReleased;
+  }
+
+  @override
+  Future<bool> sendPasteShortcut() async {
+    pasteShortcutCalls++;
+    operations.add('pasteShortcut');
+    onPasteShortcut?.call();
+    if (throwOnPaste) {
+      throw StateError('Simulated paste shortcut failure.');
+    }
+    return pasteSuccess;
+  }
+
+  @override
+  Future<bool> typeText(String text) async {
+    operations.add('typeText:$text');
+    if (throwOnType) {
+      throw StateError('Simulated Unicode typing failure.');
+    }
+    typedTexts.add(text);
+    return typeSuccess;
+  }
+}
+
+/// In-memory [SecureFieldGuardPort].
+class FakeSecureFieldGuardPort implements SecureFieldGuardPort {
+  SecureFieldStatus status = SecureFieldStatus.standard;
+  String? reason;
+  String? controlType;
+  int checkCalls = 0;
+
+  @override
+  Future<SecureFieldCheck> checkFocusedField() async {
+    checkCalls++;
+    return SecureFieldCheck(
+      status: status,
+      reason: reason,
+      controlType: controlType,
+    );
   }
 }

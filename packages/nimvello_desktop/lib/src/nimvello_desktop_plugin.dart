@@ -20,6 +20,8 @@ import 'desktop_coordinator.dart';
 import 'desktop_event.dart';
 import 'desktop_service.dart';
 import 'hotkey/hotkey.dart';
+import 'input/platform.dart';
+import 'input/text_injection.dart';
 import 'permissions/permissions.dart';
 
 /// Wires desktop lifecycle (close-to-tray, single instance, protocol links,
@@ -59,6 +61,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         );
       }
       final prefs = await SharedPreferences.getInstance();
+      final supportsAutomation = Platform.isWindows || Platform.isMacOS;
       service = NimvelloDesktopCoordinator(
         config: resolved,
         window: WindowManagerAdapter(),
@@ -69,6 +72,18 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         links: AppLinksAdapter(),
         power: PowerStateMonitorAdapter(),
         hotkeys: WindowsHotkeyAdapter(),
+        foreground: supportsAutomation
+            ? const PlatformForegroundAppAdapter()
+            : null,
+        clipboard: supportsAutomation
+            ? const PlatformClipboardPasteAdapter()
+            : null,
+        textInjection: supportsAutomation
+            ? const PlatformTextInjectionAdapter()
+            : null,
+        secureField: supportsAutomation
+            ? const PlatformSecureFieldGuardAdapter()
+            : null,
       );
       permissions = DesktopPermissions(
         port: permissionPort ?? PermissionsAdapter(),
@@ -108,6 +123,9 @@ class _InertDesktopService implements NimvelloDesktopService {
 
   @override
   NimvelloDesktopCapabilities get capabilities => _capabilities;
+
+  @override
+  TextInjector get textInjector => const TextInjector.inert();
 
   @override
   NimvelloTitleBarTheme? get titleBarTheme => _titleBarTheme;

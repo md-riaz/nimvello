@@ -478,6 +478,37 @@ await NimvelloDesktop.permissions.openSettings(
 
 `openSettings` launches the corresponding macOS System Settings Privacy & Security pane (`Privacy_Microphone`, `Privacy_Accessibility`, `Privacy_ListenEvent`) or Windows Settings page (`ms-settings:privacy-microphone`, `ms-settings:easeofaccess`, `ms-settings:privacy`). On unsupported platforms, `check` and `request` return `PermissionStatus.unsupported` and `openSettings` returns `false`.
 
+## Foreground detection, clipboard-preserving paste, text injection, and secure-field guard
+
+`nimvello_desktop` also provides cross-platform OS input ports under `lib/src/input/` with Windows Win32/UIA and macOS AppKit/`CGEvent`/`AXUIElement` adapters, plus in-memory fakes for testing:
+
+| Port | Purpose | Windows backend | macOS backend |
+|---|---|---|---|
+| `ForegroundAppPort` | `isAppForeground()`, `captureTarget()` (`ForegroundTarget`) | `GetForegroundWindow` / `GetWindowThreadProcessId` / `QueryFullProcessImageName` | `NSWorkspace.sharedWorkspace.frontmostApplication` (+ `AXUIElement` title) |
+| `ClipboardPastePort` | `snapshot()`, `writeText()`, `restore()` | `OpenClipboard` / `EnumClipboardFormats` / `GetClipboardSequenceNumber` | `NSPasteboard.generalPasteboard` / `changeCount` |
+| `TextInjectionPort` | `waitForModifiersRelease()`, `sendPasteShortcut()`, `typeText()` | `GetAsyncKeyState` / `SendInput` (`Ctrl+V` & `KEYEVENTF_UNICODE`) | `CGEventSourceFlagsState` / `CGEventPost` (`Cmd+V` & `CGEventKeyboardSetUnicodeString`) |
+| `SecureFieldGuardPort` | `checkFocusedField()` (`SecureFieldCheck`) | `IUIAutomation` (`UIA_IsPasswordPropertyId`) + `ES_PASSWORD` / `EM_GETPASSWORDCHAR` | `AXUIElement` (`kAXSecureTextFieldSubrole`) |
+
+Use `TextInjector` (also exposed via `NimvelloDesktop.textInjector` and `NimvelloDesktopService.textInjector`) to coordinate clipboard-preserving paste and Unicode typing with the secure-field guard:
+
+```dart
+final target = await NimvelloDesktop.captureForegroundTarget();
+if (await NimvelloDesktop.isSecureFieldFocused()) {
+  // Refuse to inject into a password field.
+  return;
+}
+
+final result = await NimvelloDesktop.pastePreservingClipboard(
+  'Inserted text',
+  blockSecureField: true,
+);
+if (result.succeeded) {
+  // Clipboard contents were restored in result.clipboardRestored.
+}
+```
+
+On macOS, `AXUIElement` inspection and synthetic `CGEventPost` injection require Accessibility permission (`AXIsProcessTrusted`); when not granted, `checkFocusedField()` returns `SecureFieldStatus.unavailable`. On Linux and non-desktop platforms, these ports degrade gracefully and report `false` in `NimvelloDesktopCapabilities` (`foregroundDetection`, `clipboardPaste`, `textInjection`, `secureFieldGuard`).
+
 ## Testing
 
 Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `testing.dart` with in-memory fakes of every port:
@@ -491,5 +522,9 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `
 - `FakeHotkeyPort` — simulates registrations, conflicts, and `trigger()`/`press()`/`release()` signals
 - `FakeDesktopStoragePort` — `Map<String, String>` backed storage
 - `FakePermissionPort` — controllable permission statuses, request outcomes, and settings deep-link tracking
+- `FakeForegroundAppPort` — controllable foreground status and `ForegroundTarget`
+- `FakeClipboardPastePort` — in-memory multi-format snapshot/restore with external-write simulation
+- `FakeTextInjectionPort` — records modifier waits, paste shortcuts, and Unicode typing in order
+- `FakeSecureFieldGuardPort` — controllable `SecureFieldStatus` (`standard`, `secure`, `unavailable`)
 
 The coordinator is fully testable without native dependencies or a desktop environment.
