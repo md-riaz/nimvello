@@ -45,6 +45,7 @@ void main() {
   late FakeSingleInstancePort singleInstance;
   late FakeLinkPort links;
   late FakePowerPort power;
+  late FakeHotkeyPort hotkeys;
   late DateTime clock;
 
   NimvelloDesktopCoordinator buildCoordinator({NimvelloDesktopConfig? config}) {
@@ -64,6 +65,7 @@ void main() {
       singleInstance: singleInstance,
       links: links,
       power: power,
+      hotkeys: hotkeys,
       now: () => clock,
     );
   }
@@ -75,6 +77,7 @@ void main() {
     singleInstance = FakeSingleInstancePort();
     links = FakeLinkPort();
     power = FakePowerPort();
+    hotkeys = FakeHotkeyPort();
     clock = DateTime(2024, 1, 1);
   });
 
@@ -397,14 +400,17 @@ void main() {
       expect(coordinator.capabilities.singleInstance, isTrue);
       expect(coordinator.capabilities.protocolLinks, isTrue);
       expect(coordinator.capabilities.powerEvents, isTrue);
+      expect(coordinator.capabilities.hotkeysAvailable, isTrue);
       expect(coordinator.capabilities.lockEvents, isFalse);
       expect(coordinator.capabilities.problems, isEmpty);
+      expect(coordinator.capabilities.hotkeyConflicts, isEmpty);
 
       expect(window.attached, isTrue);
       expect(tray.ready, isTrue);
       expect(autoStart.ready, isTrue);
       expect(singleInstance.claimed, isTrue);
       expect(power.started, isTrue);
+      expect(hotkeys.started, isTrue);
     });
 
     test('is idempotent', () async {

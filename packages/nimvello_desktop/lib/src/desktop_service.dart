@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import 'desktop_event.dart';
+import 'hotkey/hotkey.dart';
 
 /// Native title bar, no title bar, or content underneath the title bar.
 enum NimvelloTitleBarStyle { normal, hidden, customTitleBar }
@@ -98,6 +99,7 @@ final class NimvelloDesktopConfig {
     this.minimumSize,
     this.initialSize,
     this.persistWindowBounds = true,
+    this.hotkeys = const [],
   }) : assert(
          !closeToTray || tray != null,
          'closeToTray needs a tray configuration',
@@ -161,6 +163,9 @@ final class NimvelloDesktopConfig {
   /// Whether window bounds are restored on startup and saved on quit.
   final bool persistWindowBounds;
 
+  /// Global hotkeys to register during [NimvelloDesktopService.initialize].
+  final List<HotkeyDefinition> hotkeys;
+
   /// Whether this process was started by the auto-start entry.
   bool get launchedByAutoStart => launchArguments.contains(autoStartArgument);
 }
@@ -175,8 +180,10 @@ final class NimvelloDesktopCapabilities {
     this.singleInstance = false,
     this.protocolLinks = false,
     this.powerEvents = false,
+    this.hotkeysAvailable = false,
     this.titleBarCaptionMode = NimvelloTitleBarCaptionMode.system,
     this.problems = const {},
+    this.hotkeyConflicts = const {},
   });
 
   /// Close interception and show/hide.
@@ -189,6 +196,9 @@ final class NimvelloDesktopCapabilities {
   /// Suspend and resume.
   final bool powerEvents;
 
+  /// Whether system-wide global hotkeys are available on this platform.
+  final bool hotkeysAvailable;
+
   /// Active caption coloring implementation.
   final NimvelloTitleBarCaptionMode titleBarCaptionMode;
 
@@ -199,13 +209,18 @@ final class NimvelloDesktopCapabilities {
   /// Why a capability is off, keyed by capability name.
   final Map<String, String> problems;
 
+  /// Hotkeys that could not be registered due to conflicts, keyed by hotkey id.
+  final Map<String, String> hotkeyConflicts;
+
   @override
   String toString() =>
       'NimvelloDesktopCapabilities(window: $window, tray: $tray, '
       'autoStart: $autoStart, singleInstance: $singleInstance, '
       'protocolLinks: $protocolLinks, powerEvents: $powerEvents, '
+      'hotkeysAvailable: $hotkeysAvailable, '
       'titleBarCaptionMode: $titleBarCaptionMode, '
-      'lockEvents: $lockEvents, problems: $problems)';
+      'lockEvents: $lockEvents, problems: $problems, '
+      'hotkeyConflicts: $hotkeyConflicts)';
 }
 
 /// Desktop lifecycle for one app window.
@@ -286,6 +301,24 @@ abstract interface class NimvelloDesktopService {
   /// Replaces the custom menu entries between Show and Quit.
   /// Throws [UnsupportedError] when tray is off.
   Future<void> setTrayMenuItems(List<NimvelloTrayMenuItem> items);
+
+  /// Currently active global hotkeys, keyed by hotkey id.
+  Map<String, HotkeyDefinition> get registeredHotkeys;
+
+  /// Registers or updates a global hotkey at runtime.
+  Future<HotkeyRegistrationResult> registerHotkey(HotkeyDefinition hotkey);
+
+  /// Unregisters the global hotkey with [id], if registered.
+  Future<void> unregisterHotkey(String id);
+
+  /// Replaces the active global hotkeys with [hotkeys], keeping unchanged
+  /// registrations intact and reporting per-hotkey results.
+  Future<Map<String, HotkeyRegistrationResult>> setHotkeys(
+    List<HotkeyDefinition> hotkeys,
+  );
+
+  /// Unregisters all currently active global hotkeys.
+  Future<void> unregisterAllHotkeys();
 
   Future<void> dispose();
 }

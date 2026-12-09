@@ -21,6 +21,19 @@ enum NimvelloDesktopEventType {
   /// The user activated a notification; [NimvelloDesktopEvent.id] and
   /// [NimvelloDesktopEvent.data] identify it.
   notificationActivation,
+
+  /// A registered trigger/toggle global hotkey was activated.
+  /// [NimvelloDesktopEvent.id] identifies the hotkey.
+  hotkeyTriggered,
+
+  /// A registered hold (push-to-talk) global hotkey was pressed down.
+  /// [NimvelloDesktopEvent.id] identifies the hotkey.
+  hotkeyPressed,
+
+  /// A registered hold (push-to-talk) global hotkey was released (or cancelled
+  /// on suspend, unregistration, or quit, with `data['cancelled'] == true`).
+  /// [NimvelloDesktopEvent.id] identifies the hotkey.
+  hotkeyReleased,
 }
 
 /// One desktop lifecycle or activation event.

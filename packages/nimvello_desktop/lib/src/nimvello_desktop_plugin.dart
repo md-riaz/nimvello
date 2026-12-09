@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nimvello_core/nimvello_core.dart';
 
 import 'adapters/auto_start_adapter.dart';
+import 'adapters/hotkey_adapter.dart';
 import 'adapters/link_adapter.dart';
 import 'adapters/power_adapter.dart';
 import 'adapters/single_instance_adapter.dart';
@@ -17,6 +18,7 @@ import 'desktop_config_extension.dart';
 import 'desktop_coordinator.dart';
 import 'desktop_event.dart';
 import 'desktop_service.dart';
+import 'hotkey/hotkey.dart';
 
 /// Wires desktop lifecycle (close-to-tray, single instance, protocol links,
 /// auto-start, power events) into a Nimvello app.
@@ -62,6 +64,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         storage: SharedPreferencesStorageAdapter(prefs),
         links: AppLinksAdapter(),
         power: PowerStateMonitorAdapter(),
+        hotkeys: WindowsHotkeyAdapter(),
       );
     } else {
       service = _InertDesktopService(resolved?.titleBarTheme);
@@ -178,6 +181,33 @@ class _InertDesktopService implements NimvelloDesktopService {
   Future<void> setTrayMenuItems(List<NimvelloTrayMenuItem> items) async {
     throw UnsupportedError('Tray is not available on this platform.');
   }
+
+  @override
+  Map<String, HotkeyDefinition> get registeredHotkeys => const {};
+
+  @override
+  Future<HotkeyRegistrationResult> registerHotkey(
+    HotkeyDefinition hotkey,
+  ) async => HotkeyRegistrationResult(
+    id: hotkey.id,
+    shortcut: hotkey.shortcut,
+    status: HotkeyRegistrationStatus.unsupported,
+    error: 'Global hotkeys are not available on this platform.',
+  );
+
+  @override
+  Future<void> unregisterHotkey(String id) async {}
+
+  @override
+  Future<Map<String, HotkeyRegistrationResult>> setHotkeys(
+    List<HotkeyDefinition> hotkeys,
+  ) async => Map.unmodifiable({
+    for (final hotkey in hotkeys)
+      hotkey.id: await registerHotkey(hotkey),
+  });
+
+  @override
+  Future<void> unregisterAllHotkeys() async {}
 
   @override
   Future<void> dispose() async {

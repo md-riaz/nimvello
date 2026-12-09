@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:get/get.dart';
 
 import 'desktop_event.dart';
+import 'hotkey/hotkey.dart';
 import 'desktop_service.dart';
 
 /// Package-level facade for the service `NimvelloDesktopPlugin` registers.
@@ -36,4 +37,20 @@ class NimvelloDesktop {
 
   static Future<void> setTrayMenuItems(List<NimvelloTrayMenuItem> items) =>
       service.setTrayMenuItems(items);
+
+  static Map<String, HotkeyDefinition> get registeredHotkeys =>
+      service.registeredHotkeys;
+
+  static Future<HotkeyRegistrationResult> registerHotkey(
+    HotkeyDefinition hotkey,
+  ) => service.registerHotkey(hotkey);
+
+  static Future<void> unregisterHotkey(String id) =>
+      service.unregisterHotkey(id);
+
+  static Future<Map<String, HotkeyRegistrationResult>> setHotkeys(
+    List<HotkeyDefinition> hotkeys,
+  ) => service.setHotkeys(hotkeys);
+
+  static Future<void> unregisterAllHotkeys() => service.unregisterAllHotkeys();
 }
