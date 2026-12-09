@@ -184,7 +184,7 @@ const nimvelloDocsTopics = <NimvelloDocsTopic>[
 
 /// Where the hosted documentation lives. It describes the latest version,
 /// which may differ from the packages a project has installed.
-const nimvelloDocsSiteUrl = 'https://md-riaz.github.io/velora-flutter/';
+const nimvelloDocsSiteUrl = 'https://md-riaz.github.io/nimvello/';
 
 /// A package the current project resolves.
 class NimvelloResolvedPackage {

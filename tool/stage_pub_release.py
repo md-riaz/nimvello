@@ -9,8 +9,8 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = "https://github.com/md-riaz/velora-flutter"
-SITE = "https://md-riaz.github.io/velora-flutter/"
+REPOSITORY = "https://github.com/md-riaz/nimvello"
+SITE = "https://md-riaz.github.io/nimvello/"
 PACKAGE_FILES = {"README.md", "CHANGELOG.md", "LICENSE", "components.json"}
 PACKAGE_DIRS = {"lib", "bin", "example", "android", "ios", "linux", "macos", "web", "windows"}
 SIBLING = re.compile(r"^  (nimvello\w*):\n    path: \.\./(nimvello\w*)\n", re.M)

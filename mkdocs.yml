@@ -1,7 +1,7 @@
 site_name: Nimvello
 site_description: Auth, API client, permissions, notifications, and scaffolded modules for Flutter — structured the way you already think after years of Laravel.
-site_url: https://md-riaz.github.io/velora-flutter/
-repo_url: https://github.com/md-riaz/velora-flutter
+site_url: https://md-riaz.github.io/nimvello/
+repo_url: https://github.com/md-riaz/nimvello
 repo_name: Nimvello
 edit_uri: blob/main/docs/
 

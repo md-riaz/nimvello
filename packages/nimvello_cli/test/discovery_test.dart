@@ -674,7 +674,7 @@ typedef Callback = void Function(int);
         expect(hosted.stdout, contains('not part of the installed packages'));
         expect(
           hosted.stdout,
-          contains('https://md-riaz.github.io/velora-flutter/architecture/'),
+          contains('https://md-riaz.github.io/nimvello/architecture/'),
         );
 
         final bundledCli = Directory.systemTemp.createTempSync(

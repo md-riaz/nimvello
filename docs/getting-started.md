@@ -16,7 +16,7 @@ Nimvello is distributed as a git dependency while in developer preview:
 dependencies:
   nimvello:
     git:
-      url: https://github.com/md-riaz/velora-flutter
+      url: https://github.com/md-riaz/nimvello
       path: packages/nimvello
 ```
 
@@ -56,7 +56,7 @@ factory. This is an app-level convention, not something the framework does for y
 
 Given a generated `users` module (see [7 — Scaffold a Module](scaffolding.md)),
 add a mock implementation of the same data-source interface using
-[`NimvelloMockApi`](https://github.com/md-riaz/velora-flutter/blob/main/packages/nimvello/lib/src/http/mock_api_service.dart)
+[`NimvelloMockApi`](https://github.com/md-riaz/nimvello/blob/main/packages/nimvello/lib/src/http/mock_api_service.dart)
 to fake network latency and responses:
 
 ```dart

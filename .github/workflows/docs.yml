@@ -80,7 +80,7 @@ jobs:
           if_no_artifact_found: fail
 
       - name: Fix demo base href for Pages
-        run: sed -i 's|<base href="/claude_clone/">|<base href="/velora-flutter/demo/">|' _site/demo/index.html
+        run: sed -i 's|<base href="/claude_clone/">|<base href="/nimvello/demo/">|' _site/demo/index.html
 
       - name: Download gallery web artifacts
         uses: dawidd6/action-download-artifact@v6
@@ -93,7 +93,7 @@ jobs:
           if_no_artifact_found: fail
 
       - name: Fix gallery base href for Pages
-        run: sed -i 's|<base href="/nimvello-ui-gallery/">|<base href="/velora-flutter/gallery/">|' _site/gallery/index.html
+        run: sed -i 's|<base href="/nimvello-ui-gallery/">|<base href="/nimvello/gallery/">|' _site/gallery/index.html
 
       - name: Download chat web artifacts
         uses: dawidd6/action-download-artifact@v6
@@ -106,7 +106,7 @@ jobs:
           if_no_artifact_found: fail
 
       - name: Fix chat base href for Pages
-        run: sed -i 's|<base href="/nimvello-chat/">|<base href="/velora-flutter/chat/">|' _site/chat/index.html
+        run: sed -i 's|<base href="/nimvello-chat/">|<base href="/nimvello/chat/">|' _site/chat/index.html
 
       - name: Download catalog web artifacts
         uses: dawidd6/action-download-artifact@v6
@@ -119,7 +119,7 @@ jobs:
           if_no_artifact_found: fail
 
       - name: Fix catalog base href for Pages
-        run: sed -i 's|<base href="/nimvello-catalog/">|<base href="/velora-flutter/catalog/">|' _site/catalog/index.html
+        run: sed -i 's|<base href="/nimvello-catalog/">|<base href="/nimvello/catalog/">|' _site/catalog/index.html
 
       - name: Copy landing page
         run: cp docs/index.html _site/index.html

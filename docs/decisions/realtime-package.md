@@ -1,6 +1,6 @@
 # ADR: live realtime connection dependency
 
-Status: accepted for the bounded raw transport slice of [#56](https://github.com/md-riaz/velora-flutter/issues/56), not closure of [#59](https://github.com/md-riaz/velora-flutter/issues/59).
+Status: accepted for the bounded raw transport slice of [#56](https://github.com/md-riaz/nimvello/issues/56), not closure of [#59](https://github.com/md-riaz/nimvello/issues/59).
 Audit and executable verification: 2026-12-01, Windows x64, Flutter 3.50.1 / Dart 3.14.0.
 Base: `7478f0f4da86be7e2c2e5017e7dc5b4060625087` (main).
 
