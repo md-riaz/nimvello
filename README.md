@@ -15,7 +15,7 @@ Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolch
 - `examples/claude_clone` — hand-built reference example app.
 - `examples/nimvello_chat` — WhatsApp-style offline-first messaging demo built on `nimvello_db` + `nimvello_offline` (see [Example apps](docs/examples.md)).
 - `examples/nimvello_catalog` — network-first catalog/reader demo built on `nimvello_db`'s `NimvelloCachedRepository` (see [Example apps](docs/examples.md)).
-- `examples/nimvello_ui_gallery` — showcase app for the `nimvello_flutter_ui` design system ([live demo](https://md-riaz.github.io/velora-flutter/gallery/)).
+- `examples/nimvello_ui_gallery` — showcase app for the `nimvello_flutter_ui` design system ([live demo](https://md-riaz.github.io/nimvello/gallery/)).
 
 ## MVP scope
 

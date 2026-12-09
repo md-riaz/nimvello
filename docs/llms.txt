@@ -42,32 +42,32 @@ Framework (`packages/nimvello/`) owns horizontal infrastructure with zero domain
 
 Build-your-first-app path (read in order):
 
-- [Install & Boot](https://md-riaz.github.io/velora-flutter/docs/getting-started/): add the dependency, `Nimvello.boot()`, build against a mock data source.
-- [Architecture](https://md-riaz.github.io/velora-flutter/docs/architecture/): the layer stack, the "Nimvello and GetX" relationship, constructor-injection DI, controllers owning Rx state, where shared state lives, and reacting to state changes.
-- [Auth](https://md-riaz.github.io/velora-flutter/docs/auth/): Laravel Sanctum login, session state, and the safe logout/teardown contract.
-- [API Client](https://md-riaz.github.io/velora-flutter/docs/api-client/): calling endpoints via `Nimvello.api`, `ApiResponse<T>`, swapping mock data sources.
-- [Permissions](https://md-riaz.github.io/velora-flutter/docs/permissions/): gate widgets with `Can`/`RoleOnly` by server-assigned roles.
-- [Notifications](https://md-riaz.github.io/velora-flutter/docs/notifications/): FCM/APNs push, in-app center, unread badges via CLI.
-- [Scaffold a Module](https://md-riaz.github.io/velora-flutter/docs/scaffolding/): the exact file tree `make:module` produces.
+- [Install & Boot](https://md-riaz.github.io/nimvello/docs/getting-started/): add the dependency, `Nimvello.boot()`, build against a mock data source.
+- [Architecture](https://md-riaz.github.io/nimvello/docs/architecture/): the layer stack, the "Nimvello and GetX" relationship, constructor-injection DI, controllers owning Rx state, where shared state lives, and reacting to state changes.
+- [Auth](https://md-riaz.github.io/nimvello/docs/auth/): Laravel Sanctum login, session state, and the safe logout/teardown contract.
+- [API Client](https://md-riaz.github.io/nimvello/docs/api-client/): calling endpoints via `Nimvello.api`, `ApiResponse<T>`, swapping mock data sources.
+- [Permissions](https://md-riaz.github.io/nimvello/docs/permissions/): gate widgets with `Can`/`RoleOnly` by server-assigned roles.
+- [Notifications](https://md-riaz.github.io/nimvello/docs/notifications/): FCM/APNs push, in-app center, unread badges via CLI.
+- [Scaffold a Module](https://md-riaz.github.io/nimvello/docs/scaffolding/): the exact file tree `make:module` produces.
 
 Reference:
 
-- [CLI Commands](https://md-riaz.github.io/velora-flutter/docs/commands/): every `nimvello_cli` generator and flag.
-- [Framework / App Boundary](https://md-riaz.github.io/velora-flutter/docs/framework-app-boundary/): what belongs in the framework vs the app, with gray-zone verdicts.
-- [Plugins](https://md-riaz.github.io/velora-flutter/docs/plugins/): the `NimvelloPlugin` model and how packages splice into `Nimvello.boot()`.
-- [Web & PWA](https://md-riaz.github.io/velora-flutter/docs/pwa/): installable, offline-capable web builds.
+- [CLI Commands](https://md-riaz.github.io/nimvello/docs/commands/): every `nimvello_cli` generator and flag.
+- [Framework / App Boundary](https://md-riaz.github.io/nimvello/docs/framework-app-boundary/): what belongs in the framework vs the app, with gray-zone verdicts.
+- [Plugins](https://md-riaz.github.io/nimvello/docs/plugins/): the `NimvelloPlugin` model and how packages splice into `Nimvello.boot()`.
+- [Web & PWA](https://md-riaz.github.io/nimvello/docs/pwa/): installable, offline-capable web builds.
 
 Official packages:
 
-- [nimvello_offline](https://md-riaz.github.io/velora-flutter/docs/packages/offline/): offline-first data layer — reactive local reads, optimistic writes, write outbox — over nimvello_db.
-- [nimvello_db](https://md-riaz.github.io/velora-flutter/docs/packages/db/): cross-platform reactive local database (drift; native + web WASM SQLite) with `watch*` reactive reads and an Eloquent-style query API.
-- [nimvello_env](https://md-riaz.github.io/velora-flutter/docs/packages/env/): `.env` config and dev/staging/prod flavors.
-- [nimvello_fcm](https://md-riaz.github.io/velora-flutter/docs/packages/fcm/): Firebase Cloud Messaging `PushAdapter`.
-- [nimvello_local_notifications](https://md-riaz.github.io/velora-flutter/docs/packages/local-notifications/): on-device local-notification adapter.
-- [nimvello_flutter_ui](https://md-riaz.github.io/velora-flutter/docs/packages/ui/): token-driven UI component set.
+- [nimvello_offline](https://md-riaz.github.io/nimvello/docs/packages/offline/): offline-first data layer — reactive local reads, optimistic writes, write outbox — over nimvello_db.
+- [nimvello_db](https://md-riaz.github.io/nimvello/docs/packages/db/): cross-platform reactive local database (drift; native + web WASM SQLite) with `watch*` reactive reads and an Eloquent-style query API.
+- [nimvello_env](https://md-riaz.github.io/nimvello/docs/packages/env/): `.env` config and dev/staging/prod flavors.
+- [nimvello_fcm](https://md-riaz.github.io/nimvello/docs/packages/fcm/): Firebase Cloud Messaging `PushAdapter`.
+- [nimvello_local_notifications](https://md-riaz.github.io/nimvello/docs/packages/local-notifications/): on-device local-notification adapter.
+- [nimvello_flutter_ui](https://md-riaz.github.io/nimvello/docs/packages/ui/): token-driven UI component set.
 
 Project:
 
-- [Contributing](https://md-riaz.github.io/velora-flutter/docs/contributing/): conventions for changing the framework.
-- [Roadmap](https://md-riaz.github.io/velora-flutter/docs/roadmap/): what's shipped and what's planned.
-- [Examples](https://md-riaz.github.io/velora-flutter/docs/examples/): `examples/claude_clone` is the richer hand-built reference app.
+- [Contributing](https://md-riaz.github.io/nimvello/docs/contributing/): conventions for changing the framework.
+- [Roadmap](https://md-riaz.github.io/nimvello/docs/roadmap/): what's shipped and what's planned.
+- [Examples](https://md-riaz.github.io/nimvello/docs/examples/): `examples/claude_clone` is the richer hand-built reference app.

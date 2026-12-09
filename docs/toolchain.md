@@ -69,4 +69,4 @@ No desktop packages (`window_manager`, `tray_manager`, `screen_retriever`, …) 
 
 ### Analyzer plugin
 
-`nimvello_lints` uses Dart's native analyzer plugin API. Enable it under the top-level `plugins` key in `analysis_options.yaml`. For setup and migration, see [the lint package README](https://github.com/md-riaz/velora-flutter/tree/main/packages/nimvello_lints).
+`nimvello_lints` uses Dart's native analyzer plugin API. Enable it under the top-level `plugins` key in `analysis_options.yaml`. For setup and migration, see [the lint package README](https://github.com/md-riaz/nimvello/tree/main/packages/nimvello_lints).

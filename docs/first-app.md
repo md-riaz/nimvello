@@ -7,8 +7,8 @@ Run a users list with sample data, show an email under each name, then connect t
 Install [Flutter and Chrome](https://docs.flutter.dev/platform-integration/web/setup), Git, and the [required Flutter and Dart versions](toolchain.md). In a terminal, run:
 
 ```sh
-git clone https://github.com/md-riaz/velora-flutter.git
-cd velora-flutter/packages/nimvello_cli
+git clone https://github.com/md-riaz/nimvello.git
+cd nimvello/packages/nimvello_cli
 dart pub get
 dart run nimvello_cli new ../../users_demo --platforms=web --with-users
 cd ../../users_demo

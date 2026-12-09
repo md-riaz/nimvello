@@ -15,7 +15,7 @@ Then replace the generated version entry in `pubspec.yaml` with a Git source and
 ```yaml
 nimvello_realtime:
   git:
-    url: https://github.com/md-riaz/velora-flutter.git
+    url: https://github.com/md-riaz/nimvello.git
     ref: main
     path: packages/nimvello_realtime
 ```
