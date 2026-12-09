@@ -9,6 +9,7 @@ import 'package:nimvello_core/nimvello_core.dart';
 import 'adapters/auto_start_adapter.dart';
 import 'adapters/hotkey_adapter.dart';
 import 'adapters/link_adapter.dart';
+import 'adapters/permissions_adapter.dart';
 import 'adapters/power_adapter.dart';
 import 'adapters/single_instance_adapter.dart';
 import 'adapters/storage_adapter.dart';
@@ -19,6 +20,7 @@ import 'desktop_coordinator.dart';
 import 'desktop_event.dart';
 import 'desktop_service.dart';
 import 'hotkey/hotkey.dart';
+import 'permissions/permissions.dart';
 
 /// Wires desktop lifecycle (close-to-tray, single instance, protocol links,
 /// auto-start, power events) into a Nimvello app.
@@ -34,9 +36,10 @@ import 'hotkey/hotkey.dart';
 /// [NimvelloConfig.extensions]. On non-desktop platforms an inert service is
 /// registered so [NimvelloDesktop] calls stay safe.
 class NimvelloDesktopPlugin extends NimvelloPlugin {
-  const NimvelloDesktopPlugin({this.config});
+  const NimvelloDesktopPlugin({this.config, this.permissionPort});
 
   final NimvelloDesktopConfig? config;
+  final PermissionPort? permissionPort;
 
   @override
   String get name => 'nimvello_desktop';
@@ -47,6 +50,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         config ??
         context.configExtension<NimvelloDesktopConfigExtension>()?.config;
     final NimvelloDesktopService service;
+    final DesktopPermissions permissions;
     if (_isDesktop) {
       if (resolved == null) {
         throw StateError(
@@ -66,11 +70,18 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         power: PowerStateMonitorAdapter(),
         hotkeys: WindowsHotkeyAdapter(),
       );
+      permissions = DesktopPermissions(
+        port: permissionPort ?? PermissionsAdapter(),
+      );
     } else {
       service = _InertDesktopService(resolved?.titleBarTheme);
+      permissions = DesktopPermissions(
+        port: permissionPort ?? const UnsupportedPermissionPort(),
+      );
     }
 
     context.put<NimvelloDesktopService>(service);
+    context.put<DesktopPermissions>(permissions);
     // The desktop service is app-wide (tray, window, protocol links), not
     // user-scoped, so it is intentionally not disposed on logout: it could not
     // be revived after re-login.

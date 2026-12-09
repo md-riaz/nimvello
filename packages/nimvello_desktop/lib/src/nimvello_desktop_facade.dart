@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'desktop_event.dart';
 import 'hotkey/hotkey.dart';
 import 'desktop_service.dart';
+import 'permissions/permissions.dart';
 
 /// Package-level facade for the service `NimvelloDesktopPlugin` registers.
 /// Kept out of core `Nimvello` so the framework stays agnostic of this plugin.
@@ -13,6 +14,8 @@ class NimvelloDesktop {
 
   static NimvelloDesktopService get service =>
       Get.find<NimvelloDesktopService>();
+
+  static DesktopPermissions get permissions => Get.find<DesktopPermissions>();
 
   static Stream<NimvelloDesktopEvent> get events => service.events;
 

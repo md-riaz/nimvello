@@ -15,6 +15,7 @@ Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol ac
 | Protocol / deep links | app_links 7.2 | `NimvelloDesktopLinkPort` |
 | Sleep / wake | power_state_monitor 0.1 | `NimvelloDesktopPowerPort` |
 | Global hotkeys | win32 6.4 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | `HotkeyPort` |
+| OS permissions (mic, accessibility, input) | Win32 / macOS FFI | `PermissionPort` |
 
 ## Usage
 
