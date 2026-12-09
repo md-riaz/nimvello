@@ -17,6 +17,8 @@ import 'desktop_config_extension.dart';
 import 'desktop_coordinator.dart';
 import 'desktop_event.dart';
 import 'desktop_service.dart';
+import 'input/platform.dart';
+import 'input/text_injection.dart';
 
 /// Wires desktop lifecycle (close-to-tray, single instance, protocol links,
 /// auto-start, power events) into a Nimvello app.
@@ -53,6 +55,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         );
       }
       final prefs = await SharedPreferences.getInstance();
+      final supportsAutomation = Platform.isWindows || Platform.isMacOS;
       service = NimvelloDesktopCoordinator(
         config: resolved,
         window: WindowManagerAdapter(),
@@ -62,6 +65,18 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         storage: SharedPreferencesStorageAdapter(prefs),
         links: AppLinksAdapter(),
         power: PowerStateMonitorAdapter(),
+        foreground: supportsAutomation
+            ? const PlatformForegroundAppAdapter()
+            : null,
+        clipboard: supportsAutomation
+            ? const PlatformClipboardPasteAdapter()
+            : null,
+        textInjection: supportsAutomation
+            ? const PlatformTextInjectionAdapter()
+            : null,
+        secureField: supportsAutomation
+            ? const PlatformSecureFieldGuardAdapter()
+            : null,
       );
     } else {
       service = _InertDesktopService(resolved?.titleBarTheme);
@@ -94,6 +109,9 @@ class _InertDesktopService implements NimvelloDesktopService {
 
   @override
   NimvelloDesktopCapabilities get capabilities => _capabilities;
+
+  @override
+  TextInjector get textInjector => const TextInjector.inert();
 
   @override
   NimvelloTitleBarTheme? get titleBarTheme => _titleBarTheme;

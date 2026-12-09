@@ -8,6 +8,10 @@ import 'package:flutter/foundation.dart';
 import 'desktop_event.dart';
 import 'desktop_ports.dart';
 import 'desktop_service.dart';
+import 'input/clipboard_paste.dart';
+import 'input/foreground_window.dart';
+import 'input/secure_field_guard.dart';
+import 'input/text_injection.dart';
 
 /// The policy behind [NimvelloDesktopService]: it owns no native code and
 /// decides only what the ports are asked to do and which events are reported.
@@ -31,6 +35,10 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
     this._links,
     this._power,
     this._storage,
+    this._foreground,
+    this._clipboard,
+    this._textInjection,
+    this._secureField,
     this._now = DateTime.now,
   });
 
@@ -42,6 +50,10 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
   final NimvelloDesktopLinkPort? _links;
   final NimvelloDesktopPowerPort? _power;
   final NimvelloDesktopStoragePort? _storage;
+  final ForegroundAppPort? _foreground;
+  final ClipboardPastePort? _clipboard;
+  final TextInjectionPort? _textInjection;
+  final SecureFieldGuardPort? _secureField;
 
   /// Storage key under which the window bounds are saved.
   static const boundsKey = 'velora_desktop.window_bounds';
@@ -76,6 +88,14 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
 
   @override
   NimvelloDesktopCapabilities get capabilities => _capabilities;
+
+  @override
+  late final TextInjector textInjector = TextInjector(
+    foreground: _foreground,
+    clipboard: _clipboard,
+    textInjection: _textInjection,
+    secureField: _secureField,
+  );
 
   @override
   NimvelloTitleBarTheme? get titleBarTheme => _titleBarTheme;
@@ -248,6 +268,10 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       singleInstance: singleInstance,
       protocolLinks: links,
       powerEvents: power,
+      foregroundDetection: _foreground != null,
+      clipboardPaste: _clipboard != null,
+      textInjection: _textInjection != null,
+      secureFieldGuard: _secureField != null,
       titleBarCaptionMode: _titleBarCaptionMode,
       problems: Map.unmodifiable(problems),
     );
@@ -360,6 +384,10 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
       singleInstance: current.singleInstance,
       protocolLinks: current.protocolLinks,
       powerEvents: current.powerEvents,
+      foregroundDetection: current.foregroundDetection,
+      clipboardPaste: current.clipboardPaste,
+      textInjection: current.textInjection,
+      secureFieldGuard: current.secureFieldGuard,
       titleBarCaptionMode: _titleBarCaptionMode,
       problems: Map.unmodifiable(problems),
     );

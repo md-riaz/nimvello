@@ -14,6 +14,10 @@ Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol ac
 | Single instance | windows_single_instance 1.2 | `NimvelloDesktopSingleInstancePort` |
 | Protocol / deep links | app_links 7.2 | `NimvelloDesktopLinkPort` |
 | Sleep / wake | power_state_monitor 0.1 | `NimvelloDesktopPowerPort` |
+| Foreground window / app | Win32 / AppKit FFI | `ForegroundAppPort` |
+| Clipboard snapshot / restore | Win32 / AppKit FFI | `ClipboardPastePort` |
+| Paste shortcut & Unicode typing | Win32 `SendInput` / macOS `CGEvent` FFI | `TextInjectionPort` |
+| Password / secure-field guard | Win32 `IUIAutomation` / macOS `AXUIElement` FFI | `SecureFieldGuardPort` |
 
 ## Usage
 
@@ -57,7 +61,7 @@ desktop.events.listen((event) {
 
 ## Testing
 
-Use the in-memory fakes from `package:nimvello_desktop/src/testing.dart`:
+Use the in-memory fakes from `package:nimvello_desktop/nimvello_desktop.dart` (or `package:nimvello_desktop/src/testing.dart`):
 
 ```dart
 import 'package:nimvello_desktop/src/testing.dart';

@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import 'desktop_event.dart';
+import 'input/text_injection.dart';
 
 /// Native title bar, no title bar, or content underneath the title bar.
 enum NimvelloTitleBarStyle { normal, hidden, customTitleBar }
@@ -175,6 +176,10 @@ final class NimvelloDesktopCapabilities {
     this.singleInstance = false,
     this.protocolLinks = false,
     this.powerEvents = false,
+    this.foregroundDetection = false,
+    this.clipboardPaste = false,
+    this.textInjection = false,
+    this.secureFieldGuard = false,
     this.titleBarCaptionMode = NimvelloTitleBarCaptionMode.system,
     this.problems = const {},
   });
@@ -188,6 +193,18 @@ final class NimvelloDesktopCapabilities {
 
   /// Suspend and resume.
   final bool powerEvents;
+
+  /// Foreground window / application detection.
+  final bool foregroundDetection;
+
+  /// Clipboard snapshot / restore for non-destructive paste.
+  final bool clipboardPaste;
+
+  /// Synthetic paste shortcut and Unicode text injection.
+  final bool textInjection;
+
+  /// Focused password / secure input detection.
+  final bool secureFieldGuard;
 
   /// Active caption coloring implementation.
   final NimvelloTitleBarCaptionMode titleBarCaptionMode;
@@ -204,6 +221,9 @@ final class NimvelloDesktopCapabilities {
       'NimvelloDesktopCapabilities(window: $window, tray: $tray, '
       'autoStart: $autoStart, singleInstance: $singleInstance, '
       'protocolLinks: $protocolLinks, powerEvents: $powerEvents, '
+      'foregroundDetection: $foregroundDetection, '
+      'clipboardPaste: $clipboardPaste, textInjection: $textInjection, '
+      'secureFieldGuard: $secureFieldGuard, '
       'titleBarCaptionMode: $titleBarCaptionMode, '
       'lockEvents: $lockEvents, problems: $problems)';
 }
@@ -217,6 +237,10 @@ abstract interface class NimvelloDesktopService {
 
   /// What works here. All `false` before [initialize] completes.
   NimvelloDesktopCapabilities get capabilities;
+
+  /// Foreground detection, clipboard-preserving paste, Unicode text injection,
+  /// and secure-field guard coordinator.
+  TextInjector get textInjector;
 
   /// Sets up the window, tray, single instance, links, and power events.
   /// A part that fails is turned off and listed in
