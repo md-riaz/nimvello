@@ -338,6 +338,7 @@ void main() {
           selectedIndex: 0,
           onDestinationSelected: (_) {},
           backgroundColor: Colors.amber.shade50,
+          railBackgroundColor: Colors.indigo.shade50,
           drawer: const Drawer(child: Text('Menu')),
           extendedRail: true,
           body: const Text('Body'),
@@ -348,8 +349,249 @@ void main() {
     expect(scaffold.backgroundColor, Colors.amber.shade50);
     expect(scaffold.drawer, isNotNull);
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    expect(rail.backgroundColor, Colors.indigo.shade50);
     expect(rail.extended, isTrue);
     expect(rail.labelType, NavigationRailLabelType.none);
+  });
+
+  testWidgets(
+    'AdaptiveShell defaults railBackgroundColor to surfaceContainerLow',
+    (tester) async {
+      final theme = ThemePreset.corporate.light(
+        surfacePalette: SurfacePalette.slateLight,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: AdaptiveShell(
+            destinations: const [
+              ShellDestination(icon: Icons.call, label: 'Calls'),
+              ShellDestination(icon: Icons.contacts, label: 'Contacts'),
+            ],
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            body: const Text('Body'),
+          ),
+        ),
+      );
+      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      expect(
+        rail.backgroundColor,
+        SurfacePalette.slateLight.surfaceContainerLow,
+      );
+    },
+  );
+
+  group('SurfacePalette, radius tokens, and InputDecorationStyle', () {
+    test('SurfacePalette applies 17 surface/neutral roles without touching brand colors', () {
+      final base = ColorScheme.fromSeed(seedColor: const Color(0xFF2563EB));
+      final theme = ThemePreset.corporate.light(
+        surfacePalette: SurfacePalette.slateLight,
+      );
+      expect(theme.colorScheme.primary, base.primary);
+      expect(theme.colorScheme.secondary, base.secondary);
+      expect(theme.colorScheme.tertiary, base.tertiary);
+      expect(theme.colorScheme.error, base.error);
+      expect(theme.colorScheme.surface, SurfacePalette.slateLight.surface);
+      expect(
+        theme.colorScheme.surfaceDim,
+        SurfacePalette.slateLight.surfaceDim,
+      );
+      expect(
+        theme.colorScheme.surfaceBright,
+        SurfacePalette.slateLight.surfaceBright,
+      );
+      expect(
+        theme.colorScheme.surfaceContainerLowest,
+        SurfacePalette.slateLight.surfaceContainerLowest,
+      );
+      expect(
+        theme.colorScheme.surfaceContainerLow,
+        SurfacePalette.slateLight.surfaceContainerLow,
+      );
+      expect(
+        theme.colorScheme.surfaceContainer,
+        SurfacePalette.slateLight.surfaceContainer,
+      );
+      expect(
+        theme.colorScheme.surfaceContainerHigh,
+        SurfacePalette.slateLight.surfaceContainerHigh,
+      );
+      expect(
+        theme.colorScheme.surfaceContainerHighest,
+        SurfacePalette.slateLight.surfaceContainerHighest,
+      );
+      expect(theme.colorScheme.onSurface, SurfacePalette.slateLight.onSurface);
+      expect(
+        theme.colorScheme.onSurfaceVariant,
+        SurfacePalette.slateLight.onSurfaceVariant,
+      );
+      expect(theme.colorScheme.outline, SurfacePalette.slateLight.outline);
+      expect(
+        theme.colorScheme.outlineVariant,
+        SurfacePalette.slateLight.outlineVariant,
+      );
+      expect(
+        theme.colorScheme.inverseSurface,
+        SurfacePalette.slateLight.inverseSurface,
+      );
+      expect(
+        theme.colorScheme.onInverseSurface,
+        SurfacePalette.slateLight.onInverseSurface,
+      );
+      expect(theme.colorScheme.shadow, SurfacePalette.slateLight.shadow);
+      expect(theme.colorScheme.scrim, SurfacePalette.slateLight.scrim);
+      expect(
+        theme.colorScheme.surfaceTint,
+        SurfacePalette.slateLight.surfaceTint,
+      );
+      expect(theme.scaffoldBackgroundColor, SurfacePalette.slateLight.surface);
+      expect(theme.cardTheme.color, SurfacePalette.slateLight.surface);
+    });
+
+    test(
+      'SurfacePalette.fromSeed, fromColorScheme, copyWith, and equality work',
+      () {
+        final seeded = SurfacePalette.fromSeed(
+          const Color(0xFF64748B),
+          brightness: Brightness.dark,
+        );
+        final copied = seeded.copyWith(surface: const Color(0xFF101010));
+        expect(copied.surface, const Color(0xFF101010));
+        expect(copied.onSurface, seeded.onSurface);
+        expect(
+          seeded ==
+              SurfacePalette.fromSeed(
+                const Color(0xFF64748B),
+                brightness: Brightness.dark,
+              ),
+          isTrue,
+        );
+        expect(
+          seeded.hashCode,
+          SurfacePalette.fromSeed(
+            const Color(0xFF64748B),
+            brightness: Brightness.dark,
+          ).hashCode,
+        );
+        expect(copied == seeded, isFalse);
+
+        final roundTripped = SurfacePalette.fromColorScheme(
+          SurfacePalette.neutralLight.applyTo(
+            ColorScheme.fromSeed(seedColor: Colors.blue),
+          ),
+        );
+        expect(roundTripped, SurfacePalette.neutralLight);
+      },
+    );
+
+    test('SurfacePalette precedence respects explicit colorScheme and surfacePalette', () {
+      final explicitScheme = ColorScheme.fromSeed(seedColor: Colors.red);
+      final preset = ThemePreset.aurora.copyWith(
+        lightSurfacePalette: SurfacePalette.slateLight,
+      );
+      expect(
+        preset.light(colorScheme: explicitScheme).colorScheme,
+        explicitScheme,
+      );
+
+      final overridden = preset.light(
+        colorScheme: explicitScheme,
+        surfacePalette: const SurfacePalette(surface: Colors.white),
+      );
+      expect(overridden.colorScheme.surface, Colors.white);
+      expect(overridden.colorScheme.primary, explicitScheme.primary);
+    });
+
+    test('ThemePreset supports independent radius tokens, spacingMd, and statusColors', () {
+      const customLightStatus = StatusColors(
+        success: StatusColorPair(Color(0xFF166534), Color(0xFFFFFFFF)),
+        warning: StatusColorPair(Color(0xFF9A3412), Color(0xFFFFFFFF)),
+        info: StatusColorPair(Color(0xFF1D4ED8), Color(0xFFFFFFFF)),
+        error: StatusColorPair(Color(0xFFB91C1C), Color(0xFFFFFFFF)),
+      );
+      final preset = ThemePreset.corporate.copyWith(
+        radiusSm: 6,
+        radiusMd: 10,
+        radiusLg: 14,
+        lightSurfacePalette: SurfacePalette.slateLight,
+        darkSurfacePalette: SurfacePalette.slateDark,
+        lightStatusColors: customLightStatus,
+      );
+
+      final lightTheme = preset.light();
+      final lightTokens = lightTheme.extension<DesignTokens>()!;
+      expect(lightTokens.radiusSm, 6);
+      expect(lightTokens.radiusMd, 10);
+      expect(lightTokens.radiusLg, 14);
+      expect(lightTokens.spacingMd, 12);
+      expect(lightTheme.extension<StatusColors>(), customLightStatus);
+
+      final cardShape = lightTheme.cardTheme.shape! as RoundedRectangleBorder;
+      expect(cardShape.borderRadius, BorderRadius.circular(14));
+
+      final darkTheme = preset.dark(radiusMd: 12);
+      final darkTokens = darkTheme.extension<DesignTokens>()!;
+      expect(darkTokens.radiusSm, 6);
+      expect(darkTokens.radiusMd, 12);
+      expect(darkTokens.radiusLg, 14);
+      expect(darkTheme.colorScheme.surface, SurfacePalette.slateDark.surface);
+    });
+
+    test('InputDecorationStyle customizes borders, fillColor, and padding', () {
+      final preset = ThemePreset.corporate.copyWith(
+        lightSurfacePalette: SurfacePalette.slateLight,
+        darkSurfacePalette: SurfacePalette.slateDark,
+        inputStyle: const InputDecorationStyle.outlined(
+          borderRadius: 10,
+          borderWidth: 1.5,
+          focusedBorderWidth: 2.5,
+          isDense: true,
+        ),
+      );
+
+      final lightInput = preset.light().inputDecorationTheme;
+      expect(lightInput.filled, isTrue);
+      expect(
+        lightInput.fillColor,
+        SurfacePalette.slateLight.surfaceContainerLowest,
+      );
+      expect(lightInput.isDense, isTrue);
+      expect(
+        lightInput.contentPadding,
+        const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      );
+      final lightBorder = lightInput.border! as OutlineInputBorder;
+      expect(lightBorder.borderRadius, BorderRadius.circular(10));
+      expect(lightBorder.borderSide.width, 1.5);
+      expect(
+        lightBorder.borderSide.color,
+        SurfacePalette.slateLight.outlineVariant,
+      );
+      final lightFocused = lightInput.focusedBorder! as OutlineInputBorder;
+      expect(lightFocused.borderSide.width, 2.5);
+
+      final darkInput = preset.dark().inputDecorationTheme;
+      expect(
+        darkInput.fillColor,
+        SurfacePalette.slateDark.surfaceContainerLowest,
+      );
+
+      final directOverride = InputDecorationThemeData(
+        filled: false,
+        contentPadding: const EdgeInsets.all(20),
+      );
+      expect(
+        preset.light(inputDecorationTheme: directOverride).inputDecorationTheme,
+        directOverride,
+      );
+
+      final unfilled = preset
+          .light(inputStyle: const InputDecorationStyle.outlined(filled: false))
+          .inputDecorationTheme;
+      expect(unfilled.filled, isFalse);
+      expect(unfilled.fillColor, isNull);
+    });
   });
 }
 

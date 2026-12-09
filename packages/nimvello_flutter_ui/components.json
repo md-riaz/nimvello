@@ -9,6 +9,14 @@
           "file": "src/theme/nimvello_theme.dart"
         },
         {
+          "name": "SurfacePalette",
+          "file": "src/theme/nimvello_theme.dart"
+        },
+        {
+          "name": "InputDecorationStyle",
+          "file": "src/theme/nimvello_theme.dart"
+        },
+        {
           "name": "ResponsiveDensity",
           "file": "src/theme/nimvello_theme.dart"
         },
@@ -39,7 +47,7 @@
               "Supply meaningful ShellDestination.label text; it labels compact navigation and the rail. Label caller-built icon actions in compactActions, railLeading, railTrailing, and other slots with tooltips or semantics."
             ],
             "themeOverrides": [
-              "Use ThemeData.navigationBarTheme and navigationRailTheme for navigation styling. The rail explicitly uses colorScheme.surfaceContainerLow and the divider uses outlineVariant, so override those ColorScheme values for those colors.",
+              "Use ThemeData.navigationBarTheme and navigationRailTheme for navigation styling. Pass railBackgroundColor to override the rail background (defaults to colorScheme.surfaceContainerLow); the divider uses colorScheme.outlineVariant.",
               "Use backgroundColor for the Scaffold surface; style a supplied appBar and slot widgets in the app."
             ]
           }
