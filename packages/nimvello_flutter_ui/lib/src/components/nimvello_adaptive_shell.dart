@@ -102,6 +102,10 @@ class AdaptiveShell extends StatefulWidget {
   final Widget? drawer;
   final Widget? endDrawer;
   final Color? backgroundColor;
+
+  /// Background color of the navigation rail shown at medium and expanded
+  /// widths. Defaults to `colorScheme.surfaceContainerLow`.
+  final Color? railBackgroundColor;
   final FloatingActionButtonLocation? floatingActionButtonLocation;
   final bool? resizeToAvoidBottomInset;
   final bool extendedRail;
@@ -135,6 +139,7 @@ class AdaptiveShell extends StatefulWidget {
     this.drawer,
     this.endDrawer,
     this.backgroundColor,
+    this.railBackgroundColor,
     this.floatingActionButtonLocation,
     this.resizeToAvoidBottomInset,
     this.extendedRail = false,
@@ -246,7 +251,8 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               NavigationRail(
-                backgroundColor: scheme.surfaceContainerLow,
+                backgroundColor:
+                    widget.railBackgroundColor ?? scheme.surfaceContainerLow,
                 extended: widget.extendedRail,
                 labelType:
                     widget.railLabelType ??
