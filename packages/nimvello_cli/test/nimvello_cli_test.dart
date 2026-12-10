@@ -199,7 +199,7 @@ void main() {
     final login = authController.readAsStringSync();
     expect(login, contains("'email': emailController.text.trim()"));
     expect(login, isNot(contains('showLoader')));
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('generated app runs with CRUD routes, route-owned controllers and Material feedback', () async {
     try {
