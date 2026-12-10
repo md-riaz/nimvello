@@ -12,8 +12,11 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^2.0.0
   get: ^4.7.2
+  material_ui: ^1.11.1
   nimvello:
     path: ../../packages/nimvello
+  nimvello_flutter_ui:
+    path: ../../packages/nimvello_flutter_ui
 
 dev_dependencies:
   flutter_test:

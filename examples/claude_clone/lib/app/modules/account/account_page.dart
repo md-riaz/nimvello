@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
@@ -73,7 +73,7 @@ class AccountPage extends GetView<AccountController> {
             onTap: controller.signOut,
           ),
 
-          const SizedBox(height: 40),
+          SizedBox(height: DesignTokens.of(context).spacingXl * 1.25),
         ],
       ),
     );
@@ -134,8 +134,8 @@ class _ProfileCardContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(20),
+      margin: EdgeInsets.all(DesignTokens.of(context).spacingMd),
+      padding: EdgeInsets.all(DesignTokens.of(context).spacingMd * 1.25),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
@@ -154,8 +154,8 @@ class _ProfileCardContent extends StatelessWidget {
             child: Center(
               child: Text(
                 name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '?',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimary,
                   fontSize: 26,
                   fontWeight: FontWeight.w700,
                   height: 1,
@@ -163,7 +163,7 @@ class _ProfileCardContent extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 16),
+          SizedBox(width: DesignTokens.of(context).spacingMd),
           // Info
           Expanded(
             child: Column(
@@ -175,14 +175,14 @@ class _ProfileCardContent extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: DesignTokens.of(context).spacingXs * 0.5),
                 Text(
                   email,
                   style: textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: DesignTokens.of(context).spacingXs * 1.5),
                 _PlanBadge(plan: plan),
               ],
             ),
@@ -201,7 +201,10 @@ class _PlanBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPro = plan.toLowerCase() == 'pro';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: EdgeInsets.symmetric(
+        horizontal: DesignTokens.of(context).spacingSm,
+        vertical: DesignTokens.of(context).spacingXs * 0.75,
+      ),
       decoration: BoxDecoration(
         color: isPro
             ? ClaudeColors.primary.withAlpha(26)
@@ -248,7 +251,9 @@ class _SessionSection extends StatelessWidget {
     return Obx(() {
       final isAuth = controller.isAuthenticated;
       final stateLabel = isAuth ? 'Authenticated' : 'Guest (demo mode)';
-      final stateColor = isAuth ? Colors.green : scheme.onSurfaceVariant;
+      final stateColor = isAuth
+          ? StatusColors.of(context).success.color
+          : scheme.onSurfaceVariant;
 
       return Column(
         children: [
@@ -265,7 +270,7 @@ class _SessionSection extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: 6),
+                SizedBox(width: DesignTokens.of(context).spacingXs * 1.5),
                 Text(
                   stateLabel,
                   style: textTheme.bodySmall?.copyWith(color: stateColor),
@@ -287,7 +292,9 @@ class _SessionSection extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(12),
+                padding: EdgeInsets.all(
+                  DesignTokens.of(context).spacingSm * 1.5,
+                ),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(10),
@@ -450,8 +457,10 @@ class _AdminSection extends StatelessWidget {
       children: [
         _SectionHeader(label: 'Admin', textTheme: textTheme),
         Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          padding: const EdgeInsets.all(14),
+          margin: EdgeInsets.symmetric(
+            horizontal: DesignTokens.of(context).spacingMd,
+          ),
+          padding: EdgeInsets.all(DesignTokens.of(context).spacingSm * 1.75),
           decoration: BoxDecoration(
             color: scheme.errorContainer.withAlpha(60),
             borderRadius: BorderRadius.circular(12),
@@ -467,7 +476,7 @@ class _AdminSection extends StatelessWidget {
                     size: 18,
                     color: scheme.error,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: DesignTokens.of(context).spacingSm),
                   Text(
                     'Admin panel',
                     style: textTheme.titleSmall?.copyWith(
@@ -477,7 +486,7 @@ class _AdminSection extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: DesignTokens.of(context).spacingSm),
               Text(
                 'This section is visible only to users with the admin role. '
                 'It is rendered via RoleOnly(role: \'admin\', …) — '
@@ -487,7 +496,7 @@ class _AdminSection extends StatelessWidget {
                   color: scheme.onErrorContainer,
                 ),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: DesignTokens.of(context).spacingSm * 1.5),
               Obx(
                 () => Nimvello.permission.can('users.manage')
                     ? _AdminAction(
@@ -527,7 +536,7 @@ class _AdminAction extends StatelessWidget {
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.all(DesignTokens.of(context).spacingSm),
           decoration: BoxDecoration(
             color: scheme.surface,
             borderRadius: BorderRadius.circular(8),
@@ -535,7 +544,7 @@ class _AdminAction extends StatelessWidget {
           ),
           child: Icon(icon, size: 16, color: scheme.onSurface),
         ),
-        const SizedBox(width: 10),
+        SizedBox(width: DesignTokens.of(context).spacingSm * 1.25),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -588,10 +597,10 @@ class _CodeCard extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: DesignTokens.of(context).spacingXs),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.all(DesignTokens.of(context).spacingSm * 1.5),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(10),
@@ -608,7 +617,7 @@ class _CodeCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: DesignTokens.of(context).spacingSm),
         ],
       ),
     );

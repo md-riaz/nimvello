@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
@@ -21,14 +21,16 @@ class EditProfilePage extends GetView<EditProfileController> {
         title: const Text('Edit Profile'),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(DesignTokens.of(context).spacingMd),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // NimvelloFormController info banner
             Container(
-              padding: const EdgeInsets.all(12),
-              margin: const EdgeInsets.only(bottom: 20),
+              padding: EdgeInsets.all(DesignTokens.of(context).spacingSm * 1.5),
+              margin: EdgeInsets.only(
+                bottom: DesignTokens.of(context).spacingMd * 1.25,
+              ),
               decoration: BoxDecoration(
                 color: ClaudeColors.primary.withAlpha(15),
                 borderRadius: BorderRadius.circular(10),
@@ -38,7 +40,7 @@ class EditProfilePage extends GetView<EditProfileController> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.code, size: 16, color: ClaudeColors.primary),
-                  const SizedBox(width: 8),
+                  SizedBox(width: DesignTokens.of(context).spacingSm),
                   Expanded(
                     child: Text(
                       'This form uses NimvelloFormController — submit with '
@@ -59,7 +61,7 @@ class EditProfilePage extends GetView<EditProfileController> {
               textTheme: textTheme,
               scheme: scheme,
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: DesignTokens.of(context).spacingXs * 1.5),
             Obx(() {
               final nameError = controller.firstError('name');
               return Column(
@@ -69,6 +71,7 @@ class EditProfilePage extends GetView<EditProfileController> {
                     controller: controller.nameController,
                     textInputAction: TextInputAction.next,
                     decoration: _inputDec(
+                      context: context,
                       scheme: scheme,
                       hint: 'Alex Chen',
                       icon: Icons.person_outline,
@@ -76,7 +79,7 @@ class EditProfilePage extends GetView<EditProfileController> {
                     ),
                   ),
                   if (nameError != null) ...[
-                    const SizedBox(height: 4),
+                    SizedBox(height: DesignTokens.of(context).spacingXs),
                     Text(
                       nameError,
                       style: textTheme.bodySmall?.copyWith(color: scheme.error),
@@ -86,11 +89,11 @@ class EditProfilePage extends GetView<EditProfileController> {
               );
             }),
 
-            const SizedBox(height: 16),
+            SizedBox(height: DesignTokens.of(context).spacingMd),
 
             // Email field
             _FieldLabel(label: 'Email', textTheme: textTheme, scheme: scheme),
-            const SizedBox(height: 6),
+            SizedBox(height: DesignTokens.of(context).spacingXs * 1.5),
             Obx(() {
               final emailError = controller.firstError('email');
               return Column(
@@ -102,6 +105,7 @@ class EditProfilePage extends GetView<EditProfileController> {
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => controller.save(),
                     decoration: _inputDec(
+                      context: context,
                       scheme: scheme,
                       hint: 'you@example.com',
                       icon: Icons.email_outlined,
@@ -109,7 +113,7 @@ class EditProfilePage extends GetView<EditProfileController> {
                     ),
                   ),
                   if (emailError != null) ...[
-                    const SizedBox(height: 4),
+                    SizedBox(height: DesignTokens.of(context).spacingXs),
                     Text(
                       emailError,
                       style: textTheme.bodySmall?.copyWith(color: scheme.error),
@@ -119,7 +123,9 @@ class EditProfilePage extends GetView<EditProfileController> {
               );
             }),
 
-            const SizedBox(height: 28),
+            SizedBox(
+              height: DesignTokens.of(context).spacingLg * 1.1666666666666667,
+            ),
 
             // Save button
             Obx(() {
@@ -134,12 +140,12 @@ class EditProfilePage extends GetView<EditProfileController> {
                   ),
                 ),
                 child: loading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
+                    ? SizedBox(
+                        width: DesignTokens.of(context).spacingMd * 1.25,
+                        height: DesignTokens.of(context).spacingMd * 1.25,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Text(
@@ -158,6 +164,7 @@ class EditProfilePage extends GetView<EditProfileController> {
   }
 
   InputDecoration _inputDec({
+    required BuildContext context,
     required ColorScheme scheme,
     required String hint,
     required IconData icon,
@@ -168,7 +175,10 @@ class EditProfilePage extends GetView<EditProfileController> {
       prefixIcon: Icon(icon, size: 20),
       filled: true,
       fillColor: scheme.surfaceContainerHighest,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: DesignTokens.of(context).spacingMd,
+        vertical: DesignTokens.of(context).spacingSm * 1.75,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide.none,

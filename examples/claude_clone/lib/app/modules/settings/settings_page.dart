@@ -1,6 +1,6 @@
 import '../../shared/app_theme_mode.dart';
 
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
@@ -46,7 +46,7 @@ class SettingsPage extends GetView<SettingsController> {
           _SectionHeader(label: 'About', textTheme: textTheme),
           _AboutSection(scheme: scheme, textTheme: textTheme),
 
-          const SizedBox(height: 40),
+          SizedBox(height: DesignTokens.of(context).spacingXl * 1.25),
         ],
       ),
     );
@@ -160,22 +160,22 @@ class _FeaturesSection extends StatelessWidget {
       // Reading Nimvello.feature._enabled triggers rebuild via RxSet.
       // We call isEnabled() in the builder which reads from the reactive set.
       return Column(
-        children: SettingsController.demoFeatures.map((f) {
-          final enabled = controller.isEnabled(f.id);
-          return SwitchListTile.adaptive(
-            value: enabled,
-            onChanged: (_) => controller.toggle(f.id),
-            title: Text(f.label, style: textTheme.bodyMedium),
-            subtitle: Text(
-              f.description,
-              style: textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
+        children: [
+          for (final f in SettingsController.demoFeatures)
+            SwitchListTile.adaptive(
+              value: controller.isEnabled(f.id),
+              onChanged: (_) => controller.toggle(f.id),
+              title: Text(f.label, style: textTheme.bodyMedium),
+              subtitle: Text(
+                f.description,
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
+              activeThumbColor: ClaudeColors.primary,
+              activeTrackColor: ClaudeColors.primary.withAlpha(128),
             ),
-            activeThumbColor: ClaudeColors.primary,
-            activeTrackColor: ClaudeColors.primary.withAlpha(128),
-          );
-        }).toList(),
+        ],
       );
     });
   }

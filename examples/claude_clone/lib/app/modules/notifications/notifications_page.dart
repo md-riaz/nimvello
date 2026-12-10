@@ -1,6 +1,6 @@
 import '../../shared/empty_state.dart';
 
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import 'notifications_controller.dart';
@@ -47,7 +47,9 @@ class NotificationsPage extends GetView<NotificationsController> {
           },
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: EdgeInsets.symmetric(
+              vertical: DesignTokens.of(context).spacingSm,
+            ),
             itemCount: notifications.length,
             separatorBuilder: (_, _) =>
                 Divider(height: 1, color: scheme.outlineVariant),
@@ -91,7 +93,10 @@ class _NotificationTile extends StatelessWidget {
       onTap: unread ? onMarkRead : null,
       child: Container(
         color: unread ? scheme.primaryContainer.withAlpha(40) : null,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: EdgeInsets.symmetric(
+          horizontal: DesignTokens.of(context).spacingMd,
+          vertical: DesignTokens.of(context).spacingSm * 1.75,
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -114,7 +119,7 @@ class _NotificationTile extends StatelessWidget {
                     : scheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: DesignTokens.of(context).spacingSm * 1.5),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,7 +147,7 @@ class _NotificationTile extends StatelessWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: DesignTokens.of(context).spacingXs * 0.5),
                   Text(
                     notification.body,
                     style: textTheme.bodySmall?.copyWith(
@@ -152,7 +157,7 @@ class _NotificationTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (createdAt != null) ...[
-                    const SizedBox(height: 4),
+                    SizedBox(height: DesignTokens.of(context).spacingXs),
                     Text(
                       _relativeTime(createdAt),
                       style: textTheme.labelSmall?.copyWith(

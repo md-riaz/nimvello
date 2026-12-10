@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
@@ -17,18 +17,23 @@ class LoginPage extends GetView<LoginController> {
       backgroundColor: scheme.surface,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: EdgeInsets.symmetric(
+            horizontal: DesignTokens.of(context).spacingLg,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 56),
+              SizedBox(
+                height:
+                    DesignTokens.of(context).spacingXxl * 1.1666666666666667,
+              ),
 
               // Logo + title
               Center(
                 child: Column(
                   children: [
                     _ClaudeLogo(size: 64),
-                    const SizedBox(height: 20),
+                    SizedBox(height: DesignTokens.of(context).spacingMd * 1.25),
                     Text(
                       'Welcome to Claude',
                       style: textTheme.headlineSmall?.copyWith(
@@ -37,7 +42,7 @@ class LoginPage extends GetView<LoginController> {
                       ),
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: DesignTokens.of(context).spacingXs * 1.5),
                     Text(
                       'Sign in to your account',
                       style: textTheme.bodyMedium?.copyWith(
@@ -49,13 +54,13 @@ class LoginPage extends GetView<LoginController> {
                 ),
               ),
 
-              const SizedBox(height: 36),
+              SizedBox(height: DesignTokens.of(context).spacingXl * 1.125),
 
               // Demo notice
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
+                padding: EdgeInsets.symmetric(
+                  horizontal: DesignTokens.of(context).spacingSm * 1.5,
+                  vertical: DesignTokens.of(context).spacingSm * 1.25,
                 ),
                 decoration: BoxDecoration(
                   color: ClaudeColors.primary.withAlpha(18),
@@ -69,7 +74,7 @@ class LoginPage extends GetView<LoginController> {
                       size: 16,
                       color: ClaudeColors.primary,
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: DesignTokens.of(context).spacingSm),
                     Expanded(
                       child: Text(
                         'Demo mode — any email works. No real backend.',
@@ -82,24 +87,27 @@ class LoginPage extends GetView<LoginController> {
                 ),
               ),
 
-              const SizedBox(height: 28),
+              SizedBox(
+                height: DesignTokens.of(context).spacingLg * 1.1666666666666667,
+              ),
 
               // Email field
               _FieldLabel(label: 'Email', textTheme: textTheme, scheme: scheme),
-              const SizedBox(height: 6),
+              SizedBox(height: DesignTokens.of(context).spacingXs * 1.5),
               TextField(
                 controller: controller.emailController,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.email],
                 decoration: _inputDec(
+                  context: context,
                   scheme: scheme,
                   hint: 'you@example.com',
                   icon: Icons.email_outlined,
                 ),
               ),
 
-              const SizedBox(height: 16),
+              SizedBox(height: DesignTokens.of(context).spacingMd),
 
               // Password field
               _FieldLabel(
@@ -107,7 +115,7 @@ class LoginPage extends GetView<LoginController> {
                 textTheme: textTheme,
                 scheme: scheme,
               ),
-              const SizedBox(height: 6),
+              SizedBox(height: DesignTokens.of(context).spacingXs * 1.5),
               TextField(
                 controller: controller.passwordController,
                 obscureText: true,
@@ -115,13 +123,16 @@ class LoginPage extends GetView<LoginController> {
                 autofillHints: const [AutofillHints.password],
                 onSubmitted: (_) => controller.login(),
                 decoration: _inputDec(
+                  context: context,
                   scheme: scheme,
                   hint: '••••••••',
                   icon: Icons.lock_outline,
                 ),
               ),
 
-              const SizedBox(height: 28),
+              SizedBox(
+                height: DesignTokens.of(context).spacingLg * 1.1666666666666667,
+              ),
 
               // Feature toggles
               _FeatureToggles(
@@ -130,7 +141,7 @@ class LoginPage extends GetView<LoginController> {
                 textTheme: textTheme,
               ),
 
-              const SizedBox(height: 24),
+              SizedBox(height: DesignTokens.of(context).spacingLg),
 
               // Sign in button
               Obx(() {
@@ -145,12 +156,12 @@ class LoginPage extends GetView<LoginController> {
                     ),
                   ),
                   child: loading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
+                      ? SizedBox(
+                          width: DesignTokens.of(context).spacingMd * 1.25,
+                          height: DesignTokens.of(context).spacingMd * 1.25,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onPrimary,
                           ),
                         )
                       : const Text(
@@ -163,7 +174,7 @@ class LoginPage extends GetView<LoginController> {
                 );
               }),
 
-              const SizedBox(height: 40),
+              SizedBox(height: DesignTokens.of(context).spacingXl * 1.25),
             ],
           ),
         ),
@@ -172,6 +183,7 @@ class LoginPage extends GetView<LoginController> {
   }
 
   InputDecoration _inputDec({
+    required BuildContext context,
     required ColorScheme scheme,
     required String hint,
     required IconData icon,
@@ -181,7 +193,10 @@ class LoginPage extends GetView<LoginController> {
       prefixIcon: Icon(icon, size: 20),
       filled: true,
       fillColor: scheme.surfaceContainerHighest,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: DesignTokens.of(context).spacingMd,
+        vertical: DesignTokens.of(context).spacingSm * 1.75,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide.none,
@@ -236,15 +251,17 @@ class _FeatureToggles extends StatelessWidget {
             ),
           ),
           // Admin role toggle — first item, always visible
-          _FeatureRow(
-            label: 'Admin role',
-            description:
-                'Grants admin role + permissions (enables RoleOnly demo)',
-            scheme: scheme,
-            textTheme: textTheme,
-            valueBuilder: () => controller.loginAsAdmin.value,
-            onToggle: () =>
-                controller.loginAsAdmin.value = !controller.loginAsAdmin.value,
+          Obx(
+            () => _FeatureRow(
+              label: 'Admin role',
+              description:
+                  'Grants admin role + permissions (enables RoleOnly demo)',
+              scheme: scheme,
+              textTheme: textTheme,
+              enabled: controller.loginAsAdmin.value,
+              onToggle: () => controller.loginAsAdmin.value =
+                  !controller.loginAsAdmin.value,
+            ),
           ),
           Divider(height: 1, indent: 16, color: scheme.outlineVariant),
 
@@ -255,14 +272,16 @@ class _FeatureToggles extends StatelessWidget {
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _FeatureRow(
-                  label: f.label,
-                  description: f.description,
-                  scheme: scheme,
-                  textTheme: textTheme,
-                  isLastInGroup: isLast,
-                  valueBuilder: () => controller.featureEnabled(f.id),
-                  onToggle: () => controller.toggleFeature(f.id),
+                Obx(
+                  () => _FeatureRow(
+                    label: f.label,
+                    description: f.description,
+                    scheme: scheme,
+                    textTheme: textTheme,
+                    isLastInGroup: isLast,
+                    enabled: controller.featureEnabled(f.id),
+                    onToggle: () => controller.toggleFeature(f.id),
+                  ),
                 ),
                 if (!isLast)
                   Divider(height: 1, indent: 16, color: scheme.outlineVariant),
@@ -285,7 +304,7 @@ class _FeatureRow extends StatelessWidget {
   final ColorScheme scheme;
   final TextTheme textTheme;
   final bool isLastInGroup;
-  final bool Function() valueBuilder;
+  final bool enabled;
   final VoidCallback onToggle;
 
   const _FeatureRow({
@@ -293,54 +312,54 @@ class _FeatureRow extends StatelessWidget {
     required this.description,
     required this.scheme,
     required this.textTheme,
-    required this.valueBuilder,
+    required this.enabled,
     required this.onToggle,
     this.isLastInGroup = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final enabled = valueBuilder();
-      return InkWell(
-        onTap: onToggle,
-        borderRadius: isLastInGroup
-            ? const BorderRadius.vertical(bottom: Radius.circular(14))
-            : null,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      description,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: enabled,
-                onChanged: (_) => onToggle(),
-                activeTrackColor: ClaudeColors.primary,
-              ),
-            ],
-          ),
+    return InkWell(
+      onTap: onToggle,
+      borderRadius: isLastInGroup
+          ? const BorderRadius.vertical(bottom: Radius.circular(14))
+          : null,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: DesignTokens.of(context).spacingMd,
+          vertical: DesignTokens.of(context).spacingSm * 1.5,
         ),
-      );
-    });
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  SizedBox(height: DesignTokens.of(context).spacingXs * 0.5),
+                  Text(
+                    description,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Switch(
+              value: enabled,
+              onChanged: (_) => onToggle(),
+              activeTrackColor: ClaudeColors.primary,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -384,7 +403,7 @@ class _ClaudeLogo extends StatelessWidget {
         child: Text(
           'C',
           style: TextStyle(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.onPrimary,
             fontSize: size * 0.55,
             fontWeight: FontWeight.w700,
             height: 1,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 
 import 'claude_colors.dart';
 import 'claude_extensions.dart';
@@ -64,7 +64,11 @@ class ClaudeTheme {
           ),
         ),
       ),
-      extensions: [ClaudeTokens.light],
+      extensions: [
+        ClaudeTokens.light,
+        DesignTokens.light,
+        StatusColors.fromScheme(scheme, DesignTokens.light),
+      ],
     );
   }
 
@@ -120,7 +124,11 @@ class ClaudeTheme {
           ),
         ),
       ),
-      extensions: [ClaudeTokens.dark],
+      extensions: [
+        ClaudeTokens.dark,
+        DesignTokens.dark,
+        StatusColors.fromScheme(scheme, DesignTokens.dark),
+      ],
     );
   }
 }
