@@ -149,43 +149,49 @@ void main() {
       expect(await port.captureTarget(), isNull);
     });
 
-    test('FakeClipboardPastePort snapshots and restores multi-format state', () async {
-      final htmlBytes = Uint8List.fromList(utf8.encode('<b>prior</b>'));
-      final port = FakeClipboardPastePort(
-        plainText: 'prior',
-        sequenceNumber: 10,
-        entries: [
-          ClipboardEntry(
-            formatId: 49354,
-            formatName: 'HTML Format',
-            bytes: htmlBytes,
-          ),
-        ],
-      );
+    test(
+      'FakeClipboardPastePort snapshots and restores multi-format state',
+      () async {
+        final htmlBytes = Uint8List.fromList(utf8.encode('<b>prior</b>'));
+        final port = FakeClipboardPastePort(
+          plainText: 'prior',
+          sequenceNumber: 10,
+          entries: [
+            ClipboardEntry(
+              formatId: 49354,
+              formatName: 'HTML Format',
+              bytes: htmlBytes,
+            ),
+          ],
+        );
 
-      final snap = await port.snapshot();
-      final seq = await port.writeText('temporary');
-      expect(seq, equals(11));
-      expect(await port.readText(), equals('temporary'));
-      expect(port.entries, hasLength(1));
+        final snap = await port.snapshot();
+        final seq = await port.writeText('temporary');
+        expect(seq, equals(11));
+        expect(await port.readText(), equals('temporary'));
+        expect(port.entries, hasLength(1));
 
-      final restored = await port.restore(snap, expectedSequenceNumber: seq);
-      expect(restored, isTrue);
-      expect(await port.readText(), equals('prior'));
-      expect(port.entries.single.formatName, equals('HTML Format'));
-      expect(port.entries.single.bytes, equals(htmlBytes));
-    });
+        final restored = await port.restore(snap, expectedSequenceNumber: seq);
+        expect(restored, isTrue);
+        expect(await port.readText(), equals('prior'));
+        expect(port.entries.single.formatName, equals('HTML Format'));
+        expect(port.entries.single.bytes, equals(htmlBytes));
+      },
+    );
 
-    test('FakeClipboardPastePort skips restore if externally modified', () async {
-      final port = FakeClipboardPastePort(plainText: 'initial');
-      final snap = await port.snapshot();
-      final seq = await port.writeText('injected');
-      port.simulateExternalWrite('user copied something else');
+    test(
+      'FakeClipboardPastePort skips restore if externally modified',
+      () async {
+        final port = FakeClipboardPastePort(plainText: 'initial');
+        final snap = await port.snapshot();
+        final seq = await port.writeText('injected');
+        port.simulateExternalWrite('user copied something else');
 
-      final restored = await port.restore(snap, expectedSequenceNumber: seq);
-      expect(restored, isFalse);
-      expect(await port.readText(), equals('user copied something else'));
-    });
+        final restored = await port.restore(snap, expectedSequenceNumber: seq);
+        expect(restored, isFalse);
+        expect(await port.readText(), equals('user copied something else'));
+      },
+    );
   });
 
   group('TextInjector', () {
@@ -252,112 +258,133 @@ void main() {
       expect(typed.succeeded, isFalse);
     });
 
-    test('clipboard-preserving paste snapshots, pastes, delays, and restores', () async {
-      String? clipboardDuringPaste;
-      textInjection.onPasteShortcut = () {
-        clipboardDuringPaste = clipboard.plainText;
-      };
+    test(
+      'clipboard-preserving paste snapshots, pastes, delays, and restores',
+      () async {
+        String? clipboardDuringPaste;
+        textInjection.onPasteShortcut = () {
+          clipboardDuringPaste = clipboard.plainText;
+        };
 
-      final result = await injector.pastePreservingClipboard(
-        'Injected payload 🚀',
-        clipboardRestoreDelay: const Duration(milliseconds: 120),
-      );
-
-      expect(result.succeeded, isTrue);
-      expect(result.outcome, TextInjectionOutcome.injected);
-      expect(result.clipboardRestored, isTrue);
-      expect(result.secureFieldCheck?.status, SecureFieldStatus.standard);
-
-      expect(clipboardDuringPaste, equals('Injected payload 🚀'));
-      expect(await clipboard.readText(), equals('original clipboard'));
-      expect(clipboard.entries, hasLength(2));
-      expect(clipboard.entries[1].formatName, equals('public.rtf'));
-      expect(recordedDelays, equals([const Duration(milliseconds: 120)]));
-      expect(
-        textInjection.operations,
-        equals(['waitForModifiers', 'pasteShortcut']),
-      );
-      expect(secureField.checkCalls, equals(1));
-    });
-
-    test('does not clobber clipboard if modified externally before restore', () async {
-      textInjection.onPasteShortcut = () {
-        clipboard.simulateExternalWrite('user copied during delay');
-      };
-
-      final result = await injector.pastePreservingClipboard('temp');
-      expect(result.succeeded, isTrue);
-      expect(result.clipboardRestored, isFalse);
-      expect(await clipboard.readText(), equals('user copied during delay'));
-    });
-
-    test('restores clipboard even when paste shortcut fails or throws', () async {
-      textInjection.pasteSuccess = false;
-      final failedResult = await injector.pastePreservingClipboard('temp');
-      expect(failedResult.outcome, TextInjectionOutcome.failed);
-      expect(failedResult.clipboardRestored, isTrue);
-      expect(await clipboard.readText(), equals('original clipboard'));
-      expect(recordedDelays, isEmpty);
-
-      textInjection
-        ..pasteSuccess = true
-        ..throwOnPaste = true;
-      final thrownResult = await injector.pastePreservingClipboard('temp');
-      expect(thrownResult.outcome, TextInjectionOutcome.failed);
-      expect(thrownResult.clipboardRestored, isTrue);
-      expect(thrownResult.error, contains('Simulated paste shortcut failure'));
-      expect(await clipboard.readText(), equals('original clipboard'));
-    });
-
-    test('blocks paste and typing when secure/password field is focused', () async {
-      secureField
-        ..status = SecureFieldStatus.secure
-        ..controlType = 'AXSecureTextField';
-
-      final pasteResult = await injector.pastePreservingClipboard('secret');
-      expect(pasteResult.outcome, TextInjectionOutcome.blockedSecureField);
-      expect(pasteResult.blocked, isTrue);
-      expect(pasteResult.succeeded, isFalse);
-      expect(pasteResult.secureFieldCheck?.isSecure, isTrue);
-      expect(clipboard.writeCalls, equals(0));
-      expect(textInjection.waitForModifiersCalls, equals(0));
-      expect(textInjection.pasteShortcutCalls, equals(0));
-
-      final typeResult = await injector.typeText('secret');
-      expect(typeResult.outcome, TextInjectionOutcome.blockedSecureField);
-      expect(textInjection.typedTexts, isEmpty);
-    });
-
-    test('allows injection into secure field when blockSecureField is false', () async {
-      secureField.status = SecureFieldStatus.secure;
-
-      final result = await injector.pastePreservingClipboard(
-        'allowed',
-        blockSecureField: false,
-      );
-      expect(result.succeeded, isTrue);
-      expect(secureField.checkCalls, equals(0));
-    });
-
-    test('blocks injection when blockIfAppForeground is true and app owns focus', () async {
-      foreground
-        ..appForeground = true
-        ..target = const ForegroundTarget(
-          processId: 99,
-          appName: 'MyApp',
-          isCurrentApp: true,
+        final result = await injector.pastePreservingClipboard(
+          'Injected payload 🚀',
+          clipboardRestoreDelay: const Duration(milliseconds: 120),
         );
 
-      final result = await injector.pastePreservingClipboard(
-        'hello',
-        blockIfAppForeground: true,
-      );
-      expect(result.outcome, TextInjectionOutcome.blockedForegroundApp);
-      expect(result.blocked, isTrue);
-      expect(result.foregroundTarget?.appName, equals('MyApp'));
-      expect(clipboard.writeCalls, equals(0));
-      expect(textInjection.pasteShortcutCalls, equals(0));
-    });
+        expect(result.succeeded, isTrue);
+        expect(result.outcome, TextInjectionOutcome.injected);
+        expect(result.clipboardRestored, isTrue);
+        expect(result.secureFieldCheck?.status, SecureFieldStatus.standard);
+
+        expect(clipboardDuringPaste, equals('Injected payload 🚀'));
+        expect(await clipboard.readText(), equals('original clipboard'));
+        expect(clipboard.entries, hasLength(2));
+        expect(clipboard.entries[1].formatName, equals('public.rtf'));
+        expect(recordedDelays, equals([const Duration(milliseconds: 120)]));
+        expect(
+          textInjection.operations,
+          equals(['waitForModifiers', 'pasteShortcut']),
+        );
+        expect(secureField.checkCalls, equals(1));
+      },
+    );
+
+    test(
+      'does not clobber clipboard if modified externally before restore',
+      () async {
+        textInjection.onPasteShortcut = () {
+          clipboard.simulateExternalWrite('user copied during delay');
+        };
+
+        final result = await injector.pastePreservingClipboard('temp');
+        expect(result.succeeded, isTrue);
+        expect(result.clipboardRestored, isFalse);
+        expect(await clipboard.readText(), equals('user copied during delay'));
+      },
+    );
+
+    test(
+      'restores clipboard even when paste shortcut fails or throws',
+      () async {
+        textInjection.pasteSuccess = false;
+        final failedResult = await injector.pastePreservingClipboard('temp');
+        expect(failedResult.outcome, TextInjectionOutcome.failed);
+        expect(failedResult.clipboardRestored, isTrue);
+        expect(await clipboard.readText(), equals('original clipboard'));
+        expect(recordedDelays, isEmpty);
+
+        textInjection
+          ..pasteSuccess = true
+          ..throwOnPaste = true;
+        final thrownResult = await injector.pastePreservingClipboard('temp');
+        expect(thrownResult.outcome, TextInjectionOutcome.failed);
+        expect(thrownResult.clipboardRestored, isTrue);
+        expect(
+          thrownResult.error,
+          contains('Simulated paste shortcut failure'),
+        );
+        expect(await clipboard.readText(), equals('original clipboard'));
+      },
+    );
+
+    test(
+      'blocks paste and typing when secure/password field is focused',
+      () async {
+        secureField
+          ..status = SecureFieldStatus.secure
+          ..controlType = 'AXSecureTextField';
+
+        final pasteResult = await injector.pastePreservingClipboard('secret');
+        expect(pasteResult.outcome, TextInjectionOutcome.blockedSecureField);
+        expect(pasteResult.blocked, isTrue);
+        expect(pasteResult.succeeded, isFalse);
+        expect(pasteResult.secureFieldCheck?.isSecure, isTrue);
+        expect(clipboard.writeCalls, equals(0));
+        expect(textInjection.waitForModifiersCalls, equals(0));
+        expect(textInjection.pasteShortcutCalls, equals(0));
+
+        final typeResult = await injector.typeText('secret');
+        expect(typeResult.outcome, TextInjectionOutcome.blockedSecureField);
+        expect(textInjection.typedTexts, isEmpty);
+      },
+    );
+
+    test(
+      'allows injection into secure field when blockSecureField is false',
+      () async {
+        secureField.status = SecureFieldStatus.secure;
+
+        final result = await injector.pastePreservingClipboard(
+          'allowed',
+          blockSecureField: false,
+        );
+        expect(result.succeeded, isTrue);
+        expect(secureField.checkCalls, equals(0));
+      },
+    );
+
+    test(
+      'blocks injection when blockIfAppForeground is true and app owns focus',
+      () async {
+        foreground
+          ..appForeground = true
+          ..target = const ForegroundTarget(
+            processId: 99,
+            appName: 'MyApp',
+            isCurrentApp: true,
+          );
+
+        final result = await injector.pastePreservingClipboard(
+          'hello',
+          blockIfAppForeground: true,
+        );
+        expect(result.outcome, TextInjectionOutcome.blockedForegroundApp);
+        expect(result.blocked, isTrue);
+        expect(result.foregroundTarget?.appName, equals('MyApp'));
+        expect(clipboard.writeCalls, equals(0));
+        expect(textInjection.pasteShortcutCalls, equals(0));
+      },
+    );
 
     test('aborts cleanly when held modifier keys do not release', () async {
       textInjection.modifiersReleased = false;
@@ -372,20 +399,23 @@ void main() {
       expect(textInjection.typedTexts, isEmpty);
     });
 
-    test('unicodeTyping injects Unicode text without touching clipboard', () async {
-      final result = await injector.injectText(
-        'Héllo 世界 🎉',
-        mode: TextInjectionMode.unicodeTyping,
-      );
-      expect(result.succeeded, isTrue);
-      expect(textInjection.typedTexts, equals(['Héllo 世界 🎉']));
-      expect(clipboard.snapshotCalls, equals(0));
-      expect(clipboard.writeCalls, equals(0));
-      expect(
-        textInjection.operations,
-        equals(['waitForModifiers', 'typeText:Héllo 世界 🎉']),
-      );
-    });
+    test(
+      'unicodeTyping injects Unicode text without touching clipboard',
+      () async {
+        final result = await injector.injectText(
+          'Héllo 世界 🎉',
+          mode: TextInjectionMode.unicodeTyping,
+        );
+        expect(result.succeeded, isTrue);
+        expect(textInjection.typedTexts, equals(['Héllo 世界 🎉']));
+        expect(clipboard.snapshotCalls, equals(0));
+        expect(clipboard.writeCalls, equals(0));
+        expect(
+          textInjection.operations,
+          equals(['waitForModifiers', 'typeText:Héllo 世界 🎉']),
+        );
+      },
+    );
 
     test('returns failed when typeText returns false or throws', () async {
       textInjection.typeSuccess = false;
@@ -404,71 +434,77 @@ void main() {
   group('Coordinator and NimvelloDesktop facade integration', () {
     tearDown(Get.reset);
 
-    test('coordinator reports input capabilities and exposes textInjector', () async {
-      final foreground = FakeForegroundAppPort()..appForeground = true;
-      final clipboard = FakeClipboardPastePort(plainText: 'before');
-      final textInjection = FakeTextInjectionPort();
-      final secureField = FakeSecureFieldGuardPort();
+    test(
+      'coordinator reports input capabilities and exposes textInjector',
+      () async {
+        final foreground = FakeForegroundAppPort()..appForeground = true;
+        final clipboard = FakeClipboardPastePort(plainText: 'before');
+        final textInjection = FakeTextInjectionPort();
+        final secureField = FakeSecureFieldGuardPort();
 
-      final coordinator = NimvelloDesktopCoordinator(
-        config: const NimvelloDesktopConfig(
-          appId: 'com.test.app',
-          appName: 'Test',
-          singleInstance: false,
-        ),
-        window: FakeWindowPort(),
-        foreground: foreground,
-        clipboard: clipboard,
-        textInjection: textInjection,
-        secureField: secureField,
-      );
+        final coordinator = NimvelloDesktopCoordinator(
+          config: const NimvelloDesktopConfig(
+            appId: 'com.test.app',
+            appName: 'Test',
+            singleInstance: false,
+          ),
+          window: FakeWindowPort(),
+          foreground: foreground,
+          clipboard: clipboard,
+          textInjection: textInjection,
+          secureField: secureField,
+        );
 
-      await coordinator.initialize();
-      expect(coordinator.capabilities.foregroundDetection, isTrue);
-      expect(coordinator.capabilities.clipboardPaste, isTrue);
-      expect(coordinator.capabilities.textInjection, isTrue);
-      expect(coordinator.capabilities.secureFieldGuard, isTrue);
+        await coordinator.initialize();
+        expect(coordinator.capabilities.foregroundDetection, isTrue);
+        expect(coordinator.capabilities.clipboardPaste, isTrue);
+        expect(coordinator.capabilities.textInjection, isTrue);
+        expect(coordinator.capabilities.secureFieldGuard, isTrue);
 
-      await coordinator.setTitleBarTheme(null);
-      expect(coordinator.capabilities.foregroundDetection, isTrue);
-      expect(coordinator.capabilities.secureFieldGuard, isTrue);
+        await coordinator.setTitleBarTheme(null);
+        expect(coordinator.capabilities.foregroundDetection, isTrue);
+        expect(coordinator.capabilities.secureFieldGuard, isTrue);
 
-      Get.put<NimvelloDesktopService>(coordinator);
-      expect(await NimvelloDesktop.isAppForeground(), isTrue);
-      expect(await NimvelloDesktop.isSecureFieldFocused(), isFalse);
-      final pasteResult = await NimvelloDesktop.pastePreservingClipboard(
-        'hello',
-        clipboardRestoreDelay: Duration.zero,
-      );
-      expect(pasteResult.succeeded, isTrue);
-      expect(pasteResult.clipboardRestored, isTrue);
-      expect(await clipboard.readText(), equals('before'));
+        Get.put<NimvelloDesktopService>(coordinator);
+        expect(await NimvelloDesktop.isAppForeground(), isTrue);
+        expect(await NimvelloDesktop.isSecureFieldFocused(), isFalse);
+        final pasteResult = await NimvelloDesktop.pastePreservingClipboard(
+          'hello',
+          clipboardRestoreDelay: Duration.zero,
+        );
+        expect(pasteResult.succeeded, isTrue);
+        expect(pasteResult.clipboardRestored, isTrue);
+        expect(await clipboard.readText(), equals('before'));
 
-      await coordinator.dispose();
-    });
+        await coordinator.dispose();
+      },
+    );
 
-    test('macOS adapters degrade safely when invoked on non-macOS hosts', () async {
-      if (Platform.isMacOS) return;
+    test(
+      'macOS adapters degrade safely when invoked on non-macOS hosts',
+      () async {
+        if (Platform.isMacOS) return;
 
-      const fg = MacosForegroundAppAdapter();
-      const cb = MacosClipboardPasteAdapter();
-      const ti = MacosTextInjectionAdapter();
-      const sf = MacosSecureFieldGuardAdapter();
+        const fg = MacosForegroundAppAdapter();
+        const cb = MacosClipboardPasteAdapter();
+        const ti = MacosTextInjectionAdapter();
+        const sf = MacosSecureFieldGuardAdapter();
 
-      expect(await fg.isAppForeground(), isFalse);
-      expect(await fg.captureTarget(), isNull);
-      expect(await cb.readText(), isNull);
-      expect(await cb.writeText('x'), isNull);
-      expect((await cb.snapshot()).isEmpty, isTrue);
-      expect(await cb.restore(ClipboardSnapshot()), isFalse);
-      expect(await ti.waitForModifiersRelease(), isFalse);
-      expect(await ti.sendPasteShortcut(), isFalse);
-      expect(await ti.typeText('x'), isFalse);
-      expect(
-        (await sf.checkFocusedField()).status,
-        SecureFieldStatus.unavailable,
-      );
-    });
+        expect(await fg.isAppForeground(), isFalse);
+        expect(await fg.captureTarget(), isNull);
+        expect(await cb.readText(), isNull);
+        expect(await cb.writeText('x'), isNull);
+        expect((await cb.snapshot()).isEmpty, isTrue);
+        expect(await cb.restore(ClipboardSnapshot()), isFalse);
+        expect(await ti.waitForModifiersRelease(), isFalse);
+        expect(await ti.sendPasteShortcut(), isFalse);
+        expect(await ti.typeText('x'), isFalse);
+        expect(
+          (await sf.checkFocusedField()).status,
+          SecureFieldStatus.unavailable,
+        );
+      },
+    );
 
     test(
       'Windows adapters execute read-only Win32/UIA inspection cleanly',

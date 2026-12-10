@@ -359,17 +359,14 @@ class FakeHotkeyPort implements HotkeyPort {
     registered.clear();
   }
 
-  void trigger(String id) => _controller.add(
-    HotkeySignal(id: id, kind: HotkeySignalKind.triggered),
-  );
+  void trigger(String id) =>
+      _controller.add(HotkeySignal(id: id, kind: HotkeySignalKind.triggered));
 
-  void press(String id) => _controller.add(
-    HotkeySignal(id: id, kind: HotkeySignalKind.pressed),
-  );
+  void press(String id) =>
+      _controller.add(HotkeySignal(id: id, kind: HotkeySignalKind.pressed));
 
-  void release(String id) => _controller.add(
-    HotkeySignal(id: id, kind: HotkeySignalKind.released),
-  );
+  void release(String id) =>
+      _controller.add(HotkeySignal(id: id, kind: HotkeySignalKind.released));
 
   void add(HotkeySignal signal) => _controller.add(signal);
 

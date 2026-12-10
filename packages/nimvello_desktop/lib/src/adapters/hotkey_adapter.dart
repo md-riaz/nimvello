@@ -238,9 +238,8 @@ class WindowsHotkeyAdapter implements HotkeyPort {
       _idToWinId.clear();
       _winIdToId.clear();
       try {
-        await _sendCommand(
-          command: _kCmdStop,
-        ).timeout(const Duration(seconds: 2));
+        await _sendCommand(command: _kCmdStop)
+            .timeout(const Duration(seconds: 2));
       } on Object {
         // Proceed with local teardown even if the worker already exited.
       }
@@ -271,8 +270,9 @@ class WindowsHotkeyAdapter implements HotkeyPort {
   int? _allocateWinHotkeyId() {
     for (var attempt = 0; attempt < _kMaxWinHotkeyId; attempt++) {
       final candidate = _nextWinHotkeyId;
-      _nextWinHotkeyId =
-          _nextWinHotkeyId >= _kMaxWinHotkeyId ? 1 : _nextWinHotkeyId + 1;
+      _nextWinHotkeyId = _nextWinHotkeyId >= _kMaxWinHotkeyId
+          ? 1
+          : _nextWinHotkeyId + 1;
       if (!_winIdToId.containsKey(candidate)) return candidate;
     }
     return null;
@@ -493,10 +493,9 @@ void _workerEntryPoint(({SendPort sendPort, String className}) args) {
                 0,
               ]);
             } else {
-              final status =
-                  res.error == win32.ERROR_HOTKEY_ALREADY_REGISTERED
-                      ? _kStatusConflict
-                      : _kStatusFailed;
+              final status = res.error == win32.ERROR_HOTKEY_ALREADY_REGISTERED
+                  ? _kStatusConflict
+                  : _kStatusFailed;
               sendPort.send(<Object?>[
                 _kReplyCommandResult,
                 requestId,

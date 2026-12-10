@@ -18,8 +18,12 @@ enum HotkeyModifier {
       'ctrl' || 'control' => HotkeyModifier.control,
       'alt' || 'option' => HotkeyModifier.alt,
       'shift' => HotkeyModifier.shift,
-      'meta' || 'win' || 'windows' || 'super' || 'cmd' || 'command' =>
-        HotkeyModifier.meta,
+      'meta' ||
+      'win' ||
+      'windows' ||
+      'super' ||
+      'cmd' ||
+      'command' => HotkeyModifier.meta,
       _ => null,
     };
   }
@@ -173,9 +177,7 @@ enum HotkeyKey {
     map['.'] = HotkeyKey.period;
     map['/'] = HotkeyKey.slash;
     for (var i = 0; i <= 9; i++) {
-      map['num$i'] = HotkeyKey.values.firstWhere(
-        (k) => k.name == 'numpad$i',
-      );
+      map['num$i'] = HotkeyKey.values.firstWhere((k) => k.name == 'numpad$i');
     }
     map['numadd'] = HotkeyKey.numpadAdd;
     map['numsub'] = HotkeyKey.numpadSubtract;
@@ -232,10 +234,7 @@ final class HotkeyShortcut {
       key = parsedKey;
     }
     if (key == null) return null;
-    return HotkeyShortcut(
-      key: key,
-      modifiers: Set.unmodifiable(modifiers),
-    );
+    return HotkeyShortcut(key: key, modifiers: Set.unmodifiable(modifiers));
   }
 
   factory HotkeyShortcut.fromJson(Map<String, Object?> json) {

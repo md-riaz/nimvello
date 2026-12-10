@@ -375,10 +375,6 @@ class TextInjector {
       }
     }
 
-    return (
-      blocked: null,
-      secureCheck: secureCheck,
-      foregroundTarget: target,
-    );
+    return (blocked: null, secureCheck: secureCheck, foregroundTarget: target);
   }
 }

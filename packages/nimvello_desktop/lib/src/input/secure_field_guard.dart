@@ -13,11 +13,7 @@ enum SecureFieldStatus {
 
 /// Result of inspecting the currently focused input in the foreground app.
 final class SecureFieldCheck {
-  const SecureFieldCheck({
-    required this.status,
-    this.reason,
-    this.controlType,
-  });
+  const SecureFieldCheck({required this.status, this.reason, this.controlType});
 
   /// Inspection outcome.
   final SecureFieldStatus status;

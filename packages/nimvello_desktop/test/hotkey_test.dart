@@ -122,7 +122,10 @@ void main() {
 
       expect(coordinator.capabilities.hotkeysAvailable, isTrue);
       expect(coordinator.capabilities.hotkeyConflicts, isEmpty);
-      expect(coordinator.registeredHotkeys.keys, containsAll(['ptt', 'toggle']));
+      expect(
+        coordinator.registeredHotkeys.keys,
+        containsAll(['ptt', 'toggle']),
+      );
       expect(hotkeys.registered.keys, containsAll(['ptt', 'toggle']));
     });
 
@@ -184,47 +187,44 @@ void main() {
       expect(events[1].type, NimvelloDesktopEventType.hotkeyTriggered);
     });
 
-    test(
-      'emits hotkeyPressed and hotkeyReleased for hold mode and suppresses key repeat',
-      () async {
-        final coordinator = buildCoordinator(
-          config: const NimvelloDesktopConfig(
-            appId: 'com.test.app',
-            appName: 'Test',
-            hotkeys: [
-              HotkeyDefinition(
-                id: 'ptt',
-                shortcut: pttShortcut,
-                mode: HotkeyMode.hold,
-              ),
-            ],
-          ),
-        );
-        await coordinator.initialize();
+    test('emits hotkeyPressed and hotkeyReleased for hold mode and suppresses key repeat', () async {
+      final coordinator = buildCoordinator(
+        config: const NimvelloDesktopConfig(
+          appId: 'com.test.app',
+          appName: 'Test',
+          hotkeys: [
+            HotkeyDefinition(
+              id: 'ptt',
+              shortcut: pttShortcut,
+              mode: HotkeyMode.hold,
+            ),
+          ],
+        ),
+      );
+      await coordinator.initialize();
 
-        final events = <NimvelloDesktopEvent>[];
-        coordinator.events.listen(events.add);
+      final events = <NimvelloDesktopEvent>[];
+      coordinator.events.listen(events.add);
 
-        // Duplicate press (key repeat) should emit only one hotkeyPressed.
-        hotkeys.press('ptt');
-        hotkeys.press('ptt');
-        hotkeys.release('ptt');
-        // Duplicate release should be ignored.
-        hotkeys.release('ptt');
-        // Second press/release cycle within deduplicationWindow still emits.
-        hotkeys.press('ptt');
-        hotkeys.release('ptt');
-        await Future<void>.delayed(Duration.zero);
+      // Duplicate press (key repeat) should emit only one hotkeyPressed.
+      hotkeys.press('ptt');
+      hotkeys.press('ptt');
+      hotkeys.release('ptt');
+      // Duplicate release should be ignored.
+      hotkeys.release('ptt');
+      // Second press/release cycle within deduplicationWindow still emits.
+      hotkeys.press('ptt');
+      hotkeys.release('ptt');
+      await Future<void>.delayed(Duration.zero);
 
-        expect(events.map((e) => e.type).toList(), [
-          NimvelloDesktopEventType.hotkeyPressed,
-          NimvelloDesktopEventType.hotkeyReleased,
-          NimvelloDesktopEventType.hotkeyPressed,
-          NimvelloDesktopEventType.hotkeyReleased,
-        ]);
-        expect(events.every((e) => e.id == 'ptt'), isTrue);
-      },
-    );
+      expect(events.map((e) => e.type).toList(), [
+        NimvelloDesktopEventType.hotkeyPressed,
+        NimvelloDesktopEventType.hotkeyReleased,
+        NimvelloDesktopEventType.hotkeyPressed,
+        NimvelloDesktopEventType.hotkeyReleased,
+      ]);
+      expect(events.every((e) => e.id == 'ptt'), isTrue);
+    });
 
     test('ignores mismatched signal kinds for mode', () async {
       final coordinator = buildCoordinator(
@@ -298,7 +298,10 @@ void main() {
           ),
         );
         expect(okResult.isRegistered, isTrue);
-        expect(coordinator.capabilities.hotkeyConflicts, isNot(contains('ptt')));
+        expect(
+          coordinator.capabilities.hotkeyConflicts,
+          isNot(contains('ptt')),
+        );
 
         // Unregistering conflicting 'other' clears its conflict.
         await coordinator.unregisterHotkey('other');
@@ -347,49 +350,46 @@ void main() {
       },
     );
 
-    test(
-      'setHotkeys syncs settings changes while preserving unchanged registrations',
-      () async {
-        final coordinator = buildCoordinator(
-          config: const NimvelloDesktopConfig(
-            appId: 'com.test.app',
-            appName: 'Test',
-            hotkeys: [
-              HotkeyDefinition(
-                id: 'ptt',
-                shortcut: pttShortcut,
-                mode: HotkeyMode.hold,
-              ),
-              HotkeyDefinition(id: 'toggle', shortcut: toggleShortcut),
-            ],
-          ),
-        );
-        await coordinator.initialize();
-        hotkeys.unregisteredIds.clear();
+    test('setHotkeys syncs settings changes while preserving unchanged registrations', () async {
+      final coordinator = buildCoordinator(
+        config: const NimvelloDesktopConfig(
+          appId: 'com.test.app',
+          appName: 'Test',
+          hotkeys: [
+            HotkeyDefinition(
+              id: 'ptt',
+              shortcut: pttShortcut,
+              mode: HotkeyMode.hold,
+            ),
+            HotkeyDefinition(id: 'toggle', shortcut: toggleShortcut),
+          ],
+        ),
+      );
+      await coordinator.initialize();
+      hotkeys.unregisteredIds.clear();
 
-        const newShortcut = HotkeyShortcut(key: HotkeyKey.f8);
-        final results = await coordinator.setHotkeys([
-          const HotkeyDefinition(
-            id: 'ptt',
-            shortcut: pttShortcut,
-            mode: HotkeyMode.hold,
-          ),
-          const HotkeyDefinition(id: 'capture', shortcut: newShortcut),
-        ]);
+      const newShortcut = HotkeyShortcut(key: HotkeyKey.f8);
+      final results = await coordinator.setHotkeys([
+        const HotkeyDefinition(
+          id: 'ptt',
+          shortcut: pttShortcut,
+          mode: HotkeyMode.hold,
+        ),
+        const HotkeyDefinition(id: 'capture', shortcut: newShortcut),
+      ]);
 
-        expect(results['ptt']?.isRegistered, isTrue);
-        expect(results['capture']?.isRegistered, isTrue);
-        expect(hotkeys.unregisteredIds, ['toggle']);
-        expect(
-          coordinator.registeredHotkeys.keys,
-          unorderedEquals(['ptt', 'capture']),
-        );
+      expect(results['ptt']?.isRegistered, isTrue);
+      expect(results['capture']?.isRegistered, isTrue);
+      expect(hotkeys.unregisteredIds, ['toggle']);
+      expect(
+        coordinator.registeredHotkeys.keys,
+        unorderedEquals(['ptt', 'capture']),
+      );
 
-        await coordinator.unregisterAllHotkeys();
-        expect(coordinator.registeredHotkeys, isEmpty);
-        expect(hotkeys.registered, isEmpty);
-      },
-    );
+      await coordinator.unregisterAllHotkeys();
+      expect(coordinator.registeredHotkeys, isEmpty);
+      expect(hotkeys.registered, isEmpty);
+    });
 
     test('rejects empty hotkey id cleanly', () async {
       final coordinator = buildCoordinator();
@@ -423,57 +423,54 @@ void main() {
       expect(hotkeys.registered, contains('toggle'));
     });
 
-    test(
-      'suspending releases held hotkeys and unregisters; resuming restores them',
-      () async {
-        final coordinator = buildCoordinator(
-          config: const NimvelloDesktopConfig(
-            appId: 'com.test.app',
-            appName: 'Test',
-            hotkeys: [
-              HotkeyDefinition(
-                id: 'ptt',
-                shortcut: pttShortcut,
-                mode: HotkeyMode.hold,
-              ),
-              HotkeyDefinition(id: 'toggle', shortcut: toggleShortcut),
-            ],
-          ),
-        );
-        await coordinator.initialize();
+    test('suspending releases held hotkeys and unregisters; resuming restores them', () async {
+      final coordinator = buildCoordinator(
+        config: const NimvelloDesktopConfig(
+          appId: 'com.test.app',
+          appName: 'Test',
+          hotkeys: [
+            HotkeyDefinition(
+              id: 'ptt',
+              shortcut: pttShortcut,
+              mode: HotkeyMode.hold,
+            ),
+            HotkeyDefinition(id: 'toggle', shortcut: toggleShortcut),
+          ],
+        ),
+      );
+      await coordinator.initialize();
 
-        final events = <NimvelloDesktopEvent>[];
-        coordinator.events.listen(events.add);
+      final events = <NimvelloDesktopEvent>[];
+      coordinator.events.listen(events.add);
 
-        hotkeys.press('ptt');
-        await Future<void>.delayed(Duration.zero);
+      hotkeys.press('ptt');
+      await Future<void>.delayed(Duration.zero);
 
-        power.add(NimvelloPowerSignal.suspending);
-        await Future<void>.delayed(Duration.zero);
+      power.add(NimvelloPowerSignal.suspending);
+      await Future<void>.delayed(Duration.zero);
 
-        expect(hotkeys.registered, isEmpty);
-        expect(coordinator.registeredHotkeys, isEmpty);
-        expect(
-          events.any(
-            (e) =>
-                e.type == NimvelloDesktopEventType.hotkeyReleased &&
-                e.id == 'ptt' &&
-                e.data['cancelled'] == true &&
-                e.data['reason'] == 'suspending',
-          ),
-          isTrue,
-        );
+      expect(hotkeys.registered, isEmpty);
+      expect(coordinator.registeredHotkeys, isEmpty);
+      expect(
+        events.any(
+          (e) =>
+              e.type == NimvelloDesktopEventType.hotkeyReleased &&
+              e.id == 'ptt' &&
+              e.data['cancelled'] == true &&
+              e.data['reason'] == 'suspending',
+        ),
+        isTrue,
+      );
 
-        // Simulate another app grabbing toggleShortcut while asleep.
-        hotkeys.conflictingShortcuts.add(toggleShortcut);
-        power.add(NimvelloPowerSignal.resumed);
-        await Future<void>.delayed(Duration.zero);
+      // Simulate another app grabbing toggleShortcut while asleep.
+      hotkeys.conflictingShortcuts.add(toggleShortcut);
+      power.add(NimvelloPowerSignal.resumed);
+      await Future<void>.delayed(Duration.zero);
 
-        expect(hotkeys.registered.keys, ['ptt']);
-        expect(coordinator.registeredHotkeys.keys, ['ptt']);
-        expect(coordinator.capabilities.hotkeyConflicts, contains('toggle'));
-      },
-    );
+      expect(hotkeys.registered.keys, ['ptt']);
+      expect(coordinator.registeredHotkeys.keys, ['ptt']);
+      expect(coordinator.capabilities.hotkeyConflicts, contains('toggle'));
+    });
 
     test('quit unregisters all hotkeys and cancels active hold', () async {
       final coordinator = buildCoordinator(

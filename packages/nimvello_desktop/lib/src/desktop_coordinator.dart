@@ -1167,7 +1167,9 @@ class NimvelloDesktopCoordinator implements NimvelloDesktopService {
     if (_disposed || _asleep) return;
     final definition = _registeredHotkeys[signal.id];
     if (definition == null) return;
-    final shortcutData = {'shortcut': definition.shortcut.toAcceleratorString()};
+    final shortcutData = {
+      'shortcut': definition.shortcut.toAcceleratorString(),
+    };
     switch (signal.kind) {
       case HotkeySignalKind.triggered:
         if (definition.mode != HotkeyMode.trigger) return;

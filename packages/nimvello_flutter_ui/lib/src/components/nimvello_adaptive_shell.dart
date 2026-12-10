@@ -365,7 +365,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     return Expanded(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
-        children: [if (railTrailing != null) railTrailing, statusFooter],
+        children: [?railTrailing, statusFooter],
       ),
     );
   }

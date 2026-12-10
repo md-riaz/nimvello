@@ -201,11 +201,7 @@ class MacosInputBindings {
   late final void Function(Pointer<Void>) _objcAutoreleasePoolPop;
 
   late final Pointer<Void> Function(Pointer<Void>, Pointer<Void>) _msgSend0;
-  late final Pointer<Void> Function(
-    Pointer<Void>,
-    Pointer<Void>,
-    Pointer<Void>,
-  )
+  late final Pointer<Void> Function(Pointer<Void>, Pointer<Void>, Pointer<Void>)
   _msgSend1Ptr;
   late final Pointer<Void> Function(Pointer<Void>, Pointer<Void>, int)
   _msgSendPtrAtIndex;

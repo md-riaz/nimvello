@@ -24,7 +24,7 @@ import 'package:material_ui/material_ui.dart';
 class DesignTokens extends ThemeExtension<DesignTokens> {
   static DesignTokens of(BuildContext context) =>
       Theme.of(context).extension<DesignTokens>() ??
-      (throw StateError("DesignTokens missing from theme"));
+      (throw StateError('DesignTokens missing from theme'));
   // ---------------------------------------------------------------------
   // Spacing — a linear-ish scale for padding/gaps. Values are logical
   // pixels, meant to be used directly (`SizedBox(height: tokens.spacingMd)`)

@@ -428,11 +428,7 @@ class Win32TextInjectionAdapter implements TextInjectionPort {
           _setUnicodeInput(inputs[i * 2], codeUnit: codeUnit, keyUp: false);
           _setUnicodeInput(inputs[i * 2 + 1], codeUnit: codeUnit, keyUp: true);
         }
-        return win32.SendInput(
-          eventCount,
-          inputs,
-          sizeOf<win32.INPUT>(),
-        ).value;
+        return win32.SendInput(eventCount, inputs, sizeOf<win32.INPUT>()).value;
       });
       if (sent != eventCount) return false;
       offset = end;

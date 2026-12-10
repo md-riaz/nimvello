@@ -237,8 +237,7 @@ class _InertDesktopService implements NimvelloDesktopService {
   Future<Map<String, HotkeyRegistrationResult>> setHotkeys(
     List<HotkeyDefinition> hotkeys,
   ) async => Map.unmodifiable({
-    for (final hotkey in hotkeys)
-      hotkey.id: await registerHotkey(hotkey),
+    for (final hotkey in hotkeys) hotkey.id: await registerHotkey(hotkey),
   });
 
   @override

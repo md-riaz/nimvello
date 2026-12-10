@@ -140,10 +140,75 @@ jobs:
             dart test
           fi
 
+  # Native desktop checks (Dart tests + cnativeapi build hook + macOS Swift plugin).
+  desktop-native:
+    name: Desktop (${{ matrix.os }})
+    needs: changes
+    if: >-
+      contains(fromJSON(needs.changes.outputs.packages), 'packages/nimvello_desktop') ||
+      contains(fromJSON(needs.changes.outputs.packages), 'examples/desktop_readiness')
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Install desktop dependencies
+        working-directory: packages/nimvello_desktop
+        run: flutter pub get
+
+      - name: Analyze desktop package
+        working-directory: packages/nimvello_desktop
+        run: flutter analyze
+
+      - name: Test desktop package
+        working-directory: packages/nimvello_desktop
+        run: flutter test
+
+      - name: Verify macOS Swift plugin build
+        if: matrix.os == 'macos-latest'
+        run: |
+          flutter config --enable-macos-desktop
+          SMOKE_DIR="$RUNNER_TEMP/nimvello_desktop_macos_smoke"
+          rm -rf "$SMOKE_DIR"
+          flutter create --platforms=macos --project-name nimvello_desktop_macos_smoke "$SMOKE_DIR"
+          python3 - "$SMOKE_DIR/pubspec.yaml" "$GITHUB_WORKSPACE/packages/nimvello_desktop" <<'PY'
+          import sys
+          from pathlib import Path
+
+          pubspec = Path(sys.argv[1])
+          pkg_path = sys.argv[2]
+          text = pubspec.read_text(encoding="utf-8")
+          text = text.replace(
+              "dependencies:\n  flutter:\n    sdk: flutter\n",
+              f"dependencies:\n  flutter:\n    sdk: flutter\n  nimvello_desktop:\n    path: {pkg_path}\n",
+              1,
+          )
+          pubspec.write_text(text, encoding="utf-8")
+          PY
+          cd "$SMOKE_DIR"
+          flutter pub get
+          flutter build macos --debug
+
   # One stable check name for branch protection, whatever the matrix ran.
   analyze:
     name: Analyze & Test
-    needs: [changes, check]
+    needs: [changes, check, desktop-native]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -151,8 +216,10 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           CHECK: ${{ needs.check.result }}
+          DESKTOP_NATIVE: ${{ needs.desktop-native.result }}
         run: |
-          echo "changes=$CHANGES check=$CHECK"
+          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE"
           [ "$CHANGES" = "success" ] || exit 1
           # "skipped" means no package was affected.
           [ "$CHECK" = "success" ] || [ "$CHECK" = "skipped" ] || exit 1
+          [ "$DESKTOP_NATIVE" = "success" ] || [ "$DESKTOP_NATIVE" = "skipped" ] || exit 1

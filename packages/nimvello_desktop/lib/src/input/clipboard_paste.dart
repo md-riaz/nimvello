@@ -2,11 +2,8 @@ import 'dart:typed_data';
 
 /// One typed payload captured from the system clipboard.
 final class ClipboardEntry {
-  ClipboardEntry({
-    this.formatId,
-    this.formatName,
-    required Uint8List bytes,
-  }) : bytes = Uint8List.fromList(bytes);
+  ClipboardEntry({this.formatId, this.formatName, required Uint8List bytes})
+    : bytes = Uint8List.fromList(bytes);
 
   /// Platform clipboard format id (e.g. Win32 `CF_*` / registered format id).
   final int? formatId;
