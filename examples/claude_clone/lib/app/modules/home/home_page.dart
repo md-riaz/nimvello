@@ -1,7 +1,7 @@
 import '../../shared/empty_state.dart';
 import '../../shared/app_theme_mode.dart';
 
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
@@ -38,7 +38,7 @@ class HomePage extends GetView<HomeController> {
             title: Row(
               children: [
                 _ClaudeLogo(size: 28),
-                const SizedBox(width: 10),
+                SizedBox(width: DesignTokens.of(context).spacingSm * 1.25),
                 Text(
                   'Claude',
                   style: textTheme.titleLarge?.copyWith(
@@ -64,9 +64,10 @@ class HomePage extends GetView<HomeController> {
                           right: -2,
                           top: -2,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 1,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: DesignTokens.of(context).spacingXs,
+                              vertical:
+                                  DesignTokens.of(context).spacingXs * 0.25,
                             ),
                             decoration: BoxDecoration(
                               color: Theme.of(context).colorScheme.error,
@@ -107,7 +108,7 @@ class HomePage extends GetView<HomeController> {
                   onPressed: AppThemeMode.toggle,
                 );
               }),
-              const SizedBox(width: 4),
+              SizedBox(width: DesignTokens.of(context).spacingXs),
             ],
           ),
 
@@ -118,8 +119,10 @@ class HomePage extends GetView<HomeController> {
               child: SearchBar(
                 hintText: 'Search conversations',
                 leading: const Icon(Icons.search, size: 20),
-                padding: const WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: 16),
+                padding: WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(
+                    horizontal: DesignTokens.of(context).spacingMd,
+                  ),
                 ),
                 onChanged: controller.search,
                 elevation: const WidgetStatePropertyAll(0),
@@ -226,7 +229,11 @@ class HomePage extends GetView<HomeController> {
             );
           }),
 
-          const SliverToBoxAdapter(child: SizedBox(height: 88)),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: DesignTokens.of(context).spacingXxl * 1.8333333333333333,
+            ),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -286,9 +293,9 @@ class _AppDrawer extends StatelessWidget {
               final starred = controller.starred;
               if (starred.isEmpty) {
                 return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: DesignTokens.of(context).spacingMd,
+                    vertical: DesignTokens.of(context).spacingSm,
                   ),
                   child: Text(
                     'No starred conversations',
@@ -318,7 +325,9 @@ class _AppDrawer extends StatelessWidget {
                       Nimvello.nav.to('/chat/${conv.id}', arguments: conv);
                     },
                     dense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: DesignTokens.of(context).spacingMd,
+                    ),
                   );
                 }).toList(),
               );
@@ -347,7 +356,7 @@ class _AppDrawer extends StatelessWidget {
               },
             ),
 
-            const SizedBox(height: 8),
+            SizedBox(height: DesignTokens.of(context).spacingSm),
           ],
         ),
       ),
@@ -373,11 +382,11 @@ class _DrawerHeader extends StatelessWidget {
               color: ClaudeColors.primary,
               borderRadius: BorderRadius.circular(11),
             ),
-            child: const Center(
+            child: Center(
               child: Text(
                 'C',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.onPrimary,
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   height: 1,
@@ -385,7 +394,7 @@ class _DrawerHeader extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: DesignTokens.of(context).spacingSm * 1.5),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -396,7 +405,10 @@ class _DrawerHeader extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: EdgeInsets.symmetric(
+                  horizontal: DesignTokens.of(context).spacingXs * 1.5,
+                  vertical: DesignTokens.of(context).spacingXs * 0.5,
+                ),
                 decoration: BoxDecoration(
                   color: ClaudeColors.primary.withAlpha(26),
                   borderRadius: BorderRadius.circular(4),
@@ -435,7 +447,10 @@ class _ConversationTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: EdgeInsets.symmetric(
+          horizontal: DesignTokens.of(context).spacingMd,
+          vertical: DesignTokens.of(context).spacingSm * 1.5,
+        ),
         child: Row(
           children: [
             Container(
@@ -455,7 +470,7 @@ class _ConversationTile extends StatelessWidget {
                     : scheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: DesignTokens.of(context).spacingSm * 1.5),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -468,7 +483,7 @@ class _ConversationTile extends StatelessWidget {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: DesignTokens.of(context).spacingXs * 0.5),
                   Text(
                     conversation.lastMessage,
                     maxLines: 1,
@@ -480,7 +495,7 @@ class _ConversationTile extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: DesignTokens.of(context).spacingSm),
             Text(
               conversation.timeAgo,
               style: textTheme.labelSmall?.copyWith(
@@ -515,7 +530,7 @@ class _ClaudeLogo extends StatelessWidget {
         child: Text(
           'C',
           style: TextStyle(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.onPrimary,
             fontSize: size * 0.55,
             fontWeight: FontWeight.w700,
             height: 1,

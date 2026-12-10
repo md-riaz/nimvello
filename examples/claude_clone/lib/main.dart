@@ -1,7 +1,7 @@
 import 'material_feedback_presenter.dart';
 import 'app/shared/app_theme_mode.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import 'app/modules/settings/settings_controller.dart';
@@ -45,15 +45,19 @@ class ClaudeApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(
-      () => GetMaterialApp(
+    return Obx(() {
+      final mode = AppThemeMode.mode.value;
+      return GetMaterialApp(
         title: 'Claude',
         initialRoute: Nimvello.auth.check ? AppRoutes.home : AppRoutes.login,
         getPages: AppPages.routes,
-        theme: ClaudeTheme.light(),
-        darkTheme: ClaudeTheme.dark(),
-        themeMode: AppThemeMode.mode.value,
-      ),
-    );
+        builder: (context, child) => MaterialApp(
+          theme: ClaudeTheme.light(),
+          darkTheme: ClaudeTheme.dark(),
+          themeMode: mode,
+          builder: (context, _) => child!,
+        ),
+      );
+    });
   }
 }

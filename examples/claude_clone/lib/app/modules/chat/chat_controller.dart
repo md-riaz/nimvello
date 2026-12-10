@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../home/conversation_model.dart';
@@ -36,28 +36,26 @@ class ChatController extends NimvelloController with AttachmentsMixin {
         ),
       ),
     );
-    if (source == 'photos')
+    if (source == 'photos') {
       return config.allowMultiple
           ? Nimvello.media.pickMultiImage(imageQuality: config.imageQuality)
           : [
-              if (await Nimvello.media.pickImage(
-                    imageQuality: config.imageQuality,
-                  )
-                  case final image?)
-                image,
+              ?await Nimvello.media.pickImage(
+                imageQuality: config.imageQuality,
+              ),
             ];
-    if (source == 'files')
+    }
+    if (source == 'files') {
       return config.allowMultiple
           ? Nimvello.media.pickFiles(
               allowedExtensions: config.allowedFileExtensions,
             )
           : [
-              if (await Nimvello.media.pickFile(
-                    allowedExtensions: config.allowedFileExtensions,
-                  )
-                  case final file?)
-                file,
+              ?await Nimvello.media.pickFile(
+                allowedExtensions: config.allowedFileExtensions,
+              ),
             ];
+    }
     return null;
   }
 

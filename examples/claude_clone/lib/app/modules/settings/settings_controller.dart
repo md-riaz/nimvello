@@ -1,6 +1,6 @@
 import '../../shared/app_theme_mode.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../../shared/feature_ids.dart';

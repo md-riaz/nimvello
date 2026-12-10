@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../../../resources/theme/claude_colors.dart';
@@ -25,7 +25,10 @@ class ChatPage extends GetView<ChatController> {
             if (err.isEmpty) return const SizedBox.shrink();
             return Container(
               color: scheme.errorContainer,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: EdgeInsets.symmetric(
+                horizontal: DesignTokens.of(context).spacingMd,
+                vertical: DesignTokens.of(context).spacingSm,
+              ),
               child: Row(
                 children: [
                   Icon(
@@ -33,7 +36,7 @@ class ChatPage extends GetView<ChatController> {
                     size: 16,
                     color: scheme.onErrorContainer,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: DesignTokens.of(context).spacingSm),
                   Expanded(
                     child: Text(
                       err,
@@ -79,7 +82,9 @@ class ChatPage extends GetView<ChatController> {
 
               return ListView.builder(
                 controller: controller.scrollController,
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: EdgeInsets.symmetric(
+                  vertical: DesignTokens.of(context).spacingSm * 1.5,
+                ),
                 itemCount: totalItems,
                 itemBuilder: (context, index) {
                   // Load-earlier header
@@ -122,14 +127,16 @@ class _LoadEarlierButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: EdgeInsets.symmetric(
+          vertical: DesignTokens.of(context).spacingSm,
+        ),
         child: Obx(() {
           if (controller.loadingEarlier.value) {
-            return const Padding(
-              padding: EdgeInsets.all(12),
+            return Padding(
+              padding: EdgeInsets.all(DesignTokens.of(context).spacingSm * 1.5),
               child: SizedBox(
-                width: 20,
-                height: 20,
+                width: DesignTokens.of(context).spacingMd * 1.25,
+                height: DesignTokens.of(context).spacingMd * 1.25,
                 child: CircularProgressIndicator.adaptive(strokeWidth: 2),
               ),
             );
@@ -147,7 +154,10 @@ class _LoadEarlierButton extends StatelessWidget {
             ),
             style: TextButton.styleFrom(
               backgroundColor: scheme.surfaceContainerHighest,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: EdgeInsets.symmetric(
+                horizontal: DesignTokens.of(context).spacingSm * 1.75,
+                vertical: DesignTokens.of(context).spacingSm,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
@@ -193,7 +203,10 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              padding: EdgeInsets.symmetric(
+                horizontal: DesignTokens.of(context).spacingXs * 1.5,
+                vertical: DesignTokens.of(context).spacingXs * 0.25,
+              ),
               decoration: BoxDecoration(
                 color: ClaudeColors.primary.withAlpha(26),
                 borderRadius: BorderRadius.circular(4),
@@ -233,7 +246,7 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 8),
+              SizedBox(height: DesignTokens.of(context).spacingSm),
               Container(
                 width: 36,
                 height: 4,
@@ -242,11 +255,11 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: DesignTokens.of(context).spacingSm),
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+                padding: EdgeInsets.symmetric(
+                  horizontal: DesignTokens.of(context).spacingMd,
+                  vertical: DesignTokens.of(context).spacingSm,
                 ),
                 child: Text(
                   controller.conversation.value.title,
@@ -291,7 +304,7 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
                   controller.deleteConversation();
                 },
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: DesignTokens.of(context).spacingSm),
             ],
           );
         }),
@@ -322,7 +335,9 @@ class _MenuAction extends StatelessWidget {
       leading: Icon(icon, size: 22, color: effectiveColor),
       title: Text(label, style: TextStyle(color: effectiveColor, fontSize: 15)),
       onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: DesignTokens.of(context).spacingMd * 1.25,
+      ),
       dense: true,
     );
   }
@@ -361,8 +376,16 @@ class _UserMessage extends StatelessWidget {
         constraints: BoxConstraints(
           maxWidth: MediaQuery.sizeOf(context).width * 0.72,
         ),
-        margin: const EdgeInsets.only(left: 56, right: 16, top: 4, bottom: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        margin: EdgeInsets.only(
+          left: DesignTokens.of(context).spacingXxl * 1.1666666666666667,
+          right: DesignTokens.of(context).spacingMd,
+          top: DesignTokens.of(context).spacingXs,
+          bottom: DesignTokens.of(context).spacingXs,
+        ),
+        padding: EdgeInsets.symmetric(
+          horizontal: DesignTokens.of(context).spacingSm * 1.75,
+          vertical: DesignTokens.of(context).spacingSm * 1.25,
+        ),
         decoration: BoxDecoration(
           color: tokens.userBubble,
           borderRadius: const BorderRadius.only(
@@ -390,23 +413,30 @@ class _AssistantMessage extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.only(left: 16, right: 48, top: 8, bottom: 8),
+      padding: EdgeInsets.only(
+        left: DesignTokens.of(context).spacingMd,
+        right: DesignTokens.of(context).spacingXxl,
+        top: DesignTokens.of(context).spacingSm,
+        bottom: DesignTokens.of(context).spacingSm,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 28,
             height: 28,
-            margin: const EdgeInsets.only(top: 2),
+            margin: EdgeInsets.only(
+              top: DesignTokens.of(context).spacingXs * 0.5,
+            ),
             decoration: BoxDecoration(
               color: tokens.avatarBackground,
               borderRadius: BorderRadius.circular(7),
             ),
-            child: const Center(
+            child: Center(
               child: Text(
                 'C',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.onPrimary,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   height: 1,
@@ -414,7 +444,7 @@ class _AssistantMessage extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: DesignTokens.of(context).spacingSm * 1.25),
           Expanded(
             child: _RichMessageContent(
               content: message.content,
@@ -460,7 +490,7 @@ class _RichMessageContent extends StatelessWidget {
           );
         }
         return Padding(
-          padding: const EdgeInsets.only(bottom: 4),
+          padding: EdgeInsets.only(bottom: DesignTokens.of(context).spacingXs),
           child: Text(part.text, style: textTheme.bodyMedium),
         );
       }).toList(),
@@ -509,8 +539,10 @@ class _CodeBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.all(12),
+      margin: EdgeInsets.symmetric(
+        vertical: DesignTokens.of(context).spacingXs * 1.5,
+      ),
+      padding: EdgeInsets.all(DesignTokens.of(context).spacingSm * 1.5),
       decoration: BoxDecoration(
         color: tokens.codeBlock,
         borderRadius: BorderRadius.circular(10),
@@ -563,7 +595,11 @@ class _TypingIndicatorState extends State<_TypingIndicator>
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 16, top: 8, bottom: 8),
+      padding: EdgeInsets.only(
+        left: DesignTokens.of(context).spacingMd,
+        top: DesignTokens.of(context).spacingSm,
+        bottom: DesignTokens.of(context).spacingSm,
+      ),
       child: Row(
         children: [
           Container(
@@ -573,11 +609,11 @@ class _TypingIndicatorState extends State<_TypingIndicator>
               color: widget.tokens.avatarBackground,
               borderRadius: BorderRadius.circular(7),
             ),
-            child: const Center(
+            child: Center(
               child: Text(
                 'C',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.onPrimary,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   height: 1,
@@ -585,7 +621,7 @@ class _TypingIndicatorState extends State<_TypingIndicator>
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: DesignTokens.of(context).spacingSm * 1.25),
           AnimatedBuilder(
             animation: _anim,
             builder: (_, child) => Row(
@@ -594,7 +630,9 @@ class _TypingIndicatorState extends State<_TypingIndicator>
                 final t = ((_anim.value - delay) % 1.0).clamp(0.0, 1.0);
                 final opacity = (t < 0.5 ? t * 2 : (1 - t) * 2).clamp(0.3, 1.0);
                 return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                  margin: EdgeInsets.symmetric(
+                    horizontal: DesignTokens.of(context).spacingXs * 0.5,
+                  ),
                   width: 6,
                   height: 6,
                   decoration: BoxDecoration(
@@ -634,7 +672,7 @@ class _WelcomePrompts extends StatelessWidget {
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: EdgeInsets.all(DesignTokens.of(context).spacingXl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -645,11 +683,11 @@ class _WelcomePrompts extends StatelessWidget {
                 color: ClaudeColors.primary,
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: const Center(
+              child: Center(
                 child: Text(
                   'C',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.onPrimary,
                     fontSize: 36,
                     fontWeight: FontWeight.w700,
                     height: 1,
@@ -657,7 +695,7 @@ class _WelcomePrompts extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: DesignTokens.of(context).spacingMd * 1.25),
             Text(
               'What can I help with?',
               style: textTheme.headlineSmall?.copyWith(
@@ -665,7 +703,7 @@ class _WelcomePrompts extends StatelessWidget {
                 letterSpacing: -0.5,
               ),
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: DesignTokens.of(context).spacingLg),
             Wrap(
               spacing: 10,
               runSpacing: 10,
@@ -677,9 +715,9 @@ class _WelcomePrompts extends StatelessWidget {
                     controller.inputController.text = p.$1;
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: DesignTokens.of(context).spacingSm * 1.75,
+                      vertical: DesignTokens.of(context).spacingSm * 1.25,
                     ),
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHighest,
@@ -690,7 +728,9 @@ class _WelcomePrompts extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(p.$2, size: 16, color: ClaudeColors.primary),
-                        const SizedBox(width: 6),
+                        SizedBox(
+                          width: DesignTokens.of(context).spacingXs * 1.5,
+                        ),
                         Text(
                           p.$1,
                           style: textTheme.bodySmall?.copyWith(
@@ -769,7 +809,7 @@ class _InputBar extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const SizedBox(width: 4),
+                      SizedBox(width: DesignTokens.of(context).spacingXs),
                       IconButton(
                         icon: Icon(
                           Icons.add_circle_outline,
@@ -786,12 +826,15 @@ class _InputBar extends StatelessWidget {
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => controller.sendMessage(),
                           style: Theme.of(context).textTheme.bodyMedium,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'Message Claude…',
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(vertical: 10),
+                            contentPadding: EdgeInsets.symmetric(
+                              vertical:
+                                  DesignTokens.of(context).spacingSm * 1.25,
+                            ),
                             filled: false,
                           ),
                         ),
@@ -800,7 +843,7 @@ class _InputBar extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: DesignTokens.of(context).spacingSm),
               Obx(() {
                 final isTyping = controller.isTyping.value;
                 return AnimatedContainer(
@@ -812,21 +855,23 @@ class _InputBar extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                   child: isTyping
-                      ? const Padding(
-                          padding: EdgeInsets.all(10),
+                      ? Padding(
+                          padding: EdgeInsets.all(
+                            DesignTokens.of(context).spacingSm * 1.25,
+                          ),
                           child: SizedBox(
-                            width: 20,
-                            height: 20,
+                            width: DesignTokens.of(context).spacingMd * 1.25,
+                            height: DesignTokens.of(context).spacingMd * 1.25,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           ),
                         )
                       : IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.arrow_upward_rounded,
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onPrimary,
                             size: 20,
                           ),
                           onPressed: controller.sendMessage,
