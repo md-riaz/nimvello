@@ -52,18 +52,13 @@ class FcmPushAdapter implements PushAdapter {
   final Future<void> Function()? _onDispose;
 
   FcmPushAdapter({
-    required Future<String?> Function() getToken,
-    required Future<void> Function() deleteToken,
-    required Future<bool> Function() requestPermission,
-    required Stream<PushMessage> onMessage,
-    required Stream<PushMessage> onMessageOpenedApp,
-    Future<void> Function()? onDispose,
-  }) : _getToken = getToken,
-       _deleteToken = deleteToken,
-       _requestPermission = requestPermission,
-       _onMessage = onMessage,
-       _onMessageOpenedApp = onMessageOpenedApp,
-       _onDispose = onDispose;
+    required this._getToken,
+    required this._deleteToken,
+    required this._requestPermission,
+    required this._onMessage,
+    required this._onMessageOpenedApp,
+    this._onDispose,
+  });
 
   @override
   String get provider => 'fcm';

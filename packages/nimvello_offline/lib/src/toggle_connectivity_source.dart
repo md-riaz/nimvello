@@ -17,7 +17,7 @@ class ToggleConnectivitySource implements ConnectivitySource {
   bool _online;
   final StreamController<bool> _controller = StreamController<bool>.broadcast();
 
-  ToggleConnectivitySource({bool online = true}) : _online = online;
+  ToggleConnectivitySource({this._online = true});
 
   @override
   Future<bool> isConnected() async => _online;

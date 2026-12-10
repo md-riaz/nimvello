@@ -21,22 +21,16 @@ class FlutterLocalNotificationsClient
     implements LocalNotificationsStartupClient {
   FlutterLocalNotificationsClient({
     FlutterLocalNotificationsPlugin? plugin,
-    String androidDefaultIcon = '@mipmap/ic_launcher',
-    String channelId = 'velora_default_channel',
-    String channelName = 'Nimvello Notifications',
-    String channelDescription = 'Default notification channel for this app.',
-    AndroidScheduleMode androidScheduleMode =
-        AndroidScheduleMode.inexactAllowWhileIdle,
+    this._androidDefaultIcon = '@mipmap/ic_launcher',
+    this._channelId = 'velora_default_channel',
+    this._channelName = 'Nimvello Notifications',
+    this._channelDescription = 'Default notification channel for this app.',
+    this._androidScheduleMode = AndroidScheduleMode.inexactAllowWhileIdle,
     this.windowsAppName,
     this.windowsAppUserModelId,
     this.windowsGuid,
     this.windowsIconPath,
-  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
-       _androidDefaultIcon = androidDefaultIcon,
-       _channelId = channelId,
-       _channelName = channelName,
-       _channelDescription = channelDescription,
-       _androidScheduleMode = androidScheduleMode;
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
   final String _androidDefaultIcon;

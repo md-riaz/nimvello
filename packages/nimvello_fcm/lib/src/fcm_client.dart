@@ -57,9 +57,13 @@ class FirebaseMessagingClient implements FcmClient {
   }
 
   @override
+  // register/onRegistered provide an installation ID, not an FCM token.
+  // ignore: deprecated_member_use
   Future<String?> getToken() => _messaging.getToken();
 
   @override
+  // unregister targets an installation ID rather than an FCM token.
+  // ignore: deprecated_member_use
   Future<void> deleteToken() => _messaging.deleteToken();
 
   @override

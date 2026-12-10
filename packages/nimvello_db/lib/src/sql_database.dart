@@ -26,10 +26,9 @@ class SqlDatabase extends GeneratedDatabase {
 
   SqlDatabase(
     super.executor, {
-    required int schemaVersion,
-    required DbMigrationRunner runner,
-  }) : _schemaVersion = schemaVersion,
-       _runner = runner;
+    required this._schemaVersion,
+    required this._runner,
+  });
 
   @override
   int get schemaVersion => _schemaVersion;

@@ -43,10 +43,9 @@ class StorageService extends GetxService implements TokenStore {
 
   StorageService({
     FlutterSecureStorage? secureStorage,
-    String tokenKey = _defaultTokenKey,
+    this._tokenKey = _defaultTokenKey,
     this.allowInsecureFallback = false,
-  }) : _secureStorage = secureStorage ?? _defaultSecureStorage,
-       _tokenKey = tokenKey;
+  }) : _secureStorage = secureStorage ?? _defaultSecureStorage;
 
   /// Hardened platform defaults: keys are AES-GCM encrypted on Android
   /// (the v10 default) and, on Apple platforms, use
@@ -207,8 +206,10 @@ class StorageService extends GetxService implements TokenStore {
     }
   }
 
+  @override
   Future<void> setToken(String token) => setSecure(_tokenKey, token);
 
+  @override
   Future<String?> getToken() async {
     final token = await getSecure(_tokenKey);
     if (token != null) return token;
@@ -222,6 +223,7 @@ class StorageService extends GetxService implements TokenStore {
     return legacy;
   }
 
+  @override
   Future<void> clearToken() async {
     await removeSecure(_tokenKey);
     if (_tokenKey != _defaultTokenKey) {
