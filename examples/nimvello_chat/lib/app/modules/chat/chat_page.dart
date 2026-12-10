@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../../data/message.dart';
@@ -12,6 +12,7 @@ class ChatPage extends GetView<ChatController> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = DesignTokens.of(context);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -27,7 +28,10 @@ class ChatPage extends GetView<ChatController> {
             return Container(
               width: double.infinity,
               color: Theme.of(context).colorScheme.errorContainer,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: EdgeInsets.symmetric(
+                horizontal: tokens.spacingMd,
+                vertical: tokens.spacingSm,
+              ),
               child: Row(
                 children: [
                   Icon(
@@ -35,7 +39,7 @@ class ChatPage extends GetView<ChatController> {
                     size: 16,
                     color: Theme.of(context).colorScheme.onErrorContainer,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: tokens.spacingSm),
                   Expanded(
                     child: Text(
                       "You're offline — messages will send when you "
@@ -57,7 +61,7 @@ class ChatPage extends GetView<ChatController> {
                 return const Center(child: Text('No messages yet. Say hi!'));
               }
               return ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: EdgeInsets.symmetric(vertical: tokens.spacingSm),
                 itemCount: items.length,
                 itemBuilder: (context, index) =>
                     _MessageBubble(message: items[index]),
@@ -79,6 +83,7 @@ class _MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tokens = DesignTokens.of(context);
     final isOutgoing = message.outgoing;
 
     return Align(
@@ -87,8 +92,14 @@ class _MessageBubble extends StatelessWidget {
         constraints: BoxConstraints(
           maxWidth: MediaQuery.sizeOf(context).width * 0.75,
         ),
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        margin: EdgeInsets.symmetric(
+          horizontal: tokens.spacingSm + tokens.spacingXs,
+          vertical: tokens.spacingXs,
+        ),
+        padding: EdgeInsets.symmetric(
+          horizontal: tokens.spacingSm + tokens.spacingXs,
+          vertical: tokens.spacingSm,
+        ),
         decoration: BoxDecoration(
           color: isOutgoing
               ? scheme.primaryContainer
@@ -108,7 +119,7 @@ class _MessageBubble extends StatelessWidget {
               ),
             ),
             if (isOutgoing) ...[
-              const SizedBox(height: 2),
+              SizedBox(height: tokens.spacingXs / 2),
               Icon(
                 message.isPending ? Icons.schedule : Icons.done,
                 size: 14,
@@ -129,9 +140,10 @@ class _ComposeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = DesignTokens.of(context);
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(8),
+        padding: EdgeInsets.all(tokens.spacingSm),
         child: Row(
           children: [
             Expanded(
@@ -139,19 +151,19 @@ class _ComposeBar extends StatelessWidget {
                 controller: controller.composeController,
                 textInputAction: TextInputAction.send,
                 onSubmitted: controller.send,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: 'Message',
-                  border: OutlineInputBorder(
+                  border: const OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(24)),
                   ),
                   contentPadding: EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
+                    horizontal: tokens.spacingMd,
+                    vertical: tokens.spacingSm + tokens.spacingXs / 2,
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: tokens.spacingSm),
             IconButton.filled(
               icon: const Icon(Icons.send),
               onPressed: () =>

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import 'article_controller.dart';
@@ -11,6 +11,7 @@ class ArticlePage extends GetView<ArticleController> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = DesignTokens.of(context);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -52,18 +53,18 @@ class ArticlePage extends GetView<ArticleController> {
 
           return ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.all(tokens.spacingMd),
             children: [
               Text(
                 article.title,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: tokens.spacingSm),
               Text(
                 '${article.author} · updated $updatedLabel',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: tokens.spacingMd),
               Text(
                 article.summary,
                 style: Theme.of(context).textTheme.bodyLarge,

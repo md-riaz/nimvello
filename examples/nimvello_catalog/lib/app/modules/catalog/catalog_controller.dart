@@ -20,10 +20,7 @@ class CatalogController extends NimvelloController {
 
   final articles = <Article>[].obs;
 
-  CatalogController({
-    required Repository<Article, String> repository,
-    required this.toggleSource,
-  }) : _repository = repository;
+  CatalogController({required this._repository, required this.toggleSource});
 
   @override
   void onInit() {

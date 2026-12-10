@@ -17,10 +17,9 @@ class ArticleController extends NimvelloController {
 
   ArticleController({
     required this.articleId,
-    required Repository<Article, String> repository,
+    required this._repository,
     Article? initial,
-  }) : _repository = repository,
-       article = Rx<Article?>(initial);
+  }) : article = Rx<Article?>(initial);
 
   @override
   void onInit() {

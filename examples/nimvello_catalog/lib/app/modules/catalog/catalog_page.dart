@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../../data/article.dart';
@@ -14,6 +14,7 @@ class CatalogPage extends GetView<CatalogController> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = DesignTokens.of(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Nimvello Catalog'),
@@ -42,7 +43,10 @@ class CatalogPage extends GetView<CatalogController> {
             return Container(
               width: double.infinity,
               color: Theme.of(context).colorScheme.errorContainer,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: EdgeInsets.symmetric(
+                horizontal: tokens.spacingMd,
+                vertical: tokens.spacingSm,
+              ),
               child: Row(
                 children: [
                   Icon(
@@ -50,7 +54,7 @@ class CatalogPage extends GetView<CatalogController> {
                     size: 16,
                     color: Theme.of(context).colorScheme.onErrorContainer,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: tokens.spacingSm),
                   Expanded(
                     child: Text(
                       "You're offline — showing cached articles.",
