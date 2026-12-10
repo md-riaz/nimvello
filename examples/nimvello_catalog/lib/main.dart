@@ -1,6 +1,6 @@
 import 'material_feedback_presenter.dart';
 
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
@@ -56,16 +56,23 @@ class NimvelloCatalogApp extends StatelessWidget {
       title: 'Nimvello Catalog',
       initialRoute: AppRoutes.catalog,
       getPages: AppPages.routes,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF6750A4),
-        brightness: Brightness.light,
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF6750A4),
-        brightness: Brightness.dark,
-      ),
+      localizationsDelegates: const [DefaultMaterialLocalizations.delegate],
+      builder: (context, child) {
+        final brightness = MediaQuery.platformBrightnessOf(context);
+        return Theme(
+          data: ThemeData(
+            useMaterial3: true,
+            colorSchemeSeed: const Color(0xFF6750A4),
+            brightness: brightness,
+            extensions: [
+              brightness == Brightness.dark
+                  ? DesignTokens.dark
+                  : DesignTokens.light,
+            ],
+          ),
+          child: ScaffoldMessenger(child: child!),
+        );
+      },
     );
   }
 }

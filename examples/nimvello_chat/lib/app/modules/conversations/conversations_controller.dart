@@ -14,10 +14,7 @@ class ConversationsController extends NimvelloController {
 
   final conversations = <Conversation>[].obs;
 
-  ConversationsController({
-    required DbTable<Conversation, String> table,
-    required this.toggleSource,
-  }) : _table = table;
+  ConversationsController({required this._table, required this.toggleSource});
 
   @override
   void onInit() {

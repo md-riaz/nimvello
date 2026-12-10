@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../../data/conversation.dart';
@@ -13,6 +13,7 @@ class ConversationsPage extends GetView<ConversationsController> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = DesignTokens.of(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Nimvello Chat'),
@@ -21,7 +22,7 @@ class ConversationsPage extends GetView<ConversationsController> {
             final pending = controller.outboxPending.length;
             if (pending == 0) return const SizedBox.shrink();
             return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: EdgeInsets.symmetric(horizontal: tokens.spacingXs),
               child: Center(
                 child: Tooltip(
                   message: '$pending message(s) waiting to sync',

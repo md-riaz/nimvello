@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +8,7 @@ import 'package:nimvello_chat/app/data/chat_schema.dart';
 import 'package:nimvello_chat/app/data/chat_tables.dart';
 import 'package:nimvello_chat/app/data/message.dart';
 import 'package:nimvello_chat/app/offline/mock_chat_server_interceptor.dart';
+import 'package:nimvello_chat/main.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 
@@ -51,6 +53,7 @@ void main() {
     // Starts offline -- the demo's toggle, flippable without touching a real
     // network or airplane mode.
     toggleSource = ToggleConnectivitySource(online: false);
+    Get.put<ToggleConnectivitySource>(toggleSource);
     connectivity = await ConnectivityService(toggleSource).init();
     Get.put<ConnectivityService>(connectivity);
 
@@ -70,6 +73,14 @@ void main() {
     Get.reset();
     toggleSource.dispose();
     await db.close();
+  });
+
+  testWidgets('chat app renders with its design tokens', (tester) async {
+    await tester.pumpWidget(const NimvelloChatApp());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Nimvello Chat'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   test('sending a message while offline writes it locally as pending and '

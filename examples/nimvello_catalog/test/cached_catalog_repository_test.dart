@@ -1,11 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_catalog/app/data/article.dart';
 import 'package:nimvello_catalog/app/data/catalog_schema.dart';
 import 'package:nimvello_catalog/app/data/catalog_tables.dart';
 import 'package:nimvello_catalog/app/data/mock_articles_remote_data_source.dart';
+import 'package:nimvello_catalog/main.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 
@@ -45,6 +47,20 @@ void main() {
     Get.reset();
     toggleSource.dispose();
     await db.close();
+  });
+
+  testWidgets('catalog app renders with its design tokens', (tester) async {
+    await setUpWith(online: false);
+    Get.put<ToggleConnectivitySource>(toggleSource);
+    Get.put<ConnectivityService>(
+      await ConnectivityService(toggleSource).init(),
+    );
+    await tester.pumpWidget(const NimvelloCatalogApp());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Nimvello Catalog'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
   });
 
   test('online: index() returns the remote articles and populates the local '

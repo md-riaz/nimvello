@@ -1,13 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 class MaterialFeedbackPresenter implements FeedbackPresenter {
   const MaterialFeedbackPresenter();
   void _show(String message) {
     final context = Get.context;
-    if (context != null)
+    if (context != null) {
       ScaffoldMessenger.maybeOf(context)
           ?.showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
