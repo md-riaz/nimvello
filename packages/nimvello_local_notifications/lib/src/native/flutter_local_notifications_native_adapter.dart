@@ -4,7 +4,7 @@ import 'dart:convert';
 import '../local_notifications_client.dart';
 import '../flutter_local_notifications_client.dart';
 import 'native_notification_models.dart';
-import 'nimvello_native_notifications.dart';
+import 'native_notifications.dart';
 
 /// [NimvelloNativeNotifications] backed by `flutter_local_notifications`.
 ///

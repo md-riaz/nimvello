@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'native_notification_models.dart';
-import 'nimvello_native_notifications.dart';
+import 'native_notifications.dart';
 
 /// In-memory fake of [NimvelloNativeNotifications] for unit testing.
 ///

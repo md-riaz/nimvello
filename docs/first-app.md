@@ -158,7 +158,7 @@ Logout calls the configured endpoint while the token still exists, clears the lo
 The default endpoints are `POST /auth/login`, `POST /auth/logout`, and `GET /auth/me`, relative to `API_BASE_URL`. Override them only when your Laravel routes differ:
 
 ```dart
-auth: NimvelloAuthConfig(
+auth: AuthConfig(
   loginEndpoint: '/login',
   logoutEndpoint: '/logout',
   meEndpoint: '/user',

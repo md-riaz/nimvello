@@ -13,7 +13,7 @@ await Nimvello.boot(
   config: const NimvelloConfig(
     appName: 'My App',
     apiBaseUrl: 'https://api.example.com/api',
-    auth: NimvelloAuthConfig(
+    auth: AuthConfig(
       loginPath: '/auth/login',    // default
       logoutPath: '/auth/logout',  // default
       mePath: '/auth/me',          // default

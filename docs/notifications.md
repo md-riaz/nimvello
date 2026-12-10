@@ -110,17 +110,17 @@ final result = await const AndroidForegroundServiceGuard().start(
   () => platform.startForegroundService(),
 );
 switch (result) {
-  case NimvelloAndroidForegroundStarted(): break;
-  case NimvelloAndroidBackgroundStartBlocked(): // defer until user-visible
-  case NimvelloAndroidForegroundStartFailed(:final error): // report failure
+  case AndroidForegroundStarted(): break;
+  case AndroidBackgroundStartBlocked(): // defer until user-visible
+  case AndroidForegroundStartFailed(:final error): // report failure
 }
 ```
 
 The guard recognizes `ForegroundServiceStartNotAllowedException` and the
 equivalent platform-channel exception; other errors are returned as
-`NimvelloAndroidForegroundStartFailed`.
+`AndroidForegroundStartFailed`.
 
-For ongoing notifications, use `NimvelloAndroidOngoingNotification` as the
+For ongoing notifications, use `AndroidOngoingNotification` as the
 configuration alongside your foreground service notification. Set Android's
 `onlyAlertOnce: true` so updates do not repeatedly alert. Android 14+ permits
 users to dismiss some ongoing notifications; pass `onDismissed` to repost when
@@ -143,7 +143,7 @@ phone-call service, `MANAGE_OWN_CALLS` is also a prerequisite for the
 </application>
 ```
 
-`NimvelloAndroidForegroundServiceType.phoneCall` exposes the manifest type and
+`AndroidForegroundServiceType.phoneCall` exposes the manifest type and
 additional permissions. Android 15 further enforces foreground-service type
 and permission declarations; declare only types the service actually uses.
 

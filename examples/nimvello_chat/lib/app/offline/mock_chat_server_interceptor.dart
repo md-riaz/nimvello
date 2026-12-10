@@ -12,7 +12,7 @@ import '../data/message.dart';
 /// In a real app, `nimvello_offline`'s write outbox only *delivers* the
 /// request — the server would persist it, and the app's own sync mechanism
 /// (a poll or a websocket) would write the acknowledged/updated row back
-/// into `nimvello_db`. `NimvelloOfflineFirstRepository` never pulls data down on
+/// into `nimvello_db`. `OfflineFirstRepository` never pulls data down on
 /// its own; reconciling what the server did with a write is the app's job
 /// (see that class's dartdoc). This interceptor plays both halves of that
 /// round-trip for the demo, purely by writing into `nimvello_db`: it
@@ -20,7 +20,7 @@ import '../data/message.dart';
 /// periodically, simulates the other side of the conversation replying — so
 /// every reactive `watch*` stream in the app updates exactly as it would
 /// from a real server exchange, without an actual backend.
-class MockChatServerInterceptor extends NimvelloApiInterceptor {
+class MockChatServerInterceptor extends ApiInterceptor {
   static const _uuid = Uuid();
   static const _replies = ['Got it, thanks!', 'Sounds good 👍', 'On my way.'];
 

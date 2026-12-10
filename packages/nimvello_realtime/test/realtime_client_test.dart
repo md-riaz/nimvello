@@ -7,7 +7,7 @@ import 'package:nimvello_realtime/nimvello_realtime.dart';
 
 import 'live_connection_test.dart' show FakeChannel;
 
-NimvelloRealtimeMessage event(String id) => NimvelloRealtimeMessage(
+RealtimeMessage event(String id) => RealtimeMessage(
   id: id,
   topic: 'events',
   data: const {},
@@ -29,7 +29,7 @@ void main() {
       harness.client.connect();
       time.flushMicrotasks();
       expect(calls, ['a:{key: 1}']);
-      harness.socket.emit(NimvelloRealtimeState.connected);
+      harness.socket.emit(RealtimeState.connected);
       unawaited(harness.client.subscribe('b'));
       time.flushMicrotasks();
       expect(calls, ['a:{key: 1}', 'b:{}']);
@@ -95,7 +95,7 @@ void main() {
 
   test('a topic added during history fetch restarts recovery', () {
     fakeAsync((time) {
-      final gate = Completer<List<NimvelloRealtimeMessage>>();
+      final gate = Completer<List<RealtimeMessage>>();
       final harness = Harness(
         onSubscribe: (_, _) async {},
         onUnsubscribe: (_) async {},
@@ -141,7 +141,7 @@ void main() {
       final socket = FakeConnection(sync: false);
       final calls = <String>[];
       final history = History();
-      final client = NimvelloRealtimeClient(
+      final client = RealtimeClient(
         connection: socket,
         scope: 'session',
         checkpoints: Store(),
@@ -152,10 +152,10 @@ void main() {
         onUnsubscribe: (_) async {},
       );
       unawaited(client.subscribe('restored'));
-      socket.emit(NimvelloRealtimeState.reconnecting);
-      socket.state = NimvelloRealtimeState.connected;
+      socket.emit(RealtimeState.reconnecting);
+      socket.state = RealtimeState.connected;
       unawaited(client.subscribe('explicit'));
-      socket.emit(NimvelloRealtimeState.connected);
+      socket.emit(RealtimeState.connected);
       time.flushMicrotasks();
       expect(calls, ['restored', 'explicit']);
       expect(history.calls, [null]);
@@ -169,7 +169,7 @@ void main() {
       final socket = FakeConnection(sync: false);
       final calls = <String>[];
       final history = History();
-      final client = NimvelloRealtimeClient(
+      final client = RealtimeClient(
         connection: socket,
         scope: 'session',
         checkpoints: Store(),
@@ -180,14 +180,14 @@ void main() {
         onUnsubscribe: (_) async {},
       );
       unawaited(client.subscribe('room'));
-      socket.emit(NimvelloRealtimeState.connected);
+      socket.emit(RealtimeState.connected);
       time.flushMicrotasks();
       expect(calls, ['room']);
       expect(history.calls, [null]);
 
       // Emit reconnecting then connected before async events flush.
-      socket.emit(NimvelloRealtimeState.reconnecting);
-      socket.emit(NimvelloRealtimeState.connected);
+      socket.emit(RealtimeState.reconnecting);
+      socket.emit(RealtimeState.connected);
       time.flushMicrotasks();
       expect(calls, ['room', 'room']);
       expect(history.calls, [null, null]);
@@ -210,7 +210,7 @@ void main() {
       harness.client.connect();
       time.flushMicrotasks();
       expect(harness.history.calls, isEmpty);
-      expect(harness.errors, [NimvelloRealtimeClientFailure.subscription]);
+      expect(harness.errors, [RealtimeClientFailure.subscription]);
       fail = false;
       harness.client.reconnect();
       harness.socket.open();
@@ -316,7 +316,7 @@ void main() {
       time.flushMicrotasks();
       expect(applied, isEmpty);
       expect(harness.store.cursor, isNull);
-      expect(harness.errors, [NimvelloRealtimeClientFailure.delivery]);
+      expect(harness.errors, [RealtimeClientFailure.delivery]);
       reject = false;
       harness.history.events = [event('1'), event('2')];
       harness.client.reconnect();
@@ -334,7 +334,7 @@ void main() {
       final history = History()..events = [event('1')];
       final durableIds = <String>{};
       var effects = 0;
-      NimvelloRealtimeClient create() => NimvelloRealtimeClient(
+      RealtimeClient create() => RealtimeClient(
         connection: FakeConnection(),
         scope: 'session',
         checkpoints: store,
@@ -381,7 +381,7 @@ void main() {
         final store = Store();
         final history = History()..events = [event('1')];
         final accepted = <String>[];
-        final client = NimvelloRealtimeClient(
+        final client = RealtimeClient(
           connection: connection,
           scope: 'session',
           checkpoints: store,
@@ -418,7 +418,7 @@ void main() {
       final socket = FakeConnection();
       for (final scope in ['', 'valid']) {
         expect(
-          () => NimvelloRealtimeClient(
+          () => RealtimeClient(
             connection: socket,
             scope: scope,
             checkpoints: Store(),
@@ -442,7 +442,7 @@ void main() {
         harness.client.connect();
         time.flushMicrotasks();
         expect(harness.history.calls, [null]);
-        harness.socket.emit(NimvelloRealtimeState.connected);
+        harness.socket.emit(RealtimeState.connected);
         time.flushMicrotasks();
         expect(harness.history.calls, hasLength(1));
         harness.client.reconnect();
@@ -461,7 +461,7 @@ void main() {
 
   test('history precedes buffered live frames and overlap applies once', () {
     fakeAsync((time) {
-      final gate = Completer<List<NimvelloRealtimeMessage>>();
+      final gate = Completer<List<RealtimeMessage>>();
       final harness = Harness();
       harness.history.fetch = (_) => gate.future;
       harness.client.connect();
@@ -490,7 +490,7 @@ void main() {
       gate.completeError(StateError('secret payload'));
       time.flushMicrotasks();
       expect(harness.store.writes, isEmpty);
-      expect(harness.errors, [NimvelloRealtimeClientFailure.recovery]);
+      expect(harness.errors, [RealtimeClientFailure.recovery]);
       harness.close(time);
     });
   });
@@ -517,7 +517,7 @@ void main() {
 
   test('offline invalidates history and online reads durable checkpoint', () {
     fakeAsync((time) {
-      final gate = Completer<List<NimvelloRealtimeMessage>>();
+      final gate = Completer<List<RealtimeMessage>>();
       final harness = Harness();
       harness.history.fetch = (_) => gate.future;
       harness.client.connect();
@@ -580,7 +580,7 @@ void main() {
 
   test('bounded backlog fails closed and recovers at next connection', () {
     fakeAsync((time) {
-      final gate = Completer<List<NimvelloRealtimeMessage>>();
+      final gate = Completer<List<RealtimeMessage>>();
       final harness = Harness(maxPendingFrames: 1);
       harness.history.fetch = (_) => gate.future;
       harness.client.connect();
@@ -590,7 +590,7 @@ void main() {
       time.flushMicrotasks();
       gate.complete([event('1')]);
       time.flushMicrotasks();
-      expect(harness.errors, [NimvelloRealtimeClientFailure.overflow]);
+      expect(harness.errors, [RealtimeClientFailure.overflow]);
       expect(harness.accepted, isEmpty);
       harness.history.fetch = null;
       harness.history.events = [event('1'), event('2')];
@@ -614,7 +614,7 @@ void main() {
         harness.socket.frames.add('later');
         time.flushMicrotasks();
         expect(harness.accepted, isEmpty);
-        expect(harness.errors, [NimvelloRealtimeClientFailure.delivery]);
+        expect(harness.errors, [RealtimeClientFailure.delivery]);
         harness.close(time);
       });
     },
@@ -632,7 +632,7 @@ void main() {
           harness.history.events = events;
           harness.client.connect();
           time.flushMicrotasks();
-          expect(harness.errors, [NimvelloRealtimeClientFailure.recovery]);
+          expect(harness.errors, [RealtimeClientFailure.recovery]);
           expect(
             harness.store.writes,
             events.first.id.isEmpty ? [] : ['cursor/1'],
@@ -661,14 +661,14 @@ void main() {
 
 class Harness {
   Harness({
-    NimvelloRealtimeMessage? Function(Object)? decode,
-    Future<void> Function(NimvelloRealtimeMessage)? accept,
+    RealtimeMessage? Function(Object)? decode,
+    Future<void> Function(RealtimeMessage)? accept,
     int maxPendingFrames = 256,
     int deduplicationCapacity = 1024,
     Future<void> Function(String, Map<String, Object?>)? onSubscribe,
     Future<void> Function(String)? onUnsubscribe,
   }) {
-    client = NimvelloRealtimeClient(
+    client = RealtimeClient(
       connection: socket,
       onSubscribe: onSubscribe,
       onUnsubscribe: onUnsubscribe,
@@ -696,15 +696,15 @@ class Harness {
   final store = Store();
   final history = History();
   final accepted = <String>[];
-  final errors = <NimvelloRealtimeClientFailure>[];
-  late final NimvelloRealtimeClient client;
+  final errors = <RealtimeClientFailure>[];
+  late final RealtimeClient client;
   void close(FakeAsync time) {
     unawaited(client.close());
     time.flushMicrotasks();
   }
 }
 
-class Store implements NimvelloRealtimeCheckpointStore {
+class Store implements RealtimeCheckpointStore {
   String? cursor;
   bool failWrite = false;
   final writes = <String>[];
@@ -718,13 +718,13 @@ class Store implements NimvelloRealtimeCheckpointStore {
   }
 }
 
-class History implements NimvelloRealtimeReconciler {
+class History implements RealtimeReconciler {
   final calls = <String?>[];
   final scopes = <String>[];
-  List<NimvelloRealtimeMessage> events = [];
-  Future<List<NimvelloRealtimeMessage>> Function(String?)? fetch;
+  List<RealtimeMessage> events = [];
+  Future<List<RealtimeMessage>> Function(String?)? fetch;
   @override
-  Future<List<NimvelloRealtimeMessage>> fetchAfter({
+  Future<List<RealtimeMessage>> fetchAfter({
     required String scope,
     required String? cursor,
   }) async {
@@ -734,35 +734,33 @@ class History implements NimvelloRealtimeReconciler {
   }
 }
 
-class FakeConnection implements NimvelloRealtimeConnection {
+class FakeConnection implements RealtimeConnection {
   FakeConnection({bool sync = true})
-    : changes = StreamController<NimvelloRealtimeState>.broadcast(sync: sync);
-  final StreamController<NimvelloRealtimeState> changes;
+    : changes = StreamController<RealtimeState>.broadcast(sync: sync);
+  final StreamController<RealtimeState> changes;
   final frames = StreamController<Object>.broadcast(sync: true);
-  final failures = StreamController<NimvelloRealtimeFailure>.broadcast(
-    sync: true,
-  );
+  final failures = StreamController<RealtimeFailure>.broadcast(sync: true);
   int resumes = 0, closes = 0;
   @override
-  NimvelloRealtimeState state = NimvelloRealtimeState.disconnected;
+  RealtimeState state = RealtimeState.disconnected;
   @override
-  Stream<NimvelloRealtimeState> get states => changes.stream;
+  Stream<RealtimeState> get states => changes.stream;
   @override
   Stream<Object> get messages => frames.stream;
   @override
-  Stream<NimvelloRealtimeFailure> get errors => failures.stream;
-  void emit(NimvelloRealtimeState value) {
+  Stream<RealtimeFailure> get errors => failures.stream;
+  void emit(RealtimeState value) {
     state = value;
     changes.add(value);
   }
 
-  void open() => emit(NimvelloRealtimeState.connected);
+  void open() => emit(RealtimeState.connected);
   @override
   void connect() => open();
   @override
-  void reconnect() => emit(NimvelloRealtimeState.reconnecting);
+  void reconnect() => emit(RealtimeState.reconnecting);
   @override
-  void offline() => emit(NimvelloRealtimeState.paused);
+  void offline() => emit(RealtimeState.paused);
   @override
   void online() => reconnect();
   @override
@@ -776,7 +774,7 @@ class FakeConnection implements NimvelloRealtimeConnection {
   @override
   Future<void> close() async {
     closes++;
-    emit(NimvelloRealtimeState.closed);
+    emit(RealtimeState.closed);
     await Future.wait([changes.close(), frames.close(), failures.close()]);
   }
 }

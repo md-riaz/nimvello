@@ -4,27 +4,27 @@ import 'package:nimvello_storage/nimvello_storage.dart';
 
 import 'auth_user.dart';
 import 'session_state.dart';
-import 'nimvello_auth_config.dart';
-import 'nimvello_logout_handler.dart';
+import 'auth_config.dart';
+import 'logout_handler.dart';
 
 class AuthService extends GetxService {
   static const _userKey = 'velora.auth.user';
 
-  final NimvelloHttpClient api;
-  final NimvelloStorageService storage;
-  final NimvelloTokenStore tokenStore;
-  final NimvelloAuthConfig config;
+  final ApiHttpClient api;
+  final StorageService storage;
+  final TokenStore tokenStore;
+  final AuthConfig config;
 
   /// Optional hook invoked after a successful login (e.g. to sync feature
   /// entitlements or initialize notifications). A failure here must never
   /// fail login itself — see the try/catch around its invocation below.
   final Future<void> Function(NimvelloUser user)? onLoginSuccess;
-  NimvelloLogoutHandler? _logoutCoordinator;
+  LogoutHandler? _logoutCoordinator;
 
   AuthService({
     required this.api,
     required this.storage,
-    NimvelloTokenStore? tokenStore,
+    TokenStore? tokenStore,
     required this.config,
     this.onLoginSuccess,
   }) : tokenStore = tokenStore ?? storage {
@@ -46,7 +46,7 @@ class AuthService extends GetxService {
   bool get check => state.value == SessionState.authenticated;
   bool get isLoggingOut => state.value == SessionState.loggingOut;
 
-  void attachLogoutCoordinator(NimvelloLogoutHandler coordinator) {
+  void attachLogoutCoordinator(LogoutHandler coordinator) {
     _logoutCoordinator = coordinator;
   }
 

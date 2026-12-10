@@ -84,7 +84,7 @@ void main() {
   test('storage failures never lose or prematurely send a mutation', () async {
     final connection = FakeConnection()..open();
     final store = MemoryStore()..failAdd = true;
-    final failures = <NimvelloDurableRealtimeSenderFailure>[];
+    final failures = <DurableRealtimeSenderFailure>[];
     final sender = buildSender(connection, store, () => 'id');
     sender.errors.listen(failures.add);
     await sender.start('account-a');
@@ -102,8 +102,8 @@ void main() {
     expect(store.rows, isEmpty);
     expect(connection.sent, ['account-a|id|payload']);
     expect(failures, [
-      NimvelloDurableRealtimeSenderFailure.store,
-      NimvelloDurableRealtimeSenderFailure.store,
+      DurableRealtimeSenderFailure.store,
+      DurableRealtimeSenderFailure.store,
     ]);
     await sender.close();
     await connection.close();
@@ -156,19 +156,19 @@ void main() {
   });
 }
 
-NimvelloDurableRealtimeSender buildSender(
+DurableRealtimeSender buildSender(
   FakeConnection connection,
   MemoryStore store,
   String Function() createId,
 ) {
-  return NimvelloDurableRealtimeSender(
+  return DurableRealtimeSender(
     connection: connection,
     store: store,
     createId: createId,
     encode: (mutation) =>
         '${mutation.scope}|${mutation.id}|${mutation.payload}',
     decodeAck: (frame) => frame is AckFrame
-        ? NimvelloRealtimeCommitAck(scope: frame.scope, id: frame.id)
+        ? RealtimeCommitAck(scope: frame.scope, id: frame.id)
         : null,
   );
 }
@@ -181,21 +181,21 @@ final class AckFrame {
   final String id;
 }
 
-final class MemoryStore implements NimvelloDurableRealtimeStore {
-  final rows = <NimvelloDurableRealtimeMutation>[];
+final class MemoryStore implements DurableRealtimeStore {
+  final rows = <DurableRealtimeMutation>[];
   bool failAdd = false;
   bool failRemove = false;
-  void Function(NimvelloDurableRealtimeMutation)? onAdd;
+  void Function(DurableRealtimeMutation)? onAdd;
 
   @override
-  Future<void> add(NimvelloDurableRealtimeMutation mutation) async {
+  Future<void> add(DurableRealtimeMutation mutation) async {
     onAdd?.call(mutation);
     if (failAdd) throw StateError('storage unavailable');
     rows.add(mutation);
   }
 
   @override
-  Future<NimvelloDurableRealtimeMutation?> readOldest(String scope) async {
+  Future<DurableRealtimeMutation?> readOldest(String scope) async {
     return rows.where((row) => row.scope == scope).firstOrNull;
   }
 
@@ -206,28 +206,28 @@ final class MemoryStore implements NimvelloDurableRealtimeStore {
   }
 }
 
-final class FakeConnection implements NimvelloRealtimeConnection {
-  final changes = StreamController<NimvelloRealtimeState>.broadcast(sync: true);
+final class FakeConnection implements RealtimeConnection {
+  final changes = StreamController<RealtimeState>.broadcast(sync: true);
   final frames = StreamController<Object>.broadcast(sync: true);
-  final failures = StreamController<NimvelloRealtimeFailure>.broadcast();
+  final failures = StreamController<RealtimeFailure>.broadcast();
   final sent = <Object>[];
 
   @override
-  NimvelloRealtimeState state = NimvelloRealtimeState.disconnected;
+  RealtimeState state = RealtimeState.disconnected;
   @override
-  Stream<NimvelloRealtimeState> get states => changes.stream;
+  Stream<RealtimeState> get states => changes.stream;
   @override
   Stream<Object> get messages => frames.stream;
   @override
-  Stream<NimvelloRealtimeFailure> get errors => failures.stream;
+  Stream<RealtimeFailure> get errors => failures.stream;
 
   void open() {
-    state = NimvelloRealtimeState.connected;
+    state = RealtimeState.connected;
     changes.add(state);
   }
 
   void reopen() {
-    state = NimvelloRealtimeState.reconnecting;
+    state = RealtimeState.reconnecting;
     changes.add(state);
     open();
   }
@@ -242,7 +242,7 @@ final class FakeConnection implements NimvelloRealtimeConnection {
   void reconnect() => reopen();
   @override
   void offline() {
-    state = NimvelloRealtimeState.paused;
+    state = RealtimeState.paused;
     changes.add(state);
   }
 
@@ -252,7 +252,7 @@ final class FakeConnection implements NimvelloRealtimeConnection {
   void resume() => reopen();
   @override
   Future<void> close() async {
-    state = NimvelloRealtimeState.closed;
+    state = RealtimeState.closed;
     await changes.close();
     await frames.close();
     await failures.close();

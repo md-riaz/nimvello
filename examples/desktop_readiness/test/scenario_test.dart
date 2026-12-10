@@ -26,7 +26,7 @@ class _TestHarness {
   final SimulatedRealtimeAdapter realtime;
   final SimulatedRemoteGateway gateway;
   final ReadinessDiagnosticsLog diagnostics;
-  final NimvelloDatabase database;
+  final AppDatabase database;
   final ReadinessWorkStore store;
   final ReadinessCoordinator coordinator;
   final ReadinessController controller;
@@ -50,7 +50,7 @@ class _TestHarness {
   });
 
   static Future<_TestHarness> create({
-    NimvelloDatabase? existingDatabase,
+    AppDatabase? existingDatabase,
     bool online = true,
   }) async {
     Get.testMode = true;
@@ -91,7 +91,7 @@ class _TestHarness {
 
     final database =
         existingDatabase ??
-        await NimvelloDatabase.inMemory(readinessDbSchema).open();
+        await AppDatabase.inMemory(readinessDbSchema).open();
 
     final store = ReadinessWorkStore(
       database: database,
@@ -233,7 +233,7 @@ void main() {
         }
       });
 
-      final db1 = await NimvelloDatabase(
+      final db1 = await AppDatabase(
         databaseName: readinessDbSchema.databaseName,
         version: readinessDbSchema.version,
         migrations: readinessDbSchema.migrations,
@@ -260,7 +260,7 @@ void main() {
       await h1.dispose(closeDb: true);
 
       // Simulate process restart with a fresh database handle to the same file.
-      final db2 = await NimvelloDatabase(
+      final db2 = await AppDatabase(
         databaseName: readinessDbSchema.databaseName,
         version: readinessDbSchema.version,
         migrations: readinessDbSchema.migrations,
@@ -351,7 +351,7 @@ void main() {
       await h.coordinator.setNetworkOnline(false);
       expect(h.realtimeScenario.client.state.name, 'paused');
       h.realtimeScenario.history.add(
-        const NimvelloRealtimeMessage(
+        const RealtimeMessage(
           id: 'offline',
           topic: 'work-items',
           cursor: 'offline',

@@ -10,17 +10,17 @@ void main() {
       String? cursor;
       final accepted = <int>[];
       final calls = <String?>[];
-      final poller = NimvelloRealtimePoller<int>(
-        transport: NimvelloRealtimeTransport.polling,
+      final poller = RealtimePoller<int>(
+        transport: RealtimeTransport.polling,
         fetch: (value) async {
           calls.add(value);
           return value == null
-              ? const NimvelloRealtimePage(
+              ? const RealtimePage(
                   events: [1, 2],
                   nextCursor: 'opaque/2',
                   hasMore: true,
                 )
-              : const NimvelloRealtimePage(events: [3], nextCursor: 'opaque/3');
+              : const RealtimePage(events: [3], nextCursor: 'opaque/3');
         },
         accept: (event) async => accepted.add(event),
         readCursor: () async => cursor,
@@ -40,17 +40,17 @@ void main() {
       String? cursor;
       var fetches = 0;
       final accepted = <int>[];
-      final poller = NimvelloRealtimePoller<int>(
-        transport: NimvelloRealtimeTransport.polling,
+      final poller = RealtimePoller<int>(
+        transport: RealtimeTransport.polling,
         fetch: (value) async {
           fetches++;
           return value == null
-              ? const NimvelloRealtimePage(
+              ? const RealtimePage(
                   events: [],
                   nextCursor: 'filtered/1',
                   hasMore: true,
                 )
-              : const NimvelloRealtimePage(events: [1], nextCursor: 'event/1');
+              : const RealtimePage(events: [1], nextCursor: 'event/1');
         },
         accept: (event) async => accepted.add(event),
         readCursor: () async => cursor,
@@ -70,15 +70,11 @@ void main() {
 
   test('empty unchanged continuation retries', () async {
     var fetches = 0, checkpoints = 0, accepts = 0;
-    final unchanged = NimvelloRealtimePoller<int>(
-      transport: NimvelloRealtimeTransport.polling,
+    final unchanged = RealtimePoller<int>(
+      transport: RealtimeTransport.polling,
       fetch: (_) async {
         fetches++;
-        return const NimvelloRealtimePage(
-          events: [],
-          nextCursor: null,
-          hasMore: true,
-        );
+        return const RealtimePage(events: [], nextCursor: null, hasMore: true);
       },
       accept: (_) async => accepts++,
       readCursor: () async => null,
@@ -96,11 +92,11 @@ void main() {
 
   test('terminal empty unchanged pages stay valid', () async {
     var fetches = 0, checkpoints = 0, accepts = 0;
-    final poller = NimvelloRealtimePoller<int>(
-      transport: NimvelloRealtimeTransport.polling,
+    final poller = RealtimePoller<int>(
+      transport: RealtimeTransport.polling,
       fetch: (_) async {
         fetches++;
-        return const NimvelloRealtimePage(events: [], nextCursor: 'same');
+        return const RealtimePage(events: [], nextCursor: 'same');
       },
       accept: (_) async => accepts++,
       readCursor: () async => 'same',
@@ -119,11 +115,11 @@ void main() {
     'rejects terminal events with an unchanged cursor on every poll',
     () async {
       var fetches = 0, checkpoints = 0, accepts = 0;
-      final poller = NimvelloRealtimePoller<int>(
-        transport: NimvelloRealtimeTransport.polling,
+      final poller = RealtimePoller<int>(
+        transport: RealtimeTransport.polling,
         fetch: (_) async {
           fetches++;
-          return const NimvelloRealtimePage(events: [1], nextCursor: 'same');
+          return const RealtimePage(events: [1], nextCursor: 'same');
         },
         accept: (_) async => accepts++,
         readCursor: () async => 'same',
@@ -143,8 +139,8 @@ void main() {
     'failure retries with bounded backoff and offline/close stop scheduling',
     () async {
       var attempts = 0;
-      final poller = NimvelloRealtimePoller<int>(
-        transport: NimvelloRealtimeTransport.polling,
+      final poller = RealtimePoller<int>(
+        transport: RealtimeTransport.polling,
         interval: const Duration(seconds: 2),
         maxRetryDelay: const Duration(seconds: 5),
         fetch: (_) async {
@@ -174,10 +170,10 @@ void main() {
   );
 
   test('never overlaps fetches and does not accept after close', () async {
-    final gate = Completer<NimvelloRealtimePage<int>>();
+    final gate = Completer<RealtimePage<int>>();
     var fetches = 0, accepted = 0;
-    final poller = NimvelloRealtimePoller<int>(
-      transport: NimvelloRealtimeTransport.polling,
+    final poller = RealtimePoller<int>(
+      transport: RealtimeTransport.polling,
       fetch: (_) {
         fetches++;
         return gate.future;
@@ -191,7 +187,7 @@ void main() {
     await poller.poll();
     expect(fetches, 1);
     poller.close();
-    gate.complete(const NimvelloRealtimePage(events: [1], nextCursor: '1'));
+    gate.complete(const RealtimePage(events: [1], nextCursor: '1'));
     await first;
     expect(accepted, 0);
   });
@@ -201,11 +197,11 @@ void main() {
     () async {
       String? cursor;
       var accepts = 0, fetches = 0;
-      final poller = NimvelloRealtimePoller<int>(
-        transport: NimvelloRealtimeTransport.polling,
+      final poller = RealtimePoller<int>(
+        transport: RealtimeTransport.polling,
         fetch: (value) async {
           fetches++;
-          return NimvelloRealtimePage(
+          return RealtimePage(
             events: [fetches],
             nextCursor: fetches == 1 ? 'a' : null,
             hasMore: true,
@@ -228,13 +224,10 @@ void main() {
 
   test('rejects a page that does not advance the initial cursor', () async {
     var accepts = 0, checkpoints = 0;
-    final poller = NimvelloRealtimePoller<int>(
-      transport: NimvelloRealtimeTransport.polling,
-      fetch: (_) async => const NimvelloRealtimePage(
-        events: [1],
-        nextCursor: null,
-        hasMore: true,
-      ),
+    final poller = RealtimePoller<int>(
+      transport: RealtimeTransport.polling,
+      fetch: (_) async =>
+          const RealtimePage(events: [1], nextCursor: null, hasMore: true),
       accept: (_) async => accepts++,
       readCursor: () async => null,
       writeCursor: (_) async => checkpoints++,
@@ -248,10 +241,9 @@ void main() {
   test('a failed checkpoint can replay the same uncommitted page', () async {
     var accepts = 0, writes = 0;
     String? cursor;
-    final poller = NimvelloRealtimePoller<int>(
-      transport: NimvelloRealtimeTransport.polling,
-      fetch: (_) async =>
-          const NimvelloRealtimePage(events: [1], nextCursor: 'a'),
+    final poller = RealtimePoller<int>(
+      transport: RealtimeTransport.polling,
+      fetch: (_) async => const RealtimePage(events: [1], nextCursor: 'a'),
       accept: (_) async => accepts++,
       readCursor: () async => cursor,
       writeCursor: (value) async {
@@ -272,11 +264,11 @@ void main() {
     () async {
       final checkpoint = Completer<void>();
       var fetches = 0, accepts = 0, checkpoints = 0;
-      final poller = NimvelloRealtimePoller<int>(
-        transport: NimvelloRealtimeTransport.polling,
+      final poller = RealtimePoller<int>(
+        transport: RealtimeTransport.polling,
         fetch: (_) async {
           fetches++;
-          return NimvelloRealtimePage(
+          return RealtimePage(
             events: [fetches],
             nextCursor: '$fetches',
             hasMore: true,
@@ -304,11 +296,11 @@ void main() {
   test(
     'resume while busy schedules a poll after the in-flight poll settles',
     () async {
-      final first = Completer<NimvelloRealtimePage<int>>();
-      final second = Completer<NimvelloRealtimePage<int>>();
+      final first = Completer<RealtimePage<int>>();
+      final second = Completer<RealtimePage<int>>();
       var fetches = 0;
-      final poller = NimvelloRealtimePoller<int>(
-        transport: NimvelloRealtimeTransport.polling,
+      final poller = RealtimePoller<int>(
+        transport: RealtimeTransport.polling,
         fetch: (_) => fetches++ == 0 ? first.future : second.future,
         accept: (_) async {},
         readCursor: () async => null,
@@ -318,12 +310,12 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       poller.offline();
       poller.resume();
-      first.complete(const NimvelloRealtimePage(events: [], nextCursor: null));
+      first.complete(const RealtimePage(events: [], nextCursor: null));
       await polling;
       await Future<void>.delayed(Duration.zero);
       expect(fetches, 2);
       poller.close();
-      second.complete(const NimvelloRealtimePage(events: [], nextCursor: null));
+      second.complete(const RealtimePage(events: [], nextCursor: null));
     },
   );
 }

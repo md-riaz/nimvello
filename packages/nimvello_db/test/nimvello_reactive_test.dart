@@ -3,25 +3,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 
 /// Tests for the reactive (Dexie-`liveQuery`-style) surface added on top of
-/// the drift engine swap: [NimvelloTable.watchAll], [NimvelloTable.watchQuery],
-/// and [NimvelloTable.watchFind]. Every write path in `nimvello_db`
-/// (`insert`/`update`/`delete`, and `NimvelloCachedRepository`'s batched cache
+/// the drift engine swap: [DbTable.watchAll], [DbTable.watchQuery],
+/// and [DbTable.watchFind]. Every write path in `nimvello_db`
+/// (`insert`/`update`/`delete`, and `CachedRepository`'s batched cache
 /// writes) calls `notifyUpdates` for the affected table, which is what makes
 /// these streams re-emit -- see `query_builder.dart`'s `watch()` and
-/// `nimvello_sql_database.dart` for the underlying `tableUpdates`/
+/// `sql_database.dart` for the underlying `tableUpdates`/
 /// `notifyUpdates` machinery this proves out.
 void main() {
-  late NimvelloDatabase db;
-  late NimvelloTable<TodoModel, int> table;
+  late AppDatabase db;
+  late DbTable<TodoModel, int> table;
 
   setUp(() async {
-    db = await NimvelloDatabase(
+    db = await AppDatabase(
       databaseName: ':memory:',
       version: 1,
       migrations: [_CreateTodosTable()],
       executor: NativeDatabase.memory(),
     ).open();
-    table = NimvelloTable<TodoModel, int>(
+    table = DbTable<TodoModel, int>(
       db: db.db,
       table: 'todos',
       fromMap: TodoModel.fromJson,
@@ -37,7 +37,7 @@ void main() {
   /// background isolate hop), so a single event-loop tick is enough.
   Future<void> settle() => Future<void>.delayed(Duration.zero);
 
-  group('NimvelloTable.watchAll', () {
+  group('DbTable.watchAll', () {
     test('bulk deletes emit once when rows change', () async {
       const title = "it's safe?";
       await table.insert({'title': title});
@@ -144,7 +144,7 @@ void main() {
     });
   });
 
-  group('NimvelloTable.watchFind', () {
+  group('DbTable.watchFind', () {
     test('reflects updates and deletes to the watched row', () async {
       final created = await table.create(
         const TodoModel(title: 'first').toJson(),
@@ -180,7 +180,7 @@ void main() {
     });
   });
 
-  group('NimvelloTable.watchQuery', () {
+  group('DbTable.watchQuery', () {
     test('re-emits when a row starts or stops matching the filter', () async {
       await table.create(const TodoModel(title: 'keep', done: false).toJson());
       final target = await table.create(
@@ -232,12 +232,12 @@ void main() {
   });
 }
 
-class _CreateTodosTable extends NimvelloMigration {
+class _CreateTodosTable extends DbMigration {
   @override
   int get version => 1;
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     await context.execute('''
       CREATE TABLE todos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

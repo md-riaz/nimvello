@@ -4,7 +4,7 @@
 /// notification model with custom fields, IDs, and parsing logic.
 ///
 /// ```dart
-/// class MyNotification implements NimvelloNotification {
+/// class MyNotification implements NotificationPayload {
 ///   @override final String id;
 ///   @override final String title;
 ///   @override final String body;
@@ -17,7 +17,7 @@
 ///   );
 /// }
 /// ```
-abstract class NimvelloNotification {
+abstract class NotificationPayload {
   String get id;
   String get title;
   String get body;
@@ -28,11 +28,11 @@ abstract class NimvelloNotification {
   String? get feature;
   String? get permission;
   String? get route;
-  NimvelloNotification copyWith({DateTime? readAt});
+  NotificationPayload copyWith({DateTime? readAt});
   Map<String, dynamic> toJson();
 }
 
-class AppNotification implements NimvelloNotification {
+class AppNotification implements NotificationPayload {
   @override
   final String id;
   final String type;
@@ -186,3 +186,5 @@ DateTime? _date(Object? value) {
   if (value is DateTime) return value;
   return DateTime.tryParse(value.toString());
 }
+
+typedef NimvelloNotification = NotificationPayload;

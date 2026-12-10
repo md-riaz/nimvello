@@ -1,7 +1,7 @@
 # nimvello_offline
 
-The queue accepts a `NimvelloHttpClient`, including the umbrella's
-`NimvelloApiService`, and uses `NimvelloStorageService` for persistence. The
+The queue accepts a `ApiHttpClient`, including the umbrella's
+`NimvelloApiService`, and uses `StorageService` for persistence. The
 plugin resolves the shared HTTP client registered by `Nimvello.boot`.
 
 **What you'll do:** Install the first official Nimvello package, wire it into `Nimvello.boot`, and use it to detect connectivity and queue writes made while offline.
@@ -59,7 +59,7 @@ final pendingCount = NimvelloOffline.queue.pending.length;
 await NimvelloOffline.queue.flush(); // force a replay attempt
 ```
 
-Queued writes persist across app restarts (backed by `NimvelloStorageService`), and are cleared automatically on logout.
+Queued writes persist across app restarts (backed by `StorageService`), and are cleared automatically on logout.
 
 ## How replay works
 
@@ -67,12 +67,12 @@ Queued writes persist across app restarts (backed by `NimvelloStorageService`), 
 
 ## Offline-first: reactive local store + write sync
 
-`nimvello_offline` bundles [`nimvello_db`](db.md) as its reactive local store engine, and layers an **offline-first repository** on top: `NimvelloOfflineFirstRepository<T, ID>`. This is the offline-first (Dexie-in-a-browser-style) pattern, as opposed to the read-through cache pattern `nimvello_db`'s `NimvelloCachedRepository` implements on its own (see the contrast below).
+`nimvello_offline` bundles [`nimvello_db`](db.md) as its reactive local store engine, and layers an **offline-first repository** on top: `OfflineFirstRepository<T, ID>`. This is the offline-first (Dexie-in-a-browser-style) pattern, as opposed to the read-through cache pattern `nimvello_db`'s `CachedRepository` implements on its own (see the contrast below).
 
-- **Reads are reactive and local-first.** The bound `NimvelloTable` is the source of truth for every read — `watchAll()` / `watchQuery(...)` / `watchFind(id)` return Streams that emit immediately and re-emit on every local write, so UI bound to them updates instantly and works fully offline.
+- **Reads are reactive and local-first.** The bound `DbTable` is the source of truth for every read — `watchAll()` / `watchQuery(...)` / `watchFind(id)` return Streams that emit immediately and re-emit on every local write, so UI bound to them updates instantly and works fully offline.
 - **Writes are optimistic-local, then synced.** `store` / `update` / `destroy` write to the local table *first* (so the UI updates immediately), then enqueue the write onto the same `OfflineRequestQueue` this package already ships, so it's delivered to the server over conventional Laravel resource routes rooted at an `endpoint` you supply: create → `POST {endpoint}`, update → `PUT {endpoint}/{id}`, delete → `DELETE {endpoint}/{id}`. If already online, a flush is kicked off immediately; otherwise it waits for the next reconnect, exactly like any other queued write.
 
-Building one requires both `NimvelloDbPlugin()` and `NimvelloOfflinePlugin()` to have booted, since it resolves a `NimvelloTable` (from `nimvello_db`) alongside the `OfflineRequestQueue` / `ConnectivityService` this package registers:
+Building one requires both `NimvelloDbPlugin()` and `NimvelloOfflinePlugin()` to have booted, since it resolves a `DbTable` (from `nimvello_db`) alongside the `OfflineRequestQueue` / `ConnectivityService` this package registers:
 
 ```dart
 import 'package:flutter/material.dart';
@@ -117,9 +117,9 @@ await todos.store({'id': clientGeneratedId, 'title': 'Buy milk'});
 Two things to keep in mind:
 
 - **IDs must be client-generated.** Because `store()` writes to the local table before the request even reaches the queue, an offline create has no server-assigned id to fall back on — include the primary key (e.g. a UUID) in the `data` map yourself.
-- **Server → local reconciliation is your app's job.** `NimvelloOfflineFirstRepository` only pushes local writes outward; it never pulls fresh server data down. Poll an endpoint or open a websocket and write what comes back into the same `NimvelloTable` (an upsert via `table.create`/`table.update`) — that write reactively flows through to every open `watchAll()` / `watchQuery(...)` / `watchFind(id)` stream, the same as any other local write.
+- **Server → local reconciliation is your app's job.** `OfflineFirstRepository` only pushes local writes outward; it never pulls fresh server data down. Poll an endpoint or open a websocket and write what comes back into the same `DbTable` (an upsert via `table.create`/`table.update`) — that write reactively flows through to every open `watchAll()` / `watchQuery(...)` / `watchFind(id)` stream, the same as any other local write.
 
-Compare with `nimvello_db`'s `NimvelloCachedRepository`: that one is **network-first**, read-through caching — reads always try the remote API first and fall back to the local cache only when offline. `NimvelloOfflineFirstRepository` is the opposite — local-first for both reads and writes — so reach for it when the local store, not the server, should be what the UI renders.
+Compare with `nimvello_db`'s `CachedRepository`: that one is **network-first**, read-through caching — reads always try the remote API first and fall back to the local cache only when offline. `OfflineFirstRepository` is the opposite — local-first for both reads and writes — so reach for it when the local store, not the server, should be what the UI renders.
 
 ## Testing without platform plugins
 
@@ -129,4 +129,4 @@ The package ships one ready-made: `ToggleConnectivitySource`, a `ConnectivitySou
 
 ---
 
-**See also:** [Plugins →](../plugins.md) for the `NimvelloPlugin` / `NimvelloContext` contract this package implements, and [API Client →](../api-client.md) for `NimvelloApiInterceptor`.
+**See also:** [Plugins →](../plugins.md) for the `NimvelloPlugin` / `NimvelloContext` contract this package implements, and [API Client →](../api-client.md) for `ApiInterceptor`.

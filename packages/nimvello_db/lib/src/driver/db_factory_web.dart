@@ -29,7 +29,5 @@ QueryExecutor defaultNimvelloDbExecutor(String databaseName) {
 /// In-memory executor is not supported synchronously on Web because
 /// [WasmDatabase] requires loading `sqlite3.wasm` asynchronously.
 QueryExecutor inMemoryNimvelloDbExecutor() {
-  throw UnsupportedError(
-    'NimvelloDatabase.inMemory() is not supported on Web.',
-  );
+  throw UnsupportedError('AppDatabase.inMemory() is not supported on Web.');
 }

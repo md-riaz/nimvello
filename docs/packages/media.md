@@ -13,7 +13,7 @@ you wire the feature and pass it to the code that presents the picker.
 ```dart
 import 'package:nimvello_media/nimvello_media.dart';
 
-final media = NimvelloMediaService();
+final media = MediaService();
 final document = await media.pickFile(allowedExtensions: ['pdf']);
 final photo = await media.pickImage(source: ImageSource.camera);
 ```
@@ -24,10 +24,10 @@ empty list. By default, platform failures have the same results. Set
 
 ## Attachments and uploads
 
-Use `NimvelloAttachmentsMixin` in your controller to track attachment status,
+Use `AttachmentsMixin` in your controller to track attachment status,
 progress, retry, and removal. Implement `presentAttachmentPicker` to open
 your app's picker UI. Override `uploadAdapter` with your
-`NimvelloUploadAdapter`. The default `NimvelloMockUploadAdapter` is useful for
+`UploadAdapter`. The default `MockUploadAdapter` is useful for
 development and returns a synthetic URL and ID.
 
 Umbrella apps can use `Nimvello.media` after `Nimvello.boot()` and use

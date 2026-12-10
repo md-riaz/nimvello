@@ -371,8 +371,8 @@ class _SdkPatternsSection extends StatelessWidget {
               '  // your fields ...\n'
               '  static AppUser fromJson(Map<String, dynamic> j) => ...;\n'
               '}\n\n'
-              '// Configure in NimvelloAuthConfig:\n'
-              'NimvelloAuthConfig(userParser: AppUser.fromJson)',
+              '// Configure in AuthConfig:\n'
+              'AuthConfig(userParser: AppUser.fromJson)',
           scheme: scheme,
           textTheme: textTheme,
         ),

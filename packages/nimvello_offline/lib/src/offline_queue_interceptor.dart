@@ -16,7 +16,7 @@ const _writeMethods = {'POST', 'PUT', 'PATCH', 'DELETE'};
 /// caller sees the failure immediately (e.g. to show "saved offline" UI);
 /// the write itself is queued in the background for [OfflineRequestQueue]
 /// to replay.
-class OfflineQueueInterceptor extends NimvelloApiInterceptor {
+class OfflineQueueInterceptor extends ApiInterceptor {
   final OfflineRequestQueue queue;
 
   /// Request paths that must never be queued (e.g. auth login/logout/me

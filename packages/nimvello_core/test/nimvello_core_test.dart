@@ -6,7 +6,7 @@ void main() {
   tearDown(() => Get.reset());
 
   test('context registers services and logout hooks', () async {
-    final registry = Get.put(NimvelloLifecycleRegistry());
+    final registry = Get.put(LifecycleRegistry());
     const context = NimvelloContext(_Config());
     var called = false;
     context.put<String>('service');

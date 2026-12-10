@@ -3,8 +3,8 @@ import 'dart:async';
 import 'realtime_connection.dart';
 
 /// A backend-neutral event. IDs must be stable and unique within a client scope.
-final class NimvelloRealtimeMessage {
-  const NimvelloRealtimeMessage({
+final class RealtimeMessage {
+  const RealtimeMessage({
     required this.id,
     required this.topic,
     required this.data,
@@ -17,22 +17,22 @@ final class NimvelloRealtimeMessage {
   final String? cursor;
 }
 
-abstract interface class NimvelloRealtimeCheckpointStore {
+abstract interface class RealtimeCheckpointStore {
   Future<String?> read(String scope);
   Future<void> write(String scope, String cursor);
 }
 
-abstract interface class NimvelloRealtimeReconciler {
+abstract interface class RealtimeReconciler {
   /// Returns complete, ordered history after [cursor], with a cursor per event.
   /// The adapter owns pagination and retention.
-  Future<List<NimvelloRealtimeMessage>> fetchAfter({
+  Future<List<RealtimeMessage>> fetchAfter({
     required String scope,
     required String? cursor,
   });
 }
 
 /// Safe categories only; callback exceptions and application data are omitted.
-enum NimvelloRealtimeClientFailure {
+enum RealtimeClientFailure {
   transport,
   subscription,
   recovery,
@@ -47,8 +47,8 @@ enum NimvelloRealtimeClientFailure {
 /// connected session. Use durable application deduplication across restarts.
 /// [decode] returns null for protocol control frames and throws for invalid data.
 /// Live delivery never checkpoints: only ordered history proves cursor coverage.
-class NimvelloRealtimeClient {
-  NimvelloRealtimeClient({
+class RealtimeClient {
+  RealtimeClient({
     required this.connection,
     required this.scope,
     required this.checkpoints,
@@ -66,17 +66,17 @@ class NimvelloRealtimeClient {
     _stateSubscription = connection.states.listen(_onState);
     _frameSubscription = connection.messages.listen(_onFrame);
     _errorSubscription = connection.errors.listen((_) {
-      if (!_closed) _errors.add(NimvelloRealtimeClientFailure.transport);
+      if (!_closed) _errors.add(RealtimeClientFailure.transport);
     });
     _onState(connection.state);
   }
 
-  final NimvelloRealtimeConnection connection;
+  final RealtimeConnection connection;
   final String scope;
-  final NimvelloRealtimeCheckpointStore checkpoints;
-  final NimvelloRealtimeReconciler reconciler;
-  final NimvelloRealtimeMessage? Function(Object frame) decode;
-  final Future<void> Function(NimvelloRealtimeMessage message) accept;
+  final RealtimeCheckpointStore checkpoints;
+  final RealtimeReconciler reconciler;
+  final RealtimeMessage? Function(Object frame) decode;
+  final Future<void> Function(RealtimeMessage message) accept;
 
   /// Completes when the server has accepted the subscription, if applicable.
   final Future<void> Function(String topic, Map<String, Object?> parameters)?
@@ -86,21 +86,21 @@ class NimvelloRealtimeClient {
   final int maxPendingFrames;
   final _accepted = <String>{};
   final _subscriptions = <String, Map<String, Object?>>{};
-  final _errors = StreamController<NimvelloRealtimeClientFailure>.broadcast();
-  late final StreamSubscription<NimvelloRealtimeState> _stateSubscription;
+  final _errors = StreamController<RealtimeClientFailure>.broadcast();
+  late final StreamSubscription<RealtimeState> _stateSubscription;
   late final StreamSubscription<Object> _frameSubscription;
-  late final StreamSubscription<NimvelloRealtimeFailure> _errorSubscription;
+  late final StreamSubscription<RealtimeFailure> _errorSubscription;
   Future<void> _work = Future.value();
   Future<void> _subscriptionQueue = Future.value();
   Future<void>? _closing;
-  NimvelloRealtimeState? _observedState;
+  RealtimeState? _observedState;
   int _generation = 0, _pending = 0;
   int _subscriptionVersion = 0;
   bool _closed = false, _failed = false;
 
-  NimvelloRealtimeState get state => connection.state;
-  Stream<NimvelloRealtimeState> get states => connection.states;
-  Stream<NimvelloRealtimeClientFailure> get errors => _errors.stream;
+  RealtimeState get state => connection.state;
+  Stream<RealtimeState> get states => connection.states;
+  Stream<RealtimeClientFailure> get errors => _errors.stream;
 
   /// Registers a topic immediately. Parameters are copied shallowly.
   Future<void> subscribe(
@@ -131,7 +131,7 @@ class NimvelloRealtimeClient {
   }
 
   Future<void> _subscriptionWork(Future<void> Function() callback) {
-    if (_observedState != NimvelloRealtimeState.connected) {
+    if (_observedState != RealtimeState.connected) {
       return Future.value();
     }
     final generation = _generation;
@@ -142,7 +142,7 @@ class NimvelloRealtimeClient {
         if (_active(generation)) await callback();
         result.complete();
       } catch (error, stack) {
-        _fail(generation, NimvelloRealtimeClientFailure.subscription);
+        _fail(generation, RealtimeClientFailure.subscription);
         result.completeError(error, stack);
       }
     });
@@ -155,12 +155,12 @@ class NimvelloRealtimeClient {
   void online() => connection.online();
   void resume() => connection.resume();
 
-  void _onState(NimvelloRealtimeState state) {
+  void _onState(RealtimeState state) {
     if (_closed || state == _observedState) return;
     _observedState = state;
     final generation = ++_generation;
     _failed = false;
-    if (state == NimvelloRealtimeState.connected) {
+    if (state == RealtimeState.connected) {
       final subscriptions = Map.of(_subscriptions);
       _subscriptionQueue = _subscriptionQueue.then((_) async {
         if (!_active(generation)) return;
@@ -170,7 +170,7 @@ class NimvelloRealtimeClient {
             await onSubscribe!(entry.key, entry.value);
           }
         } catch (_) {
-          _fail(generation, NimvelloRealtimeClientFailure.subscription);
+          _fail(generation, RealtimeClientFailure.subscription);
         }
       });
       _work = _work.then((_) async {
@@ -203,7 +203,7 @@ class NimvelloRealtimeClient {
             if (version == _subscriptionVersion) break;
           }
         } catch (_) {
-          _fail(generation, NimvelloRealtimeClientFailure.recovery);
+          _fail(generation, RealtimeClientFailure.recovery);
         }
       });
     }
@@ -223,7 +223,7 @@ class NimvelloRealtimeClient {
     final generation = _generation;
     if (!_active(generation)) return;
     if (_pending >= maxPendingFrames) {
-      _fail(generation, NimvelloRealtimeClientFailure.overflow);
+      _fail(generation, RealtimeClientFailure.overflow);
       return;
     }
     _pending++;
@@ -235,14 +235,14 @@ class NimvelloRealtimeClient {
         if (!_active(generation)) return;
         if (message != null) await _deliver(message);
       } catch (_) {
-        _fail(generation, NimvelloRealtimeClientFailure.delivery);
+        _fail(generation, RealtimeClientFailure.delivery);
       } finally {
         _pending--;
       }
     });
   }
 
-  Future<void> _deliver(NimvelloRealtimeMessage message) async {
+  Future<void> _deliver(RealtimeMessage message) async {
     if (message.id.isEmpty || message.topic.isEmpty) {
       throw const FormatException('An event ID and topic are required.');
     }
@@ -260,9 +260,9 @@ class NimvelloRealtimeClient {
       !_closed &&
       !_failed &&
       generation == _generation &&
-      connection.state == NimvelloRealtimeState.connected;
+      connection.state == RealtimeState.connected;
 
-  void _fail(int generation, NimvelloRealtimeClientFailure failure) {
+  void _fail(int generation, RealtimeClientFailure failure) {
     if (!_active(generation)) return;
     _failed = true;
     _errors.add(failure);
@@ -290,3 +290,9 @@ class NimvelloRealtimeClient {
     await _errors.close();
   }
 }
+
+typedef NimvelloRealtimeMessage = RealtimeMessage;
+typedef NimvelloRealtimeCheckpointStore = RealtimeCheckpointStore;
+typedef NimvelloRealtimeReconciler = RealtimeReconciler;
+typedef NimvelloRealtimeClientFailure = RealtimeClientFailure;
+typedef NimvelloRealtimeClient = RealtimeClient;

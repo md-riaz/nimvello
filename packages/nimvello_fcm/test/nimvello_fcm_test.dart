@@ -48,13 +48,13 @@ void main() {
     });
   });
 
-  group('NimvelloFcmAdapter', () {
+  group('FcmAdapter', () {
     late _FakeFcmClient client;
-    late NimvelloFcmAdapter adapter;
+    late FcmAdapter adapter;
 
     setUp(() {
       client = _FakeFcmClient();
-      adapter = NimvelloFcmAdapter(client: client);
+      adapter = FcmAdapter(client: client);
     });
 
     tearDown(() async {

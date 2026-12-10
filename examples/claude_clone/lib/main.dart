@@ -18,7 +18,7 @@ Future<void> main() async {
       appName: 'Claude Demo',
       // No real API needed — all data is mocked in controllers.
       apiBaseUrl: 'https://api.anthropic.com',
-      notifications: NimvelloNotificationConfig(
+      notifications: NotificationConfig(
         enabled: false,
         provider: PushProvider.none,
       ),

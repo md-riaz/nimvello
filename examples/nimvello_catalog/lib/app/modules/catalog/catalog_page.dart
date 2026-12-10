@@ -6,7 +6,7 @@ import 'catalog_controller.dart';
 
 /// The catalog list -- the app's home screen. A `Switch` in the AppBar flips
 /// [ToggleConnectivitySource]'s simulated connectivity so you can watch
-/// `NimvelloCachedRepository` fall back to the local cache on demand; pull to
+/// `CachedRepository` fall back to the local cache on demand; pull to
 /// refresh re-tries the network the same way [CatalogController.load] does
 /// on `onInit`.
 class CatalogPage extends GetView<CatalogController> {

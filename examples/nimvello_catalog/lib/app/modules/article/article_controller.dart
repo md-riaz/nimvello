@@ -8,7 +8,7 @@ import '../../data/article.dart';
 /// reactive.
 class ArticleController extends NimvelloController {
   final String articleId;
-  final NimvelloRepository<Article, String> _repository;
+  final Repository<Article, String> _repository;
 
   /// Seeded from route arguments (if the catalog page passed the tapped
   /// [Article] straight through) so the page has something to show
@@ -17,7 +17,7 @@ class ArticleController extends NimvelloController {
 
   ArticleController({
     required this.articleId,
-    required NimvelloRepository<Article, String> repository,
+    required Repository<Article, String> repository,
     Article? initial,
   }) : _repository = repository,
        article = Rx<Article?>(initial);

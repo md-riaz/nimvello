@@ -109,7 +109,7 @@ Presets use the platform font. Declare your font under `flutter: fonts:` in the 
 
 ## Persist theme mode
 
-After `Nimvello.boot`, store the mode name in `NimvelloStorageService` and bind it to the app root. Missing or unknown values fall back to system mode.
+After `Nimvello.boot`, store the mode name in `StorageService` and bind it to the app root. Missing or unknown values fall back to system mode.
 
 ```dart
 final storage = Nimvello.storage;

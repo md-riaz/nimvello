@@ -15,11 +15,11 @@ import 'package:nimvello_offline/nimvello_offline.dart';
 /// in-memory drift database, exactly the way `nimvello_db`/`nimvello_offline`'s
 /// own test suites do.
 void main() {
-  late NimvelloDatabase db;
+  late AppDatabase db;
   late ToggleConnectivitySource toggleSource;
   late OfflineRequestQueue queue;
   late ConnectivityService connectivity;
-  late NimvelloOfflineFirstRepository<Message, String> messagesRepo;
+  late OfflineFirstRepository<Message, String> messagesRepo;
 
   setUp(() async {
     Get.testMode = true;
@@ -28,15 +28,15 @@ void main() {
 
     // The same NimvelloDbPlugin wiring the real app boots, minus GetX
     // permanence -- an in-memory drift executor keeps this hermetic and fast.
-    db = await NimvelloDatabase(
+    db = await AppDatabase(
       databaseName: ':memory:',
       version: 1,
       migrations: [CreateChatSchema()],
       executor: NativeDatabase.memory(),
     ).open();
-    Get.put<NimvelloDatabase>(db);
+    Get.put<AppDatabase>(db);
 
-    final storage = await NimvelloStorageService().init();
+    final storage = await StorageService().init();
     final api = NimvelloApiService(
       config: const NimvelloConfig(
         appName: 'Nimvello Chat Test',

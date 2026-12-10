@@ -9,7 +9,7 @@
 `Nimvello.api` is a `GetxService` wrapping Dio. It applies your configured base URL, injects the stored bearer token on every request, and normalizes Laravel validation errors into `ApiException`.
 
 To use these HTTP primitives independently of `Nimvello.boot()`, construct a
-[`NimvelloHttpClient`](packages/http.md).
+[`ApiHttpClient`](packages/http.md).
 
 Never call Dio directly from a controller or service — always go through a repository → data source → `Nimvello.api`.
 
@@ -117,14 +117,14 @@ class MockUsersDataSource implements UsersDataSource {
 
   @override
   Future<List<User>> list() async {
-    await NimvelloMockApi.ok<void>(null, delayMs: 120);
+    await MockApi.ok<void>(null, delayMs: 120);
     return List.of(_store);
   }
 
   @override
   Future<User> create({required String name, required String email}) async {
     final user = User(id: '${_store.length + 1}', name: name, email: email);
-    await NimvelloMockApi.ok(user, delayMs: 80);
+    await MockApi.ok(user, delayMs: 80);
     _store.add(user);
     return user;
   }

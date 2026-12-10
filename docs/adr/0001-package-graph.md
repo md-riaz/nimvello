@@ -66,26 +66,26 @@ Read from each package's imports and usages:
 
 | Package | Uses from `nimvello` | Could depend on instead |
 |---|---|---|
-| `nimvello_fcm` | `PushAdapter`, `NimvelloNotificationConfig`, `NimvelloConfig` | `nimvello_notifications` |
+| `nimvello_fcm` | `PushAdapter`, `NotificationConfig`, `NimvelloConfig` | `nimvello_notifications` |
 | `nimvello_local_notifications` | `LocalNotificationAdapter` | `nimvello_notifications` |
 | `nimvello_env` | `NimvelloPlugin`, `NimvelloContext`, `NimvelloConfig` | `nimvello_core` |
-| `nimvello_db` | `NimvelloPlugin`, `NimvelloContext`, `NimvelloRepository`, `NimvelloRemoteDataSource`, `ApiException`, `NimvelloApiService`, `NimvelloStorageService` | `nimvello_core`, `nimvello_http`, `nimvello_storage` |
-| `nimvello_offline` | `NimvelloRepository`, `NimvelloPlugin`, `NimvelloContext`, `NimvelloHttpClient`, `NimvelloApiInterceptor`, `ApiException`, `NimvelloStorageService`, `NimvelloAuthConfig` | `nimvello_core`, `nimvello_http`, `nimvello_storage`, `nimvello_auth`, `nimvello_db` |
+| `nimvello_db` | `NimvelloPlugin`, `NimvelloContext`, `Repository`, `RemoteDataSource`, `ApiException`, `NimvelloApiService`, `StorageService` | `nimvello_core`, `nimvello_http`, `nimvello_storage` |
+| `nimvello_offline` | `Repository`, `NimvelloPlugin`, `NimvelloContext`, `ApiHttpClient`, `ApiInterceptor`, `ApiException`, `StorageService`, `AuthConfig` | `nimvello_core`, `nimvello_http`, `nimvello_storage`, `nimvello_auth`, `nimvello_db` |
 | `nimvello_flutter_ui` | nothing | unchanged |
 
 ## What blocks a split today
 
-**1. The facade is a hub.** `nimvello_facade.dart` coordinates capabilities and controller feedback uses `Nimvello.feedback`. See [architecture](../architecture.md) for the UI boundary.
+**1. The facade is a hub.** `facade.dart` coordinates capabilities and controller feedback uses `Nimvello.feedback`. See [architecture](../architecture.md) for the UI boundary.
 
-**2. `NimvelloConfig` aggregates capability config.** `config/nimvello_config.dart` imports `auth/auth_user.dart` and `notifications/notification_config.dart`, and `auth_service.dart` reads `NimvelloConfig` back. `NimvelloPlugin` and lifecycle contracts now live in `nimvello_core`; the umbrella retains composed configuration and HTTP interceptor integration.
+**2. `NimvelloConfig` aggregates capability config.** `config/config.dart` imports `auth/auth_user.dart` and `notifications/notification_config.dart`, and `auth_service.dart` reads `NimvelloConfig` back. `NimvelloPlugin` and lifecycle contracts now live in `nimvello_core`; the umbrella retains composed configuration and HTTP interceptor integration.
 
 **3. Concrete cross-capability calls.**
 
 | Edge | Where | Contract that would break it |
 |---|---|---|
-| `http → storage` | The umbrella's `NimvelloApiService` passes a token reader to `NimvelloHttpClient` | The standalone client uses a callback and has no storage dependency |
-| `auth → storage`, `auth → http` | `auth_service.dart` | `NimvelloTokenStore`; `nimvello_auth` depends on `nimvello_http` (one direction) |
-| `auth ↔ routing` | `logout_coordinator.dart` calls `NimvelloNav`; `nimvello_route_guard.dart` calls `Get.find<AuthService>()` | a session-state reader in core; logout redirect as a callback or navigator interface |
+| `http → storage` | The umbrella's `NimvelloApiService` passes a token reader to `ApiHttpClient` | The standalone client uses a callback and has no storage dependency |
+| `auth → storage`, `auth → http` | `auth_service.dart` | `TokenStore`; `nimvello_auth` depends on `nimvello_http` (one direction) |
+| `auth ↔ routing` | `logout_coordinator.dart` calls `NimvelloNav`; `route_guard.dart` calls `Get.find<AuthService>()` | a session-state reader in core; logout redirect as a callback or navigator interface |
 | `media → http` | `laravel_media_adapter.dart` in the umbrella | Move the adapter once `nimvello_http` can provide its upload service |
 | `notifications → auth, http, features, permissions, routing` | `notification_service.dart`, `notification_remote_datasource.dart` | split contracts from the service (below) |
 
@@ -129,10 +129,10 @@ Extracting GetX is not part of this plan. Controllers, routing, guards, and serv
 
 ### Extraction order
 
-1. **`nimvello_notifications` contracts.** `push_adapter.dart`, `local_notification_adapter.dart`, `noop_push_adapter.dart`, `fcm_push_adapter.dart`, `notification_payload.dart`, `notification_config.dart`, and `notification_event.dart` import nothing outside `notifications/`. They can move first with no new contract. `notification_service.dart`, the repository, the remote data source, and `nimvello_notify.dart` depend on auth, HTTP, features, permissions, and routing; they stay in the umbrella until those are extracted. `nimvello_fcm` and `nimvello_local_notifications` are then repointed and stop depending on `nimvello`.
-2. **`nimvello_storage`.** `storage/` imports no other folder. Extracting it removes `flutter_secure_storage` and `shared_preferences` from core. Requires the `NimvelloTokenStore` contract first, so HTTP and auth stop importing the concrete service.
+1. **`nimvello_notifications` contracts.** `push_adapter.dart`, `local_notification_adapter.dart`, `noop_push_adapter.dart`, `fcm_push_adapter.dart`, `notification_payload.dart`, `notification_config.dart`, and `notification_event.dart` import nothing outside `notifications/`. They can move first with no new contract. `notification_service.dart`, the repository, the remote data source, and `notify.dart` depend on auth, HTTP, features, permissions, and routing; they stay in the umbrella until those are extracted. `nimvello_fcm` and `nimvello_local_notifications` are then repointed and stop depending on `nimvello`.
+2. **`nimvello_storage`.** `storage/` imports no other folder. Extracting it removes `flutter_secure_storage` and `shared_preferences` from core. Requires the `TokenStore` contract first, so HTTP and auth stop importing the concrete service.
 3. **`nimvello_media`.** The picker service, attachment model and mixin, and upload contracts and mock adapter live in `nimvello_media`. It owns the `file_picker` and `image_picker` dependencies. The umbrella re-exports the package and keeps `Nimvello.media` and the HTTP-backed `LaravelMediaAdapter`. Attachment widgets remain app-owned.
-4. **`nimvello_http`, then `nimvello_auth`.** The HTTP client, response configuration, types, interceptors, and mock API live in `nimvello_http`. The umbrella's `NimvelloApiService` connects the standalone client to `NimvelloConfig` and `NimvelloTokenStore`. `nimvello_auth` now owns auth settings, user/session types, and `AuthService`, depending on `nimvello_http` and `nimvello_storage`; the umbrella-owned `LogoutCoordinator` implements its logout-handler contract because routing and lifecycle teardown still compose there.
+4. **`nimvello_http`, then `nimvello_auth`.** The HTTP client, response configuration, types, interceptors, and mock API live in `nimvello_http`. The umbrella's `NimvelloApiService` connects the standalone client to `NimvelloConfig` and `TokenStore`. `nimvello_auth` now owns auth settings, user/session types, and `AuthService`, depending on `nimvello_http` and `nimvello_storage`; the umbrella-owned `LogoutCoordinator` implements its logout-handler contract because routing and lifecycle teardown still compose there.
 5. **Extract `nimvello_core` and repoint `nimvello_env`, `nimvello_db`, and `nimvello_offline`.** The umbrella re-exports plugin, lifecycle, and repository contracts.
 
 Each step keeps a compatibility re-export in `nimvello`, so app imports do not change.
@@ -147,13 +147,13 @@ Each step keeps a compatibility re-export in `nimvello`, so app imports do not c
 
 Only where a verified import edge needs breaking:
 
-- `NimvelloTokenStore` — read/write/clear the bearer token. Breaks `http → storage` and `auth → storage`.
+- `TokenStore` — read/write/clear the bearer token. Breaks `http → storage` and `auth → storage`.
 - A session reader (is the user authenticated, where to redirect) — breaks `routing → auth`.
 - A logout redirect hook — breaks `auth → routing`.
 - Per-capability config classes — break `config ↔ auth` and `config → notifications`.
 - A `NimvelloPlugin` context that exposes interceptor registration without importing `NimvelloApiService`.
 
-Not proposed: a `NimvelloHttpClient` abstraction. Nothing in the inventory needs it; Dio is used by `http`, `media`, `nimvello_db`, and `nimvello_offline` directly, and one implementation does not justify an interface.
+Not proposed: a `ApiHttpClient` abstraction. Nothing in the inventory needs it; Dio is used by `http`, `media`, `nimvello_db`, and `nimvello_offline` directly, and one implementation does not justify an interface.
 
 ## Done in this change
 

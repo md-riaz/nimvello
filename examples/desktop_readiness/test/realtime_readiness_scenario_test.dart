@@ -27,7 +27,7 @@ void main() {
         await diagnostics.dispose();
       });
 
-      NimvelloRealtimeMessage event(String id) => NimvelloRealtimeMessage(
+      RealtimeMessage event(String id) => RealtimeMessage(
         id: id,
         topic: 'work-items',
         cursor: id,
@@ -36,7 +36,7 @@ void main() {
 
       await scenario.start(online: true);
       await settle();
-      expect(connection.state, NimvelloRealtimeState.connected);
+      expect(connection.state, RealtimeState.connected);
       expect(subscriptions, ['work-items']);
 
       final first = event('1');
@@ -52,7 +52,7 @@ void main() {
       connection.emit(missed);
       await settle();
       expect(scenario.acceptedIds, {'1'});
-      expect(connection.state, NimvelloRealtimeState.paused);
+      expect(connection.state, RealtimeState.paused);
 
       scenario.client.online();
       await settle();
@@ -89,10 +89,10 @@ void main() {
       });
       await scenario.start(online: false);
       await settle();
-      expect(connection.state, NimvelloRealtimeState.paused);
+      expect(connection.state, RealtimeState.paused);
       expect(subscriptions, 0);
       scenario.client.resume();
-      expect(connection.state, NimvelloRealtimeState.paused);
+      expect(connection.state, RealtimeState.paused);
       scenario.client.online();
       await settle();
       expect(subscriptions, 1);

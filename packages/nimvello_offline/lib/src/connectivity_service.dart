@@ -18,7 +18,7 @@ class ConnectivityService extends GetxService {
 
   /// Seeds [isOnline] from the current connectivity state and starts
   /// listening for changes. Returns `this` for fluent chaining, mirroring
-  /// `NimvelloStorageService.init()`.
+  /// `StorageService.init()`.
   Future<ConnectivityService> init() async {
     isOnline.value = await source.isConnected();
     _subscription = source.onConnectivityChanged.listen(_handleUpdate);

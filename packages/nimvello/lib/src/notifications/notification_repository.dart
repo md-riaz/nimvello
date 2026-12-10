@@ -3,7 +3,7 @@ import 'notification_remote_datasource.dart';
 import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 abstract class NotificationRepository {
-  Future<List<NimvelloNotification>> index();
+  Future<List<NotificationPayload>> index();
 
   Future<void> markAsRead(String id);
 
@@ -24,7 +24,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
   NotificationRepositoryImpl(this.remote);
 
   @override
-  Future<List<NimvelloNotification>> index() => remote.index();
+  Future<List<NotificationPayload>> index() => remote.index();
 
   @override
   Future<void> markAsRead(String id) => remote.markAsRead(id);
@@ -52,18 +52,18 @@ class NotificationRepositoryImpl implements NotificationRepository {
 }
 
 class InMemoryNotificationRepository implements NotificationRepository {
-  final List<NimvelloNotification> items;
+  final List<NotificationPayload> items;
   final List<Map<String, String>> registeredTokens = <Map<String, String>>[];
   final List<String> unregisteredTokens = <String>[];
 
-  InMemoryNotificationRepository([List<NimvelloNotification>? initialItems])
-    : items = List<NimvelloNotification>.from(
-        initialItems ?? const <NimvelloNotification>[],
+  InMemoryNotificationRepository([List<NotificationPayload>? initialItems])
+    : items = List<NotificationPayload>.from(
+        initialItems ?? const <NotificationPayload>[],
       );
 
   @override
-  Future<List<NimvelloNotification>> index() async =>
-      List<NimvelloNotification>.from(items);
+  Future<List<NotificationPayload>> index() async =>
+      List<NotificationPayload>.from(items);
 
   @override
   Future<void> markAsRead(String id) async {

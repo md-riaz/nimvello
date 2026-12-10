@@ -9,22 +9,22 @@ void main() {
   test('initialize supports repeated and concurrent calls', () async {
     SharedPreferences.setMockInitialValues({'existing': 'value'});
     final services = await Future.wait([
-      NimvelloStorageService.initialize(),
-      NimvelloStorageService.initialize(),
+      StorageService.initialize(),
+      StorageService.initialize(),
     ]);
 
     expect(services[0], isNot(same(services[1])));
     expect(services[0].get<String>('existing'), 'value');
     expect(services[1].get<String>('existing'), 'value');
 
-    final repeated = await NimvelloStorageService.initialize();
+    final repeated = await StorageService.initialize();
     expect(repeated, isNot(same(services[0])));
     expect(repeated.get<String>('existing'), 'value');
   });
 
   test('initialize forwards token key and fallback configuration', () async {
     SharedPreferences.setMockInitialValues({'custom.token': 'token'});
-    final storage = await NimvelloStorageService.initialize(
+    final storage = await StorageService.initialize(
       secureStorage: _FailingSecureStorage(),
       tokenKey: 'custom.token',
       allowInsecureFallback: true,
@@ -36,7 +36,7 @@ void main() {
   test(
     'InMemoryStorage implements token store without disk initialization',
     () async {
-      final NimvelloTokenStore storage = await InMemoryStorage().init();
+      final TokenStore storage = await InMemoryStorage().init();
       expect(await storage.getToken(), isNull);
       await storage.setToken('token');
       expect(await storage.getToken(), 'token');

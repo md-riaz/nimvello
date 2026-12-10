@@ -13,7 +13,7 @@ class PermissionService extends GetxService {
 
   /// Returns true if the current user may perform [permission].
   ///
-  /// Uses [NimvelloAuthConfig.permissionResolver] when configured; otherwise
+  /// Uses [AuthConfig.permissionResolver] when configured; otherwise
   /// checks whether [permission] appears in [NimvelloUser.permissions].
   bool can(String permission) {
     final user = auth.currentUser.value;

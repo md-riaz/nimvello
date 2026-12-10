@@ -674,12 +674,12 @@ void _makeDatabaseFile(List<String> args, {required bool migration}) {
     migration
         ? '''import 'package:nimvello_db/nimvello_db.dart';
 
-class ${className}Migration extends NimvelloMigration {
+class ${className}Migration extends DbMigration {
   @override
   int get version => 1;
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     // Add schema changes here and assign a unique version.
   }
 }
@@ -2263,7 +2263,7 @@ String _remoteDataSource(String name, String className) =>
 
 import '../models/{{name}}_model.dart';
 
-class {{className}}RemoteDataSource implements NimvelloRemoteDataSource<{{className}}Model, int> {
+class {{className}}RemoteDataSource implements RemoteDataSource<{{className}}Model, int> {
   final String endpoint;
 
   const {{className}}RemoteDataSource({this.endpoint = '/{{name}}'});
@@ -2337,8 +2337,8 @@ String _repository(String name, String className) =>
 
 import '../models/${name}_model.dart';
 
-class ${className}Repository implements NimvelloRepository<${className}Model, int> {
-  final NimvelloRemoteDataSource<${className}Model, int> remoteDataSource;
+class ${className}Repository implements Repository<${className}Model, int> {
+  final RemoteDataSource<${className}Model, int> remoteDataSource;
 
   const ${className}Repository(this.remoteDataSource);
 

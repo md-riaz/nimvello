@@ -22,7 +22,7 @@ Future<void> main() async {
       // each module, see articles_repository.dart) stands in for one, so
       // this URL is never actually dialed.
       apiBaseUrl: 'https://example.invalid',
-      notifications: NimvelloNotificationConfig(
+      notifications: NotificationConfig(
         enabled: false,
         provider: PushProvider.none,
       ),

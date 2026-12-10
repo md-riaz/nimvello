@@ -1,15 +1,12 @@
 import 'package:flutter/services.dart';
 
 /// Android foreground service categories and their API 34 manifest permissions.
-enum NimvelloAndroidForegroundServiceType {
+enum AndroidForegroundServiceType {
   dataSync('dataSync', 'FOREGROUND_SERVICE_DATA_SYNC'),
   mediaPlayback('mediaPlayback', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK'),
   phoneCall('phoneCall', 'FOREGROUND_SERVICE_PHONE_CALL');
 
-  const NimvelloAndroidForegroundServiceType(
-    this.manifestName,
-    this.permission,
-  );
+  const AndroidForegroundServiceType(this.manifestName, this.permission);
   final String manifestName;
   final String permission;
 
@@ -20,24 +17,21 @@ enum NimvelloAndroidForegroundServiceType {
 }
 
 /// Outcome of attempting to start foreground work.
-sealed class NimvelloAndroidForegroundStartResult {
-  const NimvelloAndroidForegroundStartResult();
+sealed class AndroidForegroundStartResult {
+  const AndroidForegroundStartResult();
 }
 
-class NimvelloAndroidForegroundStarted
-    extends NimvelloAndroidForegroundStartResult {
-  const NimvelloAndroidForegroundStarted();
+class AndroidForegroundStarted extends AndroidForegroundStartResult {
+  const AndroidForegroundStarted();
 }
 
-class NimvelloAndroidBackgroundStartBlocked
-    extends NimvelloAndroidForegroundStartResult {
-  const NimvelloAndroidBackgroundStartBlocked(this.error);
+class AndroidBackgroundStartBlocked extends AndroidForegroundStartResult {
+  const AndroidBackgroundStartBlocked(this.error);
   final Object error;
 }
 
-class NimvelloAndroidForegroundStartFailed
-    extends NimvelloAndroidForegroundStartResult {
-  const NimvelloAndroidForegroundStartFailed(this.error);
+class AndroidForegroundStartFailed extends AndroidForegroundStartResult {
+  const AndroidForegroundStartFailed(this.error);
   final Object error;
 }
 
@@ -46,25 +40,25 @@ class NimvelloAndroidForegroundStartFailed
 class AndroidForegroundServiceGuard {
   const AndroidForegroundServiceGuard();
 
-  Future<NimvelloAndroidForegroundStartResult> start(
+  Future<AndroidForegroundStartResult> start(
     Future<void> Function() startService,
   ) async {
     try {
       await startService();
-      return const NimvelloAndroidForegroundStarted();
+      return const AndroidForegroundStarted();
     } on PlatformException catch (error) {
       if (_isBlocked(
         error.code,
         error.message ?? error.details?.toString() ?? '',
       )) {
-        return NimvelloAndroidBackgroundStartBlocked(error);
+        return AndroidBackgroundStartBlocked(error);
       }
-      return NimvelloAndroidForegroundStartFailed(error);
+      return AndroidForegroundStartFailed(error);
     } on Object catch (error) {
       if (_isBlocked(error.runtimeType.toString(), error.toString())) {
-        return NimvelloAndroidBackgroundStartBlocked(error);
+        return AndroidBackgroundStartBlocked(error);
       }
-      return NimvelloAndroidForegroundStartFailed(error);
+      return AndroidForegroundStartFailed(error);
     }
   }
 
@@ -78,8 +72,8 @@ class AndroidForegroundServiceGuard {
 /// Configuration guidance for a quiet, persistent foreground notification.
 /// Use [repost] after Android 14+ dismissals; [exitActionId] identifies the
 /// explicit user action that should stop the service.
-class NimvelloAndroidOngoingNotification {
-  const NimvelloAndroidOngoingNotification({
+class AndroidOngoingNotification {
+  const AndroidOngoingNotification({
     this.onlyAlertOnce = true,
     this.exitActionId = 'velora_exit',
     this.onDismissed,
@@ -94,3 +88,10 @@ class NimvelloAndroidOngoingNotification {
   /// Returns true when the activation requests a clean service exit.
   bool handlesExit(String? actionId) => actionId == exitActionId;
 }
+
+typedef NimvelloAndroidForegroundServiceType = AndroidForegroundServiceType;
+typedef NimvelloAndroidForegroundStartResult = AndroidForegroundStartResult;
+typedef NimvelloAndroidForegroundStarted = AndroidForegroundStarted;
+typedef NimvelloAndroidBackgroundStartBlocked = AndroidBackgroundStartBlocked;
+typedef NimvelloAndroidForegroundStartFailed = AndroidForegroundStartFailed;
+typedef NimvelloAndroidOngoingNotification = AndroidOngoingNotification;

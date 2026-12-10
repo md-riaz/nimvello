@@ -8,7 +8,7 @@ import 'package:nimvello_realtime/nimvello_realtime.dart';
 void main() {
   for (final method in ['GET', 'POST']) {
     test(
-      'maps real NimvelloHttpClient $method cursor pages in host callback',
+      'maps real ApiHttpClient $method cursor pages in host callback',
       () async {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         final events = [
@@ -44,7 +44,7 @@ void main() {
             );
           await request.response.close();
         });
-        final client = NimvelloHttpClient(
+        final client = ApiHttpClient(
           baseUrl: 'http://127.0.0.1:${server.port}',
         );
         addTearDown(() async {
@@ -54,8 +54,8 @@ void main() {
         });
         String? cursor;
         final accepted = <int>[];
-        final poller = NimvelloRealtimePoller<int>(
-          transport: NimvelloRealtimeTransport.polling,
+        final poller = RealtimePoller<int>(
+          transport: RealtimeTransport.polling,
           fetch: (value) async {
             final response = method == 'GET'
                 ? await client.get<Map<String, dynamic>>(
@@ -69,7 +69,7 @@ void main() {
                     parser: (raw) => Map<String, dynamic>.from(raw as Map),
                   );
             final data = response.data!;
-            return NimvelloRealtimePage(
+            return RealtimePage(
               events: (data['events'] as List)
                   .map((raw) => (raw as Map)['id'] as int)
                   .toList(),

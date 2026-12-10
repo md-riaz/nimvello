@@ -1,16 +1,16 @@
 # nimvello_storage
 
-Storage primitives used by Nimvello: `NimvelloTokenStore` for auth token access,
-`NimvelloStorageService` for secure token and preferences storage, and
+Storage primitives used by Nimvello: `TokenStore` for auth token access,
+`StorageService` for secure token and preferences storage, and
 `InMemoryStorage` for volatile use in tests. Initialize the persistent service
-with `await NimvelloStorageService().init()` before use. Secure token storage
+with `await StorageService().init()` before use. Secure token storage
 fails closed by default; set `allowInsecureFallback: true` only when plaintext
 fallback is acceptable.
 
 ## Background isolates
 
 A Workmanager callback runs in its own isolate. Initialize storage there with
-`NimvelloStorageService.initialize`, passing the same `tokenKey`, secure-storage
+`StorageService.initialize`, passing the same `tokenKey`, secure-storage
 configuration, and fallback choice as the foreground app. Do not use
 `Nimvello.storage` or expect Get registrations from `Nimvello.boot()` in that
 isolate:
@@ -22,7 +22,7 @@ import 'package:workmanager/workmanager.dart';
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
-    final storage = await NimvelloStorageService.initialize(
+    final storage = await StorageService.initialize(
       tokenKey: 'my.app.token',
       // Pass the same FlutterSecureStorage configuration when customized.
     );
@@ -52,7 +52,7 @@ If you opted into plaintext secure-storage fallback, reload before reading
 values written by the other isolate through that fallback.
 
 On Android, Nimvello uses the legacy `SharedPreferences` file and key prefix.
-Use `NimvelloStorageService` on both sides for shared keys. The default Android
+Use `StorageService` on both sides for shared keys. The default Android
 `SharedPreferencesAsync` backend is DataStore and reads a separate store.
 
 The example only uses preferences, so it needs no custom Keychain options. By
@@ -75,8 +75,8 @@ const secureStorage = FlutterSecureStorage(
 );
 ```
 
-Pass `secureStorage` to both `NimvelloStorageService` and
-`NimvelloStorageService.initialize`. These tokens remain unavailable before the
+Pass `secureStorage` to both `StorageService` and
+`StorageService.initialize`. These tokens remain unavailable before the
 first unlock after restart, and storage errors still fail closed; insecure
 fallback is not enabled. Choose this accessibility only when the job needs it.
 

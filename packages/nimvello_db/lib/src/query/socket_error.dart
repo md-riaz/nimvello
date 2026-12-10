@@ -1,5 +1,5 @@
 /// Conditional export of the platform-appropriate [isSocketException]
-/// check, so importing `nimvello_cached_repository.dart` (and therefore
+/// check, so importing `cached_repository.dart` (and therefore
 /// `package:nimvello_db/nimvello_db.dart`) never pulls `dart:io` into a Flutter
 /// Web build, where it fails to compile.
 ///

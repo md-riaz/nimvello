@@ -8,27 +8,27 @@ import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 
 void main() {
-  group('NimvelloCachedRepository', () {
-    late NimvelloDatabase db;
-    late NimvelloTable<TodoModel, int> table;
+  group('CachedRepository', () {
+    late AppDatabase db;
+    late DbTable<TodoModel, int> table;
     late _FakeRemote remote;
-    late NimvelloCachedRepository<TodoModel, int> repository;
+    late CachedRepository<TodoModel, int> repository;
 
     setUp(() async {
-      db = await NimvelloDatabase(
+      db = await AppDatabase(
         databaseName: ':memory:',
         version: 1,
         migrations: [_CreateTodosTable()],
         executor: NativeDatabase.memory(),
       ).open();
-      table = NimvelloTable<TodoModel, int>(
+      table = DbTable<TodoModel, int>(
         db: db.db,
         table: 'todos',
         fromMap: TodoModel.fromJson,
         toMap: (todo) => todo.toJson(),
       );
       remote = _FakeRemote();
-      repository = NimvelloCachedRepository<TodoModel, int>(
+      repository = CachedRepository<TodoModel, int>(
         remote: remote,
         cache: table,
       );
@@ -267,10 +267,10 @@ DioException _connectionErrorDioException() => DioException(
   type: DioExceptionType.connectionError,
 );
 
-/// A controllable fake [NimvelloRemoteDataSource] for exercising
-/// [NimvelloCachedRepository]'s network-first / offline-fallback behavior
+/// A controllable fake [RemoteDataSource] for exercising
+/// [CachedRepository]'s network-first / offline-fallback behavior
 /// without a real network.
-class _FakeRemote implements NimvelloRemoteDataSource<TodoModel, int> {
+class _FakeRemote implements RemoteDataSource<TodoModel, int> {
   List<TodoModel> items = [];
   Object? indexError;
 
@@ -310,12 +310,12 @@ class _FakeRemote implements NimvelloRemoteDataSource<TodoModel, int> {
   Future<void> destroy(int id) async {}
 }
 
-class _CreateTodosTable extends NimvelloMigration {
+class _CreateTodosTable extends DbMigration {
   @override
   int get version => 1;
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     await context.execute('''
       CREATE TABLE todos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -95,7 +95,7 @@ void main() {
           config: NimvelloConfig(
             appName: 'Test',
             apiBaseUrl: 'http://localhost',
-            notifications: const NimvelloNotificationConfig(enabled: false),
+            notifications: const NotificationConfig(enabled: false),
             errorFormatter: (error) => 'Formatted: $error',
           ),
         );
@@ -119,7 +119,7 @@ void main() {
           config: NimvelloConfig(
             appName: 'Test',
             apiBaseUrl: 'http://localhost',
-            notifications: const NimvelloNotificationConfig(enabled: false),
+            notifications: const NotificationConfig(enabled: false),
             errorFormatter: (error) {
               formatterCalled = true;
               return 'Formatted: $error';

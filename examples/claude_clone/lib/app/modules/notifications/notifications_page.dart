@@ -68,7 +68,7 @@ class NotificationsPage extends GetView<NotificationsController> {
 }
 
 class _NotificationTile extends StatelessWidget {
-  final NimvelloNotification notification;
+  final NotificationPayload notification;
   final ColorScheme scheme;
   final TextTheme textTheme;
   final VoidCallback onMarkRead;

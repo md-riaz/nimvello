@@ -12,9 +12,9 @@ void main() {
     Get.reset();
   });
 
-  group('NimvelloDbSchema', () {
+  group('DbSchema', () {
     test('has expected defaults', () {
-      const schema = NimvelloDbSchema();
+      const schema = DbSchema();
       expect(schema.databaseName, 'app.db');
       expect(schema.version, 1);
       expect(schema.migrations, isEmpty);
@@ -23,7 +23,7 @@ void main() {
 
     test('preserves provided configuration', () {
       final migrations = [_CreateTodosMigration()];
-      final schema = NimvelloDbSchema(
+      final schema = DbSchema(
         databaseName: 'notes.db',
         version: 3,
         migrations: migrations,
@@ -37,12 +37,12 @@ void main() {
     });
 
     test('derives version 1 for an empty migration list', () {
-      expect(NimvelloDbSchema.fromMigrations(migrations: []).version, 1);
+      expect(DbSchema.fromMigrations(migrations: []).version, 1);
     });
 
     test('rejects duplicate versions when deriving a schema', () {
       expect(
-        () => NimvelloDbSchema.fromMigrations(
+        () => DbSchema.fromMigrations(
           migrations: [_CreateTodosMigration(), _CreateTodosMigration()],
         ),
         throwsArgumentError,
@@ -50,19 +50,19 @@ void main() {
     });
   });
 
-  group('NimvelloDatabase.inMemory', () {
+  group('AppDatabase.inMemory', () {
     test('opens, runs migrations, and supports reading and writing', () async {
       final migrations = [
         _AddDoneColumnMigration(version: 7),
         _CreateTodosMigration(),
       ];
-      final schema = NimvelloDbSchema.fromMigrations(
+      final schema = DbSchema.fromMigrations(
         databaseName: 'test.db',
         migrations: migrations,
       );
       migrations.clear();
 
-      final database = await NimvelloDatabase.inMemory(schema).open();
+      final database = await AppDatabase.inMemory(schema).open();
       addTearDown(database.close);
 
       final versionRows = await database.db
@@ -91,10 +91,10 @@ void main() {
         apiBaseUrl: 'https://example.test',
       );
       final context = NimvelloContext(config);
-      final lifecycle = NimvelloLifecycleRegistry();
-      Get.put<NimvelloLifecycleRegistry>(lifecycle);
+      final lifecycle = LifecycleRegistry();
+      Get.put<LifecycleRegistry>(lifecycle);
 
-      final schema = NimvelloDbSchema.fromMigrations(
+      final schema = DbSchema.fromMigrations(
         databaseName: 'plugin_test.db',
         migrations: [_CreateTodosMigration(), _AddDoneColumnMigration()],
         clearOnLogout: const ['todos'],
@@ -136,26 +136,26 @@ void main() {
   });
 }
 
-class _CreateTodosMigration extends NimvelloMigration {
+class _CreateTodosMigration extends DbMigration {
   @override
   int get version => 1;
 
   @override
-  Future<void> up(NimvelloMigrationContext db) async {
+  Future<void> up(DbMigrationContext db) async {
     await db.execute(
       'CREATE TABLE todos (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)',
     );
   }
 }
 
-class _AddDoneColumnMigration extends NimvelloMigration {
+class _AddDoneColumnMigration extends DbMigration {
   @override
   final int version;
 
   _AddDoneColumnMigration({this.version = 2});
 
   @override
-  Future<void> up(NimvelloMigrationContext db) async {
+  Future<void> up(DbMigrationContext db) async {
     await db.execute(
       'ALTER TABLE todos ADD COLUMN done INTEGER NOT NULL DEFAULT 0',
     );

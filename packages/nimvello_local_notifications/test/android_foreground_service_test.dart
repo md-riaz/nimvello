@@ -7,7 +7,7 @@ void main() {
 
   test('reports a successful start', () async {
     final result = await guard.start(() async {});
-    expect(result, isA<NimvelloAndroidForegroundStarted>());
+    expect(result, isA<AndroidForegroundStarted>());
   });
 
   test('classifies Android background start restriction', () async {
@@ -16,19 +16,19 @@ void main() {
         code: 'ForegroundServiceStartNotAllowedException',
       );
     });
-    expect(result, isA<NimvelloAndroidBackgroundStartBlocked>());
+    expect(result, isA<AndroidBackgroundStartBlocked>());
   });
 
   test('returns other platform failures instead of throwing', () async {
     final result = await guard.start(() async {
       throw PlatformException(code: 'other', message: 'failure');
     });
-    expect(result, isA<NimvelloAndroidForegroundStartFailed>());
+    expect(result, isA<AndroidForegroundStartFailed>());
   });
 
   test('reposts when dismissed and recognizes the exit action', () async {
     _repostCount = 0;
-    const config = NimvelloAndroidOngoingNotification(
+    const config = AndroidOngoingNotification(
       exitActionId: 'stop_service',
       onDismissed: _repost,
     );
@@ -40,16 +40,13 @@ void main() {
   });
 
   test('phoneCall exposes Android 14 manifest prerequisites', () {
+    expect(AndroidForegroundServiceType.phoneCall.manifestName, 'phoneCall');
     expect(
-      NimvelloAndroidForegroundServiceType.phoneCall.manifestName,
-      'phoneCall',
-    );
-    expect(
-      NimvelloAndroidForegroundServiceType.phoneCall.permission,
+      AndroidForegroundServiceType.phoneCall.permission,
       'FOREGROUND_SERVICE_PHONE_CALL',
     );
     expect(
-      NimvelloAndroidForegroundServiceType.phoneCall.additionalPermissions,
+      AndroidForegroundServiceType.phoneCall.additionalPermissions,
       contains('android.permission.MANAGE_OWN_CALLS'),
     );
   });

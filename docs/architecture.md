@@ -35,9 +35,9 @@ Controller (extends NimvelloController / NimvelloFormController / NimvelloPagina
   ↓  owns screen-local Rx state (loading, error, items, ...); delegates business logic
 Service (plain Dart class — NOT GetxService)
   ↓  business logic / orchestration, injected by constructor
-Repository (implements NimvelloRepository<T, ID>)
+Repository (implements Repository<T, ID>)
   ↓  data-access contract
-RemoteDataSource (implements NimvelloRemoteDataSource<T, ID>)
+RemoteDataSource (implements RemoteDataSource<T, ID>)
   ↓  knows where data actually comes from
 Nimvello.api / Nimvello.storage
 ```
@@ -112,7 +112,7 @@ For binding a reactive source — e.g. a `nimvello_db`/`nimvello_offline` `watch
 
 Two rules cut through most confusion:
 
-- **Reactivity does not require `GetxService`.** `.obs` / `Rx` / `Rxn` — or even a plain `ValueNotifier` — work in any plain class (the generated notifications module holds its `unreadCount` as a `ValueNotifier<int>`). `GetxService` buys you three specific things: an app-wide lifetime managed outside the widget tree, lifecycle hooks (`onInit`/`onClose` and **logout teardown** via `NimvelloLogoutAware`), and global access without threading the instance through factories. Reach for it only when you need those.
+- **Reactivity does not require `GetxService`.** `.obs` / `Rx` / `Rxn` — or even a plain `ValueNotifier` — work in any plain class (the generated notifications module holds its `unreadCount` as a `ValueNotifier<int>`). `GetxService` buys you three specific things: an app-wide lifetime managed outside the widget tree, lifecycle hooks (`onInit`/`onClose` and **logout teardown** via `LogoutAware`), and global access without threading the instance through factories. Reach for it only when you need those.
 - **The "no app-level `GetxService`" rule is about per-module *business* services** (the `UsersService` kind — those stay plain classes). It is **not** a ban on genuinely app-wide *session* state, which is the same tier as the framework's own `AuthService` / `FeatureService` / `ConnectivityService`.
 
 ### Example: current-org (session state → a session service)
@@ -120,7 +120,7 @@ Two rules cut through most confusion:
 A "current organization" that every page can read without re-fetching is session state: one instance, app-wide lifetime, set at login/switch, cleared at logout. Reach for a `GetxService` when you want framework-managed lifetime, global access, or a logout-teardown hook — a plain class held app-wide works too when you don't. Here it's a `GetxService` so the logout hook comes for free:
 
 ```dart
-class CurrentOrgService extends GetxService with NimvelloLogoutAwareDefaults {
+class CurrentOrgService extends GetxService with LogoutAwareDefaults {
   final _current = Rxn<Org>();
 
   Org? get current => _current.value;    // one-shot read, no re-fetch
@@ -159,7 +159,7 @@ When the underlying records already live in the reactive data layer, cross-page 
 
 ```dart
 class DashboardController extends NimvelloController {
-  final NimvelloTable<Message, String> _messages;
+  final DbTable<Message, String> _messages;
   DashboardController(this._messages);
 
   final unreadCount = 0.obs;
@@ -289,7 +289,7 @@ This is what `dart run nimvello_cli make:module users --crud` actually produces 
 
 ```dart
 // 1. Remote data source — the only layer that calls Nimvello.api
-class UsersRemoteDataSource implements NimvelloRemoteDataSource<UsersModel, int> {
+class UsersRemoteDataSource implements RemoteDataSource<UsersModel, int> {
   final String endpoint;
   const UsersRemoteDataSource({this.endpoint = '/users'});
 
@@ -304,8 +304,8 @@ class UsersRemoteDataSource implements NimvelloRemoteDataSource<UsersModel, int>
   // show / store / update / destroy follow the same shape.
 }
 
-// 2. Repository — implements the shared NimvelloRepository contract
-class UsersRepository implements NimvelloRepository<UsersModel, int> {
+// 2. Repository — implements the shared Repository contract
+class UsersRepository implements Repository<UsersModel, int> {
   final UsersRemoteDataSource remoteDataSource;
   const UsersRepository(this.remoteDataSource);
 

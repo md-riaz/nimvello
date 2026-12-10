@@ -1,7 +1,7 @@
 import 'package:get/get.dart';
 
 import '../support/paginated_data.dart';
-import '../validation/nimvello_controller.dart';
+import '../validation/controller.dart';
 
 /// Base controller for screens backed by a paginated data source.
 ///

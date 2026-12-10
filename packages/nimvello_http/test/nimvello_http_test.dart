@@ -9,10 +9,10 @@ void main() {
       var currentToken = 'first';
       final authorization = <Object?>[];
       final hosts = <String>[];
-      final client = NimvelloHttpClient(
+      final client = ApiHttpClient(
         baseUrl: 'https://example.invalid',
         readToken: () async => currentToken,
-        responseConfig: const NimvelloResponseConfig(
+        responseConfig: const ResponseConfig(
           successKey: 'ok',
           dataKey: 'payload',
         ),

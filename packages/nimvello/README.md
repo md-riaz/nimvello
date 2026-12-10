@@ -28,7 +28,7 @@ attachments with sensible defaults — but every default is overridable.
 - **Media attachments** — pick → upload → submit flow with progress, retry, and
   a built-in `LaravelMediaAdapter` for Laravel Media Library endpoints
 - **Feedback** — app-injected `FeedbackPresenter` for messages and confirmations
-- **Storage** — `NimvelloStorageService` wrapping `SharedPreferences` and
+- **Storage** — `StorageService` wrapping `SharedPreferences` and
   `FlutterSecureStorage` with typed JSON helpers and generic `setSecure` /
   `getSecure` / `removeSecure` key-value storage
 - **Validation** — `NimvelloValidator` rule set for forms
@@ -54,7 +54,7 @@ await Nimvello.boot(
     appName: 'My App',
     apiBaseUrl: 'https://api.example.com',
     errorFormatter: (error) => error.toString().replaceFirst('Exception: ', ''),
-    auth: NimvelloAuthConfig(
+    auth: AuthConfig(
       loginEndpoint: '/auth/login',
       logoutEndpoint: '/auth/logout',
       meEndpoint: '/auth/me',
@@ -79,7 +79,7 @@ await Nimvello.logout();
 ```
 
 Custom user models implement `Authenticatable` (the existing `NimvelloUser`
-name remains an alias) and are configured with `NimvelloAuthConfig.userParser`.
+name remains an alias) and are configured with `AuthConfig.userParser`.
 Read them with `Nimvello.auth.userAs<MyUser>()`; `Nimvello.auth.user` is null when
 the current user is not an `AuthUser`. The reactive `currentUser` retains the
 custom model.
@@ -95,13 +95,13 @@ null when their reactive `error` is empty.
 ## Adapting to your API's response shape
 
 Nimvello uses a `{success, data, message, errors}` envelope by default. Override
-any key via `NimvelloResponseConfig`:
+any key via `ResponseConfig`:
 
 ```dart
 NimvelloConfig(
   apiBaseUrl: 'https://api.example.com',
   // Backend returns: {"ok": true, "payload": {...}, "error": "..."}
-  response: NimvelloResponseConfig(
+  response: ResponseConfig(
     successKey: 'ok',
     dataKey: 'payload',
     messageKey: 'error',
@@ -114,7 +114,7 @@ NimvelloConfig(
 If your API returns the token or user under different keys:
 
 ```dart
-NimvelloAuthConfig(
+AuthConfig(
   tokenExtractor: (payload) => payload['jwt']?.toString(),
   userExtractor: (payload) => payload['account'] as Map<String, dynamic>?,
 )
@@ -163,16 +163,16 @@ GetPage(
 await Nimvello.boot(
   config: config,
   interceptors: [
-    NimvelloLogInterceptor(),
-    NimvelloRetryInterceptor(maxAttempts: 3),
+    ApiLogInterceptor(),
+    RetryInterceptor(maxAttempts: 3),
   ],
 );
 ```
 
-Implement `NimvelloApiInterceptor` for custom logic:
+Implement `ApiInterceptor` for custom logic:
 
 ```dart
-class MyInterceptor extends NimvelloApiInterceptor {
+class MyInterceptor extends ApiInterceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     options.headers['X-App-Version'] = '1.0.0';
@@ -189,9 +189,9 @@ The umbrella re-exports [nimvello_media](../../docs/packages/media.md) and
 provides the HTTP-backed `LaravelMediaAdapter`.
 
 ```dart
-class PostController extends NimvelloController with NimvelloAttachmentsMixin {
+class PostController extends NimvelloController with AttachmentsMixin {
   @override
-  NimvelloUploadAdapter get uploadAdapter => LaravelMediaAdapter(
+  UploadAdapter get uploadAdapter => LaravelMediaAdapter(
     endpoint: '/api/uploads',
   );
 

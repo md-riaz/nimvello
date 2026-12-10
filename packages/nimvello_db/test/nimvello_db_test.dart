@@ -16,10 +16,10 @@ void main() {
     Get.reset();
   });
 
-  group('NimvelloMigrationRunner', () {
+  group('DbMigrationRunner', () {
     test('onCreate runs all migrations in version order', () async {
       final applied = <int>[];
-      final runner = NimvelloMigrationRunner([
+      final runner = DbMigrationRunner([
         _RecordingMigration(2, applied),
         _RecordingMigration(1, applied),
         _RecordingMigration(3, applied),
@@ -32,7 +32,7 @@ void main() {
 
     test('onUpgrade runs only migrations with version in (old, new]', () async {
       final applied = <int>[];
-      final runner = NimvelloMigrationRunner([
+      final runner = DbMigrationRunner([
         _RecordingMigration(1, applied),
         _RecordingMigration(2, applied),
         _RecordingMigration(3, applied),
@@ -46,7 +46,7 @@ void main() {
 
     test('rejects duplicate versions with a clear ArgumentError', () {
       expect(
-        () => NimvelloMigrationRunner([
+        () => DbMigrationRunner([
           _RecordingMigration(1, []),
           _RecordingMigration(1, []),
         ]),
@@ -55,7 +55,7 @@ void main() {
     });
 
     test(
-      'NimvelloDatabase: opening at a higher version runs onUpgrade for the '
+      'AppDatabase: opening at a higher version runs onUpgrade for the '
       'new migrations only, and PRAGMA user_version ends at the max version',
       () async {
         final dir = await Directory.systemTemp.createTemp('nimvello_db_test');
@@ -63,7 +63,7 @@ void main() {
         addTearDown(() => dir.delete(recursive: true));
 
         // Fresh database at version 1: only the v1 migration runs (onCreate).
-        var db = await NimvelloDatabase(
+        var db = await AppDatabase(
           databaseName: path,
           version: 1,
           migrations: [_CreateTodosTable()],
@@ -79,7 +79,7 @@ void main() {
         // Reopen at version 2 with an additional migration: only the v2
         // migration should run (onUpgrade), not v1 again.
         final upgradeCalls = <int>[];
-        db = await NimvelloDatabase(
+        db = await AppDatabase(
           databaseName: path,
           version: 2,
           migrations: [
@@ -124,7 +124,7 @@ void main() {
       ];
 
       // Open at version 2: both migrations run via onCreate.
-      var db = await NimvelloDatabase(
+      var db = await AppDatabase(
         databaseName: path,
         version: 2,
         migrations: migrations,
@@ -140,8 +140,8 @@ void main() {
       // Reopen at version 1 with the same migrations list. The persisted
       // PRAGMA user_version (2) is now higher than the requested version
       // (1), so drift's onUpgrade fires with from=2, to=1 -- routed to
-      // NimvelloMigrationRunner.onDowngrade.
-      db = await NimvelloDatabase(
+      // DbMigrationRunner.onDowngrade.
+      db = await AppDatabase(
         databaseName: path,
         version: 1,
         migrations: migrations,
@@ -159,7 +159,7 @@ void main() {
   });
 
   group('QueryBuilder', () {
-    late NimvelloDatabase db;
+    late AppDatabase db;
 
     setUp(() async {
       db = await _openTodosDb();
@@ -279,10 +279,10 @@ void main() {
   });
 
   group('QueryBuilder null handling', () {
-    late NimvelloDatabase db;
+    late AppDatabase db;
 
     setUp(() async {
-      db = await NimvelloDatabase(
+      db = await AppDatabase(
         databaseName: ':memory:',
         version: 1,
         migrations: [_CreateEntriesTable()],
@@ -331,13 +331,13 @@ void main() {
     });
   });
 
-  group('NimvelloTable', () {
-    late NimvelloDatabase db;
-    late NimvelloTable<TodoModel, int> table;
+  group('DbTable', () {
+    late AppDatabase db;
+    late DbTable<TodoModel, int> table;
 
     setUp(() async {
       db = await _openTodosDb();
-      table = NimvelloTable<TodoModel, int>(
+      table = DbTable<TodoModel, int>(
         db: db.db,
         table: 'todos',
         fromMap: TodoModel.fromJson,
@@ -447,18 +447,18 @@ void main() {
     });
   });
 
-  group('NimvelloTable with a String primary key', () {
-    late NimvelloDatabase db;
-    late NimvelloTable<UuidItemModel, String> table;
+  group('DbTable with a String primary key', () {
+    late AppDatabase db;
+    late DbTable<UuidItemModel, String> table;
 
     setUp(() async {
-      db = await NimvelloDatabase(
+      db = await AppDatabase(
         databaseName: ':memory:',
         version: 1,
         migrations: [_CreateItemsUuidTable()],
         executor: NativeDatabase.memory(),
       ).open();
-      table = NimvelloTable<UuidItemModel, String>(
+      table = DbTable<UuidItemModel, String>(
         db: db.db,
         table: 'items_uuid',
         primaryKey: 'uuid',
@@ -526,19 +526,19 @@ void main() {
     );
   });
 
-  group('NimvelloDbRepository', () {
-    late NimvelloDatabase db;
-    late NimvelloDbRepository<TodoModel, int> repository;
+  group('DbRepository', () {
+    late AppDatabase db;
+    late DbRepository<TodoModel, int> repository;
 
     setUp(() async {
       db = await _openTodosDb();
-      final table = NimvelloTable<TodoModel, int>(
+      final table = DbTable<TodoModel, int>(
         db: db.db,
         table: 'todos',
         fromMap: TodoModel.fromJson,
         toMap: (todo) => todo.toJson(),
       );
-      repository = NimvelloDbRepository<TodoModel, int>(table);
+      repository = DbRepository<TodoModel, int>(table);
     });
 
     tearDown(() => db.close());
@@ -601,7 +601,7 @@ void main() {
           apiBaseUrl: 'https://example.test',
         );
         final context = NimvelloContext(config);
-        Get.put<NimvelloLifecycleRegistry>(NimvelloLifecycleRegistry());
+        Get.put<LifecycleRegistry>(LifecycleRegistry());
 
         final plugin = NimvelloDbPlugin(executor: NativeDatabase.memory());
         await plugin.register(context);
@@ -609,7 +609,7 @@ void main() {
         expect(plugin.databaseName, 'app.db');
         expect(plugin.version, 1);
         expect(plugin.migrations, isEmpty);
-        expect(NimvelloDb.instance, isA<NimvelloDatabase>());
+        expect(NimvelloDb.instance, isA<AppDatabase>());
 
         // The empty database is still usable: create a table by hand and
         // query it through the facade, proving the connection is live.
@@ -641,7 +641,7 @@ void main() {
         apiBaseUrl: 'https://example.test',
       );
       final context = NimvelloContext(config);
-      Get.put<NimvelloLifecycleRegistry>(NimvelloLifecycleRegistry());
+      Get.put<LifecycleRegistry>(LifecycleRegistry());
 
       final plugin = NimvelloDbPlugin(
         databaseName: ':memory:',
@@ -651,7 +651,7 @@ void main() {
       );
       await plugin.register(context);
 
-      expect(NimvelloDb.instance, isA<NimvelloDatabase>());
+      expect(NimvelloDb.instance, isA<AppDatabase>());
       final table = NimvelloDb.table<TodoModel, int>(
         table: 'todos',
         fromMap: TodoModel.fromJson,
@@ -673,8 +673,8 @@ void main() {
         apiBaseUrl: 'https://example.test',
       );
       final context = NimvelloContext(config);
-      final lifecycle = NimvelloLifecycleRegistry();
-      Get.put<NimvelloLifecycleRegistry>(lifecycle);
+      final lifecycle = LifecycleRegistry();
+      Get.put<LifecycleRegistry>(lifecycle);
 
       final plugin = NimvelloDbPlugin(
         databaseName: ':memory:',
@@ -715,8 +715,8 @@ void main() {
           apiBaseUrl: 'https://example.test',
         );
         final context = NimvelloContext(config);
-        final lifecycle = NimvelloLifecycleRegistry();
-        Get.put<NimvelloLifecycleRegistry>(lifecycle);
+        final lifecycle = LifecycleRegistry();
+        Get.put<LifecycleRegistry>(lifecycle);
 
         var onLogoutCalled = false;
         final plugin = NimvelloDbPlugin(
@@ -760,8 +760,8 @@ void main() {
           apiBaseUrl: 'https://example.test',
         );
         final context = NimvelloContext(config);
-        final lifecycle = NimvelloLifecycleRegistry();
-        Get.put<NimvelloLifecycleRegistry>(lifecycle);
+        final lifecycle = LifecycleRegistry();
+        Get.put<LifecycleRegistry>(lifecycle);
 
         final plugin = NimvelloDbPlugin(
           databaseName: ':memory:',
@@ -788,22 +788,22 @@ void main() {
   });
 }
 
-/// A minimal, unopened [NimvelloMigrationContext] backed by its own throwaway
-/// in-memory database -- used to unit-test [NimvelloMigrationRunner] in
-/// isolation, independent of a full [NimvelloDatabase]. The migrations
-/// exercised in these tests never call [NimvelloMigrationContext.execute], so
+/// A minimal, unopened [DbMigrationContext] backed by its own throwaway
+/// in-memory database -- used to unit-test [DbMigrationRunner] in
+/// isolation, independent of a full [AppDatabase]. The migrations
+/// exercised in these tests never call [DbMigrationContext.execute], so
 /// the underlying database is never actually touched.
-NimvelloMigrationContext _rawContext() {
-  final raw = NimvelloSqlDatabase(
+DbMigrationContext _rawContext() {
+  final raw = SqlDatabase(
     NativeDatabase.memory(),
     schemaVersion: 1,
-    runner: NimvelloMigrationRunner(const []),
+    runner: DbMigrationRunner(const []),
   );
-  return NimvelloMigrationContext(raw);
+  return DbMigrationContext(raw);
 }
 
-Future<NimvelloDatabase> _openTodosDb() {
-  return NimvelloDatabase(
+Future<AppDatabase> _openTodosDb() {
+  return AppDatabase(
     databaseName: ':memory:',
     version: 1,
     migrations: [_CreateTodosTable()],
@@ -812,16 +812,16 @@ Future<NimvelloDatabase> _openTodosDb() {
 }
 
 /// Reads the current `PRAGMA user_version` -- drift's on-disk record of
-/// [NimvelloDatabase.version], the thing sqflite exposed as `getVersion()`.
-Future<int> _userVersion(NimvelloSqlDatabase db) async {
+/// [AppDatabase.version], the thing sqflite exposed as `getVersion()`.
+Future<int> _userVersion(SqlDatabase db) async {
   final row = await db.customSelect('PRAGMA user_version').getSingle();
   return row.data['user_version'] as int;
 }
 
 /// Runs a raw `SELECT` and returns its rows as plain maps -- used in tests
-/// that assert on table contents without going through [NimvelloTable].
+/// that assert on table contents without going through [DbTable].
 Future<List<Map<String, dynamic>>> _select(
-  NimvelloSqlDatabase db,
+  SqlDatabase db,
   String sql, [
   List<Object?> args = const [],
 ]) async {
@@ -834,7 +834,7 @@ Future<List<Map<String, dynamic>>> _select(
   return rows.map((row) => row.data).toList();
 }
 
-class _RecordingMigration extends NimvelloMigration {
+class _RecordingMigration extends DbMigration {
   @override
   final int version;
   final List<int> applied;
@@ -842,17 +842,17 @@ class _RecordingMigration extends NimvelloMigration {
   _RecordingMigration(this.version, this.applied);
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     applied.add(version);
   }
 }
 
-class _CreateTodosTable extends NimvelloMigration {
+class _CreateTodosTable extends DbMigration {
   @override
   int get version => 1;
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     await context.execute('''
       CREATE TABLE todos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -863,12 +863,12 @@ class _CreateTodosTable extends NimvelloMigration {
   }
 }
 
-class _CreateNotesTable extends NimvelloMigration {
+class _CreateNotesTable extends DbMigration {
   @override
   int get version => 2;
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     await context.execute('''
       CREATE TABLE notes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -878,7 +878,7 @@ class _CreateNotesTable extends NimvelloMigration {
   }
 }
 
-class _AddArchivedColumn extends NimvelloMigration {
+class _AddArchivedColumn extends DbMigration {
   final List<int> onApplied;
 
   _AddArchivedColumn({required this.onApplied});
@@ -887,7 +887,7 @@ class _AddArchivedColumn extends NimvelloMigration {
   int get version => 2;
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     onApplied.add(version);
     await context.execute(
       'ALTER TABLE todos ADD COLUMN archived INTEGER NOT NULL DEFAULT 0',
@@ -895,12 +895,12 @@ class _AddArchivedColumn extends NimvelloMigration {
   }
 }
 
-class _CreateEntriesTable extends NimvelloMigration {
+class _CreateEntriesTable extends DbMigration {
   @override
   int get version => 1;
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     await context.execute('''
       CREATE TABLE entries (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -915,13 +915,13 @@ class _CreateEntriesTable extends NimvelloMigration {
 /// insert that doesn't supply `uuid` still gets one assigned by SQLite
 /// itself (not by the app) -- this is the case where the raw drift insert's
 /// rowid (an `int`) is not a valid `String` id on its own, and
-/// `NimvelloTable.insert` must read the row back by `rowid` to recover it.
-class _CreateItemsUuidTable extends NimvelloMigration {
+/// `DbTable.insert` must read the row back by `rowid` to recover it.
+class _CreateItemsUuidTable extends DbMigration {
   @override
   int get version => 1;
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     await context.execute('''
       CREATE TABLE items_uuid (
         uuid TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(4)))),
@@ -961,7 +961,7 @@ class TodoModel {
 }
 
 /// Sample model with a `String` (UUID-shaped) primary key, used only in this
-/// test suite to exercise `NimvelloTable`'s non-int id resolution path.
+/// test suite to exercise `DbTable`'s non-int id resolution path.
 class UuidItemModel {
   final String? uuid;
   final String name;

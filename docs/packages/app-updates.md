@@ -62,7 +62,7 @@ dependencies:
 
 Put the worker in `lib/update_checks.dart` and register it once in `main()`. Keep the callback at the top level so Workmanager can invoke it in a background isolate. The worker initializes its notification plugin in the background isolate before sending a notification. Add `POST_NOTIFICATIONS` to the Android manifest and request permission from foreground UI on Android 13+ before enabling checks; the worker also confirms notifications are enabled and leaves the version unrecorded if they are not. Turning checks off persists the setting and cancels the unique work. The callback only checks and notifies; it does not show UI or install an update.
 
-This recipe uses `SharedPreferencesAsync` for fresh reads and writes in both the foreground and worker. Its default Android backend is DataStore. If your app already keeps these settings in `Nimvello.storage`, use `NimvelloStorageService.initialize()` in the callback so both sides use the legacy Android preferences file. Await `reload()` before reading settings written by the other isolate, as shown in the [storage background recipe](https://github.com/md-riaz/nimvello/tree/main/packages/nimvello_storage#background-isolates).
+This recipe uses `SharedPreferencesAsync` for fresh reads and writes in both the foreground and worker. Its default Android backend is DataStore. If your app already keeps these settings in `Nimvello.storage`, use `StorageService.initialize()` in the callback so both sides use the legacy Android preferences file. Await `reload()` before reading settings written by the other isolate, as shown in the [storage background recipe](https://github.com/md-riaz/nimvello/tree/main/packages/nimvello_storage#background-isolates).
 
 ```dart
 // update_checks.dart
@@ -91,7 +91,7 @@ void updateCheckCallbackDispatcher() {
     final updates = NimvelloAppUpdates.official(androidPackageName: 'com.example.app');
     final offer = await updates.check();
     final version = offer.version;
-    if (offer.status != NimvelloUpdateStatus.available || version == null || version.isEmpty || await prefs.getString(_notifiedVersionKey) == version) return true;
+    if (offer.status != UpdateStatus.available || version == null || version.isEmpty || await prefs.getString(_notifiedVersionKey) == version) return true;
     await notifications.show(
       id: 102,
       title: 'Update available',
@@ -181,7 +181,7 @@ Future<void> setWindowsUpdateChecksEnabled(bool enabled) =>
 class DailyWindowsUpdateChecks {
   DailyWindowsUpdateChecks({required this.updates, required this.onAvailable});
   final NimvelloAppUpdates updates;
-  final Future<bool> Function(NimvelloUpdateCheck offer) onAvailable;
+  final Future<bool> Function(UpdateCheck offer) onAvailable;
   Timer? _timer;
   bool _checking = false;
   bool _pendingCheck = false;
@@ -204,11 +204,11 @@ class DailyWindowsUpdateChecks {
       final prefs = SharedPreferencesAsync();
       if (!(await prefs.getBool(_enabledKey) ?? false)) return;
       final offer = await updates.check();
-      if (offer.status == NimvelloUpdateStatus.upToDate) {
+      if (offer.status == UpdateStatus.upToDate) {
         await prefs.remove(_windowsAvailabilityKey);
         return;
       }
-      if (offer.status != NimvelloUpdateStatus.available || updates.isDeferred) return;
+      if (offer.status != UpdateStatus.available || updates.isDeferred) return;
       final version = offer.version;
       if (version != null && version.isNotEmpty) {
         if (await prefs.getString(_notifiedVersionKey) == version) return;
@@ -298,7 +298,7 @@ class _WindowsUpdateCheckOwnerState extends State<WindowsUpdateCheckOwner> with 
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
       !widget.callActive.value;
 
-  Future<bool> _showOffer(NimvelloUpdateCheck offer) async {
+  Future<bool> _showOffer(UpdateCheck offer) async {
     if (!_canPrompt || updates.isDeferred) return false;
     final action = await showNimvelloUpdateDialog(
       context,
@@ -309,7 +309,7 @@ class _WindowsUpdateCheckOwnerState extends State<WindowsUpdateCheckOwner> with 
       laterLabel: 'Later',
       storeLabel: 'Open Store',
     );
-    return action != NimvelloUpdateAction.deferred;
+    return action != UpdateAction.deferred;
   }
 
   @override

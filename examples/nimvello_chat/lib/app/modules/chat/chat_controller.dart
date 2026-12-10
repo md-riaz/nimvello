@@ -10,7 +10,7 @@ import '../../data/message.dart';
 /// Drives a single conversation's message thread.
 ///
 /// Reads come straight from `nimvello_offline`'s
-/// `NimvelloOfflineFirstRepository.watchQuery` — reactive, local-first, and
+/// `OfflineFirstRepository.watchQuery` — reactive, local-first, and
 /// fully functional offline. [send] writes the new message locally first
 /// (so it shows up instantly with `status: 'pending'`) and enqueues it onto
 /// the write outbox; [MockChatServerInterceptor] flips it to `'sent'` once
@@ -20,8 +20,8 @@ class ChatController extends NimvelloController {
 
   final String conversationId;
   final String conversationTitle;
-  final NimvelloOfflineFirstRepository<Message, String> _messages;
-  final NimvelloTable<Conversation, String> _conversations;
+  final OfflineFirstRepository<Message, String> _messages;
+  final DbTable<Conversation, String> _conversations;
   final ToggleConnectivitySource toggleSource;
 
   final messages = <Message>[].obs;
@@ -30,8 +30,8 @@ class ChatController extends NimvelloController {
   ChatController({
     required this.conversationId,
     required this.conversationTitle,
-    required NimvelloOfflineFirstRepository<Message, String> messagesRepository,
-    required NimvelloTable<Conversation, String> conversationsTable,
+    required OfflineFirstRepository<Message, String> messagesRepository,
+    required DbTable<Conversation, String> conversationsTable,
     required this.toggleSource,
   }) : _messages = messagesRepository,
        _conversations = conversationsTable;
@@ -75,7 +75,7 @@ class ChatController extends NimvelloController {
     );
 
     // Local write + outbox enqueue (and an immediate flush if already
-    // online) — see NimvelloOfflineFirstRepository.store's dartdoc.
+    // online) — see OfflineFirstRepository.store's dartdoc.
     await _messages.store(message.toMap());
 
     // Keep the conversations list preview in sync so it doesn't show a

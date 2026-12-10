@@ -8,17 +8,17 @@
 
 `nimvello_db` is a cross-platform, **reactive** local database plugin: a [drift](https://drift.simonbinder.eu/)-backed store with an Eloquent-style query API, built on the same [Nimvello plugin](../plugins.md) contract as `nimvello_offline`. It adds:
 
-- **`NimvelloDatabase`** — opens and owns a versioned, reactive drift database, applying a list of `NimvelloMigration`s deterministically on create/upgrade.
+- **`AppDatabase`** — opens and owns a versioned, reactive drift database, applying a list of `DbMigration`s deterministically on create/upgrade.
 - **`QueryBuilder`** — an immutable, fluent, allowlisted query builder (`where`, `whereOp`, `orderBy`, `limit`, `offset`) that always binds values as parameters, never interpolates them. Its terminal `watch()` method turns any compiled query into a live stream.
-- **`NimvelloTable<T, ID>`** — maps rows of a single table to/from a model type, with `all`/`find`/`where`/`insert`/`create`/`update`/`delete`/`deleteWhere`/`deleteAll`/`count`, plus the reactive `watchAll`/`watchQuery`/`watchFind`.
-- **`NimvelloDbRepository<T, ID>`** — adapts a `NimvelloTable` to Nimvello's `NimvelloRepository` contract, so a local table is a drop-in repository alongside remote-backed ones.
-- **`NimvelloCachedRepository<T, ID>`** — a network-first, read-through cache: wraps a remote data source with a `NimvelloTable` cache so reads still work offline. See [Offline reads](#offline-reads-read-through-cache) below.
+- **`DbTable<T, ID>`** — maps rows of a single table to/from a model type, with `all`/`find`/`where`/`insert`/`create`/`update`/`delete`/`deleteWhere`/`deleteAll`/`count`, plus the reactive `watchAll`/`watchQuery`/`watchFind`.
+- **`DbRepository<T, ID>`** — adapts a `DbTable` to Nimvello's `Repository` contract, so a local table is a drop-in repository alongside remote-backed ones.
+- **`CachedRepository<T, ID>`** — a network-first, read-through cache: wraps a remote data source with a `DbTable` cache so reads still work offline. See [Offline reads](#offline-reads-read-through-cache) below.
 
 It works identically on native (drift's `NativeDatabase`, backed by `package:sqlite3`) and Web (drift's `WasmDatabase`, persisting to OPFS/IndexedDB) — see [Cross-platform](#cross-platform) below.
 
 ### Why drift, and why no codegen
 
-drift is normally used with generated table classes (`@DriftDatabase(tables: [...])` + `build_runner`). `nimvello_db` deliberately does **not** do that: there are no drift-generated table classes anywhere in this package or in apps that use it. Every table is created by a plain `NimvelloMigration` running raw SQL (`CREATE TABLE ...`), and every read/write goes through drift's untyped `customSelect`/`customStatement` APIs. This keeps the exact same map-based `NimvelloTable<T, ID>` API sqflite-backed `nimvello_db` always had — **no `build_runner`, ever, for apps using this package** — while gaining drift's connection management and, especially, its stream-invalidation primitives (`tableUpdates`/`notifyUpdates`), which is what makes reactive queries possible at all.
+drift is normally used with generated table classes (`@DriftDatabase(tables: [...])` + `build_runner`). `nimvello_db` deliberately does **not** do that: there are no drift-generated table classes anywhere in this package or in apps that use it. Every table is created by a plain `DbMigration` running raw SQL (`CREATE TABLE ...`), and every read/write goes through drift's untyped `customSelect`/`customStatement` APIs. This keeps the exact same map-based `DbTable<T, ID>` API sqflite-backed `nimvello_db` always had — **no `build_runner`, ever, for apps using this package** — while gaining drift's connection management and, especially, its stream-invalidation primitives (`tableUpdates`/`notifyUpdates`), which is what makes reactive queries possible at all.
 
 ## Install
 
@@ -42,18 +42,18 @@ This adds the dependency, adds the import, and wires `NimvelloDbPlugin()` into y
 
 ## Boot
 
-Define a shared `NimvelloDbSchema` once and pass it to `NimvelloDbPlugin.fromSchema(...)` in `main.dart` (and reuse the exact same schema in tests with `NimvelloDatabase.inMemory(schema)`):
+Define a shared `DbSchema` once and pass it to `NimvelloDbPlugin.fromSchema(...)` in `main.dart` (and reuse the exact same schema in tests with `AppDatabase.inMemory(schema)`):
 
 ```dart
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 
-class CreateTodosTable extends NimvelloMigration {
+class CreateTodosTable extends DbMigration {
   @override
   int get version => 1;
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     await context.execute('''
       CREATE TABLE todos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,7 +64,7 @@ class CreateTodosTable extends NimvelloMigration {
   }
 }
 
-final appDbSchema = NimvelloDbSchema.fromMigrations(
+final appDbSchema = DbSchema.fromMigrations(
   databaseName: 'app.db',
   migrations: [CreateTodosTable()],
 );
@@ -75,17 +75,17 @@ await Nimvello.boot(
 );
 ```
 
-`NimvelloDatabase.inMemory(appDbSchema)` opens an isolated in-memory SQLite database on native platforms (Dart VM / Flutter tests) with the same version and migrations; on Web it throws `UnsupportedError`.
+`AppDatabase.inMemory(appDbSchema)` opens an isolated in-memory SQLite database on native platforms (Dart VM / Flutter tests) with the same version and migrations; on Web it throws `UnsupportedError`.
 
-`NimvelloDbSchema.fromMigrations(...)` derives the schema version from the highest migration version, with a minimum of 1. Use `NimvelloDbSchema(version: ..., migrations: ...)` to retain an existing database version that was set independently of its migration list. Switching to a different version on an existing database can trigger an upgrade or downgrade.
+`DbSchema.fromMigrations(...)` derives the schema version from the highest migration version, with a minimum of 1. Use `DbSchema(version: ..., migrations: ...)` to retain an existing database version that was set independently of its migration list. Switching to a different version on an existing database can trigger an upgrade or downgrade.
 
-The direct `NimvelloDbPlugin()` constructor defaults to `'app.db'`, version `1`, and an empty migration list. Each `NimvelloMigration.version` must be unique. Migrations run in ascending version order (`up()` for every migration on create, and only the migrations whose version falls in `(oldVersion, newVersion]` on upgrade).
+The direct `NimvelloDbPlugin()` constructor defaults to `'app.db'`, version `1`, and an empty migration list. Each `DbMigration.version` must be unique. Migrations run in ascending version order (`up()` for every migration on create, and only the migrations whose version falls in `(oldVersion, newVersion]` on upgrade).
 
-`NimvelloMigration.up`/`down` receive a `NimvelloMigrationContext` rather than a raw database handle — a thin, engine-agnostic wrapper exposing `execute(sql, [args])`. Migrations are always plain SQL strings; they never need to know they're running on drift.
+`DbMigration.up`/`down` receive a `DbMigrationContext` rather than a raw database handle — a thin, engine-agnostic wrapper exposing `execute(sql, [args])`. Migrations are always plain SQL strings; they never need to know they're running on drift.
 
 ## Define a table & query it
 
-A `NimvelloMigration` creates the schema; `NimvelloDb.table` (or a `NimvelloDbRepository`) binds a model to it:
+A `DbMigration` creates the schema; `NimvelloDb.table` (or a `DbRepository`) binds a model to it:
 
 ```dart
 class Todo {
@@ -126,17 +126,17 @@ For finer-grained filtering than `where`'s single equality check, drop down to `
 
 Use `await todos.deleteWhere('done', 1)` to delete matching rows or `await todos.deleteAll()` to empty the table. Both return the number of rows deleted and refresh watchers on that table when rows are removed. Pass `null` to `deleteWhere` to match SQL `NULL`.
 
-Wrap the table in a `NimvelloDbRepository` to use it anywhere a `NimvelloRepository<T, ID>` is expected (`index`/`show`/`store`/`update`/`destroy`):
+Wrap the table in a `DbRepository` to use it anywhere a `Repository<T, ID>` is expected (`index`/`show`/`store`/`update`/`destroy`):
 
 ```dart
-final todoRepository = NimvelloDbRepository<Todo, int>(todos);
+final todoRepository = DbRepository<Todo, int>(todos);
 final all = await todoRepository.index();
 final created = await todoRepository.store(const Todo(title: 'Walk dog').toMap());
 ```
 
 ## Reactive queries (live data)
 
-Writes through `NimvelloTable` and `NimvelloCachedRepository`'s batched cache refresh mark their table as changed when they affect rows. Subscribe to one of the three `NimvelloTable` watch methods and it re-emits the current result set when the table changes.
+Writes through `DbTable` and `CachedRepository`'s batched cache refresh mark their table as changed when they affect rows. Subscribe to one of the three `DbTable` watch methods and it re-emits the current result set when the table changes.
 
 ```dart
 final todos = NimvelloDb.table<Todo, int>(
@@ -197,15 +197,15 @@ class TodosController extends GetxController {
 Obx(() => ListView(children: [for (final t in controller.todos) Text(t.title)]));
 ```
 
-Because the stream re-emits on *any* write to the table — not just ones made through this exact `NimvelloTable` instance — a background sync job, another screen's repository call, or `NimvelloCachedRepository` refreshing its cache after a network fetch, all make every bound widget update automatically. This is the same mental model as [Dexie's `liveQuery`](https://dexie.org/docs/liveQuery()) or Room's `Flow`/`LiveData` queries: you write once, read reactively, and never manually re-fetch after a mutation.
+Because the stream re-emits on *any* write to the table — not just ones made through this exact `DbTable` instance — a background sync job, another screen's repository call, or `CachedRepository` refreshing its cache after a network fetch, all make every bound widget update automatically. This is the same mental model as [Dexie's `liveQuery`](https://dexie.org/docs/liveQuery()) or Room's `Flow`/`LiveData` queries: you write once, read reactively, and never manually re-fetch after a mutation.
 
 Every stream returned by `watchAll`/`watchQuery`/`watchFind` is broadcast (each `.listen()` call gets its own independent subscription and initial emission) and cancels its internal subscription cleanly when your `StreamSubscription` is cancelled — always cancel in `dispose()`/`onClose()` as shown above. If your controller extends `NimvelloController` (see [Architecture](../architecture.md)), skip the manual `StreamSubscription` field entirely and bind with `listenStream(todos.watchAll(), items.assignAll)` — it cancels automatically on `onClose`.
 
 ## Offline reads (read-through cache)
 
-`nimvello_offline` handles offline **writes** — it queues failed POST/PUT/PATCH/DELETE requests and replays them once you're back online. It does not cache reads. `NimvelloCachedRepository` is the read counterpart: a **network-first** `NimvelloRepository` that tries your remote data source first and falls back to a local `NimvelloTable` cache when (and only when) the request looks like it never reached the server.
+`nimvello_offline` handles offline **writes** — it queues failed POST/PUT/PATCH/DELETE requests and replays them once you're back online. It does not cache reads. `CachedRepository` is the read counterpart: a **network-first** `Repository` that tries your remote data source first and falls back to a local `DbTable` cache when (and only when) the request looks like it never reached the server.
 
-The two packages compose but don't depend on each other — `NimvelloCachedRepository` never imports `nimvello_offline`; it decides "offline" purely via a pluggable error predicate.
+The two packages compose but don't depend on each other — `CachedRepository` never imports `nimvello_offline`; it decides "offline" purely via a pluggable error predicate.
 
 ```dart
 import 'package:nimvello/nimvello.dart';
@@ -217,8 +217,8 @@ final todoCache = NimvelloDb.table<Todo, int>(
   toMap: (todo) => todo.toMap(),
 );
 
-final todoRepository = NimvelloCachedRepository<Todo, int>(
-  remote: myTodoRemoteDataSource, // a NimvelloRemoteDataSource<Todo, int>
+final todoRepository = CachedRepository<Todo, int>(
+  remote: myTodoRemoteDataSource, // a RemoteDataSource<Todo, int>
   cache: todoCache,
 );
 
@@ -229,14 +229,14 @@ final one = await todoRepository.show(1);
 Behavior, method by method:
 
 - **`index()` / `show(id)`** — try the remote source first. On success, the result is used to refresh the cache (upserted row by row, in a single batched write) and returned as-is. If the remote call throws an error that looks like "never reached the server" (see below), the cache is served instead — `index()` returns `cache.all()`, `show(id)` returns `cache.find(id)` if that row was ever cached, or rethrows the original error if it wasn't. Any *other* error — e.g. a 404 or 500 that the server actually returned — is rethrown untouched; it is not treated as offline, so a real API error never gets silently swallowed into a stale cache read.
-- **`store(data)` / `update(id, data)` / `destroy(id)`** — always delegate straight to the remote source (the source of truth for writes), then update the cache best-effort. A cache write failure here never masks or replaces the already-successful remote result. This class does **not** queue offline writes itself — that's what `nimvello_offline` is for; put its remote data source underneath (or in front of) a `NimvelloCachedRepository` if you want both offline writes and offline reads.
+- **`store(data)` / `update(id, data)` / `destroy(id)`** — always delegate straight to the remote source (the source of truth for writes), then update the cache best-effort. A cache write failure here never masks or replaces the already-successful remote result. This class does **not** queue offline writes itself — that's what `nimvello_offline` is for; put its remote data source underneath (or in front of) a `CachedRepository` if you want both offline writes and offline reads.
 
-Because cache refreshes go through the same `notifyUpdates` mechanism as any other write, any `watchAll`/`watchQuery`/`watchFind` stream bound to `cache` (or an equivalent `NimvelloTable` on the same table) re-emits automatically whenever `index()`/`show()` refreshes it — including a network-only refresh with no local user action at all.
+Because cache refreshes go through the same `notifyUpdates` mechanism as any other write, any `watchAll`/`watchQuery`/`watchFind` stream bound to `cache` (or an equivalent `DbTable` on the same table) re-emits automatically whenever `index()`/`show()` refreshes it — including a network-only refresh with no local user action at all.
 
 "Looks like never reached the server" is decided by `isOfflineError`, which defaults to `defaultIsOfflineError`: `true` for a `DioException` with type `connectionError`, `connectionTimeout`, `receiveTimeout`, or `sendTimeout`, or for a `SocketException`/`TimeoutException`; `false` for everything else (including `DioException(type: badResponse)`, i.e. a response the server actually sent). Override it if your remote data source surfaces offline conditions differently:
 
 ```dart
-NimvelloCachedRepository<Todo, int>(
+CachedRepository<Todo, int>(
   remote: myTodoRemoteDataSource,
   cache: todoCache,
   isOfflineError: (error) => error is MyCustomOfflineSignal || defaultIsOfflineError(error),
@@ -260,7 +260,7 @@ NimvelloDbPlugin(
   clearOnLogout: ['messages', 'permission_cache'],
   // Anything more selective -- a WHERE clause, a VACUUM -- via a callback,
   // which runs after clearOnLogout's deletes. Receives the underlying
-  // NimvelloSqlDatabase, whose customStatement/customSelect run raw SQL.
+  // SqlDatabase, whose customStatement/customSelect run raw SQL.
   onLogout: (db) async {
     await db.customStatement(
       'DELETE FROM notes WHERE user_scoped = ?',
@@ -272,7 +272,7 @@ NimvelloDbPlugin(
 
 ## Cross-platform
 
-`NimvelloDatabase` opens its connection through a drift `QueryExecutor`, resolved by a conditional-import seam so the same `NimvelloDbPlugin`/`NimvelloDb`/`NimvelloTable` API works everywhere:
+`AppDatabase` opens its connection through a drift `QueryExecutor`, resolved by a conditional-import seam so the same `NimvelloDbPlugin`/`NimvelloDb`/`DbTable` API works everywhere:
 
 - **Native** (iOS/Android/macOS/Windows/Linux): a drift `NativeDatabase` running in a background isolate, backed by `package:sqlite3`. For a real app, there's no manual native setup step at all: on a real device or desktop build, the native SQLite library it opens is bundled automatically by `package:sqlite3` 3.x's own build hook -- no companion plugin required, and no `hooks.user_defines` config needed in your app's `pubspec.yaml`. (Older drift setups depended on a separate `sqlite3_flutter_libs` package for this; that package is now discontinued -- its pub.dev listing marks it end-of-life as of its `0.6.0+eol` release, which says outright "update to version 3.x of `package:sqlite3` instead" -- and starting with drift 2.32.0 / `sqlite3` 3.x, native bundling needs no extra dependency at all, so `nimvello_db` doesn't depend on it.) If you want a fully offline/deterministic build instead of letting the hook download a prebuilt binary -- which is what this repo does for its own packages/examples -- vendor the SQLite amalgamation and point the hook at it with `hooks.user_defines.sqlite3: {source: source, path: <path>/sqlite3.c}`; see [Testing without a device](#testing-without-a-device) and `third_party/sqlite3/README.md` for the details of that setup. That pin only ever applies when the package declaring it is the root package being built/tested -- `hooks.user_defines` is read from the *root* package's `pubspec.yaml`, never a dependency's, so it's invisible to apps that merely depend on `nimvello_db`.
 - **Web**: a drift `WasmDatabase`, opened via `WasmDatabase.open(...)`, which probes the browser for the best available persistence backend (OPFS when available, falling back to IndexedDB) and runs the database in a Web Worker. This needs two static assets in your app's `web/` directory:

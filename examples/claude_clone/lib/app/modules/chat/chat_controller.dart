@@ -7,10 +7,10 @@ import 'chat_message.dart';
 import 'messages_datasource.dart';
 import 'widgets/rename_dialog.dart';
 
-class ChatController extends NimvelloController with NimvelloAttachmentsMixin {
+class ChatController extends NimvelloController with AttachmentsMixin {
   @override
-  Future<List<NimvelloAttachment>?> presentAttachmentPicker(
-    NimvelloPickerConfig config,
+  Future<List<MediaAttachment>?> presentAttachmentPicker(
+    PickerConfig config,
   ) async {
     final context = Get.context;
     if (context == null) return null;

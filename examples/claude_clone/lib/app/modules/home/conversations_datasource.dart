@@ -21,7 +21,7 @@ abstract class ConversationsDataSource {
 }
 
 /// In-memory mock that simulates the real `/api/conversations` REST endpoints
-/// via [NimvelloMockApi].  Swap this with a [RemoteConversationsDataSource] that
+/// via [MockApi].  Swap this with a [RemoteConversationsDataSource] that
 /// calls [Nimvello.api] to go live without changing anything upstream.
 ///
 /// The store is static so [HomeController] and [ChatController] share state
@@ -31,7 +31,7 @@ class MockConversationsDataSource implements ConversationsDataSource {
 
   @override
   Future<PaginatedData<ConversationModel>> getPage(int page) async {
-    final raw = await NimvelloMockApi.paginated(
+    final raw = await MockApi.paginated(
       _store.map((c) => c.toJson()).toList(),
       page: page,
       perPage: 5,
@@ -45,7 +45,7 @@ class MockConversationsDataSource implements ConversationsDataSource {
 
   @override
   Future<ConversationModel?> getById(String id) async {
-    await NimvelloMockApi.ok<void>(null, delayMs: 50);
+    await MockApi.ok<void>(null, delayMs: 50);
     try {
       return _store.firstWhere((c) => c.id == id);
     } catch (_) {
@@ -62,7 +62,7 @@ class MockConversationsDataSource implements ConversationsDataSource {
       updatedAt: DateTime.now(),
     );
     _store.insert(0, created);
-    return NimvelloMockApi.ok<ConversationModel>(
+    return MockApi.ok<ConversationModel>(
       created.toJson(),
       parser: (v) => ConversationModel.fromJson(v as Map<String, dynamic>),
     );
@@ -70,20 +70,20 @@ class MockConversationsDataSource implements ConversationsDataSource {
 
   @override
   Future<void> delete(String id) async {
-    await NimvelloMockApi.ok<void>(null, delayMs: 200);
+    await MockApi.ok<void>(null, delayMs: 200);
     _store.removeWhere((c) => c.id == id);
   }
 
   @override
   Future<void> rename(String id, String title) async {
-    await NimvelloMockApi.ok<void>(null, delayMs: 150);
+    await MockApi.ok<void>(null, delayMs: 150);
     final idx = _store.indexWhere((c) => c.id == id);
     if (idx != -1) _store[idx] = _store[idx].copyWith(title: title);
   }
 
   @override
   Future<void> toggleStar(String id) async {
-    await NimvelloMockApi.ok<void>(null, delayMs: 100);
+    await MockApi.ok<void>(null, delayMs: 100);
     final idx = _store.indexWhere((c) => c.id == id);
     if (idx != -1) {
       _store[idx] = _store[idx].copyWith(isStarred: !_store[idx].isStarred);
@@ -92,7 +92,7 @@ class MockConversationsDataSource implements ConversationsDataSource {
 
   @override
   Future<void> clearHistory(String id) async {
-    await NimvelloMockApi.ok<void>(null, delayMs: 100);
+    await MockApi.ok<void>(null, delayMs: 100);
     final idx = _store.indexWhere((c) => c.id == id);
     if (idx != -1) {
       _store[idx] = _store[idx].copyWith(
@@ -108,7 +108,7 @@ class MockConversationsDataSource implements ConversationsDataSource {
     String lastMessage, {
     DateTime? updatedAt,
   }) async {
-    await NimvelloMockApi.ok<void>(null, delayMs: 50);
+    await MockApi.ok<void>(null, delayMs: 50);
     final idx = _store.indexWhere((c) => c.id == id);
     if (idx != -1) {
       _store[idx] = _store[idx].copyWith(

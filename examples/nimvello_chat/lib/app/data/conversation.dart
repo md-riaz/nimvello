@@ -1,7 +1,7 @@
 /// A single conversation thread, backed by the `conversations` table.
 ///
 /// `fromMap`/`toMap` keys mirror the column names exactly, so a `Conversation`
-/// round-trips straight through `NimvelloTable<Conversation, String>` without
+/// round-trips straight through `DbTable<Conversation, String>` without
 /// any translation layer.
 class Conversation {
   final String id;

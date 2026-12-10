@@ -30,20 +30,20 @@ Import `package:nimvello_realtime/nimvello_realtime.dart`, construct the poller,
 
 ## Cursor polling
 
-Construct `NimvelloRealtimePoller(transport: NimvelloRealtimeTransport.polling, ...)` explicitly.
+Construct `RealtimePoller(transport: RealtimeTransport.polling, ...)` explicitly.
 
-The app owns the GET or POST request through a `NimvelloRealtimeFetch` callback, including URL, authentication, body/response mapping, and server cursor semantics. Use `NimvelloHttpClient` there if desired; it is not a core dependency. The app also owns acceptance and cursor persistence callbacks.
+The app owns the GET or POST request through a `RealtimeFetch` callback, including URL, authentication, body/response mapping, and server cursor semantics. Use `ApiHttpClient` there if desired; it is not a core dependency. The app also owns acceptance and cursor persistence callbacks.
 
 `start()` begins immediately and then uses the configured interval. `offline()` cancels the timer and prevents new work; `resume()` schedules an immediate poll, including after any poll already in progress settles. Requests do not overlap. Each poll drains `hasMore` pages before waiting for the next interval. Failures retry with exponential backoff capped by `maxRetryDelay`. `close()` is terminal; an in-flight fetch or cursor checkpoint callback cannot be cancelled and may finish, but no additional event acceptance, checkpoint, or request begins after it settles.
 
 The checkpoint callback runs after all events in a page are accepted. A crash after acceptance but before durable checkpoint can replay that page, so delivery is at-least-once. Use stable event IDs and deduplicate with app-owned durable storage; atomically persist accepted effects and cursor when possible. Exactly-once effects across app and server crashes are not promised. Empty pages with `hasMore` stop draining to avoid a non-progressing server loop; an advancing empty-page cursor is checkpointed so the next scheduled poll can continue past filtered records. Pages containing events must advance the server-owned cursor, including terminal pages; an unchanged terminal empty page is valid. Stalled continuations and cursor cycles within a 64-cursor history are rejected before accepting the invalid page; cursors are compared only for equality, never sorted.
 
-Package integration tests exercise real `NimvelloHttpClient` GET and POST requests against a local server. Endpoint and wire format stay in the host callback.
+Package integration tests exercise real `ApiHttpClient` GET and POST requests against a local server. Endpoint and wire format stay in the host callback.
 
 ## Live connection contract
 
 ```dart
-final connection = NimvelloRealtimeConnection(
+final connection = RealtimeConnection(
   endpoint: Uri.parse('wss://example.com/events'),
   tokenProvider: readCurrentToken, // FutureOr<String?>; called for every attempt
   maxAttempts: 5,
@@ -66,16 +66,16 @@ The factory is lazy. `connect()` starts once; control methods return immediately
 
 The dependency owns jittered exponential retry (default 1 second, doubling to a 30-second cap with 20% jitter), a 10-second handshake timeout, and consecutive attempt counting. `maxAttempts` must be positive and defaults to 5; success resets the failure count. Credential providers must bound their own asynchronous work. No Nimvello timer, heartbeat engine, outgoing queue, backend wire format, or second automatic reconnect loop is added.
 
-Credentials are optional native bearer headers. Use `wss` for authenticated remote services; browsers do not support these headers. Return `null` only when anonymous connection is intended, or throw `const NimvelloRealtimeUnauthorized()` to terminally reject a session. Post-upgrade close codes 4401/4403 yield `unauthorized`; policy close 1008 and exhausted attempts yield `closed`. Unknown upgrade errors, including HTTP 401/403, are indistinguishable from network errors and retry only up to the configured limit. No exception-string parsing is used. Terminal states cannot be revived by connectivity or lifecycle signals; create a new instance after session recovery. `close()` is idempotent and terminal, and closes the streams; an unauthorized outcome remains visible.
+Credentials are optional native bearer headers. Use `wss` for authenticated remote services; browsers do not support these headers. Return `null` only when anonymous connection is intended, or throw `const RealtimeUnauthorized()` to terminally reject a session. Post-upgrade close codes 4401/4403 yield `unauthorized`; policy close 1008 and exhausted attempts yield `closed`. Unknown upgrade errors, including HTTP 401/403, are indistinguishable from network errors and retry only up to the configured limit. No exception-string parsing is used. Terminal states cannot be revived by connectivity or lifecycle signals; create a new instance after session recovery. `close()` is idempotent and terminal, and closes the streams; an unauthorized outcome remains visible.
 
-`errors` exposes only `NimvelloRealtimeFailure.connection`, `.unauthorized`, `.retryLimit`, or `.protocol`. Endpoint, token, raw error, stack trace and close reason are never included. Application frames deliberately contain application data; do not log them as diagnostics.
+`errors` exposes only `RealtimeFailure.connection`, `.unauthorized`, `.retryLimit`, or `.protocol`. Endpoint, token, raw error, stack trace and close reason are never included. Application frames deliberately contain application data; do not log them as diagnostics.
 
 ## Durable outgoing mutations
 
-Raw `NimvelloRealtimeConnection.send` remains connected-only and unchanged. Apps that need durable outgoing delivery can opt into `NimvelloDurableRealtimeSender` with an app-owned transactional `NimvelloDurableRealtimeStore` and application-protocol encoder/ACK decoder:
+Raw `RealtimeConnection.send` remains connected-only and unchanged. Apps that need durable outgoing delivery can opt into `DurableRealtimeSender` with an app-owned transactional `DurableRealtimeStore` and application-protocol encoder/ACK decoder:
 
 ```dart
-final sender = NimvelloDurableRealtimeSender(
+final sender = DurableRealtimeSender(
   connection: connection,
   store: realtimeStore,
   createId: createCryptographicallyRandomId,
@@ -88,7 +88,7 @@ final sender = NimvelloDurableRealtimeSender(
   decodeAck: (frame) {
     final value = jsonDecode(frame as String) as Map<String, Object?>;
     if (value['type'] != 'mutation_committed') return null;
-    return NimvelloRealtimeCommitAck(
+    return RealtimeCommitAck(
       scope: value['scope']! as String,
       id: value['id']! as String,
     );
@@ -120,7 +120,7 @@ Late ACKs from an old account cannot delete the new account's row because scope 
 
 ### SQLite store shape
 
-Keep the database adapter in the app layer so the app owns migrations and serialization. A `nimvello_db` migration can create this minimal table, and a store backed by `NimvelloSqlDatabase.transaction`, `customStatement`, and `customSelect` can implement the three atomic methods:
+Keep the database adapter in the app layer so the app owns migrations and serialization. A `nimvello_db` migration can create this minimal table, and a store backed by `SqlDatabase.transaction`, `customStatement`, and `customSelect` can implement the three atomic methods:
 
 ```sql
 CREATE TABLE realtime_outbox (
@@ -139,19 +139,19 @@ CREATE INDEX realtime_outbox_scope_fifo
 
 ## Missed-event recovery client
 
-`NimvelloRealtimeClient` exclusively owns an injected `NimvelloRealtimeConnection`
+`RealtimeClient` exclusively owns an injected `RealtimeConnection`
 and serializes ordered history and live delivery for one immutable `scope`.
 Construct it before connecting; use its lifecycle methods and close it on logout.
 Use a separate scope and client for each account/tenant/history cursor domain.
 Do not share the connection or checkpoint scope with another active client.
 
 ```dart
-final client = NimvelloRealtimeClient(
-  connection: NimvelloRealtimeConnection(endpoint: endpoint),
+final client = RealtimeClient(
+  connection: RealtimeConnection(endpoint: endpoint),
   scope: sessionScope,
-  checkpoints: checkpointStore, // implements NimvelloRealtimeCheckpointStore
-  reconciler: historyAdapter, // implements NimvelloRealtimeReconciler
-  decode: decodeFrame, // Object -> NimvelloRealtimeMessage?; null for control frames
+  checkpoints: checkpointStore, // implements RealtimeCheckpointStore
+  reconciler: historyAdapter, // implements RealtimeReconciler
+  decode: decodeFrame, // Object -> RealtimeMessage?; null for control frames
   accept: persistEvent, // Future<void>; completes after durable acceptance
   onSubscribe: subscribeOnServer, // completes when subscription is ready
   onUnsubscribe: unsubscribeOnServer,
@@ -221,7 +221,7 @@ live decode/accept failure, or inbound backlog exceeding `maxPendingFrames`
 failed event. Fix the host failure, then explicitly `reconnect()` to retry from
 the durable checkpoint, or let the next transport connection trigger recovery.
 There is no client retry timer or outgoing mutation queue. Pass an optional
-`NimvelloRealtimeHeartbeat` to `NimvelloRealtimeConnection(...)` to enable
+`RealtimeHeartbeat` to `RealtimeConnection(...)` to enable
 application-level ping/pong idle-dead-connection detection (defaulting to
 `{"type":"ping"}` every 25s and a 10s timeout; any inbound frame proves
 liveness and `isPong` frames are consumed without reaching `messages`).

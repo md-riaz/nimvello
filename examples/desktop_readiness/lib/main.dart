@@ -37,7 +37,7 @@ Future<void> main(List<String> args) async {
     config: const NimvelloConfig(
       appName: 'Nimvello Desktop Readiness',
       apiBaseUrl: 'http://localhost',
-      notifications: NimvelloNotificationConfig(enabled: false),
+      notifications: NotificationConfig(enabled: false),
     ),
     plugins: [
       NimvelloDbPlugin.fromSchema(readinessDbSchema),
@@ -58,7 +58,7 @@ Future<void> main(List<String> args) async {
     },
     unsubscribe: (topic) async {},
   );
-  final database = Get.find<NimvelloDatabase>();
+  final database = Get.find<AppDatabase>();
   final desktop = Get.find<DesktopService>();
 
   NimvelloNativeNotifications notifications;
@@ -116,7 +116,7 @@ Future<void> main(List<String> args) async {
       },
       onEmitRemoteEvent: () {
         final seq = remoteCounter++;
-        final message = NimvelloRealtimeMessage(
+        final message = RealtimeMessage(
           id: 'evt-sim-$seq',
           topic: 'work-items',
           cursor: 'cur-sim-$seq',

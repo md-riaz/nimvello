@@ -14,14 +14,14 @@ import 'api_response.dart';
 /// class MockPostsDataSource implements PostsDataSource {
 ///   @override
 ///   Future<List<PostModel>> index() async {
-///     return NimvelloMockApi.ok(
+///     return MockApi.ok(
 ///       _mockPosts.map((m) => m.toJson()).toList(),
 ///       parser: (v) => (v as List).map((e) => PostModel.fromJson(e as Map<String, dynamic>)).toList(),
 ///     );
 ///   }
 /// }
 /// ```
-class NimvelloMockApi {
+class MockApi {
   static final math.Random _rng = math.Random();
 
   static const int _defaultDelayMs = 350;
@@ -93,3 +93,5 @@ class NimvelloMockApi {
     Duration(milliseconds: baseMs + _rng.nextInt(_jitterMs)),
   );
 }
+
+typedef NimvelloMockApi = MockApi;

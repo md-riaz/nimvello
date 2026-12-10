@@ -1,17 +1,17 @@
 # nimvello_fcm
 
-**What you'll do:** Install `nimvello_fcm`, complete the Firebase platform setup it can't do for you, wire `NimvelloFcmAdapter` into `Nimvello.boot`, and use `Nimvello.notify` to request permission, read the device token, and react to incoming push messages.
+**What you'll do:** Install `nimvello_fcm`, complete the Firebase platform setup it can't do for you, wire `FcmAdapter` into `Nimvello.boot`, and use `Nimvello.notify` to request permission, read the device token, and react to incoming push messages.
 
 ---
 
 ## What it does
 
-`nimvello_fcm` is a real [`PushAdapter`](../notifications.md) backed by `firebase_messaging`. Unlike `nimvello_offline`/`nimvello_db`, it does **not** ship a `NimvelloPlugin` — it ships a single adapter class, `NimvelloFcmAdapter`, that you pass to a *named* `Nimvello.boot(...)` argument:
+`nimvello_fcm` is a real [`PushAdapter`](../notifications.md) backed by `firebase_messaging`. Unlike `nimvello_offline`/`nimvello_db`, it does **not** ship a `NimvelloPlugin` — it ships a single adapter class, `FcmAdapter`, that you pass to a *named* `Nimvello.boot(...)` argument:
 
 ```dart
 await Nimvello.boot(
   config: myConfig,
-  pushAdapter: NimvelloFcmAdapter(),
+  pushAdapter: FcmAdapter(),
 );
 ```
 
@@ -19,7 +19,7 @@ await Nimvello.boot(
 
 The package is intentionally small:
 
-- **`NimvelloFcmAdapter`** — implements `PushAdapter`: `requestPermission()`, `getToken()`, `deleteToken()`, and the `onMessage`/`onMessageOpenedApp` streams, all backed by Firebase Messaging.
+- **`FcmAdapter`** — implements `PushAdapter`: `requestPermission()`, `getToken()`, `deleteToken()`, and the `onMessage`/`onMessageOpenedApp` streams, all backed by Firebase Messaging.
 - **`FcmClient`** (and its real implementation `FirebaseMessagingClient`) — the injectable seam between the adapter and `firebase_messaging`'s static, platform-channel-backed API. Tests inject a fake `FcmClient`; apps get the real one by default.
 - **`pushMessageFromRemoteMessage`** — a pure function mapping a `firebase_messaging` `RemoteMessage` to Nimvello's transport-agnostic `PushMessage`.
 
@@ -45,7 +45,7 @@ nimvello install nimvello_fcm
 Then, by hand:
 
 1. **Configure Firebase for your app.** Run `flutterfire configure` — it generates `firebase_options.dart` and drops the native config files your platforms need (`google-services.json` for Android, `GoogleService-Info.plist` for iOS).
-2. **Initialize Firebase before `Nimvello.boot()`.** `NimvelloFcmAdapter` does not call `Firebase.initializeApp()` itself — the app must do it first:
+2. **Initialize Firebase before `Nimvello.boot()`.** `FcmAdapter` does not call `Firebase.initializeApp()` itself — the app must do it first:
 
     ```dart
     import 'package:firebase_core/firebase_core.dart';
@@ -64,18 +64,18 @@ Then, by hand:
         config: const NimvelloConfig(
           appName: 'My App',
           apiBaseUrl: 'https://api.example.com/api',
-          notifications: NimvelloNotificationConfig(provider: PushProvider.fcm),
+          notifications: NotificationConfig(provider: PushProvider.fcm),
         ),
-        pushAdapter: NimvelloFcmAdapter(),
+        pushAdapter: FcmAdapter(),
       );
 
       runApp(const MyApp());
     }
     ```
 
-3. **Set `provider: PushProvider.fcm`** on `NimvelloNotificationConfig` (this is already the default, but make it explicit alongside a real adapter).
+3. **Set `provider: PushProvider.fcm`** on `NotificationConfig` (this is already the default, but make it explicit alongside a real adapter).
 
-Constructing `NimvelloFcmAdapter()` before `Firebase.initializeApp()` has resolved will fail — the ordering above is not optional.
+Constructing `FcmAdapter()` before `Firebase.initializeApp()` has resolved will fail — the ordering above is not optional.
 
 ## Usage
 
@@ -83,7 +83,7 @@ Once booted, drive everything through `Nimvello.notify` — never reach for `Fir
 
 ```dart
 // Ask the user for permission (also triggered automatically after login if
-// NimvelloNotificationConfig.requestPermissionAfterLogin is true, the default).
+// NotificationConfig.requestPermissionAfterLogin is true, the default).
 final granted = await Nimvello.notify.requestPermission();
 
 // Register the device token with your Laravel backend.
@@ -118,7 +118,7 @@ class FakeFcmClient implements FcmClient {
 }
 
 test('adapter reports fcm as its provider', () {
-  final adapter = NimvelloFcmAdapter(client: FakeFcmClient());
+  final adapter = FcmAdapter(client: FakeFcmClient());
   expect(adapter.provider, 'fcm');
 });
 ```

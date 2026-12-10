@@ -9,7 +9,7 @@ import 'package:nimvello_offline/nimvello_offline.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 
 class _Config {
-  final auth = const NimvelloAuthConfig();
+  final auth = const AuthConfig();
 }
 
 void main() {
@@ -20,11 +20,11 @@ void main() {
       Get.testMode = true;
       FlutterSecureStorage.setMockInitialValues({});
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService().init();
-      final api = NimvelloHttpClient(baseUrl: 'https://example.test');
-      Get.put<NimvelloStorageService>(storage);
-      Get.put<NimvelloHttpClient>(api);
-      Get.put<NimvelloLifecycleRegistry>(NimvelloLifecycleRegistry());
+      final storage = await StorageService().init();
+      final api = ApiHttpClient(baseUrl: 'https://example.test');
+      Get.put<StorageService>(storage);
+      Get.put<ApiHttpClient>(api);
+      Get.put<LifecycleRegistry>(LifecycleRegistry());
       final config = _Config();
 
       await NimvelloOfflinePlugin(

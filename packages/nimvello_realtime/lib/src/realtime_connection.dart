@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'live_connection.dart';
 
-enum NimvelloRealtimeState {
+enum RealtimeState {
   disconnected,
   connecting,
   connected,
@@ -14,16 +14,16 @@ enum NimvelloRealtimeState {
 }
 
 /// Fixed categories only: never contains endpoints, credentials or server text.
-enum NimvelloRealtimeFailure { connection, unauthorized, retryLimit, protocol }
+enum RealtimeFailure { connection, unauthorized, retryLimit, protocol }
 
 /// A credential provider can explicitly reject a session without retrying.
-final class NimvelloRealtimeUnauthorized implements Exception {
-  const NimvelloRealtimeUnauthorized();
+final class RealtimeUnauthorized implements Exception {
+  const RealtimeUnauthorized();
 }
 
 /// Application-level ping/pong settings for idle-dead-connection detection.
-final class NimvelloRealtimeHeartbeat {
-  NimvelloRealtimeHeartbeat({
+final class RealtimeHeartbeat {
+  RealtimeHeartbeat({
     this.interval = const Duration(seconds: 25),
     this.timeout = const Duration(seconds: 10),
     this.ping = defaultPing,
@@ -53,24 +53,24 @@ final class NimvelloRealtimeHeartbeat {
 }
 
 /// Raw WebSocket transport; application protocols and recovery stay in the host.
-abstract interface class NimvelloRealtimeConnection {
+abstract interface class RealtimeConnection {
   /// Nothing connects until [connect]. Bearer headers require a native platform.
   /// [tokenProvider] runs before every attempt, including automatic retries.
-  factory NimvelloRealtimeConnection({
+  factory RealtimeConnection({
     required Uri endpoint,
     FutureOr<String?> Function()? tokenProvider,
     int maxAttempts,
-    NimvelloRealtimeHeartbeat? heartbeat,
+    RealtimeHeartbeat? heartbeat,
   }) = LiveConnection;
 
-  NimvelloRealtimeState get state;
+  RealtimeState get state;
 
   /// Broadcast changes, without replay. Read [state] for the current value.
-  Stream<NimvelloRealtimeState> get states;
+  Stream<RealtimeState> get states;
 
   /// String or `List<int>` frames. No decoding, buffering or replay guarantee.
   Stream<Object> get messages;
-  Stream<NimvelloRealtimeFailure> get errors;
+  Stream<RealtimeFailure> get errors;
 
   void connect();
 
@@ -91,3 +91,9 @@ abstract interface class NimvelloRealtimeConnection {
   /// Terminal and idempotent. Construct a new connection after terminal failure.
   Future<void> close();
 }
+
+typedef NimvelloRealtimeState = RealtimeState;
+typedef NimvelloRealtimeFailure = RealtimeFailure;
+typedef NimvelloRealtimeUnauthorized = RealtimeUnauthorized;
+typedef NimvelloRealtimeHeartbeat = RealtimeHeartbeat;
+typedef NimvelloRealtimeConnection = RealtimeConnection;

@@ -5,12 +5,12 @@ import 'package:resilient_ws/resilient_ws.dart' as ws;
 import 'realtime_connection.dart';
 
 /// Internal adapter. The connector is a dependency test seam, not a public API.
-final class LiveConnection implements NimvelloRealtimeConnection {
+final class LiveConnection implements RealtimeConnection {
   LiveConnection({
     required Uri endpoint,
     FutureOr<String?> Function()? tokenProvider,
     int maxAttempts = 5,
-    NimvelloRealtimeHeartbeat? heartbeat,
+    RealtimeHeartbeat? heartbeat,
     ws.WebSocketConnector? connector,
   }) {
     if (!{'ws', 'wss'}.contains(endpoint.scheme) ||
@@ -45,39 +45,36 @@ final class LiveConnection implements NimvelloRealtimeConnection {
         _terminal = true;
         _setState(
           _unauthorized || {4401, 4403}.contains(_socket.closeCode)
-              ? NimvelloRealtimeState.unauthorized
-              : NimvelloRealtimeState.closed,
+              ? RealtimeState.unauthorized
+              : RealtimeState.closed,
         );
       } else if (!_terminal && _online) {
         _setState(switch (_socket.state) {
-          ws.ConnectionStatus.idle => NimvelloRealtimeState.disconnected,
-          ws.ConnectionStatus.connecting => NimvelloRealtimeState.connecting,
-          ws.ConnectionStatus.open => NimvelloRealtimeState.connected,
-          ws.ConnectionStatus.reconnecting =>
-            NimvelloRealtimeState.reconnecting,
-          ws.ConnectionStatus.closed => NimvelloRealtimeState.closed,
+          ws.ConnectionStatus.idle => RealtimeState.disconnected,
+          ws.ConnectionStatus.connecting => RealtimeState.connecting,
+          ws.ConnectionStatus.open => RealtimeState.connected,
+          ws.ConnectionStatus.reconnecting => RealtimeState.reconnecting,
+          ws.ConnectionStatus.closed => RealtimeState.closed,
         });
-        if (_state == NimvelloRealtimeState.connected) _resuming = false;
+        if (_state == RealtimeState.connected) _resuming = false;
       }
     }, onDone: () => unawaited(_states.close()));
     _socket.errors.listen(
       (error) {
-        if (error is NimvelloRealtimeUnauthorized) {
+        if (error is RealtimeUnauthorized) {
           _unauthorized = true;
           _terminal = true;
-          _setState(NimvelloRealtimeState.unauthorized);
+          _setState(RealtimeState.unauthorized);
           unawaited(_socket.close());
         }
         _errors.add(switch (error) {
-          NimvelloRealtimeUnauthorized() =>
-            NimvelloRealtimeFailure.unauthorized,
+          RealtimeUnauthorized() => RealtimeFailure.unauthorized,
           ws.PermanentCloseException(:final code)
               when code == 4401 || code == 4403 =>
-            NimvelloRealtimeFailure.unauthorized,
-          ws.RetryLimitExceededException() =>
-            NimvelloRealtimeFailure.retryLimit,
-          FormatException() => NimvelloRealtimeFailure.protocol,
-          _ => NimvelloRealtimeFailure.connection,
+            RealtimeFailure.unauthorized,
+          ws.RetryLimitExceededException() => RealtimeFailure.retryLimit,
+          FormatException() => RealtimeFailure.protocol,
+          _ => RealtimeFailure.connection,
         });
       },
       onDone: () {
@@ -89,42 +86,36 @@ final class LiveConnection implements NimvelloRealtimeConnection {
 
   late final ws.ResilientWebSocket<Object> _socket;
   final _network = StreamController<bool>.broadcast(sync: true);
-  final _states = StreamController<NimvelloRealtimeState>.broadcast();
-  final _errors = StreamController<NimvelloRealtimeFailure>.broadcast();
-  var _state = NimvelloRealtimeState.disconnected;
+  final _states = StreamController<RealtimeState>.broadcast();
+  final _errors = StreamController<RealtimeFailure>.broadcast();
+  var _state = RealtimeState.disconnected;
   bool _online = true, _started = false, _terminal = false;
   bool _unauthorized = false, _resuming = false;
   Future<void>? _closing;
 
   @override
-  NimvelloRealtimeState get state => _state;
+  RealtimeState get state => _state;
   @override
-  Stream<NimvelloRealtimeState> get states => _states.stream;
+  Stream<RealtimeState> get states => _states.stream;
   @override
   Stream<Object> get messages => _socket.messages.where(
     (_) => !_terminal && _online && _socket.state == ws.ConnectionStatus.open,
   );
   @override
-  Stream<NimvelloRealtimeFailure> get errors => _errors.stream;
+  Stream<RealtimeFailure> get errors => _errors.stream;
 
   @override
   void connect() {
     if (_terminal || _started) return;
     _started = true;
-    _setState(
-      _online ? NimvelloRealtimeState.connecting : NimvelloRealtimeState.paused,
-    );
+    _setState(_online ? RealtimeState.connecting : RealtimeState.paused);
     _socket.connect();
   }
 
   @override
   void reconnect() {
     if (_terminal || !_started) return;
-    _setState(
-      _online
-          ? NimvelloRealtimeState.reconnecting
-          : NimvelloRealtimeState.paused,
-    );
+    _setState(_online ? RealtimeState.reconnecting : RealtimeState.paused);
     _socket.reconnect();
   }
 
@@ -138,7 +129,7 @@ final class LiveConnection implements NimvelloRealtimeConnection {
       // Drop stale/in-flight socket; dependency pauses retry.
       _socket.reconnect();
     }
-    _setState(NimvelloRealtimeState.paused);
+    _setState(RealtimeState.paused);
   }
 
   @override
@@ -147,9 +138,7 @@ final class LiveConnection implements NimvelloRealtimeConnection {
     _online = true;
     _network.add(true);
     _setState(
-      _started
-          ? NimvelloRealtimeState.reconnecting
-          : NimvelloRealtimeState.disconnected,
+      _started ? RealtimeState.reconnecting : RealtimeState.disconnected,
     );
   }
 
@@ -176,13 +165,13 @@ final class LiveConnection implements NimvelloRealtimeConnection {
   @override
   Future<void> close() {
     _terminal = true;
-    if (!_unauthorized && _state != NimvelloRealtimeState.unauthorized) {
-      _setState(NimvelloRealtimeState.closed);
+    if (!_unauthorized && _state != RealtimeState.unauthorized) {
+      _setState(RealtimeState.closed);
     }
     return _closing ??= _socket.close();
   }
 
-  void _setState(NimvelloRealtimeState value) {
+  void _setState(RealtimeState value) {
     if (_state == value || _states.isClosed) return;
     _state = value;
     _states.add(value);

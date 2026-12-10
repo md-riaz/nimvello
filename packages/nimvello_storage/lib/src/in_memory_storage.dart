@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import 'nimvello_storage_service.dart';
+import 'storage_service.dart';
 
 /// Volatile storage for tests; tokens are never written to disk.
-class InMemoryStorage extends NimvelloStorageService {
+class InMemoryStorage extends StorageService {
   final Map<String, Object> _values = {};
   final Map<String, String> _secureValues = {};
 

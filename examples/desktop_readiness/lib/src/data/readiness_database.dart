@@ -10,14 +10,14 @@ import '../models/work_item.dart';
 
 /// Migration creating durable work items, outbox mutations, cursors, and
 /// processed event IDs tables.
-class CreateReadinessTablesMigration extends NimvelloMigration {
+class CreateReadinessTablesMigration extends DbMigration {
   const CreateReadinessTablesMigration();
 
   @override
   int get version => 1;
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     await context.execute('''
       CREATE TABLE IF NOT EXISTS work_items (
         id TEXT PRIMARY KEY,
@@ -63,7 +63,7 @@ class CreateReadinessTablesMigration extends NimvelloMigration {
 }
 
 /// Declarative database schema shared between production boot and tests.
-const NimvelloDbSchema readinessDbSchema = NimvelloDbSchema(
+const DbSchema readinessDbSchema = DbSchema(
   databaseName: 'desktop_readiness.db',
   version: 1,
   migrations: [CreateReadinessTablesMigration()],
@@ -89,13 +89,13 @@ final class OutboxFlushReport {
 class ReadinessWorkStore implements ReadinessCursorStore, ReadinessReconciler {
   static const String _defaultStreamKey = 'work_items';
 
-  final NimvelloDatabase database;
+  final AppDatabase database;
   final ToggleConnectivitySource connectivity;
   final ReadinessRemoteGateway gateway;
   final ReadinessDiagnosticsLog diagnostics;
   final DateTime Function() _now;
 
-  late final NimvelloTable<WorkItem, String> _itemsTable;
+  late final DbTable<WorkItem, String> _itemsTable;
   int _keyCounter = 0;
 
   ReadinessWorkStore({
@@ -105,7 +105,7 @@ class ReadinessWorkStore implements ReadinessCursorStore, ReadinessReconciler {
     required this.diagnostics,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now {
-    _itemsTable = NimvelloTable<WorkItem, String>(
+    _itemsTable = DbTable<WorkItem, String>(
       db: database.db,
       table: 'work_items',
       fromMap: WorkItem.fromMap,

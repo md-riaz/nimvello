@@ -1,9 +1,9 @@
-/// A thin seam between [NimvelloLocalNotificationsAdapter] and the real
+/// A thin seam between [LocalNotificationsAdapter] and the real
 /// `flutter_local_notifications` plugin.
 ///
 /// `flutter_local_notifications` talks to platform channels, which don't
 /// exist under `flutter test`. By depending on this interface instead of the
-/// plugin directly, [NimvelloLocalNotificationsAdapter] can be exercised
+/// plugin directly, [LocalNotificationsAdapter] can be exercised
 /// headlessly with a fake in tests, while [FlutterLocalNotificationsClient]
 /// provides the real, on-device behaviour for apps.
 ///

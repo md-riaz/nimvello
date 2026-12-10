@@ -7,7 +7,7 @@ survives being offline.
 
 ## What it demonstrates
 
-- **Reactive local reads** — `NimvelloOfflineFirstRepository.watchQuery` drives
+- **Reactive local reads** — `OfflineFirstRepository.watchQuery` drives
   both the conversations list and each message thread straight from
   `nimvello_db`, so the UI updates the instant a row changes, online or off.
 - **Outbox-backed writes** — sending a message writes it to `nimvello_db`

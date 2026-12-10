@@ -138,7 +138,7 @@ void main() {
     expect(
       File('${app.path}/lib/database/migrations/create_users_migration.dart')
           .readAsStringSync(),
-      contains('extends NimvelloMigration'),
+      contains('extends DbMigration'),
     );
     expect(
       File('${app.path}/lib/app/data/create_users_repository.dart')
@@ -1226,10 +1226,7 @@ dependencies:
     final package = nimvelloPackageCatalog['nimvello_env']!;
     expect(package.name, 'nimvello_env');
     expect(package.pluginExpr, 'NimvelloEnvPlugin()');
-    expect(
-      package.importLine,
-      "import 'package:nimvello_env/nimvello_env.dart';",
-    );
+    expect(package.importLine, "import 'package:nimvello_env/nimvello_env.dart';");
     expect(package.notes, isNotEmpty);
   });
 
@@ -1259,7 +1256,7 @@ dependencies:
 
   test('nimvello_fcm notes reference the real adapter and boot argument', () {
     final notes = nimvelloPackageCatalog['nimvello_fcm']!.notes.join('\n');
-    expect(notes, contains('NimvelloFcmAdapter()'));
+    expect(notes, contains('FcmAdapter()'));
     expect(notes, contains('pushAdapter:'));
     expect(notes, contains('Firebase.initializeApp'));
     expect(notes, contains('flutterfire configure'));
@@ -1269,7 +1266,7 @@ dependencies:
       'argument', () {
     final notes = nimvelloPackageCatalog['nimvello_local_notifications']!.notes
         .join('\n');
-    expect(notes, contains('NimvelloLocalNotificationsAdapter()'));
+    expect(notes, contains('LocalNotificationsAdapter()'));
     expect(notes, contains('localAdapter:'));
   });
 
@@ -1326,7 +1323,7 @@ Future<void> main() async {
 
     final stdoutText = install.stdout.toString();
     expect(stdoutText, contains('Added nimvello_fcm: ^0.0.1 to pubspec.yaml'));
-    expect(stdoutText, contains('pushAdapter: NimvelloFcmAdapter()'));
+    expect(stdoutText, contains('pushAdapter: FcmAdapter()'));
     expect(stdoutText, contains('Firebase.initializeApp'));
     expect(stdoutText, isNot(contains('Wired')));
   });
@@ -1434,10 +1431,7 @@ Future<void> main() async {
 
       final mainContent = File('${app.path}/lib/main.dart').readAsStringSync();
       expect(mainContent, contains('NimvelloEnvPlugin()'));
-      expect(
-        mainContent,
-        contains("import 'package:nimvello_env/nimvello_env.dart';"),
-      );
+      expect(mainContent, contains("import 'package:nimvello_env/nimvello_env.dart';"));
       expect(mainContent, contains('plugins: [NimvelloEnvPlugin()]'));
 
       final stdoutText = install.stdout.toString();
@@ -1697,7 +1691,7 @@ void startApp() {
   DesktopCoordinator();
   FlutterLocalNotificationsNativeAdapter();
   ToggleConnectivitySource();
-  // NimvelloEnvPlugin(); NimvelloFcmAdapter(); Firebase.initializeApp();
+  // NimvelloEnvPlugin(); FcmAdapter(); Firebase.initializeApp();
 }
 ''',
         ],
@@ -1746,7 +1740,7 @@ dependencies:
         mainContent: '''
 // DesktopCoordinator()
 void main() => Nimvello.boot(plugins: [/* NimvelloEnvPlugin() */]);
-// pushAdapter: NimvelloFcmAdapter()
+// pushAdapter: FcmAdapter()
 ''',
       );
       final output = warnings.join('\n');
@@ -1774,7 +1768,7 @@ void main() {
   final desktop = NimvelloDesktopCoordinator();
   Firebase.initializeApp();
   Nimvello.boot(plugins: [NimvelloEnvPlugin(), NimvelloDbPlugin(databaseName: 'app'), NimvelloOfflinePlugin()],
-    pushAdapter: NimvelloFcmAdapter(), localAdapter: NimvelloLocalNotificationsAdapter());
+    pushAdapter: FcmAdapter(), localAdapter: LocalNotificationsAdapter());
 }
 ''',
       );

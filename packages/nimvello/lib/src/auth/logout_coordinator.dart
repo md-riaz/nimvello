@@ -1,12 +1,12 @@
 import 'package:get/get.dart';
 
-import '../core/nimvello_lifecycle.dart';
-import '../routing/nimvello_nav.dart';
+import '../core/lifecycle.dart';
+import '../routing/nav.dart';
 
 import 'package:nimvello_auth/nimvello_auth.dart';
 
-class LogoutCoordinator extends GetxService implements NimvelloLogoutHandler {
-  final NimvelloLifecycleRegistry lifecycle;
+class LogoutCoordinator extends GetxService implements LogoutHandler {
+  final LifecycleRegistry lifecycle;
   final AuthService auth;
   final NimvelloNav nav;
   final String logoutRedirectRoute;

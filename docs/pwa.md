@@ -54,7 +54,7 @@ A cached app shell alone gets you an installable app that *loads* offline — bu
 
 On web, [`nimvello_db`](packages/db.md) runs SQLite compiled to WebAssembly, persisted in the browser via OPFS (or IndexedDB as a fallback) — this is your reactive local store, playing the same role IndexedDB/Dexie plays in a hand-built PWA. It needs two static assets in `web/`: **`sqlite3.wasm`** and **`drift_worker.dart.js`** (see [nimvello_db → Cross-platform](packages/db.md#cross-platform) for exactly where they come from). Once they're in `web/`, they're just more build assets — the service worker `nimvello make:pwa` scaffolds (Nimvello's, not Flutter's — see above) caches them via its stale-while-revalidate rule like anything else, so the local database keeps working on a fully offline reload.
 
-[`nimvello_offline`](packages/offline.md)'s `NimvelloOfflineFirstRepository` is what turns that local store into an offline-first data layer: reads come from the local `NimvelloTable` (`watchAll()` / `watchQuery(...)` / `watchFind(id)`, all reactive, so the UI stays live with zero network involved), and writes go to the local table first, then queue onto the same write-sync mechanism `nimvello_offline` ships, flushing to the server the next time connectivity returns.
+[`nimvello_offline`](packages/offline.md)'s `OfflineFirstRepository` is what turns that local store into an offline-first data layer: reads come from the local `DbTable` (`watchAll()` / `watchQuery(...)` / `watchFind(id)`, all reactive, so the UI stays live with zero network involved), and writes go to the local table first, then queue onto the same write-sync mechanism `nimvello_offline` ships, flushing to the server the next time connectivity returns.
 
 Put together, three layers stack to make a fully offline, installable web app:
 
@@ -62,7 +62,7 @@ Put together, three layers stack to make a fully offline, installable web app:
 - **Local reactive data** — `nimvello_db`'s WASM-backed SQLite, caching (and serving) the data.
 - **Write sync** — `nimvello_offline`'s outbox queue, syncing local writes back to the server.
 
-Pulling *fresh* server data back into the local store (polling an endpoint or opening a websocket and upserting into the same `NimvelloTable`) is still your app's job, same as on native — see [nimvello_offline → Offline-first](packages/offline.md#offline-first-reactive-local-store--write-sync).
+Pulling *fresh* server data back into the local store (polling an endpoint or opening a websocket and upserting into the same `DbTable`) is still your app's job, same as on native — see [nimvello_offline → Offline-first](packages/offline.md#offline-first-reactive-local-store--write-sync).
 
 ## Testing offline
 
@@ -79,4 +79,4 @@ Serve the `build/web` directory over HTTPS (`localhost` is treated as a secure o
 
 ---
 
-**See also:** [nimvello_offline →](packages/offline.md) for `NimvelloOfflineFirstRepository` and the write-sync queue, [nimvello_db →](packages/db.md) for the Web WASM setup and `sqlite3.wasm` / `drift_worker.dart.js`, and [CLI Commands →](commands.md) for the full `nimvello_cli` command list.
+**See also:** [nimvello_offline →](packages/offline.md) for `OfflineFirstRepository` and the write-sync queue, [nimvello_db →](packages/db.md) for the Web WASM setup and `sqlite3.wasm` / `drift_worker.dart.js`, and [CLI Commands →](commands.md) for the full `nimvello_cli` command list.

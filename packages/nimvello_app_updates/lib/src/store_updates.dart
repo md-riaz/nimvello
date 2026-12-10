@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:in_app_update_flutter/in_app_update_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-enum NimvelloUpdateStatus {
+enum UpdateStatus {
   available,
   downloading,
   readyToInstall,
@@ -12,7 +12,7 @@ enum NimvelloUpdateStatus {
   failed,
 }
 
-enum NimvelloUpdateAction {
+enum UpdateAction {
   downloadStarted,
   installationRequested,
   storeOpened,
@@ -22,16 +22,16 @@ enum NimvelloUpdateAction {
   failed,
 }
 
-typedef NimvelloUpdateCheck = ({
-  NimvelloUpdateStatus status,
+typedef UpdateCheck = ({
+  UpdateStatus status,
   String? version,
   bool canUpdateInApp,
   Object? error,
 });
 
-abstract interface class NimvelloStoreUpdateAdapter {
-  Future<NimvelloUpdateCheck> check();
-  Future<NimvelloUpdateAction> update(NimvelloUpdateCheck offer);
+abstract interface class StoreUpdateAdapter {
+  Future<UpdateCheck> check();
+  Future<UpdateAction> update(UpdateCheck offer);
 }
 
 /// Official-store updates. The host owns scheduling and interruption policy.
@@ -86,10 +86,10 @@ class NimvelloAppUpdates {
     );
   }
 
-  final NimvelloStoreUpdateAdapter? adapter;
+  final StoreUpdateAdapter? adapter;
   final List<Uri> storeLinks;
   final bool Function()? shouldDefer;
-  Future<NimvelloUpdateCheck>? _checking;
+  Future<UpdateCheck>? _checking;
   bool _updating = false;
 
   bool get isDeferred => shouldDefer?.call() ?? false;
@@ -107,56 +107,55 @@ class NimvelloAppUpdates {
   }
 
   /// Android checks can also run from a headless Workmanager callback.
-  Future<NimvelloUpdateCheck> check() =>
+  Future<UpdateCheck> check() =>
       _checking ??= _check().whenComplete(() => _checking = null);
 
-  Future<NimvelloUpdateCheck> _check() async {
+  Future<UpdateCheck> _check() async {
     try {
-      return await adapter?.check() ??
-          _result(NimvelloUpdateStatus.unsupported);
+      return await adapter?.check() ?? _result(UpdateStatus.unsupported);
     } catch (error) {
-      return _result(NimvelloUpdateStatus.failed, error: error);
+      return _result(UpdateStatus.failed, error: error);
     }
   }
 
   /// Call from the foreground. Re-evaluates the host's policy before acting.
-  Future<NimvelloUpdateAction> update(NimvelloUpdateCheck offer) async {
-    if (isDeferred || _updating) return NimvelloUpdateAction.deferred;
-    if (offer.status != NimvelloUpdateStatus.available &&
-        offer.status != NimvelloUpdateStatus.readyToInstall) {
-      return NimvelloUpdateAction.unsupported;
+  Future<UpdateAction> update(UpdateCheck offer) async {
+    if (isDeferred || _updating) return UpdateAction.deferred;
+    if (offer.status != UpdateStatus.available &&
+        offer.status != UpdateStatus.readyToInstall) {
+      return UpdateAction.unsupported;
     }
     if (!offer.canUpdateInApp) return openStore();
     _updating = true;
     try {
-      return await adapter?.update(offer) ?? NimvelloUpdateAction.unsupported;
+      return await adapter?.update(offer) ?? UpdateAction.unsupported;
     } catch (_) {
-      return NimvelloUpdateAction.failed;
+      return UpdateAction.failed;
     } finally {
       _updating = false;
     }
   }
 
   /// Tries the native Store client first, followed by the web listing.
-  Future<NimvelloUpdateAction> openStore() async {
-    if (isDeferred) return NimvelloUpdateAction.deferred;
-    if (storeLinks.isEmpty) return NimvelloUpdateAction.unsupported;
+  Future<UpdateAction> openStore() async {
+    if (isDeferred) return UpdateAction.deferred;
+    if (storeLinks.isEmpty) return UpdateAction.unsupported;
     for (final uri in storeLinks) {
       try {
         if (await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-          return NimvelloUpdateAction.storeOpened;
+          return UpdateAction.storeOpened;
         }
       } catch (_) {
         // The next URI can still work if the Store client is unavailable.
       }
-      if (isDeferred) return NimvelloUpdateAction.deferred;
+      if (isDeferred) return UpdateAction.deferred;
     }
-    return NimvelloUpdateAction.failed;
+    return UpdateAction.failed;
   }
 }
 
-NimvelloUpdateCheck _result(
-  NimvelloUpdateStatus status, {
+UpdateCheck _result(
+  UpdateStatus status, {
   String? version,
   bool canUpdateInApp = false,
   Object? error,
@@ -167,21 +166,21 @@ NimvelloUpdateCheck _result(
   error: error,
 );
 
-class _OfficialStoreAdapter implements NimvelloStoreUpdateAdapter {
+class _OfficialStoreAdapter implements StoreUpdateAdapter {
   _OfficialStoreAdapter({required this.android});
 
   static const _channel = MethodChannel('dev.nimvello/app_updates');
   final bool android;
 
   @override
-  Future<NimvelloUpdateCheck> check() async {
+  Future<UpdateCheck> check() async {
     final info = await _channel.invokeMapMethod<String, Object?>('check');
     final status = switch (info?['status']) {
-      'available' => NimvelloUpdateStatus.available,
-      'downloading' => NimvelloUpdateStatus.downloading,
-      'readyToInstall' => NimvelloUpdateStatus.readyToInstall,
-      'upToDate' => NimvelloUpdateStatus.upToDate,
-      'unsupported' => NimvelloUpdateStatus.unsupported,
+      'available' => UpdateStatus.available,
+      'downloading' => UpdateStatus.downloading,
+      'readyToInstall' => UpdateStatus.readyToInstall,
+      'upToDate' => UpdateStatus.upToDate,
+      'unsupported' => UpdateStatus.unsupported,
       _ => throw StateError('Unexpected store update response: $info'),
     };
     return _result(
@@ -192,24 +191,29 @@ class _OfficialStoreAdapter implements NimvelloStoreUpdateAdapter {
   }
 
   @override
-  Future<NimvelloUpdateAction> update(NimvelloUpdateCheck offer) async {
+  Future<UpdateAction> update(UpdateCheck offer) async {
     if (android) {
       final play = InAppUpdateFlutter();
-      if (offer.status == NimvelloUpdateStatus.readyToInstall) {
+      if (offer.status == UpdateStatus.readyToInstall) {
         await play.completeUpdateAndroid();
-        return NimvelloUpdateAction.installationRequested;
+        return UpdateAction.installationRequested;
       }
       return switch (await play.startFlexibleUpdateAndroid()) {
-        UpdateResultAndroid.success => NimvelloUpdateAction.downloadStarted,
-        UpdateResultAndroid.userCanceled => NimvelloUpdateAction.cancelled,
-        UpdateResultAndroid.inAppUpdateFailed => NimvelloUpdateAction.failed,
+        UpdateResultAndroid.success => UpdateAction.downloadStarted,
+        UpdateResultAndroid.userCanceled => UpdateAction.cancelled,
+        UpdateResultAndroid.inAppUpdateFailed => UpdateAction.failed,
       };
     }
     return switch (await _channel.invokeMethod<String>('update')) {
-      'installationRequested' => NimvelloUpdateAction.installationRequested,
-      'cancelled' => NimvelloUpdateAction.cancelled,
-      'unsupported' => NimvelloUpdateAction.unsupported,
-      _ => NimvelloUpdateAction.failed,
+      'installationRequested' => UpdateAction.installationRequested,
+      'cancelled' => UpdateAction.cancelled,
+      'unsupported' => UpdateAction.unsupported,
+      _ => UpdateAction.failed,
     };
   }
 }
+
+typedef NimvelloUpdateStatus = UpdateStatus;
+typedef NimvelloUpdateAction = UpdateAction;
+typedef NimvelloUpdateCheck = UpdateCheck;
+typedef NimvelloStoreUpdateAdapter = StoreUpdateAdapter;

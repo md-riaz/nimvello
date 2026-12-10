@@ -12,30 +12,30 @@ import 'package:nimvello_offline/nimvello_offline.dart';
 /// Proves the demo's whole network-first read loop end to end, using the
 /// app's own schema/tables/mock-remote code (not a re-implementation of it)
 /// against an in-memory drift database -- exactly the way `nimvello_db`'s own
-/// `NimvelloCachedRepository` test suite does.
+/// `CachedRepository` test suite does.
 void main() {
-  late NimvelloDatabase db;
+  late AppDatabase db;
   late ToggleConnectivitySource toggleSource;
-  late NimvelloCachedRepository<Article, String> repository;
+  late CachedRepository<Article, String> repository;
 
   Future<void> setUpWith({required bool online}) async {
     Get.testMode = true;
 
     // The same NimvelloDbPlugin wiring the real app boots, minus GetX
     // permanence -- an in-memory drift executor keeps this hermetic and fast.
-    db = await NimvelloDatabase(
+    db = await AppDatabase(
       databaseName: ':memory:',
       version: 1,
       migrations: [CreateCatalogSchema()],
       executor: NativeDatabase.memory(),
     ).open();
-    Get.put<NimvelloDatabase>(db);
+    Get.put<AppDatabase>(db);
 
     // The demo's toggle, flippable without touching a real network or
     // airplane mode -- exactly what the catalog page's Switch does.
     toggleSource = ToggleConnectivitySource(online: online);
 
-    repository = NimvelloCachedRepository<Article, String>(
+    repository = CachedRepository<Article, String>(
       remote: MockArticlesRemoteDataSource(toggleSource),
       cache: articlesTable(),
     );
@@ -72,7 +72,7 @@ void main() {
     expect(onlineItems, isNotEmpty);
 
     // Flip offline -- the mock remote now throws a connection
-    // DioException, which NimvelloCachedRepository's defaultIsOfflineError
+    // DioException, which CachedRepository's defaultIsOfflineError
     // recognizes, falling back to the cache instead of rethrowing.
     toggleSource.setOnline(false);
 
@@ -108,7 +108,7 @@ void main() {
     // MockArticlesRemoteDataSource.show() throws a `badResponse`
     // DioException (a well-formed 404) for any unrecognized id -- this is
     // not one of defaultIsOfflineError's offline types, so
-    // NimvelloCachedRepository must rethrow it rather than serving
+    // CachedRepository must rethrow it rather than serving
     // (nonexistent) cached data for it.
     expect(
       () => repository.show('does-not-exist'),

@@ -38,7 +38,7 @@ _createAppController() async {
   final realtime = SimulatedRealtimeAdapter();
   final gateway = SimulatedRemoteGateway();
   final diagnostics = ReadinessDiagnosticsLog();
-  final db = await NimvelloDatabase.inMemory(readinessDbSchema).open();
+  final db = await AppDatabase.inMemory(readinessDbSchema).open();
 
   final store = ReadinessWorkStore(
     database: db,

@@ -56,16 +56,16 @@ factory. This is an app-level convention, not something the framework does for y
 
 Given a generated `users` module (see [7 — Scaffold a Module](scaffolding.md)),
 add a mock implementation of the same data-source interface using
-[`NimvelloMockApi`](https://github.com/md-riaz/nimvello/blob/main/packages/nimvello/lib/src/http/mock_api_service.dart)
+[`MockApi`](https://github.com/md-riaz/nimvello/blob/main/packages/nimvello/lib/src/http/mock_api_service.dart)
 to fake network latency and responses:
 
 ```dart
 import 'package:nimvello/nimvello.dart';
 
-class MockUsersDataSource implements NimvelloRemoteDataSource<UsersModel, int> {
+class MockUsersDataSource implements RemoteDataSource<UsersModel, int> {
   @override
   Future<List<UsersModel>> index() {
-    return NimvelloMockApi.ok(
+    return MockApi.ok(
       [
         {'id': 1, 'name': 'Ada Lovelace'},
         {'id': 2, 'name': 'Grace Hopper'},
@@ -78,15 +78,15 @@ class MockUsersDataSource implements NimvelloRemoteDataSource<UsersModel, int> {
 
   @override
   Future<UsersModel> show(int id) =>
-      NimvelloMockApi.fail(message: 'Not implemented in mock mode');
+      MockApi.fail(message: 'Not implemented in mock mode');
 
   @override
   Future<UsersModel> store(Map<String, dynamic> data) =>
-      NimvelloMockApi.fail(message: 'Not implemented in mock mode');
+      MockApi.fail(message: 'Not implemented in mock mode');
 
   @override
   Future<UsersModel> update(int id, Map<String, dynamic> data) =>
-      NimvelloMockApi.fail(message: 'Not implemented in mock mode');
+      MockApi.fail(message: 'Not implemented in mock mode');
 
   @override
   Future<void> destroy(int id) async {}
@@ -114,7 +114,7 @@ class UsersModule {
 
 Run with `flutter run --dart-define=USE_MOCK=true` to build against fixture data
 with no backend running — no config field to flip, just a data source your app
-chooses. `NimvelloMockApi.ok(data, delayMs: 120)` and `NimvelloMockApi.fail(message: '...')`
+chooses. `MockApi.ok(data, delayMs: 120)` and `MockApi.fail(message: '...')`
 simulate success and error responses with realistic latency.
 
 ## Available facades

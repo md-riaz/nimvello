@@ -9,13 +9,13 @@ import '../../routes/app_routes.dart';
 /// (newest activity first), plus the connectivity toggle and outbox badge
 /// that make the offline-first story visible in the demo.
 class ConversationsController extends NimvelloController {
-  final NimvelloTable<Conversation, String> _table;
+  final DbTable<Conversation, String> _table;
   final ToggleConnectivitySource toggleSource;
 
   final conversations = <Conversation>[].obs;
 
   ConversationsController({
-    required NimvelloTable<Conversation, String> table,
+    required DbTable<Conversation, String> table,
     required this.toggleSource,
   }) : _table = table;
 

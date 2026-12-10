@@ -28,7 +28,7 @@ Future<void> main() async {
       // No real backend — MockChatServerInterceptor (added below) stands in
       // for one, so this URL is never actually dialed.
       apiBaseUrl: 'https://example.invalid',
-      notifications: NimvelloNotificationConfig(
+      notifications: NotificationConfig(
         enabled: false,
         provider: PushProvider.none,
       ),

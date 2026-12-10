@@ -4,7 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 ///
 /// `firebase_messaging`'s platform channel calls (`FirebaseMessaging.instance`,
 /// `FirebaseMessaging.onMessage`, ...) don't work under `flutter test` because
-/// there's no real platform behind them. [NimvelloFcmAdapter] never talks to
+/// there's no real platform behind them. [FcmAdapter] never talks to
 /// `firebase_messaging` directly — it only calls through an [FcmClient], so
 /// tests can inject a fake implementation and exercise the adapter's logic
 /// (stream mapping, provider id, dispose semantics) fully headlessly.

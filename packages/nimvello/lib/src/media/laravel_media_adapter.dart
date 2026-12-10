@@ -2,14 +2,14 @@ import 'package:dio/dio.dart';
 import 'package:get/get.dart' hide MultipartFile, FormData;
 import 'package:nimvello_media/nimvello_media.dart';
 
-import '../http/nimvello_api_service.dart';
+import '../http/api_service.dart';
 
 /// Ready-to-use adapter for [Spatie Laravel Media Library](https://spatie.be/docs/laravel-medialibrary).
 ///
 /// Uploads via multipart `POST` and maps the standard Laravel Media Library
-/// JSON response — `id`, `uuid`, `original_url` — into [NimvelloUploadResult].
+/// JSON response — `id`, `uuid`, `original_url` — into [UploadResult].
 ///
-/// The full response body is preserved in [NimvelloUploadResult.meta] for
+/// The full response body is preserved in [UploadResult.meta] for
 /// accessing custom properties, conversions, or responsive images.
 ///
 /// ## Setup
@@ -21,9 +21,9 @@ import '../http/nimvello_api_service.dart';
 ///
 /// 2. Wire the adapter in your controller:
 /// ```dart
-/// class PostController extends NimvelloController with NimvelloAttachmentsMixin {
+/// class PostController extends NimvelloController with AttachmentsMixin {
 ///   @override
-///   NimvelloUploadAdapter get uploadAdapter => LaravelMediaAdapter();
+///   UploadAdapter get uploadAdapter => LaravelMediaAdapter();
 ///
 ///   Future<void> submit() async {
 ///     await uploadAll();
@@ -46,7 +46,7 @@ import '../http/nimvello_api_service.dart';
 /// ```dart
 /// LaravelMediaAdapter(dio: myCustomDio, endpoint: '/api/v2/media')
 /// ```
-class LaravelMediaAdapter implements NimvelloUploadAdapter {
+class LaravelMediaAdapter implements UploadAdapter {
   final String endpoint;
   final Dio? _customDio;
 
@@ -54,8 +54,8 @@ class LaravelMediaAdapter implements NimvelloUploadAdapter {
     : _customDio = dio;
 
   @override
-  Future<NimvelloUploadResult> upload(
-    NimvelloAttachment attachment, {
+  Future<UploadResult> upload(
+    MediaAttachment attachment, {
     void Function(double progress)? onProgress,
   }) async {
     final localPath = attachment.localPath;
@@ -106,7 +106,7 @@ class LaravelMediaAdapter implements NimvelloUploadAdapter {
         'Expected one of: original_url, url, path. Response: $body',
       );
     }
-    return NimvelloUploadResult(
+    return UploadResult(
       url: url,
       mediaId: body['id']?.toString(),
       mediaUuid: body['uuid'] as String?,

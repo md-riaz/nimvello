@@ -28,7 +28,7 @@ void main() {
         );
         connection.reconnect();
         clock.flushMicrotasks();
-        expect(connection.state, NimvelloRealtimeState.disconnected);
+        expect(connection.state, RealtimeState.disconnected);
         expect(credentials, 0);
         expect(channels, isEmpty);
         expect(clock.nonPeriodicTimerCount + clock.periodicTimerCount, 0);
@@ -37,13 +37,13 @@ void main() {
         connection.reconnect();
         connection.online();
         clock.flushMicrotasks();
-        expect(connection.state, NimvelloRealtimeState.disconnected);
+        expect(connection.state, RealtimeState.disconnected);
         expect(credentials, 0);
         expect(channels, isEmpty);
 
         connection.connect();
         clock.flushMicrotasks();
-        expect(connection.state, NimvelloRealtimeState.connected);
+        expect(connection.state, RealtimeState.connected);
         expect(credentials, 1);
         connection.reconnect();
         clock.flushMicrotasks();
@@ -59,9 +59,7 @@ void main() {
 
   test('public factory validates endpoint without leaking it', () {
     expect(
-      () => NimvelloRealtimeConnection(
-        endpoint: Uri.parse('https://secret.test'),
-      ),
+      () => RealtimeConnection(endpoint: Uri.parse('https://secret.test')),
       throwsA(
         isA<ArgumentError>().having(
           (e) => e.toString(),
@@ -71,7 +69,7 @@ void main() {
       ),
     );
     expect(
-      () => NimvelloRealtimeConnection(
+      () => RealtimeConnection(
         endpoint: Uri.parse('ws://localhost'),
         maxAttempts: 0,
       ),
@@ -86,9 +84,9 @@ void main() {
         endpoint: endpoint,
         connector: (uri, {required headers, protocols}) => channel,
       );
-      final states = <NimvelloRealtimeState>[];
+      final states = <RealtimeState>[];
       final messages = <Object>[];
-      final errors = <NimvelloRealtimeFailure>[];
+      final errors = <RealtimeFailure>[];
       var done = 0;
       connection.states.listen(states.add, onDone: () => done++);
       connection.messages.listen(messages.add, onDone: () => done++);
@@ -97,7 +95,7 @@ void main() {
       connection.connect();
       connection.connect();
       clock.flushMicrotasks();
-      expect(connection.state, NimvelloRealtimeState.connected);
+      expect(connection.state, RealtimeState.connected);
       channel.incoming.add('hello');
       channel.incoming.add([1, 2]);
       channel.incoming.add({'secret': 'invalid frame'});
@@ -106,7 +104,7 @@ void main() {
         'hello',
         [1, 2],
       ]);
-      expect(errors, [NimvelloRealtimeFailure.protocol]);
+      expect(errors, [RealtimeFailure.protocol]);
       connection.send('outgoing');
       expect(channel.sink.sent, ['outgoing']);
       expect(() => connection.send([256]), throwsFormatException);
@@ -128,9 +126,9 @@ void main() {
       connection.online();
       clock.flushMicrotasks();
       expect(states, [
-        NimvelloRealtimeState.connecting,
-        NimvelloRealtimeState.connected,
-        NimvelloRealtimeState.closed,
+        RealtimeState.connecting,
+        RealtimeState.connected,
+        RealtimeState.closed,
       ]);
       expect(done, 3);
       expect(clock.nonPeriodicTimerCount + clock.periodicTimerCount, 0);
@@ -156,7 +154,7 @@ void main() {
       clock.flushMicrotasks();
       channels.first.serverClose(4000);
       clock.flushMicrotasks();
-      expect(connection.state, NimvelloRealtimeState.reconnecting);
+      expect(connection.state, RealtimeState.reconnecting);
       clock.elapse(const Duration(seconds: 2));
       expect(channels, hasLength(2));
       connection.resume();
@@ -197,14 +195,14 @@ void main() {
         pending.complete('stale');
         clock.elapse(const Duration(minutes: 5));
         expect(attempts, 0);
-        expect(connection.state, NimvelloRealtimeState.paused);
+        expect(connection.state, RealtimeState.paused);
         connection.online();
         connection.online();
         clock.flushMicrotasks();
         expect(attempts, 1);
         connection.offline();
         clock.flushMicrotasks();
-        expect(connection.state, NimvelloRealtimeState.paused);
+        expect(connection.state, RealtimeState.paused);
         expect(() => connection.send('offline'), throwsStateError);
         connection.online();
         clock.flushMicrotasks();
@@ -219,7 +217,7 @@ void main() {
   test('starting offline waits for online, connectivity does not imply reachability', () {
     fakeAsync((clock) {
       var attempts = 0;
-      final errors = <NimvelloRealtimeFailure>[];
+      final errors = <RealtimeFailure>[];
       final connection = LiveConnection(
         endpoint: endpoint,
         maxAttempts: 2,
@@ -235,14 +233,14 @@ void main() {
       expect(attempts, 0);
       connection.online();
       clock.flushMicrotasks();
-      expect(connection.state, NimvelloRealtimeState.reconnecting);
+      expect(connection.state, RealtimeState.reconnecting);
       clock.elapse(const Duration(minutes: 1));
       expect(attempts, 2);
-      expect(connection.state, NimvelloRealtimeState.closed);
+      expect(connection.state, RealtimeState.closed);
       expect(errors, [
-        NimvelloRealtimeFailure.connection,
-        NimvelloRealtimeFailure.connection,
-        NimvelloRealtimeFailure.retryLimit,
+        RealtimeFailure.connection,
+        RealtimeFailure.connection,
+        RealtimeFailure.retryLimit,
       ]);
       connection.reconnect();
       expect(attempts, 2);
@@ -254,7 +252,7 @@ void main() {
     test('permanent close $code stops retry and discards secret reason', () {
       fakeAsync((clock) {
         final channel = FakeChannel();
-        final errors = <NimvelloRealtimeFailure>[];
+        final errors = <RealtimeFailure>[];
         final connection = LiveConnection(
           endpoint: endpoint,
           connector: (uri, {required headers, protocols}) => channel,
@@ -266,14 +264,12 @@ void main() {
         clock.elapse(const Duration(minutes: 1));
         expect(
           connection.state,
-          code == 1008
-              ? NimvelloRealtimeState.closed
-              : NimvelloRealtimeState.unauthorized,
+          code == 1008 ? RealtimeState.closed : RealtimeState.unauthorized,
         );
         expect(errors, [
           code == 1008
-              ? NimvelloRealtimeFailure.connection
-              : NimvelloRealtimeFailure.unauthorized,
+              ? RealtimeFailure.connection
+              : RealtimeFailure.unauthorized,
         ]);
         connection.close();
         clock.flushMicrotasks();
@@ -287,7 +283,7 @@ void main() {
       var attempts = 0;
       final connection = LiveConnection(
         endpoint: endpoint,
-        tokenProvider: () => throw const NimvelloRealtimeUnauthorized(),
+        tokenProvider: () => throw const RealtimeUnauthorized(),
         connector: (uri, {required headers, protocols}) {
           attempts++;
           return FakeChannel();
@@ -296,7 +292,7 @@ void main() {
       connection.connect();
       clock.elapse(const Duration(minutes: 1));
       expect(attempts, 0);
-      expect(connection.state, NimvelloRealtimeState.unauthorized);
+      expect(connection.state, RealtimeState.unauthorized);
       expect(clock.nonPeriodicTimerCount + clock.periodicTimerCount, 0);
     });
   });
@@ -320,11 +316,11 @@ void main() {
         clock.flushMicrotasks();
         channels[0].handshake.complete();
         clock.flushMicrotasks();
-        expect(connection.state, NimvelloRealtimeState.reconnecting);
+        expect(connection.state, RealtimeState.reconnecting);
         connection.close();
         channels[1].handshake.complete();
         clock.flushMicrotasks();
-        expect(connection.state, NimvelloRealtimeState.closed);
+        expect(connection.state, RealtimeState.closed);
         expect(channels.every((c) => c.sink.closed), isTrue);
         expect(clock.nonPeriodicTimerCount + clock.periodicTimerCount, 0);
       });
@@ -335,10 +331,10 @@ void main() {
     fakeAsync((clock) {
       final channels = <FakeChannel>[];
       final messages = <Object>[];
-      final errors = <NimvelloRealtimeFailure>[];
+      final errors = <RealtimeFailure>[];
       final connection = LiveConnection(
         endpoint: endpoint,
-        heartbeat: NimvelloRealtimeHeartbeat(
+        heartbeat: RealtimeHeartbeat(
           interval: const Duration(seconds: 10),
           timeout: const Duration(seconds: 4),
         ),
@@ -352,7 +348,7 @@ void main() {
       connection.errors.listen(errors.add);
       connection.connect();
       clock.flushMicrotasks();
-      expect(connection.state, NimvelloRealtimeState.connected);
+      expect(connection.state, RealtimeState.connected);
 
       // Ping sent at 10s; pong before 14s is consumed and keeps connection alive.
       clock.elapse(const Duration(seconds: 10));
@@ -374,10 +370,10 @@ void main() {
       clock.elapse(const Duration(seconds: 5));
       expect(channels[0].sink.sent.length, 3);
       clock.elapse(const Duration(seconds: 4));
-      expect(errors, [NimvelloRealtimeFailure.connection]);
+      expect(errors, [RealtimeFailure.connection]);
       clock.elapse(const Duration(seconds: 5));
       expect(channels.length, 2);
-      expect(connection.state, NimvelloRealtimeState.connected);
+      expect(connection.state, RealtimeState.connected);
 
       connection.offline();
       clock.elapse(const Duration(seconds: 30));
@@ -390,11 +386,11 @@ void main() {
 
   test('heartbeat rejects non-positive durations', () {
     expect(
-      () => NimvelloRealtimeHeartbeat(interval: Duration.zero),
+      () => RealtimeHeartbeat(interval: Duration.zero),
       throwsArgumentError,
     );
     expect(
-      () => NimvelloRealtimeHeartbeat(timeout: const Duration(seconds: -1)),
+      () => RealtimeHeartbeat(timeout: const Duration(seconds: -1)),
       throwsArgumentError,
     );
   });

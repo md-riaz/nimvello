@@ -197,7 +197,7 @@ FOO=bar
 
     test('returns the per-environment value when supplied', () {
       final value = NimvelloEnv.pickFor(
-        NimvelloEnvironment.staging,
+        Environment.staging,
         dev: 'dev-url',
         staging: 'staging-url',
         prod: 'prod-url',
@@ -207,19 +207,16 @@ FOO=bar
 
     test('staging/prod fall back to dev when not supplied', () {
       expect(
-        NimvelloEnv.pickFor(NimvelloEnvironment.staging, dev: 'dev-url'),
+        NimvelloEnv.pickFor(Environment.staging, dev: 'dev-url'),
         'dev-url',
       );
-      expect(
-        NimvelloEnv.pickFor(NimvelloEnvironment.prod, dev: 'dev-url'),
-        'dev-url',
-      );
+      expect(NimvelloEnv.pickFor(Environment.prod, dev: 'dev-url'), 'dev-url');
     });
 
     test('dev environment always returns dev', () {
       expect(
         NimvelloEnv.pickFor(
-          NimvelloEnvironment.dev,
+          Environment.dev,
           dev: 'dev-url',
           staging: 'staging-url',
         ),
@@ -228,29 +225,26 @@ FOO=bar
     });
   });
 
-  group('NimvelloEnvironment.parse', () {
+  group('Environment.parse', () {
     test('recognizes canonical names and aliases case-insensitively', () {
-      expect(NimvelloEnvironment.parse('dev'), NimvelloEnvironment.dev);
-      expect(NimvelloEnvironment.parse('DEV'), NimvelloEnvironment.dev);
-      expect(NimvelloEnvironment.parse('development'), NimvelloEnvironment.dev);
-      expect(NimvelloEnvironment.parse('staging'), NimvelloEnvironment.staging);
-      expect(NimvelloEnvironment.parse('Stag'), NimvelloEnvironment.staging);
-      expect(NimvelloEnvironment.parse('prod'), NimvelloEnvironment.prod);
-      expect(NimvelloEnvironment.parse('PRODUCTION'), NimvelloEnvironment.prod);
+      expect(Environment.parse('dev'), Environment.dev);
+      expect(Environment.parse('DEV'), Environment.dev);
+      expect(Environment.parse('development'), Environment.dev);
+      expect(Environment.parse('staging'), Environment.staging);
+      expect(Environment.parse('Stag'), Environment.staging);
+      expect(Environment.parse('prod'), Environment.prod);
+      expect(Environment.parse('PRODUCTION'), Environment.prod);
     });
 
     test(
       'falls back to the given fallback (default dev) for unknown input',
       () {
-        expect(NimvelloEnvironment.parse(null), NimvelloEnvironment.dev);
-        expect(NimvelloEnvironment.parse(''), NimvelloEnvironment.dev);
-        expect(NimvelloEnvironment.parse('nonsense'), NimvelloEnvironment.dev);
+        expect(Environment.parse(null), Environment.dev);
+        expect(Environment.parse(''), Environment.dev);
+        expect(Environment.parse('nonsense'), Environment.dev);
         expect(
-          NimvelloEnvironment.parse(
-            'nonsense',
-            fallback: NimvelloEnvironment.prod,
-          ),
-          NimvelloEnvironment.prod,
+          Environment.parse('nonsense', fallback: Environment.prod),
+          Environment.prod,
         );
       },
     );
@@ -266,10 +260,7 @@ FOO=bar
             'API_URL=https://staging.example.test\nSTAGING_ONLY=yes',
       });
 
-      await NimvelloEnv.load(
-        environment: NimvelloEnvironment.staging,
-        bundle: bundle,
-      );
+      await NimvelloEnv.load(environment: Environment.staging, bundle: bundle);
 
       expect(NimvelloEnv.get('SHARED'), 'base');
       expect(NimvelloEnv.get('API_URL'), 'https://staging.example.test');
@@ -279,10 +270,7 @@ FOO=bar
     test('a missing flavor asset is tolerated', () async {
       final bundle = _FakeAssetBundle({'assets/env/.env': 'SHARED=base'});
 
-      await NimvelloEnv.load(
-        environment: NimvelloEnvironment.prod,
-        bundle: bundle,
-      );
+      await NimvelloEnv.load(environment: Environment.prod, bundle: bundle);
 
       expect(NimvelloEnv.get('SHARED'), 'base');
       expect(NimvelloEnv.isLoaded, isTrue);
@@ -293,10 +281,7 @@ FOO=bar
         'assets/env/.env.dev': 'ONLY=dev-value',
       });
 
-      await NimvelloEnv.load(
-        environment: NimvelloEnvironment.dev,
-        bundle: bundle,
-      );
+      await NimvelloEnv.load(environment: Environment.dev, bundle: bundle);
 
       expect(NimvelloEnv.get('ONLY'), 'dev-value');
     });
@@ -326,10 +311,7 @@ FOO=bar
           'assets/env/.env.production': 'API_URL=https://prod.example.test',
         });
 
-        await NimvelloEnv.load(
-          environment: NimvelloEnvironment.prod,
-          bundle: bundle,
-        );
+        await NimvelloEnv.load(environment: Environment.prod, bundle: bundle);
 
         expect(NimvelloEnv.get('API_URL'), 'https://prod.example.test');
       },
@@ -343,10 +325,7 @@ FOO=bar
           'assets/env/.env.development': 'API_URL=https://dev.example.test',
         });
 
-        await NimvelloEnv.load(
-          environment: NimvelloEnvironment.dev,
-          bundle: bundle,
-        );
+        await NimvelloEnv.load(environment: Environment.dev, bundle: bundle);
 
         expect(NimvelloEnv.get('API_URL'), 'https://dev.example.test');
       },
@@ -357,10 +336,7 @@ FOO=bar
         'assets/env/.env.prod': 'API_URL=https://prod-short.example.test',
       });
 
-      await NimvelloEnv.load(
-        environment: NimvelloEnvironment.prod,
-        bundle: bundle,
-      );
+      await NimvelloEnv.load(environment: Environment.prod, bundle: bundle);
 
       expect(NimvelloEnv.get('API_URL'), 'https://prod-short.example.test');
     });
@@ -372,10 +348,7 @@ FOO=bar
         'assets/env/.env.production': 'API_URL=https://long.example.test',
       });
 
-      await NimvelloEnv.load(
-        environment: NimvelloEnvironment.prod,
-        bundle: bundle,
-      );
+      await NimvelloEnv.load(environment: Environment.prod, bundle: bundle);
 
       expect(NimvelloEnv.get('API_URL'), 'https://short.example.test');
     });
@@ -386,8 +359,8 @@ FOO=bar
 
     test('current is directly settable (mockable) without a compile-time '
         'define', () {
-      NimvelloEnv.current = NimvelloEnvironment.prod;
-      expect(NimvelloEnv.current, NimvelloEnvironment.prod);
+      NimvelloEnv.current = Environment.prod;
+      expect(NimvelloEnv.current, Environment.prod);
       expect(NimvelloEnv.isProd, isTrue);
     });
 
@@ -396,12 +369,9 @@ FOO=bar
         'assets/env/.env.staging': 'API_URL=https://staging.example.test',
       });
 
-      await NimvelloEnv.load(
-        environment: NimvelloEnvironment.staging,
-        bundle: bundle,
-      );
+      await NimvelloEnv.load(environment: Environment.staging, bundle: bundle);
 
-      expect(NimvelloEnv.current, NimvelloEnvironment.staging);
+      expect(NimvelloEnv.current, Environment.staging);
       expect(NimvelloEnv.isStaging, isTrue);
       expect(
         NimvelloEnv.pick(dev: 'dev-value', staging: 'staging-value'),
@@ -410,12 +380,9 @@ FOO=bar
     });
 
     test('loadFromString(..., environment: ...) updates current to match', () {
-      NimvelloEnv.loadFromString(
-        'FOO=bar',
-        environment: NimvelloEnvironment.staging,
-      );
+      NimvelloEnv.loadFromString('FOO=bar', environment: Environment.staging);
 
-      expect(NimvelloEnv.current, NimvelloEnvironment.staging);
+      expect(NimvelloEnv.current, Environment.staging);
       expect(NimvelloEnv.isStaging, isTrue);
       expect(
         NimvelloEnv.pick(dev: 'dev-value', staging: 'staging-value'),
@@ -425,16 +392,16 @@ FOO=bar
 
     test('reset() clears the current override so it re-resolves to the '
         'compile-time default', () {
-      NimvelloEnv.current = NimvelloEnvironment.staging;
-      expect(NimvelloEnv.current, NimvelloEnvironment.staging);
+      NimvelloEnv.current = Environment.staging;
+      expect(NimvelloEnv.current, Environment.staging);
 
       NimvelloEnv.reset();
 
       // No NIMVELLO_ENV compile-time define is set for this test run, so
       // the compile-time default (dev) is what current re-resolves to --
       // it must not still be stuck on staging.
-      expect(NimvelloEnv.current, isNot(NimvelloEnvironment.staging));
-      expect(NimvelloEnv.current, NimvelloEnvironment.dev);
+      expect(NimvelloEnv.current, isNot(Environment.staging));
+      expect(NimvelloEnv.current, Environment.dev);
     });
   });
 
@@ -446,7 +413,7 @@ FOO=bar
     });
 
     test('register() loads env via the injected bundle/environment and puts a '
-        'resolvable NimvelloEnvService', () async {
+        'resolvable EnvService', () async {
       final bundle = _FakeAssetBundle({
         'assets/env/.env.staging': 'API_URL=https://staging.example.test',
       });
@@ -455,14 +422,14 @@ FOO=bar
       final context = NimvelloContext(config);
 
       final plugin = NimvelloEnvPlugin(
-        environment: NimvelloEnvironment.staging,
+        environment: Environment.staging,
         bundle: bundle,
       );
       await plugin.register(context);
 
       expect(NimvelloEnv.get('API_URL'), 'https://staging.example.test');
-      final service = Get.find<NimvelloEnvService>();
-      expect(service.environment, NimvelloEnvironment.staging);
+      final service = Get.find<EnvService>();
+      expect(service.environment, Environment.staging);
       expect(service.get('API_URL'), 'https://staging.example.test');
     });
 
@@ -475,7 +442,7 @@ FOO=bar
 
       await plugin.register(context);
 
-      expect(Get.find<NimvelloEnvService>(), isA<NimvelloEnvService>());
+      expect(Get.find<EnvService>(), isA<EnvService>());
     });
 
     test('register() with loadIfNeeded: false does not call load, but still '
@@ -487,7 +454,7 @@ FOO=bar
       await plugin.register(context);
 
       expect(NimvelloEnv.isLoaded, isFalse);
-      expect(Get.find<NimvelloEnvService>(), isA<NimvelloEnvService>());
+      expect(Get.find<EnvService>(), isA<EnvService>());
     });
 
     test(

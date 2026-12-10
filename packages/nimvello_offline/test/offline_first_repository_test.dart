@@ -17,29 +17,30 @@ void main() {
     Get.reset();
   });
 
-  group('NimvelloOfflineFirstRepository', () {
-    late NimvelloSqlDatabase db;
-    late NimvelloTable<Map<String, dynamic>, String> table;
+  group('OfflineFirstRepository', () {
+    late SqlDatabase db;
+    late DbTable<Map<String, dynamic>, String> table;
     late _RecordingQueue queue;
 
-    Future<NimvelloOfflineFirstRepository<Map<String, dynamic>, String>>
-    buildRepo({bool online = true}) async {
-      db = NimvelloSqlDatabase(
+    Future<OfflineFirstRepository<Map<String, dynamic>, String>> buildRepo({
+      bool online = true,
+    }) async {
+      db = SqlDatabase(
         NativeDatabase.memory(),
         schemaVersion: 1,
-        runner: NimvelloMigrationRunner(const []),
+        runner: DbMigrationRunner(const []),
       );
       await db.customStatement(
         'CREATE TABLE todos (id TEXT PRIMARY KEY, title TEXT)',
       );
-      table = NimvelloTable<Map<String, dynamic>, String>(
+      table = DbTable<Map<String, dynamic>, String>(
         db: db,
         table: 'todos',
         fromMap: (row) => row,
         toMap: (model) => model,
       );
 
-      final storage = await NimvelloStorageService().init();
+      final storage = await StorageService().init();
       final api = NimvelloApiService(
         config: const NimvelloConfig(
           appName: 'Test',
@@ -54,7 +55,7 @@ void main() {
         ToggleConnectivitySource(online: online),
       ).init();
 
-      return NimvelloOfflineFirstRepository<Map<String, dynamic>, String>(
+      return OfflineFirstRepository<Map<String, dynamic>, String>(
         table: table,
         queue: queue,
         connectivity: connectivity,

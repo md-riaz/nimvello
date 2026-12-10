@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
 
-import '../core/nimvello_lifecycle.dart';
+import '../core/lifecycle.dart';
 
 class NimvelloFeature {
   final String id;
@@ -32,7 +32,7 @@ class NimvelloMenuItem {
   });
 }
 
-class FeatureService extends GetxService with NimvelloLogoutAwareDefaults {
+class FeatureService extends GetxService with LogoutAwareDefaults {
   final Map<String, NimvelloFeature> _registered = {};
   final RxSet<String> _enabled = <String>{}.obs;
   final List<Future<void> Function()> _userScopeDisposers = [];

@@ -7,7 +7,7 @@ import 'package:nimvello_auth/nimvello_auth.dart';
 
 import '../features/feature_service.dart';
 import '../permissions/permission_service.dart';
-import '../routing/nimvello_nav.dart';
+import '../routing/nav.dart';
 import 'notification_repository.dart';
 
 import 'package:nimvello_notifications/nimvello_notifications.dart';
@@ -16,7 +16,7 @@ import 'package:nimvello_notifications/nimvello_notifications.dart';
 /// where to navigate. Return without navigating to suppress the built-in
 /// routing entirely.
 typedef NotificationTapHandler = Future<void> Function(
-  NimvelloNotification notification,
+  NotificationPayload notification,
 );
 
 class NotificationService {
@@ -27,12 +27,12 @@ class NotificationService {
   final FeatureService feature;
   final PermissionService permission;
   final NimvelloNav nav;
-  final NimvelloNotificationConfig config;
+  final NotificationConfig config;
 
   /// Optional presentation-layer navigation handler. When provided, the service
   /// delegates all tap routing to it instead of navigating itself — keeping
   /// navigation policy out of this state/service class. When null, the service
-  /// falls back to config-driven routing (see [NimvelloNotificationConfig]).
+  /// falls back to config-driven routing (see [NotificationConfig]).
   final NotificationTapHandler? onNotificationTap;
 
   NotificationService({
@@ -47,8 +47,7 @@ class NotificationService {
     this.onNotificationTap,
   });
 
-  final RxList<NimvelloNotification> notifications =
-      <NimvelloNotification>[].obs;
+  final RxList<NotificationPayload> notifications = <NotificationPayload>[].obs;
   final RxInt unreadCount = 0.obs;
   final RxBool permissionGranted = false.obs;
   final RxBool initialized = false.obs;
@@ -196,7 +195,7 @@ class NotificationService {
     return localAdapter.cancelAll();
   }
 
-  bool canHandleNotification(NimvelloNotification notification) {
+  bool canHandleNotification(NotificationPayload notification) {
     if (!auth.check) return false;
 
     final requiredFeature = notification.feature;
@@ -216,7 +215,7 @@ class NotificationService {
     return true;
   }
 
-  Future<void> handleTap(NimvelloNotification notification) async {
+  Future<void> handleTap(NotificationPayload notification) async {
     lastEvent.value = NotificationEvent(
       type: NotificationEventType.tapped,
       notification: notification,

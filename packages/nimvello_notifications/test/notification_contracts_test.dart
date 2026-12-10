@@ -42,8 +42,8 @@ void main() {
 
       expect(read.isRead, isTrue);
       expect(read.id, notification.id);
-      expect(const NimvelloNotificationConfig().enabled, isTrue);
-      expect(const NimvelloNotificationConfig().provider, PushProvider.fcm);
+      expect(const NotificationConfig().enabled, isTrue);
+      expect(const NotificationConfig().provider, PushProvider.fcm);
       expect(
         const NotificationEvent(type: NotificationEventType.tapped).data,
         isEmpty,

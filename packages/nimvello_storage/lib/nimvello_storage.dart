@@ -1,3 +1,3 @@
 export 'src/in_memory_storage.dart';
-export 'src/nimvello_storage_service.dart';
-export 'src/nimvello_token_store.dart';
+export 'src/storage_service.dart';
+export 'src/token_store.dart';

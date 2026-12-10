@@ -5,5 +5,5 @@ Nimvello packages. The Nimvello umbrella re-exports these APIs and provides the
 composed application configuration and HTTP interceptor integration.
 
 Plugins implement `NimvelloPlugin` and register services through
-`NimvelloContext`. Logout participants implement `NimvelloLogoutAware` and
-register with `NimvelloLifecycleRegistry`.
+`NimvelloContext`. Logout participants implement `LogoutAware` and
+register with `LifecycleRegistry`.

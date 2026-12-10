@@ -22,7 +22,7 @@ void main() {
         () => SharedPreferencesStorePlatform.instance = previousStore,
       );
       SharedPreferencesStorePlatform.instance = _FilePreferencesStore(path);
-      final foreground = await NimvelloStorageService.initialize();
+      final foreground = await StorageService.initialize();
       expect(foreground.get<String>('version'), 'old');
       await foreground.set('enabled', true);
 
@@ -40,7 +40,7 @@ void main() {
 
 Future<bool?> _runWorker(String path) async {
   SharedPreferencesStorePlatform.instance = _FilePreferencesStore(path);
-  final background = await NimvelloStorageService.initialize();
+  final background = await StorageService.initialize();
   final enabled = background.get<bool>('enabled');
   await background.set('version', 'new');
   await background.setJson('update', {'available': true});

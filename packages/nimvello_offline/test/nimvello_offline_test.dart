@@ -71,7 +71,7 @@ void main() {
   group('OfflineRequestQueue', () {
     test('enqueue persists and survives reload via a fresh queue', () async {
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService().init();
+      final storage = await StorageService().init();
       final api = await _apiService(
         (_) => _jsonResponse(200, {'success': true}),
       );
@@ -107,7 +107,7 @@ void main() {
       'flush replays queued writes and empties the queue on success',
       () async {
         SharedPreferences.setMockInitialValues({});
-        final storage = await NimvelloStorageService().init();
+        final storage = await StorageService().init();
         final receivedPaths = <String>[];
         final api = await _apiService((options) {
           receivedPaths.add(options.path);
@@ -152,7 +152,7 @@ void main() {
 
     test('flush keeps items when the API call fails', () async {
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService().init();
+      final storage = await StorageService().init();
       final api = await _apiService(
         (_) => ResponseBody.fromString('Server exploded', 500),
       );
@@ -180,7 +180,7 @@ void main() {
       'flush discards a 4xx (poison-pill) request and replays the rest',
       () async {
         SharedPreferences.setMockInitialValues({});
-        final storage = await NimvelloStorageService().init();
+        final storage = await StorageService().init();
         final receivedPaths = <String>[];
         final api = await _apiService((options) {
           receivedPaths.add(options.path);
@@ -246,7 +246,7 @@ void main() {
         // 408: transient, must be kept.
         SharedPreferences.setMockInitialValues({});
         final timeoutQueue = await OfflineRequestQueue(
-          storage: await NimvelloStorageService().init(),
+          storage: await StorageService().init(),
           api: api,
         ).load();
         await timeoutQueue.enqueue(
@@ -264,7 +264,7 @@ void main() {
         // 429: transient, must be kept.
         SharedPreferences.setMockInitialValues({});
         final rateLimitedQueue = await OfflineRequestQueue(
-          storage: await NimvelloStorageService().init(),
+          storage: await StorageService().init(),
           api: api,
         ).load();
         await rateLimitedQueue.enqueue(
@@ -282,7 +282,7 @@ void main() {
         // 400: permanent, must be discarded.
         SharedPreferences.setMockInitialValues({});
         final badQueue = await OfflineRequestQueue(
-          storage: await NimvelloStorageService().init(),
+          storage: await StorageService().init(),
           api: api,
         ).load();
         await badQueue.enqueue(
@@ -309,7 +309,7 @@ void main() {
       'flush halts and keeps the queue intact on a 5xx server error',
       () async {
         SharedPreferences.setMockInitialValues({});
-        final storage = await NimvelloStorageService().init();
+        final storage = await StorageService().init();
         final receivedPaths = <String>[];
         final api = await _apiService((options) {
           receivedPaths.add(options.path);
@@ -348,7 +348,7 @@ void main() {
 
     test('replays and persists a non-Map (List) payload correctly', () async {
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService().init();
+      final storage = await StorageService().init();
       final receivedData = <Object?>[];
       final api = await _apiService((options) {
         receivedData.add(options.data);
@@ -387,7 +387,7 @@ void main() {
   group('OfflineQueueInterceptor', () {
     test('excludes auth endpoints from queuing', () async {
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService().init();
+      final storage = await StorageService().init();
       final api = await _apiService(
         (_) => _jsonResponse(200, {'success': true}),
       );
@@ -420,7 +420,7 @@ void main() {
 
     test('does not queue a request with a non-serializable body', () async {
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService().init();
+      final storage = await StorageService().init();
       final api = await _apiService(
         (_) => _jsonResponse(200, {'success': true}),
       );
@@ -446,7 +446,7 @@ void main() {
 
     test('a replay that fails again during flush is not re-enqueued', () async {
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService().init();
+      final storage = await StorageService().init();
       final api = await _apiService((options) {
         throw DioException(
           requestOptions: options,
@@ -490,18 +490,18 @@ void main() {
       'registers services, adds the interceptor, and flushes on reconnect',
       () async {
         SharedPreferences.setMockInitialValues({});
-        final storage = await NimvelloStorageService().init();
+        final storage = await StorageService().init();
         final receivedPaths = <String>[];
         final api = await _apiService((options) {
           receivedPaths.add(options.path);
           return _jsonResponse(200, {'success': true});
         });
-        final lifecycle = NimvelloLifecycleRegistry();
+        final lifecycle = LifecycleRegistry();
 
-        Get.put<NimvelloStorageService>(storage);
+        Get.put<StorageService>(storage);
         Get.put<NimvelloApiService>(api);
-        Get.put<NimvelloHttpClient>(api);
-        Get.put<NimvelloLifecycleRegistry>(lifecycle);
+        Get.put<ApiHttpClient>(api);
+        Get.put<LifecycleRegistry>(lifecycle);
 
         const config = NimvelloConfig(
           appName: 'Test',
@@ -557,7 +557,7 @@ void main() {
     test('replays a persisted queue on startup when already online, '
         'without any connectivity event', () async {
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService().init();
+      final storage = await StorageService().init();
       final receivedPaths = <String>[];
       final api = await _apiService((options) {
         receivedPaths.add(options.path);
@@ -582,11 +582,11 @@ void main() {
         ),
       );
 
-      final lifecycle = NimvelloLifecycleRegistry();
-      Get.put<NimvelloStorageService>(storage);
+      final lifecycle = LifecycleRegistry();
+      Get.put<StorageService>(storage);
       Get.put<NimvelloApiService>(api);
-      Get.put<NimvelloHttpClient>(api);
-      Get.put<NimvelloLifecycleRegistry>(lifecycle);
+      Get.put<ApiHttpClient>(api);
+      Get.put<LifecycleRegistry>(lifecycle);
 
       const config = NimvelloConfig(
         appName: 'Test',
@@ -622,7 +622,7 @@ Future<NimvelloApiService> _apiService(
   FutureOr<ResponseBody> Function(RequestOptions options) handler,
 ) async {
   SharedPreferences.setMockInitialValues({});
-  final storage = await NimvelloStorageService().init();
+  final storage = await StorageService().init();
   final api = NimvelloApiService(
     config: const NimvelloConfig(
       appName: 'Test',

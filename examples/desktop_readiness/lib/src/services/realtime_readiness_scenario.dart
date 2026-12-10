@@ -6,19 +6,19 @@ import '../diagnostics/diagnostics_log.dart';
 
 /// An isolated, in-memory demonstration of the package's recovery client.
 class RealtimeReadinessScenario
-    implements NimvelloRealtimeCheckpointStore, NimvelloRealtimeReconciler {
+    implements RealtimeCheckpointStore, RealtimeReconciler {
   RealtimeReadinessScenario({
-    required NimvelloRealtimeConnection connection,
+    required RealtimeConnection connection,
     required this.diagnostics,
     required Future<void> Function(String, Map<String, Object?>) subscribe,
     required Future<void> Function(String) unsubscribe,
   }) {
-    client = NimvelloRealtimeClient(
+    client = RealtimeClient(
       connection: connection,
       scope: 'desktop-readiness',
       checkpoints: this,
       reconciler: this,
-      decode: (frame) => frame as NimvelloRealtimeMessage,
+      decode: (frame) => frame as RealtimeMessage,
       accept: (message) async {
         acceptedIds.add(message.id);
         diagnostics.record('realtime-client', 'Accepted simulated event');
@@ -29,8 +29,8 @@ class RealtimeReadinessScenario
   }
 
   final ReadinessDiagnosticsLog diagnostics;
-  late final NimvelloRealtimeClient client;
-  final List<NimvelloRealtimeMessage> history = [];
+  late final RealtimeClient client;
+  final List<RealtimeMessage> history = [];
   final Set<String> acceptedIds = {};
   String? cursor;
 
@@ -49,7 +49,7 @@ class RealtimeReadinessScenario
   }
 
   @override
-  Future<List<NimvelloRealtimeMessage>> fetchAfter({
+  Future<List<RealtimeMessage>> fetchAfter({
     required String scope,
     required String? cursor,
   }) async {
@@ -62,27 +62,25 @@ class RealtimeReadinessScenario
 }
 
 /// Deterministic transport for the sample; no socket or network is opened.
-class SimulatedPackageConnection implements NimvelloRealtimeConnection {
-  final _states = StreamController<NimvelloRealtimeState>.broadcast(sync: true);
+class SimulatedPackageConnection implements RealtimeConnection {
+  final _states = StreamController<RealtimeState>.broadcast(sync: true);
   final _messages = StreamController<Object>.broadcast(sync: true);
-  final _errors = StreamController<NimvelloRealtimeFailure>.broadcast(
-    sync: true,
-  );
-  NimvelloRealtimeState _state = NimvelloRealtimeState.disconnected;
+  final _errors = StreamController<RealtimeFailure>.broadcast(sync: true);
+  RealtimeState _state = RealtimeState.disconnected;
   bool _started = false;
   bool _online = true;
   bool _closed = false;
 
   @override
-  NimvelloRealtimeState get state => _state;
+  RealtimeState get state => _state;
   @override
-  Stream<NimvelloRealtimeState> get states => _states.stream;
+  Stream<RealtimeState> get states => _states.stream;
   @override
   Stream<Object> get messages => _messages.stream;
   @override
-  Stream<NimvelloRealtimeFailure> get errors => _errors.stream;
+  Stream<RealtimeFailure> get errors => _errors.stream;
 
-  void _setState(NimvelloRealtimeState state) {
+  void _setState(RealtimeState state) {
     if (_closed || _state == state) return;
     _state = state;
     _states.add(state);
@@ -92,30 +90,28 @@ class SimulatedPackageConnection implements NimvelloRealtimeConnection {
   void connect() {
     if (_closed || _started) return;
     _started = true;
-    _setState(
-      _online ? NimvelloRealtimeState.connected : NimvelloRealtimeState.paused,
-    );
+    _setState(_online ? RealtimeState.connected : RealtimeState.paused);
   }
 
   @override
   void reconnect() {
     if (_closed || !_started || !_online) return;
-    _setState(NimvelloRealtimeState.reconnecting);
-    _setState(NimvelloRealtimeState.connected);
+    _setState(RealtimeState.reconnecting);
+    _setState(RealtimeState.connected);
   }
 
   @override
   void offline() {
     if (_closed || !_online) return;
     _online = false;
-    _setState(NimvelloRealtimeState.paused);
+    _setState(RealtimeState.paused);
   }
 
   @override
   void online() {
     if (_closed || _online) return;
     _online = true;
-    if (_started) _setState(NimvelloRealtimeState.connected);
+    if (_started) _setState(RealtimeState.connected);
   }
 
   @override
@@ -123,19 +119,19 @@ class SimulatedPackageConnection implements NimvelloRealtimeConnection {
 
   @override
   void send(Object frame) {
-    if (_state != NimvelloRealtimeState.connected) {
+    if (_state != RealtimeState.connected) {
       throw StateError('Disconnected');
     }
   }
 
-  void emit(NimvelloRealtimeMessage message) {
-    if (_state == NimvelloRealtimeState.connected) _messages.add(message);
+  void emit(RealtimeMessage message) {
+    if (_state == RealtimeState.connected) _messages.add(message);
   }
 
   @override
   Future<void> close() async {
     if (_closed) return;
-    _setState(NimvelloRealtimeState.closed);
+    _setState(RealtimeState.closed);
     _closed = true;
     await _states.close();
     await _messages.close();

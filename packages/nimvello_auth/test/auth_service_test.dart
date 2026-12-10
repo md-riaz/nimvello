@@ -15,10 +15,10 @@ void main() {
       });
       final tokens = _MemoryTokenStore()..value = 'auth-token';
       final auth = await AuthService(
-        api: NimvelloHttpClient(baseUrl: 'https://example.test'),
+        api: ApiHttpClient(baseUrl: 'https://example.test'),
         storage: storage,
         tokenStore: tokens,
-        config: const NimvelloAuthConfig(),
+        config: const AuthConfig(),
       ).init();
       auth.attachLogoutCoordinator(_ClearSessionHandler());
 
@@ -34,7 +34,7 @@ void main() {
   );
 }
 
-class _MemoryTokenStore implements NimvelloTokenStore {
+class _MemoryTokenStore implements TokenStore {
   String? value;
 
   @override
@@ -47,7 +47,7 @@ class _MemoryTokenStore implements NimvelloTokenStore {
   Future<void> clearToken() async => value = null;
 }
 
-class _ClearSessionHandler implements NimvelloLogoutHandler {
+class _ClearSessionHandler implements LogoutHandler {
   @override
   Future<void> run({
     required Future<void> Function() remoteLogout,

@@ -7,10 +7,10 @@ Add it as a Git or path dependency to use it in a Flutter app.
 ```dart
 import 'package:nimvello_http/nimvello_http.dart';
 
-final client = NimvelloHttpClient(
+final client = ApiHttpClient(
   baseUrl: 'https://api.example.com',
   readToken: tokenStore.getToken,
-  responseConfig: const NimvelloResponseConfig(dataKey: 'payload'),
+  responseConfig: const ResponseConfig(dataKey: 'payload'),
 );
 
 final response = await client.get<Map<String, dynamic>>(

@@ -9,8 +9,8 @@
 `nimvello_env` is a Laravel-style environment/config facade for Nimvello apps: `.env`-style asset files, parsed into typed values, with a base + flavor merge convention. Unlike most official packages, its primary API — the static **`NimvelloEnv`** class — doesn't need `Nimvello.boot()` to have run at all:
 
 - **`NimvelloEnv`** — a plain static holder. `NimvelloEnv.load()` can run directly in `main()`, *before* `Nimvello.boot()`, so its values are available to build `NimvelloConfig` itself (e.g. `apiBaseUrl: NimvelloEnv.require('API_BASE_URL')`).
-- **`NimvelloEnvironment`** — the `dev` / `staging` / `prod` enum, resolved from the `NIMVELLO_ENV` compile-time define (`--dart-define=NIMVELLO_ENV=staging`), defaulting to `dev`.
-- **`NimvelloEnvPlugin`** — an optional [Nimvello plugin](../plugins.md) that registers a `NimvelloEnvService` for DI/introspection (e.g. `Get.find<NimvelloEnvService>()` in a widget test). Most apps don't need it — see [Boot](#boot) below.
+- **`Environment`** — the `dev` / `staging` / `prod` enum, resolved from the `NIMVELLO_ENV` compile-time define (`--dart-define=NIMVELLO_ENV=staging`), defaulting to `dev`.
+- **`NimvelloEnvPlugin`** — an optional [Nimvello plugin](../plugins.md) that registers a `EnvService` for DI/introspection (e.g. `Get.find<EnvService>()` in a widget test). Most apps don't need it — see [Boot](#boot) below.
 
 It also ships a small, dependency-free `.env` parser supporting comments, `export KEY=VALUE`, and single/double-quoted values (with backslash escapes inside double quotes).
 
@@ -45,7 +45,7 @@ This adds the dependency, adds the import, and wires `NimvelloEnvPlugin()` into 
    flutter run --dart-define=NIMVELLO_ENV=staging
    ```
 
-   Accepted values are `dev` (the default), `staging`, and `prod` — see `NimvelloEnvironment.parse` for aliases like `development`/`production`.
+   Accepted values are `dev` (the default), `staging`, and `prod` — see `Environment.parse` for aliases like `development`/`production`.
 
 ## Boot
 
@@ -66,7 +66,7 @@ Future<void> main() async {
       apiBaseUrl: NimvelloEnv.require('API_BASE_URL'),
     ),
     plugins: [
-      // Optional: only needed for DI/introspection (Get.find<NimvelloEnvService>()).
+      // Optional: only needed for DI/introspection (Get.find<EnvService>()).
       NimvelloEnvPlugin(),
     ],
   );
@@ -107,7 +107,7 @@ final apiBaseUrl = NimvelloEnv.pick(
 
 ## Flavors
 
-`NimvelloEnv.current` resolves `NimvelloEnvironment` from `--dart-define=NIMVELLO_ENV=...`, defaulting to `dev` (calling `NimvelloEnv.load(environment: ...)` or `loadFromString(..., environment: ...)` with an explicit environment updates `current` to match, so `pick`/`isDev`/`isStaging`/`isProd` reflect the loaded config). `NimvelloEnv.load()` merges two files, in order:
+`NimvelloEnv.current` resolves `Environment` from `--dart-define=NIMVELLO_ENV=...`, defaulting to `dev` (calling `NimvelloEnv.load(environment: ...)` or `loadFromString(..., environment: ...)` with an explicit environment updates `current` to match, so `pick`/`isDev`/`isStaging`/`isProd` reflect the loaded config). `NimvelloEnv.load()` merges two files, in order:
 
 1. `assets/env/.env` — the shared base, loaded first (if present).
 2. A flavor-specific override for the current flavor, whose keys win over the base file's. Both a long and short filename are accepted per flavor — the loader tries them in order and loads only the first that exists:

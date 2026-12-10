@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'store_updates.dart';
 
 /// Shows an optional Material prompt with app-supplied, localizable copy.
-Future<NimvelloUpdateAction?> showNimvelloUpdateDialog(
+Future<UpdateAction?> showNimvelloUpdateDialog(
   BuildContext context, {
   required NimvelloAppUpdates updates,
-  required NimvelloUpdateCheck offer,
+  required UpdateCheck offer,
   required String title,
   required String updateLabel,
   required String laterLabel,
@@ -14,9 +14,9 @@ Future<NimvelloUpdateAction?> showNimvelloUpdateDialog(
   String? message,
 }) async {
   if (!context.mounted) return null;
-  if (updates.isDeferred) return NimvelloUpdateAction.deferred;
-  if (offer.status != NimvelloUpdateStatus.available &&
-      offer.status != NimvelloUpdateStatus.readyToInstall) {
+  if (updates.isDeferred) return UpdateAction.deferred;
+  if (offer.status != UpdateStatus.available &&
+      offer.status != UpdateStatus.readyToInstall) {
     return null;
   }
   final action = await showDialog<bool>(

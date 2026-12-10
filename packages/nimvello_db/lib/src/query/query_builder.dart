@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 
-import '../nimvello_sql_database.dart';
+import '../sql_database.dart';
 import 'sql_identifier.dart';
 
 /// Comparison operators [QueryBuilder.whereOp] accepts. Anything else is
@@ -126,7 +126,7 @@ class QueryBuilder {
       QueryBuilder._(table, _wheres, _orderBy, _limit, n);
 
   /// Runs the compiled query and returns the matching rows.
-  Future<List<Map<String, dynamic>>> get(NimvelloSqlDatabase db) async {
+  Future<List<Map<String, dynamic>>> get(SqlDatabase db) async {
     final rows = await db
         .customSelect(_selectSql(), variables: _variables)
         .get();
@@ -135,14 +135,14 @@ class QueryBuilder {
 
   /// Runs the compiled query with an implicit `LIMIT 1` and returns the
   /// first matching row, or `null` if there isn't one.
-  Future<Map<String, dynamic>?> first(NimvelloSqlDatabase db) async {
+  Future<Map<String, dynamic>?> first(SqlDatabase db) async {
     final rows = await limit(1).get(db);
     return rows.isEmpty ? null : rows.first;
   }
 
   /// The number of rows matching the accumulated where conditions (ignores
   /// [orderBy] / [limit] / [offset]).
-  Future<int> count(NimvelloSqlDatabase db) async {
+  Future<int> count(SqlDatabase db) async {
     final sql = StringBuffer('SELECT COUNT(*) AS count FROM $table');
     final where = _whereClause;
     if (where != null) sql.write(' WHERE $where');
@@ -163,7 +163,7 @@ class QueryBuilder {
   /// independent subscription and initial emission, via `Stream.multi`) and
   /// cancels its underlying `tableUpdates` subscription cleanly when the
   /// listener cancels.
-  Stream<List<Map<String, dynamic>>> watch(NimvelloSqlDatabase db) {
+  Stream<List<Map<String, dynamic>>> watch(SqlDatabase db) {
     return Stream.multi((controller) {
       var closed = false;
 

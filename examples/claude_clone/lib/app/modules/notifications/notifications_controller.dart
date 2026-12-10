@@ -54,7 +54,7 @@ class NotificationsController extends NimvelloController {
     _recalculateUnread();
   }
 
-  Future<void> markAsRead(NimvelloNotification notification) async {
+  Future<void> markAsRead(NotificationPayload notification) async {
     if (notification.isRead) return;
     final notifications = Nimvello.notify.notifications;
     final index = notifications.indexWhere((n) => n.id == notification.id);

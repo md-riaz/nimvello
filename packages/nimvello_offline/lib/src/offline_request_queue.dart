@@ -9,8 +9,8 @@ import 'offline_request.dart';
 class OfflineRequestQueue {
   static const _storageKey = 'velora.offline.queue';
 
-  final NimvelloStorageService storage;
-  final NimvelloHttpClient api;
+  final StorageService storage;
+  final ApiHttpClient api;
 
   final RxList<OfflineRequest> pending = <OfflineRequest>[].obs;
 
@@ -25,7 +25,7 @@ class OfflineRequestQueue {
   OfflineRequestQueue({required this.storage, required this.api});
 
   /// Restores any previously persisted queue. Returns `this` for fluent
-  /// chaining, mirroring `NimvelloStorageService.init()`.
+  /// chaining, mirroring `StorageService.init()`.
   Future<OfflineRequestQueue> load() async {
     final json = storage.getJson(_storageKey);
     final items = json?['items'];

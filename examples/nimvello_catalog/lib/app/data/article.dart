@@ -1,8 +1,8 @@
 /// A single catalog article, backed by the `articles` table.
 ///
 /// `fromMap`/`toMap` keys mirror the column names exactly, so an `Article`
-/// round-trips straight through `NimvelloTable<Article, String>` (the cache
-/// side of `NimvelloCachedRepository`) without any translation layer, and
+/// round-trips straight through `DbTable<Article, String>` (the cache
+/// side of `CachedRepository`) without any translation layer, and
 /// straight through the mock remote data source's seeded rows the same way.
 class Article {
   final String id;

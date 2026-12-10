@@ -2,7 +2,7 @@ import 'notification_payload.dart';
 
 enum PushProvider { none, fcm }
 
-class NimvelloNotificationConfig {
+class NotificationConfig {
   final bool enabled;
   final PushProvider provider;
   final bool requestPermissionAfterLogin;
@@ -22,19 +22,19 @@ class NimvelloNotificationConfig {
   /// allowed to open (feature/permission gate failed). Defaults to `'/403'`.
   final String forbiddenRoute;
 
-  /// Converts a raw JSON map into your [NimvelloNotification] model.
+  /// Converts a raw JSON map into your [NotificationPayload] model.
   ///
   /// If omitted, [AppNotification.fromJson] is used. Override when you have
   /// custom notification fields or a non-standard API shape:
   ///
   /// ```dart
-  /// NimvelloNotificationConfig(
+  /// NotificationConfig(
   ///   notificationParser: MyNotification.fromJson,
   /// )
   /// ```
-  final NimvelloNotification Function(Map<String, dynamic>)? notificationParser;
+  final NotificationPayload Function(Map<String, dynamic>)? notificationParser;
 
-  const NimvelloNotificationConfig({
+  const NotificationConfig({
     this.enabled = true,
     this.provider = PushProvider.fcm,
     this.requestPermissionAfterLogin = true,
@@ -50,3 +50,5 @@ class NimvelloNotificationConfig {
     this.notificationParser,
   });
 }
+
+typedef NimvelloNotificationConfig = NotificationConfig;

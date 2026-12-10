@@ -22,7 +22,7 @@ void main() {
         socket.add('connection-${sockets.length}');
       });
       var token = 'synthetic-first';
-      final connection = NimvelloRealtimeConnection(
+      final connection = RealtimeConnection(
         endpoint: Uri.parse('ws://${server.address.address}:${server.port}'),
         tokenProvider: () => token,
       );
@@ -43,7 +43,7 @@ void main() {
         ]);
         await connection.close();
         expect(await frames.moveNext(), isFalse);
-        expect(connection.state, NimvelloRealtimeState.closed);
+        expect(connection.state, RealtimeState.closed);
       } finally {
         await frames.cancel();
         await connection.close();

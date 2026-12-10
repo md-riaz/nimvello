@@ -12,8 +12,9 @@ import 'package:nimvello/nimvello.dart'
         AppNotification,
         InMemoryLocalNotificationAdapter,
         NoopPushAdapter,
-        PushProvider,
-        NimvelloNotificationConfig;
+        NotificationConfig,
+        NotificationPayload,
+        PushProvider;
 import 'package:nimvello_notifications/nimvello_notifications.dart';
 import 'package:nimvello_media/nimvello_media.dart' as media;
 
@@ -37,10 +38,10 @@ void main() {
   });
 
   test('umbrella and standalone media share the same upload contract', () {
-    final media.NimvelloUploadAdapter adapter = LaravelMediaAdapter();
-    expect(adapter, isA<NimvelloUploadAdapter>());
-    expect(NimvelloMediaService, media.NimvelloMediaService);
-    expect(NimvelloAttachment, media.NimvelloAttachment);
+    final media.UploadAdapter adapter = LaravelMediaAdapter();
+    expect(adapter, isA<UploadAdapter>());
+    expect(MediaService, media.MediaService);
+    expect(MediaAttachment, media.MediaAttachment);
   });
 
   test('api response maps Laravel validation errors', () {
@@ -316,7 +317,7 @@ void main() {
     'storage json helpers round-trip maps and ignore invalid json',
     () async {
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService().init();
+      final storage = await StorageService().init();
 
       await storage.setJson('profile', {
         'name': 'Admin',
@@ -366,7 +367,7 @@ void main() {
       final auth = await _authService();
       final permission = PermissionService(auth: auth);
       final feature = FeatureService(permissionCheck: permission.can);
-      const notificationConfig = NimvelloNotificationConfig(
+      const notificationConfig = NotificationConfig(
         provider: PushProvider.none,
       );
       final service = NotificationService(
@@ -445,14 +446,14 @@ void main() {
       final auth = await AuthService(
         api: api,
         storage: storage,
-        config: const NimvelloAuthConfig(),
+        config: const AuthConfig(),
         onLoginSuccess: (user) async {
           await notify.initForUser();
         },
       ).init();
       final permission = PermissionService(auth: auth);
       final feature = FeatureService(permissionCheck: permission.can);
-      const notificationConfig = NimvelloNotificationConfig(
+      const notificationConfig = NotificationConfig(
         provider: PushProvider.none,
         requestPermissionAfterLogin: true,
       );
@@ -470,7 +471,7 @@ void main() {
         nav: nav,
         config: notificationConfig,
       );
-      final lifecycle = NimvelloLifecycleRegistry();
+      final lifecycle = LifecycleRegistry();
       final coordinator = LogoutCoordinator(
         lifecycle: lifecycle,
         auth: auth,
@@ -482,13 +483,13 @@ void main() {
       Get.put<AuthService>(auth);
       Get.put<NotificationService>(notify);
       Get.put<NimvelloApiService>(api);
-      Get.put<NimvelloLifecycleRegistry>(lifecycle);
+      Get.put<LifecycleRegistry>(lifecycle);
       Get.put<LogoutCoordinator>(coordinator);
 
       // Mirrors boot(): dispose notifications for the logged-out user via
       // the Phase-1 logout-hook lifecycle, not AuthService itself.
       lifecycle.register(
-        NimvelloLogoutHook(
+        LogoutHook(
           onBeforeLogout: () async {
             if (!Get.isRegistered<NotificationService>()) return;
             await Get.find<NotificationService>().disposeForUser();
@@ -532,11 +533,11 @@ void main() {
       'name': 'Admin',
       'email': 'admin@example.test',
     });
-    final lifecycle = NimvelloLifecycleRegistry();
+    final lifecycle = LifecycleRegistry();
     final auth = await AuthService(
       api: api,
       storage: storage,
-      config: const NimvelloAuthConfig(),
+      config: const AuthConfig(),
     ).init();
     final coordinator = LogoutCoordinator(
       lifecycle: lifecycle,
@@ -549,12 +550,12 @@ void main() {
     Get.put<AuthService>(auth);
     Get.put<NimvelloApiService>(api);
     Get.put<LogoutCoordinator>(coordinator);
-    Get.put<NimvelloLifecycleRegistry>(lifecycle);
+    Get.put<LifecycleRegistry>(lifecycle);
     Nimvello.config = const NimvelloConfig(
       appName: 'Test',
       apiBaseUrl: 'https://example.test',
-      auth: NimvelloAuthConfig(logoutRedirectRoute: '/login'),
-      notifications: NimvelloNotificationConfig(enabled: false),
+      auth: AuthConfig(logoutRedirectRoute: '/login'),
+      notifications: NotificationConfig(enabled: false),
     );
 
     expect(auth.check, isTrue);
@@ -627,7 +628,7 @@ void main() {
       const NimvelloConfig(
         appName: 'Test',
         apiBaseUrl: 'https://example.test',
-        auth: NimvelloAuthConfig(logoutRedirectRoute: '/login'),
+        auth: AuthConfig(logoutRedirectRoute: '/login'),
       ),
     );
 
@@ -652,7 +653,7 @@ void main() {
 
   test('storage never stores the token in plaintext by default', () async {
     SharedPreferences.setMockInitialValues({});
-    final storage = await NimvelloStorageService().init();
+    final storage = await StorageService().init();
     await storage.setToken('secret-token');
 
     // Round-trips via the secure enclave...
@@ -666,7 +667,7 @@ void main() {
     'storage rethrows when secure storage fails and fallback is off',
     () async {
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService(
+      final storage = await StorageService(
         secureStorage: _ThrowingSecureStorage(),
       ).init();
 
@@ -683,7 +684,7 @@ void main() {
       config: const NimvelloConfig(
         appName: 'Test',
         apiBaseUrl: 'https://example.test',
-        notifications: NimvelloNotificationConfig(
+        notifications: NotificationConfig(
           enabled: false,
           provider: PushProvider.none,
         ),
@@ -709,7 +710,7 @@ void main() {
         config: const NimvelloConfig(
           appName: 'Test',
           apiBaseUrl: 'https://example.test',
-          notifications: NimvelloNotificationConfig(
+          notifications: NotificationConfig(
             enabled: false,
             provider: PushProvider.none,
           ),
@@ -728,7 +729,7 @@ void main() {
       config: const NimvelloConfig(
         appName: 'Test',
         apiBaseUrl: 'https://example.test',
-        notifications: NimvelloNotificationConfig(
+        notifications: NotificationConfig(
           enabled: false,
           provider: PushProvider.none,
         ),
@@ -755,7 +756,7 @@ void main() {
         config: const NimvelloConfig(
           appName: 'Test',
           apiBaseUrl: 'https://example.test',
-          notifications: NimvelloNotificationConfig(
+          notifications: NotificationConfig(
             enabled: true,
             provider: PushProvider.none,
           ),
@@ -787,7 +788,7 @@ void main() {
 
   test('storage insecure fallback persists token to prefs when opted in', () async {
     SharedPreferences.setMockInitialValues({});
-    final storage = await NimvelloStorageService(
+    final storage = await StorageService(
       secureStorage: _ThrowingSecureStorage(),
       allowInsecureFallback: true,
     ).init();
@@ -802,7 +803,7 @@ void main() {
     'setSecure/getSecure/removeSecure round-trip without plaintext prefs',
     () async {
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService().init();
+      final storage = await StorageService().init();
 
       await storage.setSecure('api_key', 'k_123');
       expect(await storage.getSecure('api_key'), 'k_123');
@@ -815,7 +816,7 @@ void main() {
 
   test('setSecure/getSecure/removeSecure rethrow when secure storage fails and fallback is off', () async {
     SharedPreferences.setMockInitialValues({'api_key': 'stale'});
-    final storage = await NimvelloStorageService(
+    final storage = await StorageService(
       secureStorage: _ThrowingSecureStorage(),
     ).init();
 
@@ -833,7 +834,7 @@ void main() {
     'setSecure/getSecure fall back to prefs when allowInsecureFallback is true',
     () async {
       SharedPreferences.setMockInitialValues({});
-      final storage = await NimvelloStorageService(
+      final storage = await StorageService(
         secureStorage: _ThrowingSecureStorage(),
         allowInsecureFallback: true,
       ).init();
@@ -871,7 +872,7 @@ void main() {
 }
 
 /// Secure-storage double whose operations always throw, to exercise the
-/// plaintext-fallback / fail-closed branches of [NimvelloStorageService].
+/// plaintext-fallback / fail-closed branches of [StorageService].
 class _ThrowingSecureStorage extends FlutterSecureStorage {
   const _ThrowingSecureStorage();
 
@@ -999,7 +1000,7 @@ Future<AuthService> _authService() async {
   return AuthService(
     api: api,
     storage: storage,
-    config: const NimvelloAuthConfig(),
+    config: const AuthConfig(),
   ).init();
 }
 
@@ -1022,9 +1023,9 @@ Future<NimvelloApiService> _apiService(
   return api;
 }
 
-Future<NimvelloStorageService> _storage() async {
+Future<StorageService> _storage() async {
   SharedPreferences.setMockInitialValues({});
-  return NimvelloStorageService().init();
+  return StorageService().init();
 }
 
 ResponseBody _jsonResponse(int statusCode, Object? body) {

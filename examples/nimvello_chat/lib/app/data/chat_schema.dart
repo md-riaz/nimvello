@@ -6,12 +6,12 @@ import 'package:nimvello_db/nimvello_db.dart';
 /// (`last_message` / `last_at`) so the conversations list never needs to
 /// join against `messages`. `messages` holds every message in every
 /// conversation, newest last within a thread (ordered by `created_at`).
-class CreateChatSchema extends NimvelloMigration {
+class CreateChatSchema extends DbMigration {
   @override
   int get version => 1;
 
   @override
-  Future<void> up(NimvelloMigrationContext context) async {
+  Future<void> up(DbMigrationContext context) async {
     await context.execute('''
       CREATE TABLE conversations (
         id TEXT PRIMARY KEY,
@@ -34,7 +34,7 @@ class CreateChatSchema extends NimvelloMigration {
   }
 
   @override
-  Future<void> down(NimvelloMigrationContext context) async {
+  Future<void> down(DbMigrationContext context) async {
     await context.execute('DROP TABLE IF EXISTS messages');
     await context.execute('DROP TABLE IF EXISTS conversations');
   }

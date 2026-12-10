@@ -39,7 +39,7 @@ import 'push_adapter.dart';
 /// await Nimvello.boot(
 ///   config: NimvelloConfig(
 ///     ...,
-///     notifications: NimvelloNotificationConfig(pushAdapter: pushAdapter),
+///     notifications: NotificationConfig(pushAdapter: pushAdapter),
 ///   ),
 /// );
 /// ```

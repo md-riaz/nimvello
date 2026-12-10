@@ -5,8 +5,8 @@ import 'realtime_connection.dart';
 // Public named parameters intentionally initialize private implementation fields.
 // ignore_for_file: prefer_initializing_formals
 
-final class NimvelloDurableRealtimeMutation {
-  NimvelloDurableRealtimeMutation({
+final class DurableRealtimeMutation {
+  DurableRealtimeMutation({
     required this.scope,
     required this.id,
     required Object payload,
@@ -21,8 +21,8 @@ final class NimvelloDurableRealtimeMutation {
   final Object payload;
 }
 
-final class NimvelloRealtimeCommitAck {
-  const NimvelloRealtimeCommitAck({required this.scope, required this.id});
+final class RealtimeCommitAck {
+  const RealtimeCommitAck({required this.scope, required this.id});
 
   final String scope;
   final String id;
@@ -33,28 +33,28 @@ final class NimvelloRealtimeCommitAck {
 /// [add] durably commits the complete record and rejects duplicate scope/id
 /// pairs. [readOldest] returns scoped FIFO order. [remove] deletes only the
 /// exact pair.
-abstract interface class NimvelloDurableRealtimeStore {
-  Future<void> add(NimvelloDurableRealtimeMutation mutation);
+abstract interface class DurableRealtimeStore {
+  Future<void> add(DurableRealtimeMutation mutation);
 
-  Future<NimvelloDurableRealtimeMutation?> readOldest(String scope);
+  Future<DurableRealtimeMutation?> readOldest(String scope);
 
   Future<void> remove({required String scope, required String id});
 }
 
-enum NimvelloDurableRealtimeSenderFailure { store, protocol, transport }
+enum DurableRealtimeSenderFailure { store, protocol, transport }
 
 /// Opt-in durable outgoing delivery over a raw realtime connection.
 ///
 /// Only one mutation is in flight. Matching server commit acknowledgement is
 /// required before removal. Reconnects resend the same persisted id/payload;
 /// the backend must deduplicate the id within its scope.
-final class NimvelloDurableRealtimeSender {
-  NimvelloDurableRealtimeSender({
-    required NimvelloRealtimeConnection connection,
-    required NimvelloDurableRealtimeStore store,
+final class DurableRealtimeSender {
+  DurableRealtimeSender({
+    required RealtimeConnection connection,
+    required DurableRealtimeStore store,
     required String Function() createId,
-    required Object Function(NimvelloDurableRealtimeMutation mutation) encode,
-    required NimvelloRealtimeCommitAck? Function(Object frame) decodeAck,
+    required Object Function(DurableRealtimeMutation mutation) encode,
+    required RealtimeCommitAck? Function(Object frame) decodeAck,
   }) : _connection = connection,
        _store = store,
        _createId = createId,
@@ -64,18 +64,17 @@ final class NimvelloDurableRealtimeSender {
     _messageSubscription = _connection.messages.listen(_onMessage);
   }
 
-  final NimvelloRealtimeConnection _connection;
-  final NimvelloDurableRealtimeStore _store;
+  final RealtimeConnection _connection;
+  final DurableRealtimeStore _store;
   final String Function() _createId;
-  final Object Function(NimvelloDurableRealtimeMutation mutation) _encode;
-  final NimvelloRealtimeCommitAck? Function(Object frame) _decodeAck;
-  final _errors =
-      StreamController<NimvelloDurableRealtimeSenderFailure>.broadcast();
+  final Object Function(DurableRealtimeMutation mutation) _encode;
+  final RealtimeCommitAck? Function(Object frame) _decodeAck;
+  final _errors = StreamController<DurableRealtimeSenderFailure>.broadcast();
 
-  late final StreamSubscription<NimvelloRealtimeState> _stateSubscription;
+  late final StreamSubscription<RealtimeState> _stateSubscription;
   late final StreamSubscription<Object> _messageSubscription;
   Future<void> _tail = Future<void>.value();
-  NimvelloDurableRealtimeMutation? _inFlight;
+  DurableRealtimeMutation? _inFlight;
   String? _scope;
   int _generation = 0;
   int _connectionGeneration = 0;
@@ -84,7 +83,7 @@ final class NimvelloDurableRealtimeSender {
   bool _closed = false;
   Future<void>? _closeFuture;
 
-  Stream<NimvelloDurableRealtimeSenderFailure> get errors => _errors.stream;
+  Stream<DurableRealtimeSenderFailure> get errors => _errors.stream;
 
   /// Activates one account/tenant scope. Call [stop] before changing scope.
   Future<void> start(String scope) => _queue(() async {
@@ -108,7 +107,7 @@ final class NimvelloDurableRealtimeSender {
       }
       final id = _createId();
       if (id.isEmpty) throw StateError('createId returned an empty id.');
-      final mutation = NimvelloDurableRealtimeMutation(
+      final mutation = DurableRealtimeMutation(
         scope: scope,
         id: id,
         payload: immutablePayload,
@@ -116,7 +115,7 @@ final class NimvelloDurableRealtimeSender {
       try {
         await _store.add(mutation);
       } catch (_) {
-        _report(NimvelloDurableRealtimeSenderFailure.store);
+        _report(DurableRealtimeSenderFailure.store);
         rethrow;
       }
       await _drive(_generation);
@@ -154,8 +153,8 @@ final class NimvelloDurableRealtimeSender {
     unawaited(_errors.close());
   }
 
-  void _onState(NimvelloRealtimeState state) {
-    if (_closed || state != NimvelloRealtimeState.connected) return;
+  void _onState(RealtimeState state) {
+    if (_closed || state != RealtimeState.connected) return;
     _connectionGeneration++;
     unawaited(_queue(() => _drive(_generation)));
   }
@@ -164,11 +163,11 @@ final class NimvelloDurableRealtimeSender {
     if (_closed) return;
     unawaited(
       _queue(() async {
-        NimvelloRealtimeCommitAck? ack;
+        RealtimeCommitAck? ack;
         try {
           ack = _decodeAck(frame);
         } catch (_) {
-          _report(NimvelloDurableRealtimeSenderFailure.protocol);
+          _report(DurableRealtimeSenderFailure.protocol);
           return;
         }
         final mutation = _inFlight;
@@ -195,7 +194,7 @@ final class NimvelloDurableRealtimeSender {
       try {
         await _store.remove(scope: mutation.scope, id: mutation.id);
       } catch (_) {
-        _report(NimvelloDurableRealtimeSenderFailure.store);
+        _report(DurableRealtimeSenderFailure.store);
         return;
       }
       if (!_isCurrent(generation, scope)) return;
@@ -208,7 +207,7 @@ final class NimvelloDurableRealtimeSender {
       try {
         _inFlight = await _store.readOldest(scope);
       } catch (_) {
-        _report(NimvelloDurableRealtimeSenderFailure.store);
+        _report(DurableRealtimeSenderFailure.store);
         return;
       }
       if (!_isCurrent(generation, scope)) {
@@ -219,7 +218,7 @@ final class NimvelloDurableRealtimeSender {
 
     final mutation = _inFlight;
     if (mutation == null ||
-        _connection.state != NimvelloRealtimeState.connected ||
+        _connection.state != RealtimeState.connected ||
         _sentConnectionGeneration == _connectionGeneration) {
       return;
     }
@@ -228,14 +227,14 @@ final class NimvelloDurableRealtimeSender {
     try {
       frame = _immutableFrame(_encode(mutation));
     } catch (_) {
-      _report(NimvelloDurableRealtimeSenderFailure.protocol);
+      _report(DurableRealtimeSenderFailure.protocol);
       return;
     }
     try {
       _connection.send(frame);
       _sentConnectionGeneration = _connectionGeneration;
     } catch (_) {
-      _report(NimvelloDurableRealtimeSenderFailure.transport);
+      _report(DurableRealtimeSenderFailure.transport);
     }
   }
 
@@ -255,7 +254,7 @@ final class NimvelloDurableRealtimeSender {
     return result.future;
   }
 
-  void _report(NimvelloDurableRealtimeSenderFailure failure) {
+  void _report(DurableRealtimeSenderFailure failure) {
     if (!_errors.isClosed) _errors.add(failure);
   }
 }
@@ -265,3 +264,9 @@ Object _immutableFrame(Object frame) {
   if (frame is List<int>) return List<int>.unmodifiable(frame);
   throw ArgumentError.value(frame, 'frame', 'Expected String or List<int>.');
 }
+
+typedef NimvelloDurableRealtimeMutation = DurableRealtimeMutation;
+typedef NimvelloRealtimeCommitAck = RealtimeCommitAck;
+typedef NimvelloDurableRealtimeStore = DurableRealtimeStore;
+typedef NimvelloDurableRealtimeSenderFailure = DurableRealtimeSenderFailure;
+typedef NimvelloDurableRealtimeSender = DurableRealtimeSender;

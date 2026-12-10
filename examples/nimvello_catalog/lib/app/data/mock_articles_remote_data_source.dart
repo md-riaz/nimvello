@@ -8,7 +8,7 @@ import 'article.dart';
 /// backing the catalog.
 ///
 /// This is the teaching centerpiece of `nimvello_catalog`: it is injected
-/// straight into a [NimvelloCachedRepository] as its `remote`, and its only
+/// straight into a [CachedRepository] as its `remote`, and its only
 /// job in this demo is to be toggleable "unreachable" so you can watch that
 /// repository fall back to the local `nimvello_db` cache. It is deliberately
 /// the mirror image of `nimvello_chat`'s `MockChatServerInterceptor` — that
@@ -21,16 +21,16 @@ import 'article.dart';
 ///   [_seedArticles] list, exactly like a real API response.
 /// - **Offline** — throws a [DioException] with
 ///   [DioExceptionType.connectionError], the same shape a real `dio` call
-///   throws when it can't reach a server at all. `NimvelloCachedRepository`'s
+///   throws when it can't reach a server at all. `CachedRepository`'s
 ///   `defaultIsOfflineError` recognizes this exact exception shape and
 ///   falls back to serving the local cache instead of rethrowing.
 ///
 /// [store]/[update]/[destroy] all throw [UnsupportedError] — this demo is a
-/// read-only catalog/reader, so `NimvelloCachedRepository`'s write path (which
+/// read-only catalog/reader, so `CachedRepository`'s write path (which
 /// always delegates to the remote as the source of truth) is intentionally
 /// left unexercised here.
 class MockArticlesRemoteDataSource
-    implements NimvelloRemoteDataSource<Article, String> {
+    implements RemoteDataSource<Article, String> {
   final ToggleConnectivitySource _connectivity;
 
   MockArticlesRemoteDataSource(this._connectivity);
@@ -49,7 +49,7 @@ class MockArticlesRemoteDataSource
       id: 'a2',
       title: 'Reactive Reads with nimvello_db',
       summary:
-          'How `NimvelloTable.watchQuery` turns a plain SQLite table into a '
+          'How `DbTable.watchQuery` turns a plain SQLite table into a '
           'live stream your controllers can bind straight into the UI.',
       author: 'Amina K.',
       updatedAt: DateTime(2026, 2, 3).millisecondsSinceEpoch,
@@ -60,7 +60,7 @@ class MockArticlesRemoteDataSource
       summary:
           'Two shapes for the same problem: `nimvello_offline`\'s reactive '
           'local store with a write outbox, versus `nimvello_db`\'s '
-          '`NimvelloCachedRepository` read-through cache. When to use which.',
+          '`CachedRepository` read-through cache. When to use which.',
       author: 'Sam R.',
       updatedAt: DateTime(2026, 3, 21).millisecondsSinceEpoch,
     ),
@@ -77,7 +77,7 @@ class MockArticlesRemoteDataSource
       id: 'a5',
       title: 'Migrations Without Codegen',
       summary:
-          'Why `nimvello_db` migrations are plain SQL in a `NimvelloMigration` '
+          'Why `nimvello_db` migrations are plain SQL in a `DbMigration` '
           'subclass instead of a generated schema — and what you give up.',
       author: 'Priya N.',
       updatedAt: DateTime(2026, 4, 18).millisecondsSinceEpoch,
@@ -143,7 +143,7 @@ class MockArticlesRemoteDataSource
     // A real, well-formed 404 -- the request *did* reach the server, so
     // this must not be mistaken for an offline condition. It deliberately
     // is not classified as "offline" by `defaultIsOfflineError`, so
-    // `NimvelloCachedRepository` rethrows it instead of falling back to the
+    // `CachedRepository` rethrows it instead of falling back to the
     // cache.
     throw DioException(
       requestOptions: RequestOptions(path: '/articles/$id'),

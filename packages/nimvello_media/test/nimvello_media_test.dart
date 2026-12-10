@@ -1,25 +1,24 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_media/nimvello_media.dart';
 
-class _Attachments with NimvelloAttachmentsMixin {
+class _Attachments with AttachmentsMixin {
   @override
-  NimvelloUploadAdapter get uploadAdapter =>
-      const NimvelloMockUploadAdapter(totalDelayMs: 0);
+  UploadAdapter get uploadAdapter => const MockUploadAdapter(totalDelayMs: 0);
 
   @override
-  Future<List<NimvelloAttachment>?> presentAttachmentPicker(
-    NimvelloPickerConfig config,
+  Future<List<MediaAttachment>?> presentAttachmentPicker(
+    PickerConfig config,
   ) async => [
-    NimvelloAttachment.local(path: '/tmp/example.pdf', name: 'example.pdf'),
+    MediaAttachment.local(path: '/tmp/example.pdf', name: 'example.pdf'),
   ];
 }
 
 void main() {
   test('barrel exports the picker option types', () {
-    final Future<NimvelloAttachment?> Function({ImageSource source}) pickImage =
-        NimvelloMediaService().pickImage;
-    final Future<NimvelloAttachment?> Function({FileType type}) pickFile =
-        NimvelloMediaService().pickFile;
+    final Future<MediaAttachment?> Function({ImageSource source}) pickImage =
+        MediaService().pickImage;
+    final Future<MediaAttachment?> Function({FileType type}) pickFile =
+        MediaService().pickFile;
     expect(pickImage, isNotNull);
     expect(pickFile, isNotNull);
   });
@@ -29,7 +28,7 @@ void main() {
     () async {
       final controller = _Attachments();
       await controller.showAttachmentPicker(
-        const NimvelloPickerConfig(uploadImmediately: true),
+        const PickerConfig(uploadImmediately: true),
       );
 
       final attachment = controller.attachments.single;

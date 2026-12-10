@@ -7,7 +7,7 @@ import 'connectivity_service.dart';
 import 'offline_request.dart';
 import 'offline_request_queue.dart';
 
-/// A local-first, reactive [NimvelloRepository] over a [NimvelloTable]: reads
+/// A local-first, reactive [Repository] over a [DbTable]: reads
 /// come straight from the local reactive store and writes are optimistic
 /// (applied locally first, for an instantly-updating UI) plus queued for
 /// eventual server sync via [queue].
@@ -19,7 +19,7 @@ import 'offline_request_queue.dart';
 ///    [watchAll] / [watchQuery] / [watchFind] return Streams that emit
 ///    immediately and re-emit on every local write, so UI bound to them
 ///    updates instantly and works fully offline. [index] / [show] are
-///    one-shot equivalents that also satisfy [NimvelloRepository].
+///    one-shot equivalents that also satisfy [Repository].
 /// 2. **Writes are optimistic-local plus outbox sync.** [store] / [update] /
 ///    [destroy] write to [table] *first* (so watchers fire immediately),
 ///    then enqueue a matching request onto [queue] for eventual delivery to
@@ -46,23 +46,22 @@ import 'offline_request_queue.dart';
 ///    [watchAll] / [watchQuery] / [watchFind] stream, same as a local write
 ///    would.
 ///
-/// Contrast with `NimvelloCachedRepository` (in `nimvello_db`): that repository
+/// Contrast with `CachedRepository` (in `nimvello_db`): that repository
 /// is **network-first**, read-through caching — reads always try the remote
 /// API first and only fall back to the local cache when offline, and writes
 /// go straight to the remote API with the cache updated best-effort
-/// afterwards. [NimvelloOfflineFirstRepository] inverts that: reads never touch
+/// afterwards. [OfflineFirstRepository] inverts that: reads never touch
 /// the network at all, and writes land locally before the network is even
-/// attempted. Pick [NimvelloCachedRepository] when the server should always win
+/// attempted. Pick [CachedRepository] when the server should always win
 /// when reachable; pick this class when the local store should always be
 /// what the UI renders, network or not.
-class NimvelloOfflineFirstRepository<T, ID>
-    implements NimvelloRepository<T, ID> {
-  final NimvelloTable<T, ID> table;
+class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
+  final DbTable<T, ID> table;
   final OfflineRequestQueue queue;
   final ConnectivityService connectivity;
   final String endpoint;
 
-  NimvelloOfflineFirstRepository({
+  OfflineFirstRepository({
     required this.table,
     required this.queue,
     required this.connectivity,
@@ -179,3 +178,5 @@ class NimvelloOfflineFirstRepository<T, ID>
     }
   }
 }
+
+typedef NimvelloOfflineFirstRepository<T, ID> = OfflineFirstRepository<T, ID>;

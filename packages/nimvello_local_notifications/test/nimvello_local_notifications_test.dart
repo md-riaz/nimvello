@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
 
 /// Mirrors the private `_hashId` FNV-1a implementation in
-/// [NimvelloLocalNotificationsAdapter] so tests can assert against the exact
+/// [LocalNotificationsAdapter] so tests can assert against the exact
 /// deterministic int a given string id maps to.
 int _expectedHash(String id) {
   var hash = 0x811c9dc5;
@@ -16,11 +16,11 @@ int _expectedHash(String id) {
 
 void main() {
   late _FakeLocalNotificationsClient client;
-  late NimvelloLocalNotificationsAdapter adapter;
+  late LocalNotificationsAdapter adapter;
 
   setUp(() {
     client = _FakeLocalNotificationsClient();
-    adapter = NimvelloLocalNotificationsAdapter(client: client);
+    adapter = LocalNotificationsAdapter(client: client);
   });
 
   group('init', () {
@@ -233,9 +233,7 @@ void main() {
       // no in-memory state carried over) must hash the same string id to
       // the same int.
       final freshClient = _FakeLocalNotificationsClient();
-      final freshAdapter = NimvelloLocalNotificationsAdapter(
-        client: freshClient,
-      );
+      final freshAdapter = LocalNotificationsAdapter(client: freshClient);
       await freshAdapter.schedule(
         id: 'stable-id',
         title: 'x',

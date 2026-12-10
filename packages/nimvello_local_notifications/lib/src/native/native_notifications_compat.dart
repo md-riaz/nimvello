@@ -1,7 +1,7 @@
 import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 import 'native_notification_models.dart';
-import 'nimvello_native_notifications.dart';
+import 'native_notifications.dart';
 
 /// Bridges [NimvelloNativeNotifications] into the legacy [LocalNotificationAdapter]
 /// interface for one deprecation cycle.

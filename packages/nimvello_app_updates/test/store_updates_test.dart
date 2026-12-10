@@ -7,27 +7,27 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nimvello_app_updates/nimvello_app_updates.dart';
 
 const _offer = (
-  status: NimvelloUpdateStatus.available,
+  status: UpdateStatus.available,
   version: '132',
   canUpdateInApp: true,
   error: null,
 );
 
-class _Adapter implements NimvelloStoreUpdateAdapter {
+class _Adapter implements StoreUpdateAdapter {
   int checks = 0;
   int installs = 0;
-  final pending = Completer<NimvelloUpdateCheck>();
+  final pending = Completer<UpdateCheck>();
 
   @override
-  Future<NimvelloUpdateCheck> check() {
+  Future<UpdateCheck> check() {
     checks++;
     return pending.future;
   }
 
   @override
-  Future<NimvelloUpdateAction> update(NimvelloUpdateCheck offer) async {
+  Future<UpdateAction> update(UpdateCheck offer) async {
     installs++;
-    return NimvelloUpdateAction.cancelled;
+    return UpdateAction.cancelled;
   }
 }
 
@@ -45,7 +45,7 @@ void main() {
       final error = StateError('Store unavailable');
       adapter.pending.completeError(error);
       final result = await first;
-      expect(result.status, NimvelloUpdateStatus.failed);
+      expect(result.status, UpdateStatus.failed);
       expect(result.error, same(error));
       await updates.check();
       expect(adapter.checks, 2);
@@ -71,7 +71,7 @@ void main() {
       androidPackageName: 'com.example.app',
     );
     final result = await updates.check();
-    expect(result.status, NimvelloUpdateStatus.readyToInstall);
+    expect(result.status, UpdateStatus.readyToInstall);
     expect(result.version, '132');
     expect(result.canUpdateInApp, isTrue);
     expect(updates.storeLinks.map((uri) => uri.scheme), ['market', 'https']);
@@ -81,7 +81,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final updates = NimvelloAppUpdates.official();
-    expect((await updates.check()).status, NimvelloUpdateStatus.unsupported);
+    expect((await updates.check()).status, UpdateStatus.unsupported);
   });
 
   test('keeps the web listing available after a Windows store error', () async {
@@ -106,8 +106,8 @@ void main() {
     });
 
     final updates = NimvelloAppUpdates.official(microsoftProductId: '9EXAMPLE');
-    expect((await updates.check()).status, NimvelloUpdateStatus.failed);
-    expect(await updates.openStore(), NimvelloUpdateAction.storeOpened);
+    expect((await updates.check()).status, UpdateStatus.failed);
+    expect(await updates.openStore(), UpdateAction.storeOpened);
     expect(launched, [
       Uri.parse('ms-windows-store://pdp/?productid=9EXAMPLE'),
       Uri.parse('https://apps.microsoft.com/detail/9EXAMPLE'),
@@ -123,7 +123,7 @@ void main() {
       adapter: adapter,
       shouldDefer: () => busy,
     );
-    Future<NimvelloUpdateAction?>? result;
+    Future<UpdateAction?>? result;
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -149,9 +149,9 @@ void main() {
     busy = true;
     await tester.tap(find.text('Install'));
     await tester.pumpAndSettle();
-    expect(await result, NimvelloUpdateAction.deferred);
+    expect(await result, UpdateAction.deferred);
     expect(adapter.installs, 0);
     busy = false;
-    expect(await updates.update(_offer), NimvelloUpdateAction.cancelled);
+    expect(await updates.update(_offer), UpdateAction.cancelled);
   });
 }

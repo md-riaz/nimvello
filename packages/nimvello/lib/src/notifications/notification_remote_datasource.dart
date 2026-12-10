@@ -1,19 +1,19 @@
-import '../http/nimvello_api_service.dart';
+import '../http/api_service.dart';
 
 import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 class NotificationRemoteDataSource {
   final NimvelloApiService api;
-  final NimvelloNotificationConfig config;
+  final NotificationConfig config;
 
   NotificationRemoteDataSource({required this.api, required this.config});
 
-  Future<List<NimvelloNotification>> index() async {
-    final response = await api.get<List<NimvelloNotification>>(
+  Future<List<NotificationPayload>> index() async {
+    final response = await api.get<List<NotificationPayload>>(
       config.notificationsEndpoint,
       parser: _parseNotifications,
     );
-    return response.data ?? const <NimvelloNotification>[];
+    return response.data ?? const <NotificationPayload>[];
   }
 
   Future<void> markAsRead(String id) async {
@@ -42,7 +42,7 @@ class NotificationRemoteDataSource {
     );
   }
 
-  List<NimvelloNotification> _parseNotifications(Object? value) {
+  List<NotificationPayload> _parseNotifications(Object? value) {
     final items = switch (value) {
       List() => value,
       {'data': final List data} => data,

@@ -85,7 +85,7 @@ class MockMessagesDataSource implements MessagesDataSource {
       createdAt: DateTime.now(),
     );
     bucket.add(assistantMsg);
-    return NimvelloMockApi.ok<ChatMessage>(
+    return MockApi.ok<ChatMessage>(
       assistantMsg.toJson(),
       parser: (v) => ChatMessage.fromJson(v as Map<String, dynamic>),
       delayMs: 100,
@@ -94,21 +94,21 @@ class MockMessagesDataSource implements MessagesDataSource {
 
   @override
   Future<void> clearMessages(String conversationId) async {
-    await NimvelloMockApi.ok<void>(null, delayMs: 200);
+    await MockApi.ok<void>(null, delayMs: 200);
     _store[conversationId]?.clear();
   }
 
   @override
   Future<void> rename(String conversationId, String title) =>
-      NimvelloMockApi.ok<void>(null, delayMs: 150);
+      MockApi.ok<void>(null, delayMs: 150);
 
   @override
   Future<void> toggleStar(String conversationId) =>
-      NimvelloMockApi.ok<void>(null, delayMs: 100);
+      MockApi.ok<void>(null, delayMs: 100);
 
   @override
   Future<void> delete(String conversationId) async {
-    await NimvelloMockApi.ok<void>(null, delayMs: 200);
+    await MockApi.ok<void>(null, delayMs: 200);
     _store.remove(conversationId);
   }
 
@@ -125,7 +125,7 @@ class MockMessagesDataSource implements MessagesDataSource {
       return 'I can see you\'ve shared ${count == 1 ? 'a file' : '$count files'}. '
           'In a real integration I\'d analyse the content with Claude\'s vision '
           'and document-understanding capabilities. The attachment URLs were uploaded '
-          'via `NimvelloAttachmentsMixin.uploadAll()` and are now available in your '
+          'via `AttachmentsMixin.uploadAll()` and are now available in your '
           "controller's `uploadedUrls` getter.";
     }
     final lower = input.toLowerCase();

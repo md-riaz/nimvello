@@ -64,7 +64,7 @@ users/
     users_model.dart
   data/
     users_remote_data_source.dart      ← calls Nimvello.api
-    users_repository.dart              ← implements NimvelloRepository<UsersModel, int>
+    users_repository.dart              ← implements Repository<UsersModel, int>
   services/
     users_service.dart                 ← plain class, not GetxService
   controllers/

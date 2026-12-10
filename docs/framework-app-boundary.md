@@ -24,16 +24,16 @@ These categories live in `packages/nimvello/lib/src/` and are re-exported throug
 | Category | Key exports | Rule that places it here |
 |---|---|---|
 | **Bootstrap & DI** | `Nimvello.boot()`, `NimvelloConfig` | Every app needs exactly one initialization path |
-| **HTTP client** | `NimvelloApiService`, `ApiResponse`, `ApiException`, `NimvelloApiInterceptor` | Domain-agnostic transport; apps configure base URL and interceptors, not the client |
-| **Mock utilities** | `MockApiService`, `NimvelloMockApi` | Shared testing infrastructure; avoids each app re-implementing delay/error simulation |
+| **HTTP client** | `NimvelloApiService`, `ApiResponse`, `ApiException`, `ApiInterceptor` | Domain-agnostic transport; apps configure base URL and interceptors, not the client |
+| **Mock utilities** | `MockApiService`, `MockApi` | Shared testing infrastructure; avoids each app re-implementing delay/error simulation |
 | **Auth** | `AuthService`, `NimvelloUser`, `SessionState` | `NimvelloUser` is a base type apps extend; the service manages tokens/session, not profile fields |
 | **Routing** | `NimvelloNav`, `NimvelloRouteGuard`, `NimvelloAuthGuard` | Navigation primitives and guards are domain-agnostic plumbing |
-| **Storage** | `NimvelloStorageService` | Key-value persistence abstraction — apps choose what to store, not how |
+| **Storage** | `StorageService` | Key-value persistence abstraction — apps choose what to store, not how |
 | **Pagination** | `PaginatedData<T>`, `CursorPage<T,C>`, `NimvelloPaginatedController`, `NimvelloCursorController` | Generic data-loading contracts; zero knowledge of what `T` is |
 | **Feature flags** | `FeatureService`, `NimvelloFeature` | Infrastructure for toggling capabilities; apps register and read flags, framework does not know their names |
 | **Permissions** | `PermissionService` | Evaluates app-defined permission and role strings. See [Permissions](permissions.md). |
 | **Notifications** | `NimvelloNotify`, `PushAdapter`, `NotificationEvent` | Infrastructure for delivery channels; payload content is app-defined |
-| **Media / uploads** | `NimvelloMediaService`, `NimvelloAttachment`, `NimvelloAttachmentsMixin`, `NimvelloUploadAdapter` | File-picking and upload normalization; apps plug in their own backend adapter |
+| **Media / uploads** | `MediaService`, `MediaAttachment`, `AttachmentsMixin`, `UploadAdapter` | File-picking and upload normalization; apps plug in their own backend adapter |
 | **Controller bases** | `NimvelloController`, `NimvelloFormController` | Standardize `loading`/`error`/`run()` patterns; no domain methods |
 
 **Framework rule:** If adding a method or field to a framework class requires knowing the name of any route, model, or endpoint specific to one app, the code does not belong in the framework.
@@ -105,7 +105,7 @@ Explicit rulings on cases that have been debated or are likely to come up again.
 | **Pending message queue** (offline-first send buffer) | `APP` | Queue mechanics depend entirely on the domain's entity graph. Extract a generic `NimvelloOfflineQueue<T>` only after two distinct use cases appear. |
 | **Rename dialog** (`_RenameDialog` StatefulWidget) | `APP` | The prompt, field hint, and target entity are chat-specific. Use an app-owned dialog. |
 | **Cursor pagination primitives** (`CursorPage<T,C>`, `NimvelloCursorController`) | `FW` | Fully generic. The controller calls an abstract `fetchNextPage(C? cursor)`; the framework knows nothing about what `T` or `C` are. |
-| **Mock seeded data** (`MockMessagesDataSource._store`, 22 messages) | `APP` | `NimvelloMockApi` (framework) provides delay/error mechanics. What you seed is domain content and lives in the app's data sources. |
+| **Mock seeded data** (`MockMessagesDataSource._store`, 22 messages) | `APP` | `MockApi` (framework) provides delay/error mechanics. What you seed is domain content and lives in the app's data sources. |
 | **`NimvelloUser` extension fields** (adding `plan`, `avatarUrl`, etc.) | `APP` | Extend `NimvelloUser` in the app via a subclass or `Nimvello.userAs<T>()`. Base class stays lean. |
 | **Feature flag names** (`'chat.voice'`, `'chat.canvas'`) | `APP` | Names are product vocabulary. `FeatureService.register()` is framework; the flags registered via it are app config. Registration goes in `main()`, not in any controller. |
 | **Push notification payload shape** | `APP` | `NotificationPayload` (framework) carries the envelope. Parsing `data` into a `MessageNotification` domain object is app work. |
