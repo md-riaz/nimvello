@@ -197,6 +197,3 @@ class MediaAttachment {
     }
   }
 }
-
-typedef NimvelloPickerConfig = PickerConfig;
-typedef NimvelloAttachment = MediaAttachment;

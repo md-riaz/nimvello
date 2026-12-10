@@ -10,7 +10,7 @@ import 'package:nimvello/nimvello.dart';
 class AccountController extends NimvelloController {
   bool get isAuthenticated => Nimvello.auth.isAuthenticated.value;
 
-  NimvelloUser? get currentUser => Nimvello.auth.user;
+  Authenticatable? get currentUser => Nimvello.auth.user;
 
   /// Fallback user shown when no real session is active.
   static const mockUser = _MockUser(

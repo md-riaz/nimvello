@@ -35,5 +35,3 @@ class EnvService extends GetxService {
   /// [NimvelloEnv.all].
   Map<String, String> get all => NimvelloEnv.all;
 }
-
-typedef NimvelloEnvService = EnvService;

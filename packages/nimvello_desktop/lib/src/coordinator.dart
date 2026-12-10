@@ -1239,5 +1239,3 @@ class DesktopCoordinator implements DesktopService {
     pending.forEach(_events.add);
   }
 }
-
-typedef NimvelloDesktopCoordinator = DesktopCoordinator;

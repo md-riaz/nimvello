@@ -129,5 +129,3 @@ class FcmAdapter implements PushAdapter {
     _onMessageOpenedAppSub = null;
   }
 }
-
-typedef NimvelloFcmAdapter = FcmAdapter;

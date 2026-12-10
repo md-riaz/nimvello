@@ -50,5 +50,3 @@ class NotificationConfig {
     this.notificationParser,
   });
 }
-
-typedef NimvelloNotificationConfig = NotificationConfig;

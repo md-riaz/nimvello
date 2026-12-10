@@ -4,17 +4,17 @@ import 'package:nimvello_auth/nimvello_auth.dart';
 
 class PermissionService extends GetxService {
   final AuthService auth;
-  final bool Function(NimvelloUser user, String permission)? _resolver;
+  final bool Function(Authenticatable user, String permission)? _resolver;
 
   PermissionService({
     required this.auth,
-    bool Function(NimvelloUser user, String permission)? permissionResolver,
+    bool Function(Authenticatable user, String permission)? permissionResolver,
   }) : _resolver = permissionResolver;
 
   /// Returns true if the current user may perform [permission].
   ///
   /// Uses [AuthConfig.permissionResolver] when configured; otherwise
-  /// checks whether [permission] appears in [NimvelloUser.permissions].
+  /// checks whether [permission] appears in [Authenticatable.permissions].
   bool can(String permission) {
     final user = auth.currentUser.value;
     if (user == null) return false;

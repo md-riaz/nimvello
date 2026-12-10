@@ -36,5 +36,3 @@ class DbSchema {
     );
   }
 }
-
-typedef NimvelloDbSchema = DbSchema;

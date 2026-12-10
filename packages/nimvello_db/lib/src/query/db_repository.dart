@@ -36,5 +36,3 @@ class DbRepository<T, ID> implements Repository<T, ID> {
     await table.delete(id);
   }
 }
-
-typedef NimvelloDbRepository<T, ID> = DbRepository<T, ID>;

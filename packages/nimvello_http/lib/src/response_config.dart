@@ -32,5 +32,3 @@ class ResponseConfig {
     this.errorsKey = 'errors',
   });
 }
-
-typedef NimvelloResponseConfig = ResponseConfig;

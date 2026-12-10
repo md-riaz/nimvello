@@ -48,7 +48,7 @@ Once logged in, session state is available from anywhere:
 
 ```dart
 Nimvello.auth.check;         // bool — true when authenticated
-Nimvello.auth.user;          // NimvelloUser? — current user
+Nimvello.auth.user;          // AuthUser? — current user
 Nimvello.auth.sessionState;  // SessionState enum
 ```
 
@@ -119,7 +119,7 @@ Services that need to clean up user data implement logout-aware hooks:
 
 ## Mock auth
 
-In mock mode, `Nimvello.auth.login()` accepts any credentials and seeds a configurable `NimvelloUser` with roles and permissions — no backend required while building your UI.
+In mock mode, `Nimvello.auth.login()` accepts any credentials and seeds a configurable `AuthUser` with roles and permissions — no backend required while building your UI.
 
 ---
 

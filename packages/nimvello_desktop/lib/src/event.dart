@@ -69,6 +69,3 @@ final class DesktopEvent {
       '${uri == null ? '' : ', uri: $uri'}'
       '${data.isEmpty ? '' : ', data: $data'})';
 }
-
-typedef NimvelloDesktopEventType = DesktopEventType;
-typedef NimvelloDesktopEvent = DesktopEvent;

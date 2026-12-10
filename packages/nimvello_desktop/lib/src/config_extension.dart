@@ -20,5 +20,3 @@ class DesktopConfigExtension extends NimvelloConfigExtension {
   /// Identity of the app in Windows notifications and the Start menu.
   final String? windowsAppUserModelId;
 }
-
-typedef NimvelloDesktopConfigExtension = DesktopConfigExtension;

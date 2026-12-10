@@ -131,7 +131,3 @@ class RetryInterceptor extends ApiInterceptor {
     }
   }
 }
-
-typedef NimvelloApiInterceptor = ApiInterceptor;
-typedef NimvelloLogInterceptor = ApiLogInterceptor;
-typedef NimvelloRetryInterceptor = RetryInterceptor;

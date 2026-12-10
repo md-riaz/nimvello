@@ -565,6 +565,3 @@ class _CaptionIconPainter extends CustomPainter {
   bool shouldRepaint(covariant _CaptionIconPainter oldDelegate) =>
       oldDelegate.kind != kind || oldDelegate.color != color;
 }
-
-typedef NimvelloTitleBarWindowActions = TitleBarWindowActions;
-typedef NimvelloTitleBarFrame = TitleBarFrame;

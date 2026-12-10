@@ -1226,7 +1226,10 @@ dependencies:
     final package = nimvelloPackageCatalog['nimvello_env']!;
     expect(package.name, 'nimvello_env');
     expect(package.pluginExpr, 'NimvelloEnvPlugin()');
-    expect(package.importLine, "import 'package:nimvello_env/nimvello_env.dart';");
+    expect(
+      package.importLine,
+      "import 'package:nimvello_env/nimvello_env.dart';",
+    );
     expect(package.notes, isNotEmpty);
   });
 
@@ -1431,7 +1434,10 @@ Future<void> main() async {
 
       final mainContent = File('${app.path}/lib/main.dart').readAsStringSync();
       expect(mainContent, contains('NimvelloEnvPlugin()'));
-      expect(mainContent, contains("import 'package:nimvello_env/nimvello_env.dart';"));
+      expect(
+        mainContent,
+        contains("import 'package:nimvello_env/nimvello_env.dart';"),
+      );
       expect(mainContent, contains('plugins: [NimvelloEnvPlugin()]'));
 
       final stdoutText = install.stdout.toString();
@@ -1765,7 +1771,7 @@ dependencies:
 ''',
         mainContent: '''
 void main() {
-  final desktop = NimvelloDesktopCoordinator();
+  final desktop = DesktopCoordinator();
   Firebase.initializeApp();
   Nimvello.boot(plugins: [NimvelloEnvPlugin(), NimvelloDbPlugin(databaseName: 'app'), NimvelloOfflinePlugin()],
     pushAdapter: FcmAdapter(), localAdapter: LocalNotificationsAdapter());

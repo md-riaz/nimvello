@@ -276,7 +276,7 @@ class _SessionSection extends StatelessWidget {
           ListTile(
             title: Text('User object', style: textTheme.bodyMedium),
             trailing: Text(
-              controller.currentUser != null ? 'NimvelloUser' : 'null',
+              controller.currentUser != null ? 'AuthUser' : 'null',
               style: textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -367,7 +367,7 @@ class _SdkPatternsSection extends StatelessWidget {
         _CodeCard(
           title: 'Custom user model',
           code:
-              'class AppUser implements NimvelloUser {\n'
+              'class AppUser implements Authenticatable {\n'
               '  // your fields ...\n'
               '  static AppUser fromJson(Map<String, dynamic> j) => ...;\n'
               '}\n\n'

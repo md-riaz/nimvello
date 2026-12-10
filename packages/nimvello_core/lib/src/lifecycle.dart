@@ -79,8 +79,3 @@ class LifecycleRegistry extends GetxService {
     }
   }
 }
-
-typedef NimvelloLogoutAware = LogoutAware;
-typedef NimvelloLogoutAwareDefaults = LogoutAwareDefaults;
-typedef NimvelloLogoutHook = LogoutHook;
-typedef NimvelloLifecycleRegistry = LifecycleRegistry;

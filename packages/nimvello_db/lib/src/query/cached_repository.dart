@@ -195,5 +195,3 @@ class CachedRepository<T, ID> implements Repository<T, ID> {
     }
   }
 }
-
-typedef NimvelloCachedRepository<T, ID> = CachedRepository<T, ID>;

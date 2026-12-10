@@ -71,8 +71,8 @@ In mock mode, configure roles and permissions in your mock user so screens refle
 
 ```dart
 // In your mock auth data source
-final mockUser = NimvelloUser(
-  id: '1',
+const mockUser = AuthUser(
+  id: 1,
   name: 'Demo User',
   email: 'demo@example.com',
   roles: ['admin'],

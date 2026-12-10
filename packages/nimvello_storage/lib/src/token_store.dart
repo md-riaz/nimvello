@@ -4,5 +4,3 @@ abstract interface class TokenStore {
   Future<String?> getToken();
   Future<void> clearToken();
 }
-
-typedef NimvelloTokenStore = TokenStore;

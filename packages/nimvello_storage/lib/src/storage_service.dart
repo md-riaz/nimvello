@@ -242,5 +242,3 @@ class StorageService extends GetxService implements TokenStore {
     );
   }
 }
-
-typedef NimvelloStorageService = StorageService;

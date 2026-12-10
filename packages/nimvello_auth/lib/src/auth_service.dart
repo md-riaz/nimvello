@@ -18,7 +18,7 @@ class AuthService extends GetxService {
   /// Optional hook invoked after a successful login (e.g. to sync feature
   /// entitlements or initialize notifications). A failure here must never
   /// fail login itself — see the try/catch around its invocation below.
-  final Future<void> Function(NimvelloUser user)? onLoginSuccess;
+  final Future<void> Function(Authenticatable user)? onLoginSuccess;
   LogoutHandler? _logoutCoordinator;
 
   AuthService({
@@ -33,12 +33,12 @@ class AuthService extends GetxService {
     });
   }
 
-  final Rxn<NimvelloUser> currentUser = Rxn<NimvelloUser>();
+  final Rxn<Authenticatable> currentUser = Rxn<Authenticatable>();
   final Rx<SessionState> state = SessionState.guest.obs;
   final RxBool isAuthenticated = false.obs;
 
   AuthUser? get user => userAs<AuthUser>();
-  T? userAs<T extends NimvelloUser>() {
+  T? userAs<T extends Authenticatable>() {
     final u = currentUser.value;
     return u is T ? u : null;
   }
@@ -68,7 +68,7 @@ class AuthService extends GetxService {
     return this;
   }
 
-  Future<NimvelloUser> login(Map<String, dynamic> credentials) async {
+  Future<Authenticatable> login(Map<String, dynamic> credentials) async {
     state.value = SessionState.authenticating;
     try {
       final response = await api.post<Map<String, dynamic>>(
@@ -158,7 +158,7 @@ class AuthService extends GetxService {
     await tokenStore.clearToken();
   }
 
-  Future<NimvelloUser?> me() async {
+  Future<Authenticatable?> me() async {
     final response = await api.get<Map<String, dynamic>>(
       config.meEndpoint,
       parser: (value) => Map<String, dynamic>.from(value as Map),

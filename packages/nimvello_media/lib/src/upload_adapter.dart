@@ -66,7 +66,3 @@ class MockUploadAdapter implements UploadAdapter {
   static int _counter = 1000;
   static String _fakeId() => (++_counter).toString();
 }
-
-typedef NimvelloUploadResult = UploadResult;
-typedef NimvelloUploadAdapter = UploadAdapter;
-typedef NimvelloMockUploadAdapter = MockUploadAdapter;

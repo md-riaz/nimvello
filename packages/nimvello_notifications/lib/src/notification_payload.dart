@@ -186,5 +186,3 @@ DateTime? _date(Object? value) {
   if (value is DateTime) return value;
   return DateTime.tryParse(value.toString());
 }
-
-typedef NimvelloNotification = NotificationPayload;

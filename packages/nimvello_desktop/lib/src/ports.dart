@@ -239,13 +239,3 @@ abstract interface class HotkeyPort {
   /// Unregisters all hotkeys and tears down native resources.
   Future<void> stop();
 }
-
-typedef NimvelloDesktopDisplayPort = DisplayPort;
-typedef NimvelloDesktopWindowPort = WindowPort;
-typedef NimvelloDesktopStoragePort = DesktopStoragePort;
-typedef NimvelloDesktopTrayPort = TrayPort;
-typedef NimvelloDesktopAutoStartPort = AutoStartPort;
-typedef NimvelloDesktopSingleInstancePort = SingleInstancePort;
-typedef NimvelloDesktopLinkPort = LinkPort;
-typedef NimvelloPowerSignal = PowerSignal;
-typedef NimvelloDesktopPowerPort = PowerPort;

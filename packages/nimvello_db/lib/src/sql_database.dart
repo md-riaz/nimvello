@@ -61,5 +61,3 @@ class SqlDatabase extends GeneratedDatabase {
     beforeOpen: (details) => customStatement('PRAGMA foreign_keys = ON'),
   );
 }
-
-typedef NimvelloSqlDatabase = SqlDatabase;

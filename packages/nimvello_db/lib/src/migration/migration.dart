@@ -36,6 +36,3 @@ abstract class DbMigration {
   /// no-op, since most apps never need to roll a schema back.
   Future<void> down(DbMigrationContext context) async {}
 }
-
-typedef NimvelloMigrationContext = DbMigrationContext;
-typedef NimvelloMigration = DbMigration;

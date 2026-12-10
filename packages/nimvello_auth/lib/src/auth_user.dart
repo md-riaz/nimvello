@@ -4,7 +4,7 @@
 /// with custom fields, ID types, and parsing logic.
 ///
 /// ```dart
-/// class AppUser implements NimvelloUser {
+/// class AppUser implements Authenticatable {
 ///   final String uuid;          // UUID instead of int
 ///   final String name;
 ///   final String? phone;        // phone/OTP auth — no email
@@ -31,13 +31,11 @@ abstract interface class Authenticatable {
   Map<String, dynamic> toJson();
 }
 
-typedef NimvelloUser = Authenticatable;
-
 /// Built-in user model — use as-is when your backend matches the default shape.
 ///
-/// Override with your own class implementing [NimvelloUser] when you need custom
+/// Override with your own class implementing [Authenticatable] when you need custom
 /// fields, a different ID type, or non-standard JSON keys.
-class AuthUser implements NimvelloUser {
+class AuthUser implements Authenticatable {
   final int id;
   final String name;
 

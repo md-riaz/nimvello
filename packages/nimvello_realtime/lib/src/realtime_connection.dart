@@ -91,9 +91,3 @@ abstract interface class RealtimeConnection {
   /// Terminal and idempotent. Construct a new connection after terminal failure.
   Future<void> close();
 }
-
-typedef NimvelloRealtimeState = RealtimeState;
-typedef NimvelloRealtimeFailure = RealtimeFailure;
-typedef NimvelloRealtimeUnauthorized = RealtimeUnauthorized;
-typedef NimvelloRealtimeHeartbeat = RealtimeHeartbeat;
-typedef NimvelloRealtimeConnection = RealtimeConnection;

@@ -239,5 +239,3 @@ const _connectionErrorTypes = {
   DioExceptionType.receiveTimeout,
   DioExceptionType.sendTimeout,
 };
-
-typedef NimvelloHttpClient = ApiHttpClient;

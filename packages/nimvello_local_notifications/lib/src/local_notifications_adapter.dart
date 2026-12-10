@@ -117,5 +117,3 @@ class LocalNotificationsAdapter implements LocalNotificationAdapter {
     return jsonEncode(payload);
   }
 }
-
-typedef NimvelloLocalNotificationsAdapter = LocalNotificationsAdapter;

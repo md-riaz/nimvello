@@ -26,6 +26,3 @@ abstract class RemoteDataSource<T, ID> {
   Future<T> update(ID id, Map<String, dynamic> data);
   Future<void> destroy(ID id);
 }
-
-typedef NimvelloRepository<T, ID> = Repository<T, ID>;
-typedef NimvelloRemoteDataSource<T, ID> = RemoteDataSource<T, ID>;

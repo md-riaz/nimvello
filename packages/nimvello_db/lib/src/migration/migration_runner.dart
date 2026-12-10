@@ -72,5 +72,3 @@ class DbMigrationRunner {
     }
   }
 }
-
-typedef NimvelloMigrationRunner = DbMigrationRunner;

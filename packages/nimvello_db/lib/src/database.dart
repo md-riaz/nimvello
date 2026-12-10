@@ -108,5 +108,3 @@ class AppDatabase extends GetxService {
     _db = null;
   }
 }
-
-typedef NimvelloDatabase = AppDatabase;

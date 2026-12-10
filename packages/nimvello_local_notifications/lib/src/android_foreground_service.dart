@@ -88,10 +88,3 @@ class AndroidOngoingNotification {
   /// Returns true when the activation requests a clean service exit.
   bool handlesExit(String? actionId) => actionId == exitActionId;
 }
-
-typedef NimvelloAndroidForegroundServiceType = AndroidForegroundServiceType;
-typedef NimvelloAndroidForegroundStartResult = AndroidForegroundStartResult;
-typedef NimvelloAndroidForegroundStarted = AndroidForegroundStarted;
-typedef NimvelloAndroidBackgroundStartBlocked = AndroidBackgroundStartBlocked;
-typedef NimvelloAndroidForegroundStartFailed = AndroidForegroundStartFailed;
-typedef NimvelloAndroidOngoingNotification = AndroidOngoingNotification;

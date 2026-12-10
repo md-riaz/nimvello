@@ -151,11 +151,3 @@ final class RealtimePoller<T> {
     }
   }
 }
-
-typedef NimvelloRealtimeTransport = RealtimeTransport;
-typedef NimvelloRealtimePage<T> = RealtimePage<T>;
-typedef NimvelloRealtimeFetch<T> = RealtimeFetch<T>;
-typedef NimvelloRealtimeAccept<T> = RealtimeAccept<T>;
-typedef NimvelloRealtimeReadCursor = RealtimeReadCursor;
-typedef NimvelloRealtimeWriteCursor = RealtimeWriteCursor;
-typedef NimvelloRealtimePoller<T> = RealtimePoller<T>;

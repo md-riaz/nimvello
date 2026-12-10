@@ -26,7 +26,7 @@ These categories live in `packages/nimvello/lib/src/` and are re-exported throug
 | **Bootstrap & DI** | `Nimvello.boot()`, `NimvelloConfig` | Every app needs exactly one initialization path |
 | **HTTP client** | `NimvelloApiService`, `ApiResponse`, `ApiException`, `ApiInterceptor` | Domain-agnostic transport; apps configure base URL and interceptors, not the client |
 | **Mock utilities** | `MockApiService`, `MockApi` | Shared testing infrastructure; avoids each app re-implementing delay/error simulation |
-| **Auth** | `AuthService`, `NimvelloUser`, `SessionState` | `NimvelloUser` is a base type apps extend; the service manages tokens/session, not profile fields |
+| **Auth** | `AuthService`, `Authenticatable`, `AuthUser`, `SessionState` | `Authenticatable` is the contract apps implement; `AuthUser` is the default model; the service manages tokens/session, not profile fields |
 | **Routing** | `NimvelloNav`, `NimvelloRouteGuard`, `NimvelloAuthGuard` | Navigation primitives and guards are domain-agnostic plumbing |
 | **Storage** | `StorageService` | Key-value persistence abstraction — apps choose what to store, not how |
 | **Pagination** | `PaginatedData<T>`, `CursorPage<T,C>`, `NimvelloPaginatedController`, `NimvelloCursorController` | Generic data-loading contracts; zero knowledge of what `T` is |
@@ -106,7 +106,7 @@ Explicit rulings on cases that have been debated or are likely to come up again.
 | **Rename dialog** (`_RenameDialog` StatefulWidget) | `APP` | The prompt, field hint, and target entity are chat-specific. Use an app-owned dialog. |
 | **Cursor pagination primitives** (`CursorPage<T,C>`, `NimvelloCursorController`) | `FW` | Fully generic. The controller calls an abstract `fetchNextPage(C? cursor)`; the framework knows nothing about what `T` or `C` are. |
 | **Mock seeded data** (`MockMessagesDataSource._store`, 22 messages) | `APP` | `MockApi` (framework) provides delay/error mechanics. What you seed is domain content and lives in the app's data sources. |
-| **`NimvelloUser` extension fields** (adding `plan`, `avatarUrl`, etc.) | `APP` | Extend `NimvelloUser` in the app via a subclass or `Nimvello.userAs<T>()`. Base class stays lean. |
+| **Custom user extension fields** (adding `plan`, `avatarUrl`, etc.) | `APP` | Implement `Authenticatable` in the app via a custom model or read it with `Nimvello.userAs<T>()`. Base model stays lean. |
 | **Feature flag names** (`'chat.voice'`, `'chat.canvas'`) | `APP` | Names are product vocabulary. `FeatureService.register()` is framework; the flags registered via it are app config. Registration goes in `main()`, not in any controller. |
 | **Push notification payload shape** | `APP` | `NotificationPayload` (framework) carries the envelope. Parsing `data` into a `MessageNotification` domain object is app work. |
 

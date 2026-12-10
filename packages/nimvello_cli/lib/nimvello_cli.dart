@@ -555,11 +555,9 @@ List<String> doctorPackageWarnings(
         installed(package.name) &&
         !bootWiresPlugin(mainContent, package.pluginExpr!) &&
         !constructed(package.pluginExpr!.split('(').first) &&
-        !(package.name == 'nimvello_db' &&
-            (constructed('AppDatabase') || constructed('NimvelloDatabase'))) &&
+        !(package.name == 'nimvello_db' && constructed('AppDatabase')) &&
         !(package.name == 'nimvello_offline' &&
             (constructed('OfflineFirstRepository') ||
-                constructed('NimvelloOfflineFirstRepository') ||
                 constructed('ToggleConnectivitySource') ||
                 constructed('ConnectivityPlusSource')))) {
       warnings.add(
@@ -577,20 +575,17 @@ List<String> doctorPackageWarnings(
     );
   }
   for (final adapter in {
-    'nimvello_fcm': ('pushAdapter', 'FcmAdapter', 'NimvelloFcmAdapter'),
+    'nimvello_fcm': ('pushAdapter', 'FcmAdapter'),
     'nimvello_local_notifications': (
       'localAdapter',
       'LocalNotificationsAdapter',
-      'NimvelloLocalNotificationsAdapter',
     ),
   }.entries) {
-    final (argument, type, legacyType) = adapter.value;
+    final (argument, type) = adapter.value;
     if (installed(adapter.key) &&
-        !RegExp(
-          '\\b$argument\\s*:\\s*(?:const\\s+)?(?:$type|$legacyType)\\s*\\(',
-        ).hasMatch(body) &&
+        !RegExp('\\b$argument\\s*:\\s*(?:const\\s+)?$type\\s*\\(')
+            .hasMatch(body) &&
         !constructed(type) &&
-        !constructed(legacyType) &&
         !(adapter.key == 'nimvello_local_notifications' &&
             constructed('FlutterLocalNotificationsNativeAdapter'))) {
       warnings.add(
@@ -599,7 +594,7 @@ List<String> doctorPackageWarnings(
     }
   }
   if (installed('nimvello_desktop') &&
-      !RegExp(r'\b(?:Nimvello)?DesktopCoordinator\s*\(').hasMatch(mask) &&
+      !RegExp(r'\bDesktopCoordinator\s*\(').hasMatch(mask) &&
       !constructed('NimvelloDesktopPlugin')) {
     warnings.add(
       'nimvello_desktop is declared but DesktopCoordinator or NimvelloDesktopPlugin is not constructed in lib/.',

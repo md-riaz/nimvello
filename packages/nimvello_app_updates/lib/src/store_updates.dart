@@ -212,8 +212,3 @@ class _OfficialStoreAdapter implements StoreUpdateAdapter {
     };
   }
 }
-
-typedef NimvelloUpdateStatus = UpdateStatus;
-typedef NimvelloUpdateAction = UpdateAction;
-typedef NimvelloUpdateCheck = UpdateCheck;
-typedef NimvelloStoreUpdateAdapter = StoreUpdateAdapter;

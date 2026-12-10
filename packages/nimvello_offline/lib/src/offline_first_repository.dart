@@ -178,5 +178,3 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
     }
   }
 }
-
-typedef NimvelloOfflineFirstRepository<T, ID> = OfflineFirstRepository<T, ID>;

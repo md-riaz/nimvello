@@ -4,5 +4,3 @@ abstract interface class LogoutHandler {
     required Future<void> Function() clearSession,
   });
 }
-
-typedef NimvelloLogoutHandler = LogoutHandler;

@@ -35,7 +35,7 @@ class AuthConfig {
   final Map<String, dynamic>? Function(Map<String, dynamic> payload)?
   meUserExtractor;
 
-  /// Converts the extracted user map into your [NimvelloUser] model.
+  /// Converts the extracted user map into your [Authenticatable] model.
   ///
   /// Required when you own your own user class. If omitted, [AuthUser.fromJson]
   /// is used — sufficient for apps that don't need custom fields.
@@ -45,13 +45,13 @@ class AuthConfig {
   /// ```
   ///
   /// The parser is also called when restoring a persisted session, so it must
-  /// be able to round-trip whatever [NimvelloUser.toJson] returns.
-  final NimvelloUser Function(Map<String, dynamic>)? userParser;
+  /// be able to round-trip whatever [Authenticatable.toJson] returns.
+  final Authenticatable Function(Map<String, dynamic>)? userParser;
 
   /// Controls how [PermissionService.can] resolves a permission string.
   ///
   /// By default, `can(p)` returns true when `p` appears in
-  /// [NimvelloUser.permissions]. Override to support other access-control models:
+  /// [Authenticatable.permissions]. Override to support other access-control models:
   ///
   /// **Roles only** — admin can do everything, editor has limited access:
   /// ```dart
@@ -64,7 +64,7 @@ class AuthConfig {
   /// },
   /// ```
   ///
-  /// **Resource permissions only** — no override needed; [NimvelloUser.permissions]
+  /// **Resource permissions only** — no override needed; [Authenticatable.permissions]
   /// can hold any strings your backend returns (`'posts:read'`, `'users:write'`).
   ///
   /// **Hybrid** — permissions first, role wildcard as fallback:
@@ -73,7 +73,8 @@ class AuthConfig {
   ///     user.permissions.contains(permission) ||
   ///     user.roles.contains('superadmin'),
   /// ```
-  final bool Function(NimvelloUser user, String permission)? permissionResolver;
+  final bool Function(Authenticatable user, String permission)?
+  permissionResolver;
 
   /// Key used to store the auth token in secure storage / shared prefs.
   ///
@@ -98,5 +99,3 @@ class AuthConfig {
     this.tokenStorageKey = 'velora.auth.token',
   });
 }
-
-typedef NimvelloAuthConfig = AuthConfig;

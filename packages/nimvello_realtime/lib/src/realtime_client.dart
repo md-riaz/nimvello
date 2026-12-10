@@ -290,9 +290,3 @@ class RealtimeClient {
     await _errors.close();
   }
 }
-
-typedef NimvelloRealtimeMessage = RealtimeMessage;
-typedef NimvelloRealtimeCheckpointStore = RealtimeCheckpointStore;
-typedef NimvelloRealtimeReconciler = RealtimeReconciler;
-typedef NimvelloRealtimeClientFailure = RealtimeClientFailure;
-typedef NimvelloRealtimeClient = RealtimeClient;

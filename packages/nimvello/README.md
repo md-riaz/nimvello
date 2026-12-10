@@ -78,9 +78,8 @@ Nimvello.auth.isAuthenticated; // RxBool
 await Nimvello.logout();
 ```
 
-Custom user models implement `Authenticatable` (the existing `NimvelloUser`
-name remains an alias) and are configured with `AuthConfig.userParser`.
-Read them with `Nimvello.auth.userAs<MyUser>()`; `Nimvello.auth.user` is null when
+Custom user models implement `Authenticatable` and are configured with
+`AuthConfig.userParser`. Read them with `Nimvello.auth.userAs<MyUser>()`; `Nimvello.auth.user` is null when
 the current user is not an `AuthUser`. The reactive `currentUser` retains the
 custom model.
 

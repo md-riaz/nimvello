@@ -172,5 +172,3 @@ mixin AttachmentsMixin {
       .map((a) => a.mediaUuid!)
       .toList();
 }
-
-typedef NimvelloAttachmentsMixin = AttachmentsMixin;

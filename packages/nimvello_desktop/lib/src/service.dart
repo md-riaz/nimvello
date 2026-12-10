@@ -405,12 +405,3 @@ abstract interface class DesktopService {
 
   Future<void> dispose();
 }
-
-typedef NimvelloTitleBarStyle = TitleBarStyle;
-typedef NimvelloTitleBarCaptionMode = TitleBarCaptionMode;
-typedef NimvelloTitleBarTheme = TitleBarTheme;
-typedef NimvelloTrayMenuItem = TrayMenuItem;
-typedef NimvelloTrayConfig = TrayConfig;
-typedef NimvelloDesktopConfig = DesktopConfig;
-typedef NimvelloDesktopCapabilities = DesktopCapabilities;
-typedef NimvelloDesktopService = DesktopService;

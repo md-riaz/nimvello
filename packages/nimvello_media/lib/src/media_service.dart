@@ -141,5 +141,3 @@ class MediaService extends GetxService {
     }
   }
 }
-
-typedef NimvelloMediaService = MediaService;

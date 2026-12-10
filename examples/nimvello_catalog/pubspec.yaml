@@ -1,5 +1,5 @@
 name: nimvello_catalog
-description: Network-first catalog/reader demo — shows nimvello_db's NimvelloCachedRepository (remote-first reads with a local read-through cache/offline fallback), the network-first counterpart to nimvello_chat's local-first offline demo.
+description: Network-first catalog/reader demo — shows nimvello_db's CachedRepository (remote-first reads with a local read-through cache/offline fallback), the network-first counterpart to nimvello_chat's local-first offline demo.
 publish_to: 'none'
 version: 1.0.0+1
 

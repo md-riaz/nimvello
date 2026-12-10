@@ -264,9 +264,3 @@ Object _immutableFrame(Object frame) {
   if (frame is List<int>) return List<int>.unmodifiable(frame);
   throw ArgumentError.value(frame, 'frame', 'Expected String or List<int>.');
 }
-
-typedef NimvelloDurableRealtimeMutation = DurableRealtimeMutation;
-typedef NimvelloRealtimeCommitAck = RealtimeCommitAck;
-typedef NimvelloDurableRealtimeStore = DurableRealtimeStore;
-typedef NimvelloDurableRealtimeSenderFailure = DurableRealtimeSenderFailure;
-typedef NimvelloDurableRealtimeSender = DurableRealtimeSender;

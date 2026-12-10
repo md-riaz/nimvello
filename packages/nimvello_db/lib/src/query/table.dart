@@ -234,5 +234,3 @@ class DbTable<T, ID> {
     });
   }
 }
-
-typedef NimvelloTable<T, ID> = DbTable<T, ID>;

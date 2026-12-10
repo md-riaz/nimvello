@@ -48,5 +48,3 @@ enum Environment {
     }
   }
 }
-
-typedef NimvelloEnvironment = Environment;

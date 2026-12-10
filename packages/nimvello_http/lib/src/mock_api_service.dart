@@ -93,5 +93,3 @@ class MockApi {
     Duration(milliseconds: baseMs + _rng.nextInt(_jitterMs)),
   );
 }
-
-typedef NimvelloMockApi = MockApi;

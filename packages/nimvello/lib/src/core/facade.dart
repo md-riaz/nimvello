@@ -61,16 +61,16 @@ class Nimvello {
   static const NimvelloValidator validator = NimvelloValidator();
 
   /// The currently authenticated user, or null when no session is active.
-  static NimvelloUser? get user => auth.currentUser.value;
+  static Authenticatable? get user => auth.currentUser.value;
 
   /// Returns the current user cast to your own model type.
   ///
   /// ```dart
   /// final user = Nimvello.userAs<AppUser>();
   /// ```
-  static T? userAs<T extends NimvelloUser>() => auth.userAs<T>();
+  static T? userAs<T extends Authenticatable>() => auth.userAs<T>();
 
-  static Future<NimvelloUser> login(Map<String, dynamic> credentials) =>
+  static Future<Authenticatable> login(Map<String, dynamic> credentials) =>
       auth.login(credentials);
 
   static Future<void> logout() => auth.logout();
