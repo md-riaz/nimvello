@@ -20,10 +20,10 @@ import 'src/ui/readiness_app.dart';
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  const desktopConfig = NimvelloDesktopConfig(
+  const desktopConfig = DesktopConfig(
     appId: 'dev.nimvello.desktop_readiness',
     appName: 'Nimvello Desktop Readiness',
-    tray: NimvelloTrayConfig(
+    tray: TrayConfig(
       iconAsset: 'windows/runner/resources/app_icon.ico',
       tooltip: 'Nimvello Desktop Readiness',
     ),
@@ -59,7 +59,7 @@ Future<void> main(List<String> args) async {
     unsubscribe: (topic) async {},
   );
   final database = Get.find<NimvelloDatabase>();
-  final desktop = Get.find<NimvelloDesktopService>();
+  final desktop = Get.find<DesktopService>();
 
   NimvelloNativeNotifications notifications;
   if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {

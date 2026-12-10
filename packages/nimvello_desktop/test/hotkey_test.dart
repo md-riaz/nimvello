@@ -20,17 +20,17 @@ void main() {
     modifiers: {HotkeyModifier.alt},
   );
 
-  NimvelloDesktopCoordinator buildCoordinator({
-    NimvelloDesktopConfig? config,
+  DesktopCoordinator buildCoordinator({
+    DesktopConfig? config,
     bool includeHotkeyPort = true,
   }) {
-    return NimvelloDesktopCoordinator(
+    return DesktopCoordinator(
       config:
           config ??
-          const NimvelloDesktopConfig(
+          const DesktopConfig(
             appId: 'com.test.app',
             appName: 'Test',
-            tray: NimvelloTrayConfig(iconAsset: 'assets/icon.ico'),
+            tray: TrayConfig(iconAsset: 'assets/icon.ico'),
             closeToTray: true,
           ),
       window: window,
@@ -105,7 +105,7 @@ void main() {
   group('hotkey startup and availability', () {
     test('registers configured hotkeys and reports hotkeysAvailable', () async {
       final coordinator = buildCoordinator(
-        config: const NimvelloDesktopConfig(
+        config: const DesktopConfig(
           appId: 'com.test.app',
           appName: 'Test',
           hotkeys: [
@@ -132,7 +132,7 @@ void main() {
     test('degrades gracefully when hotkey port is unsupported', () async {
       hotkeys.supported = false;
       final coordinator = buildCoordinator(
-        config: const NimvelloDesktopConfig(
+        config: const DesktopConfig(
           appId: 'com.test.app',
           appName: 'Test',
           hotkeys: [HotkeyDefinition(id: 'toggle', shortcut: toggleShortcut)],
@@ -165,7 +165,7 @@ void main() {
   group('trigger and push-to-talk events', () {
     test('emits hotkeyTriggered without deduplication suppression', () async {
       final coordinator = buildCoordinator(
-        config: const NimvelloDesktopConfig(
+        config: const DesktopConfig(
           appId: 'com.test.app',
           appName: 'Test',
           hotkeys: [HotkeyDefinition(id: 'toggle', shortcut: toggleShortcut)],
@@ -173,7 +173,7 @@ void main() {
       );
       await coordinator.initialize();
 
-      final events = <NimvelloDesktopEvent>[];
+      final events = <DesktopEvent>[];
       coordinator.events.listen(events.add);
 
       hotkeys.trigger('toggle');
@@ -181,15 +181,15 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(events, hasLength(2));
-      expect(events[0].type, NimvelloDesktopEventType.hotkeyTriggered);
+      expect(events[0].type, DesktopEventType.hotkeyTriggered);
       expect(events[0].id, 'toggle');
       expect(events[0].data['shortcut'], 'Alt+K');
-      expect(events[1].type, NimvelloDesktopEventType.hotkeyTriggered);
+      expect(events[1].type, DesktopEventType.hotkeyTriggered);
     });
 
     test('emits hotkeyPressed and hotkeyReleased for hold mode and suppresses key repeat', () async {
       final coordinator = buildCoordinator(
-        config: const NimvelloDesktopConfig(
+        config: const DesktopConfig(
           appId: 'com.test.app',
           appName: 'Test',
           hotkeys: [
@@ -203,7 +203,7 @@ void main() {
       );
       await coordinator.initialize();
 
-      final events = <NimvelloDesktopEvent>[];
+      final events = <DesktopEvent>[];
       coordinator.events.listen(events.add);
 
       // Duplicate press (key repeat) should emit only one hotkeyPressed.
@@ -218,17 +218,17 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(events.map((e) => e.type).toList(), [
-        NimvelloDesktopEventType.hotkeyPressed,
-        NimvelloDesktopEventType.hotkeyReleased,
-        NimvelloDesktopEventType.hotkeyPressed,
-        NimvelloDesktopEventType.hotkeyReleased,
+        DesktopEventType.hotkeyPressed,
+        DesktopEventType.hotkeyReleased,
+        DesktopEventType.hotkeyPressed,
+        DesktopEventType.hotkeyReleased,
       ]);
       expect(events.every((e) => e.id == 'ptt'), isTrue);
     });
 
     test('ignores mismatched signal kinds for mode', () async {
       final coordinator = buildCoordinator(
-        config: const NimvelloDesktopConfig(
+        config: const DesktopConfig(
           appId: 'com.test.app',
           appName: 'Test',
           hotkeys: [
@@ -243,7 +243,7 @@ void main() {
       );
       await coordinator.initialize();
 
-      final events = <NimvelloDesktopEvent>[];
+      final events = <DesktopEvent>[];
       coordinator.events.listen(events.add);
 
       hotkeys.trigger('ptt');
@@ -261,7 +261,7 @@ void main() {
       () async {
         hotkeys.conflictingShortcuts.add(pttShortcut);
         final coordinator = buildCoordinator(
-          config: const NimvelloDesktopConfig(
+          config: const DesktopConfig(
             appId: 'com.test.app',
             appName: 'Test',
             hotkeys: [
@@ -313,7 +313,7 @@ void main() {
       'replacing or unregistering a held hotkey emits cancelled release',
       () async {
         final coordinator = buildCoordinator(
-          config: const NimvelloDesktopConfig(
+          config: const DesktopConfig(
             appId: 'com.test.app',
             appName: 'Test',
             hotkeys: [
@@ -327,7 +327,7 @@ void main() {
         );
         await coordinator.initialize();
 
-        final events = <NimvelloDesktopEvent>[];
+        final events = <DesktopEvent>[];
         coordinator.events.listen(events.add);
 
         hotkeys.press('ptt');
@@ -343,7 +343,7 @@ void main() {
         await Future<void>.delayed(Duration.zero);
 
         expect(events, hasLength(2));
-        expect(events[1].type, NimvelloDesktopEventType.hotkeyReleased);
+        expect(events[1].type, DesktopEventType.hotkeyReleased);
         expect(events[1].data['cancelled'], isTrue);
         expect(events[1].data['reason'], 'replaced');
         expect(hotkeys.registered['ptt']?.shortcut, toggleShortcut);
@@ -352,7 +352,7 @@ void main() {
 
     test('setHotkeys syncs settings changes while preserving unchanged registrations', () async {
       final coordinator = buildCoordinator(
-        config: const NimvelloDesktopConfig(
+        config: const DesktopConfig(
           appId: 'com.test.app',
           appName: 'Test',
           hotkeys: [
@@ -406,10 +406,10 @@ void main() {
   group('lifecycle integration (tray, suspend/resume, quit, dispose)', () {
     test('hiding to tray keeps global hotkeys registered', () async {
       final coordinator = buildCoordinator(
-        config: const NimvelloDesktopConfig(
+        config: const DesktopConfig(
           appId: 'com.test.app',
           appName: 'Test',
-          tray: NimvelloTrayConfig(iconAsset: 'assets/icon.ico'),
+          tray: TrayConfig(iconAsset: 'assets/icon.ico'),
           closeToTray: true,
           hotkeys: [HotkeyDefinition(id: 'toggle', shortcut: toggleShortcut)],
         ),
@@ -425,7 +425,7 @@ void main() {
 
     test('suspending releases held hotkeys and unregisters; resuming restores them', () async {
       final coordinator = buildCoordinator(
-        config: const NimvelloDesktopConfig(
+        config: const DesktopConfig(
           appId: 'com.test.app',
           appName: 'Test',
           hotkeys: [
@@ -440,13 +440,13 @@ void main() {
       );
       await coordinator.initialize();
 
-      final events = <NimvelloDesktopEvent>[];
+      final events = <DesktopEvent>[];
       coordinator.events.listen(events.add);
 
       hotkeys.press('ptt');
       await Future<void>.delayed(Duration.zero);
 
-      power.add(NimvelloPowerSignal.suspending);
+      power.add(PowerSignal.suspending);
       await Future<void>.delayed(Duration.zero);
 
       expect(hotkeys.registered, isEmpty);
@@ -454,7 +454,7 @@ void main() {
       expect(
         events.any(
           (e) =>
-              e.type == NimvelloDesktopEventType.hotkeyReleased &&
+              e.type == DesktopEventType.hotkeyReleased &&
               e.id == 'ptt' &&
               e.data['cancelled'] == true &&
               e.data['reason'] == 'suspending',
@@ -464,7 +464,7 @@ void main() {
 
       // Simulate another app grabbing toggleShortcut while asleep.
       hotkeys.conflictingShortcuts.add(toggleShortcut);
-      power.add(NimvelloPowerSignal.resumed);
+      power.add(PowerSignal.resumed);
       await Future<void>.delayed(Duration.zero);
 
       expect(hotkeys.registered.keys, ['ptt']);
@@ -474,11 +474,11 @@ void main() {
 
     test('quit unregisters all hotkeys and cancels active hold', () async {
       final coordinator = buildCoordinator(
-        config: const NimvelloDesktopConfig(
+        config: const DesktopConfig(
           appId: 'com.test.app',
           appName: 'Test',
           closeToTray: true,
-          tray: NimvelloTrayConfig(iconAsset: 'assets/icon.ico'),
+          tray: TrayConfig(iconAsset: 'assets/icon.ico'),
           hotkeys: [
             HotkeyDefinition(
               id: 'ptt',
@@ -490,7 +490,7 @@ void main() {
       );
       await coordinator.initialize();
 
-      final events = <NimvelloDesktopEvent>[];
+      final events = <DesktopEvent>[];
       coordinator.events.listen(events.add);
 
       hotkeys.press('ptt');
@@ -500,13 +500,13 @@ void main() {
       expect(hotkeys.registered, isEmpty);
       expect(hotkeys.unregisterAllCalls, greaterThanOrEqualTo(1));
       expect(coordinator.registeredHotkeys, isEmpty);
-      expect(events.last.type, NimvelloDesktopEventType.hotkeyReleased);
+      expect(events.last.type, DesktopEventType.hotkeyReleased);
       expect(events.last.data['reason'], 'quit');
     });
 
     test('dispose stops the hotkey port', () async {
       final coordinator = buildCoordinator(
-        config: const NimvelloDesktopConfig(
+        config: const DesktopConfig(
           appId: 'com.test.app',
           appName: 'Test',
           hotkeys: [HotkeyDefinition(id: 'toggle', shortcut: toggleShortcut)],

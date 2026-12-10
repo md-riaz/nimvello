@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:nimvello_desktop/src/adapters/tray_adapter.dart';
-import 'package:nimvello_desktop/src/desktop_service.dart';
+import 'package:nimvello_desktop/src/service.dart';
 
 class _FakeNativeImage implements nativeapi.Image {
   @override
@@ -204,7 +204,7 @@ void main() {
         var quitCalls = 0;
 
         final ok = await adapter.setup(
-          config: const NimvelloTrayConfig(
+          config: const TrayConfig(
             iconAsset: 'assets/tray.ico',
             tooltip: 'My App',
           ),
@@ -243,7 +243,7 @@ void main() {
       );
 
       final ok = await adapter.setup(
-        config: const NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
+        config: const TrayConfig(iconAsset: 'assets/tray.ico'),
         onActivate: () {},
         onShow: () {},
         onQuit: () {},
@@ -264,7 +264,7 @@ void main() {
       final adapter = buildAdapter(createMenu: () => null);
 
       final ok = await adapter.setup(
-        config: const NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
+        config: const TrayConfig(iconAsset: 'assets/tray.ico'),
         onActivate: () {},
         onShow: () {},
         onQuit: () {},
@@ -288,7 +288,7 @@ void main() {
         );
 
         final ok = await adapter.setup(
-          config: const NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
+          config: const TrayConfig(iconAsset: 'assets/tray.ico'),
           onActivate: () {},
           onShow: () {},
           onQuit: () {},
@@ -314,7 +314,7 @@ void main() {
       );
 
       final ok = await adapter.setup(
-        config: const NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
+        config: const TrayConfig(iconAsset: 'assets/tray.ico'),
         onActivate: () {},
         onShow: () {},
         onQuit: () {},
@@ -333,7 +333,7 @@ void main() {
     test('setMenuItems clears context menu and disposes previous menu, items, and listeners', () async {
       final adapter = buildAdapter();
       await adapter.setup(
-        config: const NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
+        config: const TrayConfig(iconAsset: 'assets/tray.ico'),
         onActivate: () {},
         onShow: () {},
         onQuit: () {},
@@ -348,7 +348,7 @@ void main() {
         showLabel: 'Open',
         quitLabel: 'Exit',
         items: [
-          NimvelloTrayMenuItem(
+          TrayMenuItem(
             id: 'sync',
             label: 'Sync Now',
             checked: true,
@@ -383,7 +383,7 @@ void main() {
     test('dispose clears context menu, removes listeners, and disposes icon, menu, and items', () async {
       final adapter = buildAdapter();
       await adapter.setup(
-        config: const NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
+        config: const TrayConfig(iconAsset: 'assets/tray.ico'),
         onActivate: () {},
         onShow: () {},
         onQuit: () {},

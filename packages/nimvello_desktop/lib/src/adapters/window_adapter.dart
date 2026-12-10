@@ -7,15 +7,14 @@ import 'package:flutter/foundation.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:win32/win32.dart' as win32;
 
-import '../desktop_ports.dart';
-import '../desktop_service.dart';
+import '../ports.dart';
+import '../service.dart';
 
-/// [NimvelloDesktopWindowPort] over nativeapi [nativeapi.Window].
+/// [WindowPort] over nativeapi [nativeapi.Window].
 ///
 /// window_manager 0.6 re-exports [nativeapi.WindowManager] — we go through
 /// nativeapi directly so the adapter has no dependency on the legacy surface.
-class WindowManagerAdapter
-    implements NimvelloDesktopWindowPort, NimvelloDesktopDisplayPort {
+class WindowManagerAdapter implements WindowPort, DisplayPort {
   WindowManagerAdapter({
     @visibleForTesting nativeapi.Window? Function()? getCurrentWindow,
     @visibleForTesting int attachMaxAttempts = 10,
@@ -39,7 +38,7 @@ class WindowManagerAdapter
   nativeapi.Window? _window;
   bool Function()? _onCloseRequested;
   nativeapi.ListenerId? _listenerId;
-  NimvelloTitleBarTheme? _titleBarTheme;
+  TitleBarTheme? _titleBarTheme;
   bool _skippedTaskbar = false;
   int _attachGeneration = 0;
 
@@ -121,17 +120,17 @@ class WindowManagerAdapter
   }
 
   @override
-  Future<void> setTitleBarStyle(NimvelloTitleBarStyle style) async {
+  Future<void> setTitleBarStyle(TitleBarStyle style) async {
     final window = _window;
     if (window == null) return;
-    if (style != NimvelloTitleBarStyle.customTitleBar) {
+    if (style != TitleBarStyle.customTitleBar) {
       window.setContentUnderTitleBar(false);
     }
     final previousStyle = window.titleBarStyle;
-    window.titleBarStyle = style == NimvelloTitleBarStyle.hidden
+    window.titleBarStyle = style == TitleBarStyle.hidden
         ? nativeapi.TitleBarStyle.hidden
         : nativeapi.TitleBarStyle.normal;
-    if (style == NimvelloTitleBarStyle.customTitleBar &&
+    if (style == TitleBarStyle.customTitleBar &&
         !window.setContentUnderTitleBar(true)) {
       window.titleBarStyle = previousStyle;
       throw UnsupportedError('Custom title bar is not available');
@@ -139,7 +138,7 @@ class WindowManagerAdapter
   }
 
   @override
-  Future<void> setTitleBarTheme(NimvelloTitleBarTheme? theme) async {
+  Future<void> setTitleBarTheme(TitleBarTheme? theme) async {
     if (!Platform.isWindows) {
       throw UnsupportedError('Native caption colors require Windows 11.');
     }

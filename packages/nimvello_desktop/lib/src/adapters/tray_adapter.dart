@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:nativeapi_flutter/nativeapi_flutter.dart' show ImageAsset;
 
-import '../desktop_ports.dart';
-import '../desktop_service.dart';
+import '../ports.dart';
+import '../service.dart';
 
 /// Testable tray-icon backend abstraction used by [TrayManagerAdapter].
 @visibleForTesting
@@ -14,7 +14,7 @@ abstract interface class TrayIconBackend {
   bool setMenu({
     required String showLabel,
     required String quitLabel,
-    required List<NimvelloTrayMenuItem> items,
+    required List<TrayMenuItem> items,
     required void Function() onShow,
     required void Function() onQuit,
   });
@@ -73,7 +73,7 @@ class _NativeTrayIconBackend implements TrayIconBackend {
   bool setMenu({
     required String showLabel,
     required String quitLabel,
-    required List<NimvelloTrayMenuItem> items,
+    required List<TrayMenuItem> items,
     required void Function() onShow,
     required void Function() onQuit,
   }) {
@@ -157,7 +157,7 @@ class _NativeTrayIconBackend implements TrayIconBackend {
   _buildMenu({
     required String showLabel,
     required String quitLabel,
-    required List<NimvelloTrayMenuItem> items,
+    required List<TrayMenuItem> items,
     required void Function() onShow,
     required void Function() onQuit,
   }) {
@@ -280,11 +280,11 @@ class _NativeTrayIconBackend implements TrayIconBackend {
   }
 }
 
-/// [NimvelloDesktopTrayPort] over nativeapi [nativeapi.TrayIcon].
+/// [TrayPort] over nativeapi [nativeapi.TrayIcon].
 ///
 /// tray_manager 0.8 re-exports nativeapi types — we go through nativeapi
 /// directly for the same reason as the window adapter.
-class TrayManagerAdapter implements NimvelloDesktopTrayPort {
+class TrayManagerAdapter implements TrayPort {
   TrayManagerAdapter({
     @visibleForTesting TrayIconBackend? backend,
     @visibleForTesting nativeapi.TrayIcon? Function()? createTrayIcon,
@@ -318,7 +318,7 @@ class TrayManagerAdapter implements NimvelloDesktopTrayPort {
   Future<void> setMenuItems({
     required String showLabel,
     required String quitLabel,
-    required List<NimvelloTrayMenuItem> items,
+    required List<TrayMenuItem> items,
     required void Function() onShow,
     required void Function() onQuit,
   }) async {
@@ -333,7 +333,7 @@ class TrayManagerAdapter implements NimvelloDesktopTrayPort {
 
   @override
   Future<bool> setup({
-    required NimvelloTrayConfig config,
+    required TrayConfig config,
     required void Function() onActivate,
     required void Function() onShow,
     required void Function() onQuit,

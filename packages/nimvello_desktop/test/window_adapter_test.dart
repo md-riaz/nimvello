@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:nimvello_desktop/src/adapters/window_adapter.dart';
-import 'package:nimvello_desktop/src/desktop_ports.dart';
+import 'package:nimvello_desktop/src/ports.dart';
 
 class _FakeEventRequest implements nativeapi.EventRequest {
   bool cancelled = false;

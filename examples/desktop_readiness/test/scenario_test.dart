@@ -20,7 +20,7 @@ class _TestHarness {
   final FakeWindowPort window;
   final FakeTrayPort tray;
   final FakePowerPort power;
-  final NimvelloDesktopCoordinator desktop;
+  final DesktopCoordinator desktop;
   final FakeNativeNotifications notifications;
   final ToggleConnectivitySource connectivity;
   final SimulatedRealtimeAdapter realtime;
@@ -57,11 +57,11 @@ class _TestHarness {
     final window = FakeWindowPort();
     final tray = FakeTrayPort();
     final power = FakePowerPort();
-    final desktop = NimvelloDesktopCoordinator(
-      config: const NimvelloDesktopConfig(
+    final desktop = DesktopCoordinator(
+      config: const DesktopConfig(
         appId: 'test.readiness',
         appName: 'Test Readiness',
-        tray: NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
+        tray: TrayConfig(iconAsset: 'assets/tray.ico'),
         closeToTray: true,
         singleInstance: false,
       ),
@@ -364,8 +364,8 @@ void main() {
         await Future<void>.value();
       }
       expect(h.realtimeScenario.acceptedIds, contains('offline'));
-      h.power.add(NimvelloPowerSignal.suspending);
-      h.power.add(NimvelloPowerSignal.resumed);
+      h.power.add(PowerSignal.suspending);
+      h.power.add(PowerSignal.resumed);
       for (var i = 0; i < 30; i++) {
         await Future<void>.value();
       }
@@ -382,8 +382,8 @@ void main() {
       final epochBeforeSleep = h.realtime.connectionEpoch;
 
       // Duplicate suspend signals.
-      h.power.add(NimvelloPowerSignal.suspending);
-      h.power.add(NimvelloPowerSignal.suspending);
+      h.power.add(PowerSignal.suspending);
+      h.power.add(PowerSignal.suspending);
       await Future<void>.delayed(const Duration(milliseconds: 20));
 
       expect(h.realtime.currentState, ReadinessRealtimeState.disconnected);
@@ -423,8 +423,8 @@ void main() {
       );
 
       // Duplicate resume signals.
-      h.power.add(NimvelloPowerSignal.resumed);
-      h.power.add(NimvelloPowerSignal.resumed);
+      h.power.add(PowerSignal.resumed);
+      h.power.add(PowerSignal.resumed);
       await Future<void>.delayed(const Duration(milliseconds: 30));
 
       expect(h.realtime.currentState, ReadinessRealtimeState.connected);

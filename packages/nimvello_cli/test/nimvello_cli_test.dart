@@ -1694,7 +1694,7 @@ dependencies:
           '''
 void startApp() {
   Nimvello.boot(plugins: [NimvelloDbPlugin.fromSchema(schema)]);
-  NimvelloDesktopCoordinator();
+  DesktopCoordinator();
   FlutterLocalNotificationsNativeAdapter();
   ToggleConnectivitySource();
   // NimvelloEnvPlugin(); NimvelloFcmAdapter(); Firebase.initializeApp();
@@ -1744,7 +1744,7 @@ dependencies:
   nimvello_desktop: ^0.0.1
 ''',
         mainContent: '''
-// NimvelloDesktopCoordinator()
+// DesktopCoordinator()
 void main() => Nimvello.boot(plugins: [/* NimvelloEnvPlugin() */]);
 // pushAdapter: NimvelloFcmAdapter()
 ''',
@@ -1753,7 +1753,7 @@ void main() => Nimvello.boot(plugins: [/* NimvelloEnvPlugin() */]);
       expect(output, contains('NimvelloEnvPlugin()'));
       expect(output, contains('pushAdapter'));
       expect(output, contains('localAdapter'));
-      expect(output, contains('NimvelloDesktopCoordinator'));
+      expect(output, contains('DesktopCoordinator'));
     });
 
     test('accepts configured plugins and both notification adapters', () {

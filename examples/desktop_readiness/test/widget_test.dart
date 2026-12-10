@@ -16,8 +16,8 @@ import 'package:nimvello_offline/nimvello_offline.dart';
 Future<({ReadinessController controller, Future<void> Function() dispose})>
 _createAppController() async {
   Get.testMode = true;
-  final desktop = NimvelloDesktopCoordinator(
-    config: const NimvelloDesktopConfig(
+  final desktop = DesktopCoordinator(
+    config: const DesktopConfig(
       appId: 'test.widget',
       appName: 'Test Widget',
       singleInstance: false,

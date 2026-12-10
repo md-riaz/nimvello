@@ -31,7 +31,7 @@ class _RecordingTrayBackend implements TrayIconBackend {
   bool setMenu({
     required String showLabel,
     required String quitLabel,
-    required List<NimvelloTrayMenuItem> items,
+    required List<TrayMenuItem> items,
     required void Function() onShow,
     required void Function() onQuit,
   }) {
@@ -49,7 +49,7 @@ class _RecordingTrayBackend implements TrayIconBackend {
   }
 }
 
-class _StubSingleInstancePort implements NimvelloDesktopSingleInstancePort {
+class _StubSingleInstancePort implements SingleInstancePort {
   _StubSingleInstancePort(this.result);
 
   final bool result;
@@ -348,7 +348,7 @@ void main() {
       final adapter = TrayManagerAdapter(backend: backend);
 
       final ok = await adapter.setup(
-        config: const NimvelloTrayConfig(
+        config: const TrayConfig(
           iconAsset: 'assets/tray_template.png',
           tooltip: 'App',
           isTemplate: true,
@@ -377,7 +377,7 @@ void main() {
       final adapter = TrayManagerAdapter(backend: backend);
 
       final ok = await adapter.setup(
-        config: const NimvelloTrayConfig(iconAsset: 'assets/tray.png'),
+        config: const TrayConfig(iconAsset: 'assets/tray.png'),
         onActivate: () {},
         onShow: () {},
         onQuit: () {},

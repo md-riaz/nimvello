@@ -433,7 +433,7 @@ void main() {
     });
   });
 
-  group('NimvelloDesktopCoordinator overlay integration', () {
+  group('DesktopCoordinator overlay integration', () {
     late FakeWindowPort window;
     late FakeTrayPort tray;
     late FakeAutoStartPort autoStart;
@@ -442,14 +442,9 @@ void main() {
     late FakePowerPort power;
     late FakeOverlayHudPort overlay;
 
-    NimvelloDesktopCoordinator buildCoordinator({
-      OverlayHudPort? overlayOverride,
-    }) {
-      return NimvelloDesktopCoordinator(
-        config: const NimvelloDesktopConfig(
-          appId: 'com.test.app',
-          appName: 'Test',
-        ),
+    DesktopCoordinator buildCoordinator({OverlayHudPort? overlayOverride}) {
+      return DesktopCoordinator(
+        config: const DesktopConfig(appId: 'com.test.app', appName: 'Test'),
         window: window,
         tray: tray,
         autoStart: autoStart,

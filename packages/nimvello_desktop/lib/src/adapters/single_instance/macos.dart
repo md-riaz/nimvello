@@ -4,15 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 
-import '../../desktop_ports.dart';
+import '../../ports.dart';
 
-/// [NimvelloDesktopSingleInstancePort] for macOS.
+/// [SingleInstancePort] for macOS.
 ///
 /// Uses `nativeapi`'s POSIX single-instance lock and Unix domain socket for
 /// cross-process argument forwarding, and coordinates with the macOS native
 /// plugin channel (`nimvello_desktop/macos`) for `NSRunningApplication`
 /// activation on duplicate launches and `kAEReopenApplication` reopen events.
-class MacosSingleInstanceAdapter implements NimvelloDesktopSingleInstancePort {
+class MacosSingleInstanceAdapter implements SingleInstancePort {
   MacosSingleInstanceAdapter({
     MethodChannel? channel,
     @visibleForTesting bool Function()? isMacOS,

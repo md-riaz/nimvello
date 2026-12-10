@@ -13,7 +13,7 @@ import 'realtime_readiness_scenario.dart';
 /// orchestrates desktop lifecycle, native notification activations,
 /// connectivity/reachability, realtime transport, and durable outbox replay.
 class ReadinessCoordinator {
-  final NimvelloDesktopService desktop;
+  final DesktopService desktop;
   final NimvelloNativeNotifications notifications;
   final ReadinessRealtimePort realtime;
   final ReadinessRemoteGateway gateway;
@@ -263,9 +263,9 @@ class ReadinessCoordinator {
     await store.reconcile(sinceCursor: cursor, events: [event]);
   }
 
-  Future<void> _handleDesktopEvent(NimvelloDesktopEvent event) async {
+  Future<void> _handleDesktopEvent(DesktopEvent event) async {
     switch (event.type) {
-      case NimvelloDesktopEventType.closeRequested:
+      case DesktopEventType.closeRequested:
         final hidden = event.data['hidden'] == true;
         if (hidden) {
           _setHiddenToTray(true);
@@ -274,7 +274,7 @@ class ReadinessCoordinator {
           diagnostics.record('lifecycle', 'Close requested');
         }
 
-      case NimvelloDesktopEventType.suspending:
+      case DesktopEventType.suspending:
         if (_isSuspended) {
           diagnostics.record('power', 'Coalesced duplicate suspend signal');
           return;
@@ -286,7 +286,7 @@ class ReadinessCoordinator {
           'System suspending; invalidated old realtime connection',
         );
 
-      case NimvelloDesktopEventType.resumed:
+      case DesktopEventType.resumed:
         if (!_isSuspended) {
           diagnostics.record('power', 'Coalesced duplicate resume signal');
           return;
@@ -295,26 +295,34 @@ class ReadinessCoordinator {
         _resumeQueue = _resumeQueue.then((_) => _performResumeRecovery());
         await _resumeQueue;
 
-      case NimvelloDesktopEventType.notificationActivation:
+      case DesktopEventType.notificationActivation:
         await _routeNotificationActivation(
           activationId:
               (event.data['activationId'] as String?) ?? event.id ?? '',
           itemId: event.data['itemId'],
         );
 
-      case NimvelloDesktopEventType.protocolActivation:
+      case DesktopEventType.protocolActivation:
         final itemId = event.uri?.queryParameters['itemId'];
         await _routeNotificationActivation(
           activationId: event.id ?? 'proto-${event.uri}',
           itemId: itemId,
         );
 
-      case NimvelloDesktopEventType.secondaryLaunch:
+      case DesktopEventType.secondaryLaunch:
         await restoreFromTray();
         diagnostics.record(
           'lifecycle',
           'Secondary launch focused existing window',
           metadata: {'argCount': event.arguments.length},
+        );
+
+      case DesktopEventType.hotkeyTriggered:
+      case DesktopEventType.hotkeyPressed:
+      case DesktopEventType.hotkeyReleased:
+        diagnostics.record(
+          'hotkey',
+          'Global hotkey ${event.type.name}: ${event.id ?? ''}',
         );
     }
   }

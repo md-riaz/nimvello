@@ -17,8 +17,8 @@ Any Nimvello app that ships a desktop build (Windows, macOS, Linux) and needs at
 
 ```
 ┌──────────────────────────────────────┐
-│      NimvelloDesktopCoordinator        │  ← all policy, zero native code
-│  (implements NimvelloDesktopService)   │
+│      DesktopCoordinator        │  ← all policy, zero native code
+│  (implements DesktopService)   │
 ├──────────┬──────────┬────────────────┤
 │ WindowPort│ TrayPort │ AutoStartPort │
 │ LinkPort  │PowerPort │SingleInstance │
@@ -29,7 +29,7 @@ Any Nimvello app that ships a desktop build (Windows, macOS, Linux) and needs at
  (one per package)      (in-memory)
 ```
 
-Each native capability has a **port interface** in `desktop_ports.dart`, implemented once over a real desktop package and once as an in-memory fake. The coordinator owns all policy:
+Each native capability has a **port interface** in `ports.dart`, implemented once over a real desktop package and once as an in-memory fake. The coordinator owns all policy:
 
 - Close-to-tray when the tray icon is ready
 - Tray activation / Show / Quit menu wiring
@@ -74,10 +74,10 @@ Each native capability has a **port interface** in `desktop_ports.dart`, impleme
 ## Configuration
 
 ```dart
-NimvelloDesktopConfig(
+DesktopConfig(
   appId: 'com.example.myapp',       // stable across releases
   appName: 'My App',                // shown in auto-start entry
-  tray: NimvelloTrayConfig(
+  tray: TrayConfig(
     iconAsset: 'assets/tray.ico',
     isTemplate: true,               // monochrome template image on macOS
   ),
@@ -88,7 +88,7 @@ NimvelloDesktopConfig(
   protocolSchemes: {'myapp'},       // lower case, no ://
   autoStartArgument: '--autostart', // added to auto-start command
   deduplicationWindow: Duration(seconds: 2),
-  titleBarStyle: NimvelloTitleBarStyle.customTitleBar,
+  titleBarStyle: TitleBarStyle.customTitleBar,
   windowButtonVisibility: false,
   minimumSize: Size(640, 480),
   initialSize: Size(1024, 768),
@@ -110,18 +110,18 @@ Both sizes default to `null`, leaving the platform defaults unchanged. When set,
 
 The title bar defaults to `normal` and native window buttons default to visible. Non-default settings are applied after the window attaches. `hidden` removes the native title bar; `customTitleBar` places content under a transparent native title bar where supported. The native backend currently supports that overlay on macOS; unsupported platforms report the failure in `capabilities.problems['titleBarStyle']`. Hiding the title bar also hides its native buttons in the backend; call `setWindowButtonVisibility(true)` afterward if the platform supports showing them.
 
-At runtime use `NimvelloDesktop.service.setTitleBarStyle(style)` and `NimvelloDesktop.service.setWindowButtonVisibility(visible)`. Native appearance and button visibility depend on the platform. Custom `NimvelloDesktopWindowPort` and `NimvelloDesktopService` implementations must implement both methods, and custom `NimvelloDesktopWindowPort` implementations must accept `{bool skipTaskbar = false}` on `hide`.
+At runtime use `NimvelloDesktop.service.setTitleBarStyle(style)` and `NimvelloDesktop.service.setWindowButtonVisibility(visible)`. Native appearance and button visibility depend on the platform. Custom `WindowPort` and `DesktopService` implementations must implement both methods, and custom `WindowPort` implementations must accept `{bool skipTaskbar = false}` on `hide`.
 
 Set `startHidden: true` to launch directly into the system tray without showing the main window or taskbar entry until `show()` is called (via tray activation, the Show menu item, or a secondary launch). It takes effect only when a tray icon is configured and ready; otherwise the window remains visible.
 
 ### Windows caption colors
 
-Set `NimvelloDesktopConfig.titleBarTheme` to apply caption colors when the
+Set `DesktopConfig.titleBarTheme` to apply caption colors when the
 window attaches. Pass a new palette to
 `NimvelloDesktop.service.setTitleBarTheme(theme)` when your app changes theme.
 
 ```dart
-const darkCaption = NimvelloTitleBarTheme(
+const darkCaption = TitleBarTheme(
   background: Color(0xFF202020),
   foreground: Color(0xFFF3F3F3),
   border: Color(0xFF424242),
@@ -140,24 +140,24 @@ backend cannot apply a palette, check
 `NimvelloDesktop.service.capabilities.problems['titleBarTheme']`.
 
 An app that already renders a custom Flutter caption can use
-`NimvelloTitleBarTheme` as its palette and apply the colors to its own widgets.
+`TitleBarTheme` as its palette and apply the colors to its own widgets.
 Windows native caption coloring is available with the `normal` title bar;
 the existing `customTitleBar` overlay remains macOS-only. Custom window
 ports implement `setTitleBarTheme` to support the native path, and custom
-`NimvelloDesktopService` implementations expose `titleBarTheme` and
+`DesktopService` implementations expose `titleBarTheme` and
 `titleBarListenable`.
 
 #### Windows 10 caption color fallback
 
 On Windows 10 (where `DWMWA_CAPTION_COLOR` is unsupported), apps can opt into a
 reusable Flutter-rendered caption fallback by setting `titleBarFallback: true`
-on `NimvelloDesktopConfig` and wrapping their root UI in `NimvelloTitleBarFrame`:
+on `DesktopConfig` and wrapping their root UI in `TitleBarFrame`:
 
 ```dart
-const desktopConfig = NimvelloDesktopConfig(
+const desktopConfig = DesktopConfig(
   appId: 'com.example.myapp',
   appName: 'My App',
-  titleBarTheme: NimvelloTitleBarTheme(
+  titleBarTheme: TitleBarTheme(
     background: Color(0xFFF1F3F4),
     foreground: Color(0xFF202124),
     border: Color(0xFFE2E5E9),
@@ -166,22 +166,22 @@ const desktopConfig = NimvelloDesktopConfig(
 );
 
 // Inside MaterialApp.builder or around your root page:
-NimvelloTitleBarFrame(
+TitleBarFrame(
   title: const Text('My App'),
   child: child,
 )
 ```
 
-When native caption colors succeed (Windows 11), `NimvelloTitleBarFrame` renders
+When native caption colors succeed (Windows 11), `TitleBarFrame` renders
 `child` directly with the native OS caption and reports
-`NimvelloDesktopCapabilities.titleBarCaptionMode == NimvelloTitleBarCaptionMode.native`.
+`DesktopCapabilities.titleBarCaptionMode == TitleBarCaptionMode.native`.
 When native caption colors are unsupported (Windows 10) and `titleBarFallback`
 is `true`, the coordinator hides the OS caption bar, activates the Flutter
 caption fallback with dragging, edge resizing, double-click maximize/restore,
 keyboard-accessible minimize/maximize/close buttons, and high-DPI scaling, and
-reports `NimvelloTitleBarCaptionMode.flutterFallback`. When `titleBarFallback` is
+reports `TitleBarCaptionMode.flutterFallback`. When `titleBarFallback` is
 `false` (the default), unsupported platforms keep the OS default caption
-(`NimvelloTitleBarCaptionMode.system`) and report the error in
+(`TitleBarCaptionMode.system`) and report the error in
 `capabilities.problems['titleBarTheme']`.
 
 While the fallback is active, setting a non-hidden title bar style exits the
@@ -197,11 +197,11 @@ await Nimvello.boot(
   config: NimvelloConfig(
     // ... your config ...
     extensions: [
-      NimvelloDesktopConfigExtension(
-        NimvelloDesktopConfig(
+      DesktopConfigExtension(
+        DesktopConfig(
           appId: 'com.example.myapp',
           appName: 'My App',
-          tray: NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
+          tray: TrayConfig(iconAsset: 'assets/tray.ico'),
           closeToTray: true,
           protocolSchemes: {'myapp'},
         ),
@@ -214,7 +214,7 @@ await Nimvello.boot(
 );
 ```
 
-The plugin reads `NimvelloDesktopConfigExtension` from `NimvelloConfig.extensions`. Alternatively, pass config directly: `NimvelloDesktopPlugin(config: desktopConfig)`.
+The plugin reads `DesktopConfigExtension` from `NimvelloConfig.extensions`. Alternatively, pass config directly: `NimvelloDesktopPlugin(config: desktopConfig)`.
 
 On non-desktop platforms an inert service is registered — `NimvelloDesktop` calls stay safe with no platform checks needed in app code.
 
@@ -239,7 +239,7 @@ if (!status.isGranted) {
 
 // Listen to desktop lifecycle events
 NimvelloDesktop.events.listen((event) {
-  if (event.type == NimvelloDesktopEventType.protocolActivation) {
+  if (event.type == DesktopEventType.protocolActivation) {
     handleDeepLink(event.data['uri'] as String);
   }
 });
@@ -257,8 +257,8 @@ await NimvelloDesktop.quit();
 await NimvelloDesktop.setTrayIcon('assets/new_icon.png', isTemplate: true);
 await NimvelloDesktop.setTrayTooltip('Syncing…');
 await NimvelloDesktop.setTrayMenuItems([
-  NimvelloTrayMenuItem(id: 'status', label: 'Online', enabled: false),
-  NimvelloTrayMenuItem(
+  TrayMenuItem(id: 'status', label: 'Online', enabled: false),
+  TrayMenuItem(
     id: 'mute',
     label: 'Mute notifications',
     checked: false,
@@ -269,19 +269,19 @@ await NimvelloDesktop.setTrayMenuItems([
 
 ### macOS Dock icon & template tray icons
 
-- **Dock icon / activation policy**: Call `NimvelloDesktop.setDockIconVisible(false)` (or `NimvelloDesktop.service.setDockIconVisible(false)`) to switch a macOS app to `NSApplicationActivationPolicyAccessory` (hiding the Dock icon for menu-bar-first apps), and `setDockIconVisible(true)` to restore `NSApplicationActivationPolicyRegular`. Set `hideDockIconWhenHidden: true` on `NimvelloDesktopConfig` to switch automatically on `hide()` / `show()`. On Windows and Linux, `setDockIconVisible` is a safe no-op. Custom `NimvelloDesktopWindowPort` and `NimvelloDesktopService` implementations must implement `setDockIconVisible(bool visible)`.
-- **Template tray icons**: Set `isTemplate: true` on `NimvelloTrayConfig` (or pass `isTemplate:` to `setTrayIcon(...)`) so macOS adapts monochrome menu bar icons automatically between light and dark menu bars. Omitting `isTemplate` on `setTrayIcon` preserves the existing template setting.
+- **Dock icon / activation policy**: Call `NimvelloDesktop.setDockIconVisible(false)` (or `NimvelloDesktop.service.setDockIconVisible(false)`) to switch a macOS app to `NSApplicationActivationPolicyAccessory` (hiding the Dock icon for menu-bar-first apps), and `setDockIconVisible(true)` to restore `NSApplicationActivationPolicyRegular`. Set `hideDockIconWhenHidden: true` on `DesktopConfig` to switch automatically on `hide()` / `show()`. On Windows and Linux, `setDockIconVisible` is a safe no-op. Custom `WindowPort` and `DesktopService` implementations must implement `setDockIconVisible(bool visible)`.
+- **Template tray icons**: Set `isTemplate: true` on `TrayConfig` (or pass `isTemplate:` to `setTrayIcon(...)`) so macOS adapts monochrome menu bar icons automatically between light and dark menu bars. Omitting `isTemplate` on `setTrayIcon` preserves the existing template setting.
 - **Single instance on macOS**: `SingleInstanceAdapter` (wired automatically by `NimvelloDesktopPlugin`) uses `MacosSingleInstanceAdapter` on macOS (`nativeapi`'s POSIX single-instance lock + Unix socket for secondary launch arguments, plus the macOS plugin's `NSRunningApplication` activation and `kAEReopenApplication` reopen forwarding) and `WindowsSingleInstanceAdapter` on Windows.
 
 ## Tray menu items
 
-Custom menu items sit between the built-in Show and Quit entries. Pass them in `NimvelloTrayConfig.customItems` for the initial menu, or call `setTrayMenuItems()` at any time to replace them:
+Custom menu items sit between the built-in Show and Quit entries. Pass them in `TrayConfig.customItems` for the initial menu, or call `setTrayMenuItems()` at any time to replace them:
 
 ```dart
-NimvelloTrayConfig(
+TrayConfig(
   iconAsset: 'assets/tray.ico',
   customItems: [
-    NimvelloTrayMenuItem(id: 'pause', label: 'Pause', onTap: pause),
+    TrayMenuItem(id: 'pause', label: 'Pause', onTap: pause),
   ],
 )
 ```
@@ -289,7 +289,7 @@ NimvelloTrayConfig(
 If the initial custom menu cannot be applied, startup continues and records
 the error in `capabilities.problems['trayMenuItems']`.
 
-Each `NimvelloTrayMenuItem` has:
+Each `TrayMenuItem` has:
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
@@ -303,7 +303,7 @@ Throws `UnsupportedError` when tray is not available.
 
 ## Window persistence
 
-The plugin automatically persists the window's position and size via `SharedPreferences` when `NimvelloDesktopConfig.persistWindowBounds` is `true` (the default). Bounds are saved on close and restored on the next launch.
+The plugin automatically persists the window's position and size via `SharedPreferences` when `DesktopConfig.persistWindowBounds` is `true` (the default). Bounds are saved on close and restored on the next launch.
 
 When the backend reports display work areas, the coordinator keeps saved bounds
 that fit and adjusts other bounds to the display with the most overlap. If the
@@ -311,7 +311,7 @@ old display is gone, it uses the nearest available work area. Position and size
 use the same logical coordinates as the window, including negative monitor
 origins and DPI-scaled sizes. The startup minimum is capped to the selected
 area when the display is smaller than the configured minimum. Custom window
-ports can implement `NimvelloDesktopDisplayPort` to provide work areas. With no
+ports can implement `DisplayPort` to provide work areas. With no
 display data, valid saved coordinates are restored as supplied.
 
 - **Storage key:** `velora_desktop.window_bounds`
@@ -321,11 +321,11 @@ display data, valid saved coordinates are restored as supplied.
 - If the app quits while in compact mode (`isCompactWindow == true`), the captured normal bounds are saved rather than the temporary compact size
 - Set `persistWindowBounds: false` to disable restoring and saving bounds
 
-Custom setups can pass any `NimvelloDesktopStoragePort` implementation to the coordinator, or omit the `storage` parameter to disable persistence.
+Custom setups can pass any `DesktopStoragePort` implementation to the coordinator, or omit the `storage` parameter to disable persistence.
 
 ## Protocol / deep-link registration
 
-`NimvelloDesktopConfig.protocolSchemes` tells the coordinator which URI schemes to watch for, but the OS must know about them too. Registration is per-platform:
+`DesktopConfig.protocolSchemes` tells the coordinator which URI schemes to watch for, but the OS must know about them too. Registration is per-platform:
 
 | Platform | Where | Example for `myapp://` |
 |---|---|---|
@@ -354,7 +354,7 @@ NimvelloDesktop.reportNotificationActivation(
 
 // Listen alongside other desktop events:
 NimvelloDesktop.events.listen((event) {
-  if (event.type == NimvelloDesktopEventType.notificationActivation) {
+  if (event.type == DesktopEventType.notificationActivation) {
     final payload = event.data; // the map you passed above
     navigateTo(payload);
   }
@@ -372,9 +372,9 @@ The coordinator reports `suspending` before the system sleeps and `resumed` afte
 ```dart
 NimvelloDesktop.events.listen((event) {
   switch (event.type) {
-    case NimvelloDesktopEventType.suspending:
+    case DesktopEventType.suspending:
       pauseBackgroundSync();
-    case NimvelloDesktopEventType.resumed:
+    case DesktopEventType.resumed:
       resumeBackgroundSync();
     default:
       break;
@@ -397,7 +397,7 @@ On unsupported platforms the capability degrades gracefully: `capabilities.power
 System-wide shortcuts support both one-shot trigger/toggle shortcuts (`HotkeyMode.trigger`) and press/release push-to-talk shortcuts (`HotkeyMode.hold`):
 
 ```dart
-// Register at startup via NimvelloDesktopConfig.hotkeys, or dynamically from settings:
+// Register at startup via DesktopConfig.hotkeys, or dynamically from settings:
 final result = await NimvelloDesktop.registerHotkey(
   const HotkeyDefinition(
     id: 'ptt',
@@ -422,11 +422,11 @@ final results = await NimvelloDesktop.setHotkeys(userHotkeys);
 // Listen to events:
 NimvelloDesktop.events.listen((event) {
   switch (event.type) {
-    case NimvelloDesktopEventType.hotkeyTriggered:
+    case DesktopEventType.hotkeyTriggered:
       toggleQuickWindow();
-    case NimvelloDesktopEventType.hotkeyPressed:
+    case DesktopEventType.hotkeyPressed:
       if (event.id == 'ptt') startRecording();
-    case NimvelloDesktopEventType.hotkeyReleased:
+    case DesktopEventType.hotkeyReleased:
       if (event.id == 'ptt') stopRecording();
     default:
       break;
@@ -489,7 +489,7 @@ await NimvelloDesktop.permissions.openSettings(
 | `TextInjectionPort` | `waitForModifiersRelease()`, `sendPasteShortcut()`, `typeText()` | `GetAsyncKeyState` / `SendInput` (`Ctrl+V` & `KEYEVENTF_UNICODE`) | `CGEventSourceFlagsState` / `CGEventPost` (`Cmd+V` & `CGEventKeyboardSetUnicodeString`) |
 | `SecureFieldGuardPort` | `checkFocusedField()` (`SecureFieldCheck`) | `IUIAutomation` (`UIA_IsPasswordPropertyId`) + `ES_PASSWORD` / `EM_GETPASSWORDCHAR` | `AXUIElement` (`kAXSecureTextFieldSubrole`) |
 
-Use `TextInjector` (also exposed via `NimvelloDesktop.textInjector` and `NimvelloDesktopService.textInjector`) to coordinate clipboard-preserving paste and Unicode typing with the secure-field guard:
+Use `TextInjector` (also exposed via `NimvelloDesktop.textInjector` and `DesktopService.textInjector`) to coordinate clipboard-preserving paste and Unicode typing with the secure-field guard:
 
 ```dart
 final target = await NimvelloDesktop.captureForegroundTarget();
@@ -507,7 +507,7 @@ if (result.succeeded) {
 }
 ```
 
-On macOS, `AXUIElement` inspection and synthetic `CGEventPost` injection require Accessibility permission (`AXIsProcessTrusted`); when not granted, `checkFocusedField()` returns `SecureFieldStatus.unavailable`. On Linux and non-desktop platforms, these ports degrade gracefully and report `false` in `NimvelloDesktopCapabilities` (`foregroundDetection`, `clipboardPaste`, `textInjection`, `secureFieldGuard`).
+On macOS, `AXUIElement` inspection and synthetic `CGEventPost` injection require Accessibility permission (`AXIsProcessTrusted`); when not granted, `checkFocusedField()` returns `SecureFieldStatus.unavailable`. On Linux and non-desktop platforms, these ports degrade gracefully and report `false` in `DesktopCapabilities` (`foregroundDetection`, `clipboardPaste`, `textInjection`, `secureFieldGuard`).
 
 ## Floating overlay / HUD
 
@@ -542,14 +542,14 @@ if (NimvelloDesktop.capabilities.overlay) {
 | `OverlayHudMode` | Presentation mode (`status`, `active`, `busy`, `progress`, `success`, `warning`, `error`) |
 | `OverlayHudAnchor` | Nine-point work-area anchor (`topLeft` through `bottomRight`) when `position` is `null` |
 | `OverlayHudTheme` | Optional `background`, `foreground`, `accent`, `trackColor`, and `opacity` |
-| `OverlayHudConfig` | Optional default layout/theme configuration (`NimvelloDesktopConfig.overlay`) |
+| `OverlayHudConfig` | Optional default layout/theme configuration (`DesktopConfig.overlay`) |
 
 Platform behavior:
 
 - **Windows**: layered / topmost non-activating tool window (`WS_EX_NOACTIVATE`, `WS_EX_TOPMOST`, `WS_EX_LAYERED`, `WS_EX_TOOLWINDOW`, and `WS_EX_TRANSPARENT` when `clickThrough` is `true`), shown via `SW_SHOWNOACTIVATE`.
 - **macOS**: non-activating `NSPanel` (`NSWindowStyleMaskNonactivatingPanel`, `NSFloatingWindowLevel`, `NSWindowCollectionBehaviorCanJoinAllSpaces`, `NSWindowCollectionBehaviorFullScreenAuxiliary`, `hidesOnDeactivate = false`, and `VisualEffect.hud`), shown without activating the app.
 
-`showOverlay`, `updateOverlay`, and `setOverlayLevel` throw `UnsupportedError` when `capabilities.overlay` is `false`; `hideOverlay()` is a safe no-op when unavailable or already hidden. Custom `NimvelloDesktopService` implementations must implement the overlay getters and methods.
+`showOverlay`, `updateOverlay`, and `setOverlayLevel` throw `UnsupportedError` when `capabilities.overlay` is `false`; `hideOverlay()` is a safe no-op when unavailable or already hidden. Custom `DesktopService` implementations must implement the overlay getters and methods.
 
 ## Testing
 

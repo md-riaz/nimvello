@@ -2,13 +2,13 @@ import 'dart:io' show Platform;
 
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 
-import '../desktop_ports.dart';
+import '../ports.dart';
 
-/// [NimvelloDesktopAutoStartPort] over nativeapi's [nativeapi.LaunchAtLogin].
+/// [AutoStartPort] over nativeapi's [nativeapi.LaunchAtLogin].
 ///
 /// Uses nativeapi instead of `launch_at_startup` to avoid the win32 ^5 vs ^6
 /// conflict with `flutter_secure_storage`.
-class NativeApiAutoStartAdapter implements NimvelloDesktopAutoStartPort {
+class NativeApiAutoStartAdapter implements AutoStartPort {
   NativeApiAutoStartAdapter();
 
   nativeapi.LaunchAtLogin? _launcher;

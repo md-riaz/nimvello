@@ -3,20 +3,20 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:windows_single_instance/windows_single_instance.dart';
 
-import '../desktop_ports.dart';
+import '../ports.dart';
 import 'single_instance/macos.dart';
 
 export 'single_instance/macos.dart';
 
-/// Platform-selecting [NimvelloDesktopSingleInstancePort] across desktop OSes.
+/// Platform-selecting [SingleInstancePort] across desktop OSes.
 ///
 /// Uses [WindowsSingleInstanceAdapter] on Windows and
 /// [MacosSingleInstanceAdapter] on macOS; returns `false` on unsupported
 /// platforms (e.g. Linux).
-class SingleInstanceAdapter implements NimvelloDesktopSingleInstancePort {
+class SingleInstanceAdapter implements SingleInstancePort {
   SingleInstanceAdapter({
-    NimvelloDesktopSingleInstancePort? windows,
-    NimvelloDesktopSingleInstancePort? macos,
+    SingleInstancePort? windows,
+    SingleInstancePort? macos,
     @visibleForTesting bool Function()? isWindows,
     @visibleForTesting bool Function()? isMacOS,
   }) : _windows = windows ?? WindowsSingleInstanceAdapter(),
@@ -24,8 +24,8 @@ class SingleInstanceAdapter implements NimvelloDesktopSingleInstancePort {
        _isWindows = isWindows ?? _defaultIsWindows,
        _isMacOS = isMacOS ?? _defaultIsMacOS;
 
-  final NimvelloDesktopSingleInstancePort _windows;
-  final NimvelloDesktopSingleInstancePort _macos;
+  final SingleInstancePort _windows;
+  final SingleInstancePort _macos;
   final bool Function() _isWindows;
   final bool Function() _isMacOS;
 
@@ -56,9 +56,8 @@ class SingleInstanceAdapter implements NimvelloDesktopSingleInstancePort {
   }
 }
 
-/// [NimvelloDesktopSingleInstancePort] over `windows_single_instance`.
-class WindowsSingleInstanceAdapter
-    implements NimvelloDesktopSingleInstancePort {
+/// [SingleInstancePort] over `windows_single_instance`.
+class WindowsSingleInstanceAdapter implements SingleInstancePort {
   @override
   Future<bool> ensure({
     required String appId,

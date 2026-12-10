@@ -264,14 +264,14 @@ void main() {
     });
   });
 
-  group('NimvelloSearchField', () {
+  group('SearchField', () {
     testWidgets('clears query and invokes clear callback', (tester) async {
       final controller = TextEditingController(text: 'nimvello');
       var cleared = false;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: NimvelloSearchField(
+            body: SearchField(
               controller: controller,
               onClear: () => cleared = true,
             ),
@@ -293,7 +293,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: NimvelloSearchField(
+            body: SearchField(
               controller: controller,
               onSearch: results.add,
               onSubmitted: results.add,

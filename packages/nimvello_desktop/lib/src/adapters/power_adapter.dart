@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:power_state_monitor/power_state_monitor.dart' as psm;
 
-import '../desktop_ports.dart';
+import '../ports.dart';
 
-/// [NimvelloDesktopPowerPort] over `power_state_monitor`.
-class PowerStateMonitorAdapter implements NimvelloDesktopPowerPort {
+/// [PowerPort] over `power_state_monitor`.
+class PowerStateMonitorAdapter implements PowerPort {
   PowerStateMonitorAdapter();
 
-  final StreamController<NimvelloPowerSignal> _controller =
-      StreamController<NimvelloPowerSignal>.broadcast();
+  final StreamController<PowerSignal> _controller =
+      StreamController<PowerSignal>.broadcast();
   StreamSubscription<psm.PowerStateEvent>? _subscription;
 
   @override
@@ -21,10 +21,10 @@ class PowerStateMonitorAdapter implements NimvelloDesktopPowerPort {
         (event) {
           switch (event) {
             case psm.PowerStateEvent.suspend:
-              _controller.add(NimvelloPowerSignal.suspending);
+              _controller.add(PowerSignal.suspending);
             case psm.PowerStateEvent.resumeSuspend:
             case psm.PowerStateEvent.resumeAutomatic:
-              _controller.add(NimvelloPowerSignal.resumed);
+              _controller.add(PowerSignal.resumed);
           }
         },
       );
@@ -35,7 +35,7 @@ class PowerStateMonitorAdapter implements NimvelloDesktopPowerPort {
   }
 
   @override
-  Stream<NimvelloPowerSignal> get signals => _controller.stream;
+  Stream<PowerSignal> get signals => _controller.stream;
 
   @override
   Future<void> stop() async {

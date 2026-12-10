@@ -5,7 +5,7 @@ An optional Material theme foundation independent of core and usable alongside o
 <!-- generated:ui-layers source=packages/nimvello_flutter_ui/components.json — do not edit; run tool/check_docs.sh --write -->
 | Layer | Focus | Exports |
 |---|---|---|
-| 1 | Theme and components | `ThemePreset`, `SurfacePalette`, `InputDecorationStyle`, `ResponsiveDensity`, `DesignTokens`, `StatusTone`, `StatusColors`, `StatusColorPair`, `AdaptiveShell`, `AdaptiveCard`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `NimvelloSearchField`, `ExpansionSection` |
+| 1 | Theme and components | `ThemePreset`, `SurfacePalette`, `InputDecorationStyle`, `ResponsiveDensity`, `DesignTokens`, `StatusTone`, `StatusColors`, `StatusColorPair`, `AdaptiveShell`, `AdaptiveCard`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `SearchField`, `ExpansionSection` |
 <!-- /generated:ui-layers -->
 
 ## Presets and native widgets
@@ -37,7 +37,7 @@ MaterialApp(
 
 `DesignTokens.of(context)` reads spacing, radius, elevation and motion. `StatusColors.of(context)` provides success, warning, info and error `StatusColorPair`s; select one with `forTone(StatusTone.warning)`. Both require a preset theme.
 
-Composite exports: `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `NimvelloSearchField`, and `ExpansionSection`.
+Composite exports: `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `SearchField`, and `ExpansionSection`.
 
 `ContextMenuRegion` opens its caller-provided menu on secondary click or touch long press. Focus a child trigger to invoke it with the platform context-menu key or Shift+F10; an optional `semanticLabel` exposes the same action to assistive technology without adding a tab stop:
 
@@ -58,20 +58,20 @@ The shell preserves its `body` subtree across width changes. To keep each tab mo
 
 ## Component guidance
 
-Run `nimvello component AdaptiveShell`, `nimvello component ResponsiveDataTable`, `nimvello component NimvelloSearchField`, or `nimvello component ExpansionSection` before wiring these surfaces. Their installed registry entries include curated `keyboard`, `labels`, and `themeOverrides` notes, also available as `data.guidance` with `--json` and retained with `--detail brief`. See [Agent Tooling](../agent-tooling.md#nimvello-component) for the additive metadata contract.
+Run `nimvello component AdaptiveShell`, `nimvello component ResponsiveDataTable`, `nimvello component SearchField`, or `nimvello component ExpansionSection` before wiring these surfaces. Their installed registry entries include curated `keyboard`, `labels`, and `themeOverrides` notes, also available as `data.guidance` with `--json` and retained with `--detail brief`. See [Agent Tooling](../agent-tooling.md#nimvello-component) for the additive metadata contract.
 
 - **Adaptive shell:** Material navigation handles focus and activation; there are no shell-wide destination shortcuts. Supply meaningful `ShellDestination.label` text and label custom icon actions. Use navigation themes, `ColorScheme`, `railBackgroundColor` (for the navigation rail, which defaults to `colorScheme.surfaceContainerLow`), and `backgroundColor`, rather than assuming every color comes from a navigation theme.
 - **Data table:** Up/Down move between rows, Enter activates the row action (or selection fallback), and Space toggles enabled selection. Supply column labels, `rowLabel`, and accessible custom actions. This custom table reads `ColorScheme`, `TextTheme`, and `DesignTokens`, not `DataTableTheme`. Built-in selection and sorting copy is English without per-instance localization overrides.
-- **Existing form surfaces:** `NimvelloSearchField` submits to both supplied submit/search callbacks; avoid duplicate side effects. Supply a descriptive hint and app-owned semantics for a persistent label. Its clear tooltip and explicit decoration geometry are not configurable. `ExpansionSection` delegates interaction to `ExpansionTile`; label child Material form fields with `InputDecoration.labelText` and preserve floating-label space when overriding `childrenPadding`. General forms still use Material fields, not a separate Nimvello form-field API.
+- **Existing form surfaces:** `SearchField` submits to both supplied submit/search callbacks; avoid duplicate side effects. Supply a descriptive hint and app-owned semantics for a persistent label. Its clear tooltip and explicit decoration geometry are not configurable. `ExpansionSection` delegates interaction to `ExpansionTile`; label child Material form fields with `InputDecoration.labelText` and preserve floating-label space when overriding `childrenPadding`. General forms still use Material fields, not a separate Nimvello form-field API.
 
 These notes describe current APIs and limits; applications still verify keyboard traversal, screen-reader labels, contrast, and large text in their own compositions.
 
 ## Search and form sections
 
-`NimvelloSearchField` provides a themed, borderless search pill with clear and submit actions:
+`SearchField` provides a themed, borderless search pill with clear and submit actions:
 
 ```dart
-NimvelloSearchField(
+SearchField(
   hintText: 'Search contacts',
   onChanged: controller.filter,
   onSearch: controller.search,

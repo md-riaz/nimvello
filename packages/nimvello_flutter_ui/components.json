@@ -6,39 +6,39 @@
       "components": [
         {
           "name": "ThemePreset",
-          "file": "src/theme/nimvello_theme.dart"
+          "file": "src/theme/theme.dart"
         },
         {
           "name": "SurfacePalette",
-          "file": "src/theme/nimvello_theme.dart"
+          "file": "src/theme/theme.dart"
         },
         {
           "name": "InputDecorationStyle",
-          "file": "src/theme/nimvello_theme.dart"
+          "file": "src/theme/theme.dart"
         },
         {
           "name": "ResponsiveDensity",
-          "file": "src/theme/nimvello_theme.dart"
+          "file": "src/theme/theme.dart"
         },
         {
           "name": "DesignTokens",
-          "file": "src/tokens/nimvello_tokens.dart"
+          "file": "src/tokens/tokens.dart"
         },
         {
           "name": "StatusTone",
-          "file": "src/components/nimvello_status.dart"
+          "file": "src/components/status.dart"
         },
         {
           "name": "StatusColors",
-          "file": "src/components/nimvello_status.dart"
+          "file": "src/components/status.dart"
         },
         {
           "name": "StatusColorPair",
-          "file": "src/components/nimvello_status.dart"
+          "file": "src/components/status.dart"
         },
         {
           "name": "AdaptiveShell",
-          "file": "src/components/nimvello_adaptive_shell.dart",
+          "file": "src/components/adaptive_shell.dart",
           "guidance": {
             "keyboard": [
               "NavigationBar and NavigationRail use Material focus traversal and activation; AdaptiveShell adds no global destination shortcuts. Keep body and slot actions keyboard reachable."
@@ -54,19 +54,19 @@
         },
         {
           "name": "AdaptiveCard",
-          "file": "src/components/nimvello_adaptive_card.dart"
+          "file": "src/components/adaptive_card.dart"
         },
         {
           "name": "ShellBreakpoint",
-          "file": "src/components/nimvello_adaptive_shell.dart"
+          "file": "src/components/adaptive_shell.dart"
         },
         {
           "name": "ShellDestination",
-          "file": "src/components/nimvello_nav_destination.dart"
+          "file": "src/components/nav_destination.dart"
         },
         {
           "name": "ResponsiveDataTable",
-          "file": "src/components/nimvello_data_table.dart",
+          "file": "src/components/data_table.dart",
           "guidance": {
             "keyboard": [
               "Up/Down move focus between rows. Enter invokes onRowTap when supplied, otherwise activates selection when enabled; Space toggles selection when onSelectionChanged is supplied. Row checkboxes are excluded from separate focus traversal.",
@@ -84,39 +84,39 @@
         },
         {
           "name": "ResponsiveDataColumn",
-          "file": "src/components/nimvello_data_table.dart"
+          "file": "src/components/data_table.dart"
         },
         {
           "name": "TableSortState",
-          "file": "src/components/nimvello_data_table.dart"
+          "file": "src/components/data_table.dart"
         },
         {
           "name": "Skeleton",
-          "file": "src/components/nimvello_skeleton.dart"
+          "file": "src/components/skeleton.dart"
         },
         {
           "name": "EmptyState",
-          "file": "src/components/nimvello_empty_state.dart"
+          "file": "src/components/empty_state.dart"
         },
         {
           "name": "InlineAlert",
-          "file": "src/components/nimvello_alert.dart"
+          "file": "src/components/alert.dart"
         },
         {
           "name": "MasterDetail",
-          "file": "src/components/nimvello_master_detail.dart"
+          "file": "src/components/master_detail.dart"
         },
         {
           "name": "SurfaceCard",
-          "file": "src/components/nimvello_surface_card.dart"
+          "file": "src/components/surface_card.dart"
         },
         {
           "name": "ContextMenuRegion",
-          "file": "src/components/nimvello_context_menu.dart"
+          "file": "src/components/context_menu.dart"
         },
         {
-          "name": "NimvelloSearchField",
-          "file": "src/components/nimvello_search_field.dart",
+          "name": "SearchField",
+          "file": "src/components/search_field.dart",
           "guidance": {
             "keyboard": [
               "Uses TextField editing and focus behavior with TextInputAction.search. Keyboard submission calls both onSubmitted and onSearch when supplied; avoid wiring the same side effect twice. The clear button is available only while text is nonempty."
@@ -131,7 +131,7 @@
         },
         {
           "name": "ExpansionSection",
-          "file": "src/components/nimvello_expansion_section.dart",
+          "file": "src/components/expansion_section.dart",
           "guidance": {
             "keyboard": [
               "Delegates expansion, focus, and keyboard activation to Material ExpansionTile. Child fields use their own focus and submission behavior; the section does not validate or submit a form."

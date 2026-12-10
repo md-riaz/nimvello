@@ -356,14 +356,14 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
   'nimvello_desktop': NimvelloPackageInstall(
     name: 'nimvello_desktop',
     summary: 'Desktop lifecycle: close-to-tray, single instance, protocol activation, auto-start, suspend/resume.',
-    wiring: 'Manual — construct `NimvelloDesktopCoordinator` in `main()`',
+    wiring: 'Manual — construct `DesktopCoordinator` in `main()`',
     docs: 'docs/packages/desktop.md',
     constraint: '^0.0.1',
     importLine: null,
     pluginExpr: null,
     notes: [
       'Added nimvello_desktop to pubspec.yaml. This package is not a NimvelloPlugin — it is wired manually:',
-      "1. Import `package:nimvello_desktop/nimvello_desktop.dart` and construct a `NimvelloDesktopCoordinator` in your app's `main()`, before `runApp()`.",
+      "1. Import `package:nimvello_desktop/nimvello_desktop.dart` and construct a `DesktopCoordinator` in your app's `main()`, before `runApp()`.",
       '2. Pass the real adapters: `WindowManagerAdapter()`, `TrayManagerAdapter()`, `NativeApiAutoStartAdapter()`, `WindowsSingleInstanceAdapter()`, `AppLinksAdapter()`, `PowerStateMonitorAdapter()`.',
       '3. Call `await desktop.initialize()` and listen to `desktop.events` for lifecycle events.',
       'The coordinator degrades gracefully: a capability that fails is listed in `capabilities.problems` and the rest keeps working.',
@@ -594,10 +594,10 @@ List<String> doctorPackageWarnings(
     }
   }
   if (installed('nimvello_desktop') &&
-      !RegExp(r'\bNimvelloDesktopCoordinator\s*\(').hasMatch(mask) &&
+      !RegExp(r'\b(?:Nimvello)?DesktopCoordinator\s*\(').hasMatch(mask) &&
       !constructed('NimvelloDesktopPlugin')) {
     warnings.add(
-      'nimvello_desktop is declared but NimvelloDesktopCoordinator or NimvelloDesktopPlugin is not constructed in lib/.',
+      'nimvello_desktop is declared but DesktopCoordinator or NimvelloDesktopPlugin is not constructed in lib/.',
     );
   }
   return warnings;

@@ -37,7 +37,7 @@ nimvello search buton --json
 nimvello component                      # list every export by layer
 nimvello component ResponsiveDataTable   # full description and guidance
 nimvello component AdaptiveShell --detail brief
-nimvello component NimvelloSearchField --source
+nimvello component SearchField --source
 nimvello component ExpansionSection --json
 ```
 
@@ -45,7 +45,7 @@ The description is read from the Dart source: the doc comment, each public const
 
 The scanner covers the declaration shapes `nimvello_flutter_ui` uses. A parameter type it cannot read is reported as `null` rather than guessed; a test fails if that happens for any registered component.
 
-Curated guidance comes from the installed `components.json`, not inferred from parameter names. `AdaptiveShell`, `ResponsiveDataTable`, `NimvelloSearchField`, and `ExpansionSection` currently include `guidance.keyboard`, `guidance.labels`, and `guidance.themeOverrides`: lists of notes about actual behavior, caller-supplied accessibility labels, and supported theme overrides (including explicit values themes cannot override). Both human output and JSON component details include these notes, even with `--detail brief`; list/search summaries are unchanged. The read-only MCP component tool uses the same detail data.
+Curated guidance comes from the installed `components.json`, not inferred from parameter names. `AdaptiveShell`, `ResponsiveDataTable`, `SearchField`, and `ExpansionSection` currently include `guidance.keyboard`, `guidance.labels`, and `guidance.themeOverrides`: lists of notes about actual behavior, caller-supplied accessibility labels, and supported theme overrides (including explicit values themes cannot override). Both human output and JSON component details include these notes, even with `--detail brief`; list/search summaries are unchanged. The read-only MCP component tool uses the same detail data.
 
 The registry keeps its existing `layers` / `components` / `name` / `file` structure. `guidance` is an optional additive object mapping section names to string lists; older registries and exports without guidance remain valid and omit the JSON field. Older readers can continue ignoring unknown fields. No `apiVersion` bump is needed for this additive metadata. This is curated guidance, not an exhaustive accessibility certification or automatic theme-token inventory. Stability levels and runnable examples are not included yet. See [nimvello_flutter_ui](packages/ui.md#component-guidance).
 

@@ -1,5 +1,5 @@
-/// What a [NimvelloDesktopEvent] reports.
-enum NimvelloDesktopEventType {
+/// What a [DesktopEvent] reports.
+enum DesktopEventType {
   /// The user asked to close the window. `data['hidden']` is `true` when the
   /// window was hidden to the tray instead of closed.
   closeRequested,
@@ -11,34 +11,34 @@ enum NimvelloDesktopEventType {
   resumed,
 
   /// A second copy of the app was started; its command line is in
-  /// [NimvelloDesktopEvent.arguments].
+  /// [DesktopEvent.arguments].
   secondaryLaunch,
 
   /// The app was opened through a registered URI scheme;
-  /// [NimvelloDesktopEvent.uri] holds the link.
+  /// [DesktopEvent.uri] holds the link.
   protocolActivation,
 
-  /// The user activated a notification; [NimvelloDesktopEvent.id] and
-  /// [NimvelloDesktopEvent.data] identify it.
+  /// The user activated a notification; [DesktopEvent.id] and
+  /// [DesktopEvent.data] identify it.
   notificationActivation,
 
   /// A registered trigger/toggle global hotkey was activated.
-  /// [NimvelloDesktopEvent.id] identifies the hotkey.
+  /// [DesktopEvent.id] identifies the hotkey.
   hotkeyTriggered,
 
   /// A registered hold (push-to-talk) global hotkey was pressed down.
-  /// [NimvelloDesktopEvent.id] identifies the hotkey.
+  /// [DesktopEvent.id] identifies the hotkey.
   hotkeyPressed,
 
   /// A registered hold (push-to-talk) global hotkey was released (or cancelled
   /// on suspend, unregistration, or quit, with `data['cancelled'] == true`).
-  /// [NimvelloDesktopEvent.id] identifies the hotkey.
+  /// [DesktopEvent.id] identifies the hotkey.
   hotkeyReleased,
 }
 
 /// One desktop lifecycle or activation event.
-final class NimvelloDesktopEvent {
-  const NimvelloDesktopEvent({
+final class DesktopEvent {
+  const DesktopEvent({
     required this.type,
     this.id,
     this.arguments = const [],
@@ -46,7 +46,7 @@ final class NimvelloDesktopEvent {
     this.data = const {},
   });
 
-  final NimvelloDesktopEventType type;
+  final DesktopEventType type;
 
   /// Identifies an activation, so the same one delivered twice is reported
   /// once. `null` for lifecycle events.
@@ -63,9 +63,12 @@ final class NimvelloDesktopEvent {
 
   @override
   String toString() =>
-      'NimvelloDesktopEvent(${type.name}'
+      'DesktopEvent(${type.name}'
       '${id == null ? '' : ', id: $id'}'
       '${arguments.isEmpty ? '' : ', arguments: $arguments'}'
       '${uri == null ? '' : ', uri: $uri'}'
       '${data.isEmpty ? '' : ', data: $data'})';
 }
+
+typedef NimvelloDesktopEventType = DesktopEventType;
+typedef NimvelloDesktopEvent = DesktopEvent;

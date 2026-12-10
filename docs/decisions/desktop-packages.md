@@ -24,7 +24,7 @@ Nimvello needs a desktop lifecycle package that covers window management, tray i
 
 ### Rejected: session lock/unlock
 
-No stable Flutter package provides session lock/unlock on Windows. `NimvelloDesktopCapabilities.lockEvents` is `false` and can be implemented later without breaking changes.
+No stable Flutter package provides session lock/unlock on Windows. `DesktopCapabilities.lockEvents` is `false` and can be implemented later without breaking changes.
 
 ## Consequences
 

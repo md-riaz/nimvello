@@ -670,7 +670,7 @@ void main() {
         },
       );
       final plugin = NimvelloDesktopPlugin(
-        config: const NimvelloDesktopConfig(
+        config: const DesktopConfig(
           appId: 'com.test.permissions',
           appName: 'Permissions Test',
           singleInstance: false,

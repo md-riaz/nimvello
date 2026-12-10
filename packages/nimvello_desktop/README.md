@@ -4,16 +4,16 @@ Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol ac
 
 ## Overview
 
-`nimvello_desktop` wraps desktop platform capabilities behind port interfaces so the coordinator (all policy, zero native code) is testable in-memory, and the app gets one `Stream<NimvelloDesktopEvent>` for everything:
+`nimvello_desktop` wraps desktop platform capabilities behind port interfaces so the coordinator (all policy, zero native code) is testable in-memory, and the app gets one `Stream<DesktopEvent>` for everything:
 
 | Capability | Package | Port |
 |---|---|---|
-| Window close interception, show/hide, Dock policy | nativeapi 0.6.x (via window_manager 0.7) | `NimvelloDesktopWindowPort` |
-| Tray icon (including macOS templates) and context menu | nativeapi 0.6.x (via tray_manager 0.9) | `NimvelloDesktopTrayPort` |
-| Launch at login | nativeapi 0.6.x (`LaunchAtLogin`) | `NimvelloDesktopAutoStartPort` |
-| Single instance | `windows_single_instance` 1.2 (Windows), `nativeapi` 0.6.x + macOS reopen plugin (macOS) | `NimvelloDesktopSingleInstancePort` |
-| Protocol / deep links | app_links 7.2 | `NimvelloDesktopLinkPort` |
-| Sleep / wake | power_state_monitor 0.1 | `NimvelloDesktopPowerPort` |
+| Window close interception, show/hide, Dock policy | nativeapi 0.6.x (via window_manager 0.7) | `WindowPort` |
+| Tray icon (including macOS templates) and context menu | nativeapi 0.6.x (via tray_manager 0.9) | `TrayPort` |
+| Launch at login | nativeapi 0.6.x (`LaunchAtLogin`) | `AutoStartPort` |
+| Single instance | `windows_single_instance` 1.2 (Windows), `nativeapi` 0.6.x + macOS reopen plugin (macOS) | `SingleInstancePort` |
+| Protocol / deep links | app_links 7.2 | `LinkPort` |
+| Sleep / wake | power_state_monitor 0.1 | `PowerPort` |
 | Global hotkeys | win32 6.4 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | `HotkeyPort` |
 | OS permissions (mic, accessibility, input) | Win32 / macOS FFI | `PermissionPort` |
 | Foreground window / app | Win32 / AppKit FFI | `ForegroundAppPort` |
@@ -27,11 +27,11 @@ Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol ac
 ```dart
 import 'package:nimvello_desktop/nimvello_desktop.dart';
 
-final desktop = NimvelloDesktopCoordinator(
-  config: NimvelloDesktopConfig(
+final desktop = DesktopCoordinator(
+  config: DesktopConfig(
     appId: 'com.example.myapp',
     appName: 'My App',
-    tray: NimvelloTrayConfig(iconAsset: 'assets/tray.ico'),
+    tray: TrayConfig(iconAsset: 'assets/tray.ico'),
     closeToTray: true,
     singleInstance: true,
     protocolSchemes: {'myapp'},
@@ -49,20 +49,20 @@ final desktop = NimvelloDesktopCoordinator(
 await desktop.initialize();
 desktop.events.listen((event) {
   switch (event.type) {
-    case NimvelloDesktopEventType.closeRequested:
+    case DesktopEventType.closeRequested:
       // event.data['hidden'] == true when hidden to tray
-    case NimvelloDesktopEventType.protocolActivation:
+    case DesktopEventType.protocolActivation:
       // event.uri holds the deep link
-    case NimvelloDesktopEventType.secondaryLaunch:
+    case DesktopEventType.secondaryLaunch:
       // event.arguments holds the command line
-    case NimvelloDesktopEventType.suspending:
-    case NimvelloDesktopEventType.resumed:
+    case DesktopEventType.suspending:
+    case DesktopEventType.resumed:
       // lifecycle
-    case NimvelloDesktopEventType.notificationActivation:
+    case DesktopEventType.notificationActivation:
       // event.id and event.data identify the notification
-    case NimvelloDesktopEventType.hotkeyTriggered:
-    case NimvelloDesktopEventType.hotkeyPressed:
-    case NimvelloDesktopEventType.hotkeyReleased:
+    case DesktopEventType.hotkeyTriggered:
+    case DesktopEventType.hotkeyPressed:
+    case DesktopEventType.hotkeyReleased:
       // event.id identifies the global hotkey
   }
 });
@@ -77,7 +77,7 @@ import 'package:nimvello_desktop/src/testing.dart';
 
 final window = FakeWindowPort();
 final tray = FakeTrayPort();
-// ... wire into NimvelloDesktopCoordinator
+// ... wire into DesktopCoordinator
 ```
 
 ## Design decisions

@@ -1,9 +1,9 @@
 import 'package:app_links/app_links.dart';
 
-import '../desktop_ports.dart';
+import '../ports.dart';
 
-/// [NimvelloDesktopLinkPort] over `app_links`.
-class AppLinksAdapter implements NimvelloDesktopLinkPort {
+/// [LinkPort] over `app_links`.
+class AppLinksAdapter implements LinkPort {
   AppLinksAdapter();
 
   final AppLinks _appLinks = AppLinks();

@@ -7,7 +7,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:win32/win32.dart' as win32;
 
-import '../desktop_ports.dart';
+import '../ports.dart';
 import '../hotkey/hotkey.dart';
 
 const int _kCmdRegister = 1;

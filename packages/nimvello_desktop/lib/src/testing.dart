@@ -7,8 +7,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'desktop_ports.dart';
-import 'desktop_service.dart';
+import 'ports.dart';
+import 'service.dart';
 import 'hotkey/hotkey.dart';
 import 'input/clipboard_paste.dart';
 import 'input/foreground_window.dart';
@@ -17,9 +17,8 @@ import 'input/text_injection.dart';
 import 'overlay/overlay_hud.dart';
 import 'permissions/permissions.dart';
 
-/// In-memory [NimvelloDesktopWindowPort].
-class FakeWindowPort
-    implements NimvelloDesktopWindowPort, NimvelloDesktopDisplayPort {
+/// In-memory [WindowPort].
+class FakeWindowPort implements WindowPort, DisplayPort {
   bool attached = false;
   bool visible = true;
   bool focused = true;
@@ -31,8 +30,8 @@ class FakeWindowPort
   List<Rect> workAreas = const [];
   Size? minimumSize;
   Size? size;
-  NimvelloTitleBarStyle titleBarStyle = NimvelloTitleBarStyle.normal;
-  NimvelloTitleBarTheme? titleBarTheme;
+  TitleBarStyle titleBarStyle = TitleBarStyle.normal;
+  TitleBarTheme? titleBarTheme;
   bool titleBarThemeSupported = true;
   bool windowButtonVisibility = true;
   bool dockIconVisible = true;
@@ -70,12 +69,12 @@ class FakeWindowPort
   Future<void> setSize(Size size) async => this.size = size;
 
   @override
-  Future<void> setTitleBarStyle(NimvelloTitleBarStyle style) async {
+  Future<void> setTitleBarStyle(TitleBarStyle style) async {
     titleBarStyle = style;
   }
 
   @override
-  Future<void> setTitleBarTheme(NimvelloTitleBarTheme? theme) async {
+  Future<void> setTitleBarTheme(TitleBarTheme? theme) async {
     if (!titleBarThemeSupported) {
       throw UnsupportedError('Native title bar colors are unavailable.');
     }
@@ -114,8 +113,8 @@ class FakeWindowPort
   }
 }
 
-/// In-memory [NimvelloDesktopStoragePort].
-class FakeDesktopStoragePort implements NimvelloDesktopStoragePort {
+/// In-memory [DesktopStoragePort].
+class FakeDesktopStoragePort implements DesktopStoragePort {
   final Map<String, String> values = {};
 
   @override
@@ -125,8 +124,8 @@ class FakeDesktopStoragePort implements NimvelloDesktopStoragePort {
   Future<void> set(String key, String value) async => values[key] = value;
 }
 
-/// In-memory [NimvelloDesktopTrayPort].
-class FakeTrayPort implements NimvelloDesktopTrayPort {
+/// In-memory [TrayPort].
+class FakeTrayPort implements TrayPort {
   bool ready = false;
   bool disposed = false;
   void Function()? onActivate;
@@ -139,7 +138,7 @@ class FakeTrayPort implements NimvelloDesktopTrayPort {
   String? iconAsset;
   bool isTemplate = false;
   String? tooltip;
-  List<NimvelloTrayMenuItem> menuItems = [];
+  List<TrayMenuItem> menuItems = [];
   void Function()? menuOnShow;
   void Function()? menuOnQuit;
 
@@ -160,7 +159,7 @@ class FakeTrayPort implements NimvelloDesktopTrayPort {
   Future<void> setMenuItems({
     required String showLabel,
     required String quitLabel,
-    required List<NimvelloTrayMenuItem> items,
+    required List<TrayMenuItem> items,
     required void Function() onShow,
     required void Function() onQuit,
   }) async {
@@ -171,7 +170,7 @@ class FakeTrayPort implements NimvelloDesktopTrayPort {
 
   @override
   Future<bool> setup({
-    required NimvelloTrayConfig config,
+    required TrayConfig config,
     required void Function() onActivate,
     required void Function() onShow,
     required void Function() onQuit,
@@ -193,8 +192,8 @@ class FakeTrayPort implements NimvelloDesktopTrayPort {
   }
 }
 
-/// In-memory [NimvelloDesktopAutoStartPort].
-class FakeAutoStartPort implements NimvelloDesktopAutoStartPort {
+/// In-memory [AutoStartPort].
+class FakeAutoStartPort implements AutoStartPort {
   bool ready = false;
   bool enabled = false;
   bool supported = true;
@@ -219,8 +218,8 @@ class FakeAutoStartPort implements NimvelloDesktopAutoStartPort {
   Future<bool> isEnabled() async => enabled;
 }
 
-/// In-memory [NimvelloDesktopSingleInstancePort].
-class FakeSingleInstancePort implements NimvelloDesktopSingleInstancePort {
+/// In-memory [SingleInstancePort].
+class FakeSingleInstancePort implements SingleInstancePort {
   bool claimed = false;
   bool supported = true;
   void Function(List<String>)? onSecondaryLaunch;
@@ -238,8 +237,8 @@ class FakeSingleInstancePort implements NimvelloDesktopSingleInstancePort {
   }
 }
 
-/// In-memory [NimvelloDesktopLinkPort].
-class FakeLinkPort implements NimvelloDesktopLinkPort {
+/// In-memory [LinkPort].
+class FakeLinkPort implements LinkPort {
   FakeLinkPort({this.initial});
 
   final Uri? initial;
@@ -256,12 +255,12 @@ class FakeLinkPort implements NimvelloDesktopLinkPort {
   Future<void> dispose() => _controller.close();
 }
 
-/// In-memory [NimvelloDesktopPowerPort].
-class FakePowerPort implements NimvelloDesktopPowerPort {
+/// In-memory [PowerPort].
+class FakePowerPort implements PowerPort {
   bool started = false;
   bool supported = true;
-  final StreamController<NimvelloPowerSignal> _controller =
-      StreamController<NimvelloPowerSignal>.broadcast();
+  final StreamController<PowerSignal> _controller =
+      StreamController<PowerSignal>.broadcast();
 
   @override
   Future<bool> start() async {
@@ -271,9 +270,9 @@ class FakePowerPort implements NimvelloDesktopPowerPort {
   }
 
   @override
-  Stream<NimvelloPowerSignal> get signals => _controller.stream;
+  Stream<PowerSignal> get signals => _controller.stream;
 
-  void add(NimvelloPowerSignal signal) => _controller.add(signal);
+  void add(PowerSignal signal) => _controller.add(signal);
 
   @override
   Future<void> stop() async {

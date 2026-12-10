@@ -442,8 +442,8 @@ void main() {
         final textInjection = FakeTextInjectionPort();
         final secureField = FakeSecureFieldGuardPort();
 
-        final coordinator = NimvelloDesktopCoordinator(
-          config: const NimvelloDesktopConfig(
+        final coordinator = DesktopCoordinator(
+          config: const DesktopConfig(
             appId: 'com.test.app',
             appName: 'Test',
             singleInstance: false,
@@ -465,7 +465,7 @@ void main() {
         expect(coordinator.capabilities.foregroundDetection, isTrue);
         expect(coordinator.capabilities.secureFieldGuard, isTrue);
 
-        Get.put<NimvelloDesktopService>(coordinator);
+        Get.put<DesktopService>(coordinator);
         expect(await NimvelloDesktop.isAppForeground(), isTrue);
         expect(await NimvelloDesktop.isSecureFieldFocused(), isFalse);
         final pasteResult = await NimvelloDesktop.pastePreservingClipboard(

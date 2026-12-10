@@ -1,9 +1,9 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../desktop_ports.dart';
+import '../ports.dart';
 
-/// [NimvelloDesktopStoragePort] over [SharedPreferences].
-class SharedPreferencesStorageAdapter implements NimvelloDesktopStoragePort {
+/// [DesktopStoragePort] over [SharedPreferences].
+class SharedPreferencesStorageAdapter implements DesktopStoragePort {
   SharedPreferencesStorageAdapter(this._prefs);
 
   final SharedPreferences _prefs;

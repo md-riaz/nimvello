@@ -194,12 +194,12 @@ enum HotkeyKey {
 
 /// How a registered hotkey emits events.
 enum HotkeyMode {
-  /// Fires once per activation (`NimvelloDesktopEventType.hotkeyTriggered`),
+  /// Fires once per activation (`DesktopEventType.hotkeyTriggered`),
   /// suited for toggle and action shortcuts.
   trigger,
 
-  /// Fires both press (`NimvelloDesktopEventType.hotkeyPressed`) and release
-  /// (`NimvelloDesktopEventType.hotkeyReleased`) events, suited for
+  /// Fires both press (`DesktopEventType.hotkeyPressed`) and release
+  /// (`DesktopEventType.hotkeyReleased`) events, suited for
   /// push-to-talk shortcuts.
   hold,
 }

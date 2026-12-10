@@ -41,7 +41,7 @@ Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolch
 | `nimvello_env` | `.env` config and dev/staging/prod flavors. | `plugins: [NimvelloEnvPlugin()]` (automatic) | [env](docs/packages/env.md) |
 | `nimvello_fcm` | Firebase Cloud Messaging push adapter. | `pushAdapter: NimvelloFcmAdapter()` (manual) | [fcm](docs/packages/fcm.md) |
 | `nimvello_local_notifications` | On-device local notifications adapter. | `localAdapter: NimvelloLocalNotificationsAdapter()` (manual) | [local-notifications](docs/packages/local-notifications.md) |
-| `nimvello_desktop` | Desktop lifecycle: close-to-tray, single instance, protocol activation, auto-start, suspend/resume. | Manual — construct `NimvelloDesktopCoordinator` in `main()` | [desktop](docs/packages/desktop.md) |
+| `nimvello_desktop` | Desktop lifecycle: close-to-tray, single instance, protocol activation, auto-start, suspend/resume. | Manual — construct `DesktopCoordinator` in `main()` | [desktop](docs/packages/desktop.md) |
 | `nimvello_http` | Typed Dio requests, API errors, interceptors, and mock APIs. | Manual — construct `NimvelloHttpClient` | [http](docs/packages/http.md) |
 | `nimvello_media` | File and image picking, reactive attachments, and upload contracts. | Manual — construct `NimvelloMediaService` and provide an upload adapter | [media](docs/packages/media.md) |
 | `nimvello_app_updates` | Official-store update checks and installation for Android and Windows. | Manual — construct `NimvelloAppUpdates.official()` | [app-updates](docs/packages/app-updates.md) |

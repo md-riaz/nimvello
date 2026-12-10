@@ -123,7 +123,7 @@ Installable packages:
 | `nimvello_env` | `.env` config and dev/staging/prod flavors. | `plugins: [NimvelloEnvPlugin()]` (automatic) | [env](packages/env.md) |
 | `nimvello_fcm` | Firebase Cloud Messaging push adapter. | `pushAdapter: NimvelloFcmAdapter()` (manual) | [fcm](packages/fcm.md) |
 | `nimvello_local_notifications` | On-device local notifications adapter. | `localAdapter: NimvelloLocalNotificationsAdapter()` (manual) | [local-notifications](packages/local-notifications.md) |
-| `nimvello_desktop` | Desktop lifecycle: close-to-tray, single instance, protocol activation, auto-start, suspend/resume. | Manual — construct `NimvelloDesktopCoordinator` in `main()` | [desktop](packages/desktop.md) |
+| `nimvello_desktop` | Desktop lifecycle: close-to-tray, single instance, protocol activation, auto-start, suspend/resume. | Manual — construct `DesktopCoordinator` in `main()` | [desktop](packages/desktop.md) |
 | `nimvello_http` | Typed Dio requests, API errors, interceptors, and mock APIs. | Manual — construct `NimvelloHttpClient` | [http](packages/http.md) |
 | `nimvello_media` | File and image picking, reactive attachments, and upload contracts. | Manual — construct `NimvelloMediaService` and provide an upload adapter | [media](packages/media.md) |
 | `nimvello_app_updates` | Official-store update checks and installation for Android and Windows. | Manual — construct `NimvelloAppUpdates.official()` | [app-updates](packages/app-updates.md) |

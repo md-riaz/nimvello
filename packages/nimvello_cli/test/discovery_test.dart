@@ -229,7 +229,7 @@ typedef Callback = void Function(int);
         for (final name in [
           'AdaptiveShell',
           'ResponsiveDataTable',
-          'NimvelloSearchField',
+          'SearchField',
           'ExpansionSection',
         ]) {
           final component = catalog.find(name);
