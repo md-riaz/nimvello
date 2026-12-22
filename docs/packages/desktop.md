@@ -329,7 +329,7 @@ Custom setups can pass any `DesktopStoragePort` implementation to the coordinato
 By default, a Flutter app on Windows shows nothing until its first frame, and a second launch starts a whole engine before Dart finds out that the app is already running. Four calls in your runner change that:
 
 - A second launch hands its arguments to the running app and exits, with no engine and no window.
-- If the first frame takes longer than 150 ms, a small native window says that the app is starting. It has a taskbar button, so the user does not click the icon again. If they do, it comes forward and its taskbar button flashes.
+- A small native window says that the app is starting until the first frame is ready. It has a taskbar button, so the user does not click the icon again. If they do, it comes forward and its taskbar button flashes.
 - The main window shows at the first frame your app draws, with content in it.
 - A launch at login (`autoStartArgument`) and `startHidden` show no window at all.
 - After 20 seconds, or when your app reports a failure, the startup window offers **Try again** and **Exit**.
@@ -412,7 +412,7 @@ The stages are `starting`, `loadingData`, `restoringSession`, and `almostReady`.
 |---|---|---|
 | `texts` | English | One text for each `NimvelloStartupText`. Set these to translate the window |
 | `icon_resource` | none | Icon from `Runner.rc` |
-| `startup_window_delay_ms` | 150 | A launch that is faster than this never shows the window |
+| `startup_window_delay_ms` | 50 | Wait before the window appears. Raise it if your app starts fast and you would rather show nothing than a short window |
 | `slow_start_ms` | 20000 | When to offer **Try again** and **Exit** |
 | `disable_startup_window` | `FALSE` | Turns only the window off |
 

@@ -203,8 +203,11 @@ def normal(exe):
 def fast(exe):
     print("an ordinary launch")
     with App(exe) as app:
+        if app.wait_until_shows(STARTUP, 2):
+            print(f"  startup window after {(time.monotonic() - app.started) * 1000:.0f} ms")
         expect(app.wait_until_shows(MAIN, 30), "the main window shows")
         print(f"  main window after {(time.monotonic() - app.started) * 1000:.0f} ms")
+        expect(wait_for(lambda: not app.shows(STARTUP), 2), "only the main window stays")
 
 
 def auto_start(exe):

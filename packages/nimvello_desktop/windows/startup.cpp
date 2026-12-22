@@ -27,7 +27,7 @@ constexpr DWORD kMaxPayloadBytes = 32768 * sizeof(wchar_t);
 constexpr DWORD kForwardTimeoutMs = 10000;
 constexpr DWORD kForwardPollMs = 25;
 constexpr DWORD kThreadReadyTimeoutMs = 10000;
-constexpr UINT kDefaultDelayMs = 150;
+constexpr UINT kDefaultDelayMs = 50;
 constexpr UINT kDefaultSlowMs = 20000;
 
 // Messages to the receiver window, on the startup thread.

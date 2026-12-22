@@ -63,8 +63,9 @@ typedef struct NimvelloStartupOptions {
   int icon_resource;
   // Turns the startup window off. Everything else still works.
   BOOL disable_startup_window;
-  // How long a launch may take before the startup window appears, so that a
-  // fast launch does not flash it. Zero means 150 ms.
+  // How long to wait before the startup window appears. A launch whose first
+  // frame comes sooner never shows it. Zero means 50 ms, because Windows has
+  // already spent time on loading the process when this starts to count.
   UINT startup_window_delay_ms;
   // When to offer Retry and Exit. Zero means 20 seconds.
   UINT slow_start_ms;
