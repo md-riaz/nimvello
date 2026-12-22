@@ -90,11 +90,13 @@ The coordinator runs in order:
 2. Sets `SessionState.loggingOut`.
 3. Stops event sources: sockets, notification streams, timers, background sync.
 4. Calls the logout endpoint **while the token still exists**.
-5. Continues local teardown even if the remote call fails.
+5. Continues local teardown when the remote call fails or takes longer than 10 seconds.
 6. Navigates to `/login` (or your configured unauthenticated route).
 7. Waits one Flutter frame so mounted widgets can dispose.
 8. Clears token, user, permissions, and private user cache.
 9. Disposes user-scope and feature-scope dependencies.
+
+A login that starts while a logout runs waits for it, so the new session is not cleared.
 
 **Never** call `Nimvello.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
 

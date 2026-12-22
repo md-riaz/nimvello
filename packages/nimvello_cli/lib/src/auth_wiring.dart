@@ -7,10 +7,18 @@ const _routesClass = 'class AppRoutes {\n';
 bool routerOpensLogin(String router) =>
     router.contains('auth/auth_module.dart') && router.contains('LoginPage(');
 
-/// Adds the login page to [router] and shows it to guests in place of every
-/// other route. Returns `null` when the source isn't shaped like a generated
+/// Whether [router] also sends guests to it from every other route.
+bool routerGuardsRoutes(String router) =>
+    router.contains('_ when !Nimvello.auth.check => page(');
+
+/// Adds the login page to [router], shows it to guests in place of every other
+/// route, and sends a signed-in user from it to `AppRoutes.[startRoute]`.
+/// Returns `null` when the source isn't shaped like a generated
 /// `app_router.dart`, so the caller can print the manual steps instead.
-String? wireLoginIntoRouter(String router) => _edit(router, (source) {
+String? wireLoginIntoRouter(
+  String router, {
+  required String startRoute,
+}) => _edit(router, (source) {
   if (!_once(source, _routerImport) ||
       !_once(source, _routerSwitch) ||
       !source.contains('static MaterialPageRoute<void> page<') ||
@@ -21,7 +29,10 @@ String? wireLoginIntoRouter(String router) => _edit(router, (source) {
   }
   return source
       .replaceFirst(_routerImport, '$loginRouteImports$_routerImport')
-      .replaceFirst(_routerSwitch, '$_routerSwitch$loginRouteCase');
+      .replaceFirst(
+        _routerSwitch,
+        '$_routerSwitch${loginRouteCases(startRoute)}',
+      );
 });
 
 /// The imports [wireLoginIntoRouter] adds.
@@ -30,14 +41,18 @@ import '../modules/auth/auth_module.dart';
 import '../modules/auth/pages/login_page.dart';
 ''';
 
-/// The route case [wireLoginIntoRouter] adds.
-const loginRouteCase = '''
+/// The route cases [wireLoginIntoRouter] adds.
+String loginRouteCases(String startRoute) =>
+    '''
       // A guest sees the login page here and continues to this route after
       // signing in. Put routes that guests may open above this case.
-      _ when settings.name == AppRoutes.login || !Nimvello.auth.check => page(
+      _ when !Nimvello.auth.check => page(
           settings,
           create: AuthModule.loginController,
           builder: (controller) => LoginPage(controller: controller),
+        ),
+      AppRoutes.login => onGenerateRoute(
+          const RouteSettings(name: AppRoutes.$startRoute),
         ),
 ''';
 
@@ -58,6 +73,16 @@ String? addLoginRouteName(String routes) => _edit(routes, (source) {
 String? startRouteName(String main) => RegExp(
   r'this\.initialRoute = AppRoutes\.(\w+)',
 ).firstMatch(main)?.group(1);
+
+/// Whether an existing auth module with these sources fits the route that
+/// [wireLoginIntoRouter] adds. A file that an app replaced may not.
+bool authModuleFitsRoute({required String module, required String page}) =>
+    module.contains('static LoginController loginController()') &&
+    RegExp(r'LoginPage\(\{[^}]*required this\.controller').hasMatch(page);
+
+/// Whether [routes] names a route [name].
+bool hasRouteName(String routes, String name) =>
+    RegExp('\\bconst $name\\s*=').hasMatch(routes);
 
 /// Puts a `LogoutButton` in the app bar titled [title] of a generated page.
 /// [importPath] is the button's file relative to that page. Returns `null`

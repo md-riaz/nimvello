@@ -17,24 +17,28 @@ class AppRouter {
 }
 ''';
 
+String? _wire(String router) =>
+    wireLoginIntoRouter(router, startRoute: 'home');
+
 void main() {
   test('the login case comes before every other route', () {
-    final wired = wireLoginIntoRouter(_router)!;
+    final wired = _wire(_router)!;
     expect(wired, contains(loginRouteImports));
     expect(
-      wired.indexOf(loginRouteCase),
+      wired.indexOf(loginRouteCases('home')),
       lessThan(wired.indexOf('_ => page(settings)')),
     );
     expect(routerOpensLogin(_router), isFalse);
     expect(routerOpensLogin(wired), isTrue);
-    expect(wireLoginIntoRouter(wired), isNull);
+    expect(routerGuardsRoutes(wired), isTrue);
+    expect(_wire(wired), isNull);
   });
 
   test('Windows line ends stay', () {
     final windows = _router.replaceAll('\n', '\r\n');
-    final wired = wireLoginIntoRouter(windows)!;
+    final wired = _wire(windows)!;
     expect(wired.replaceAll('\r\n', ''), isNot(contains('\n')));
-    expect(wired.replaceAll('\r\n', '\n'), wireLoginIntoRouter(_router));
+    expect(wired.replaceAll('\r\n', '\n'), _wire(_router));
   });
 
   test('a router of another shape is left to the app', () {
@@ -45,8 +49,30 @@ void main() {
       _router.replaceFirst('_ => page', 'AppRoutes.login => page'),
       '$_router$_router',
     ]) {
-      expect(wireLoginIntoRouter(router), isNull);
+      expect(_wire(router), isNull);
     }
+  });
+
+  test('a login page without a guard is told apart', () {
+    const old = '''
+import '../modules/auth/auth_module.dart';
+AppRoutes.login => page(LoginPage(controller: controller)),
+AppRoutes.users when !Nimvello.auth.check => page(LoginPage()),
+''';
+    expect(routerOpensLogin(old), isTrue);
+    expect(routerGuardsRoutes(old), isFalse);
+  });
+
+  test('an auth module of another shape does not fit the route', () {
+    const module = 'static LoginController loginController() => ours();';
+    const page = 'const LoginPage({required this.controller, super.key});';
+    bool fits(String module, String page) =>
+        authModuleFitsRoute(module: module, page: page);
+    expect(fits(module, page), isTrue);
+    expect(fits('static AuthController controller() => x();', page), isFalse);
+    expect(fits(module, 'const LoginPage({super.key});'), isFalse);
+    expect(hasRouteName("static const home = '/';", 'home'), isTrue);
+    expect(hasRouteName("static const homes = '/';", 'home'), isFalse);
   });
 
   test('the route name is added once', () {

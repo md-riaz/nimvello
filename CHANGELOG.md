@@ -70,6 +70,7 @@
 
 ### Fixed
 
+- Logging out no longer hangs on a server that doesn't answer: the local session ends after 10 seconds. A login that starts meanwhile waits, so the running logout can't clear the new session.
 - `NimvelloMediaService.pickMultiImage` awaits inside its `try`, so a failure while reading a picked file's size honours `rethrowErrors` instead of escaping the handler.
 
 ## 0.0.1

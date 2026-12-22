@@ -269,7 +269,7 @@ void main() {
     );
     final router = read('lib/app/routes/app_router.dart');
     expect(router, contains(loginRouteImports));
-    expect(router, contains(loginRouteCase));
+    expect(router, contains(loginRouteCases('dashboard')));
     expect(
       read('lib/app/modules/dashboard/pages/dashboard_page.dart'),
       contains('actions: const [LogoutButton()]'),
@@ -289,6 +289,25 @@ void main() {
     expect(read('lib/app/routes/app_router.dart'), router);
     final unknown = await run(['make:auth', '--oauth']);
     expect(unknown.exitCode, 64);
+    final overwrite = await run(['new', 'sample', ..._appFilesOnly]);
+    expect(overwrite.exitCode, 64);
+    expect(read('lib/app/routes/app_router.dart'), router);
+
+    // An auth module that the app wrote itself does not fit the route.
+    final own = await run(['new', 'own', ..._appFilesOnly]);
+    expect(own.exitCode, 0, reason: own.stderr.toString());
+    File('${app.path}/own/lib/app/modules/auth/auth_module.dart')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('class AuthModule {}\n');
+    final ownRouter = File('${app.path}/own/lib/app/routes/app_router.dart');
+    final before = ownRouter.readAsStringSync();
+    final manual = await Process.run(Platform.resolvedExecutable, [
+      cli,
+      'make:auth',
+    ], workingDirectory: '${app.path}/own');
+    expect(manual.exitCode, 0, reason: manual.stderr.toString());
+    expect(manual.stdout, contains('finish these steps yourself'));
+    expect(ownRouter.readAsStringSync(), before);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('generated app runs with CRUD routes, route-owned controllers and Material feedback', () async {
@@ -852,6 +871,23 @@ dependencies:
       1,
       reason: 'service_worker.js registration should only be injected once',
     );
+  });
+
+  test('Android release builds may use the network', () {
+    const manifest =
+        '<manifest xmlns:android="http://example.com/apk/res/android">\n'
+        '    <application android:label="a"/>\n'
+        '</manifest>\n';
+    final allowed = addInternetPermission(manifest);
+    expect(
+      allowed,
+      contains(
+        'android">\n'
+        '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+        '    <application',
+      ),
+    );
+    expect(addInternetPermission(allowed), allowed);
   });
 
   group('addDependencyToPubspec', () {

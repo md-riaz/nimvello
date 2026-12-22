@@ -95,7 +95,14 @@ Future<List<User>> loadApiUsers() async {
 }
 ```
 
-In `UsersModule.controller()`, change `UsersController(loadSampleUsers)` to `UsersController(loadApiUsers)`. Stop Flutter with `q`, then run it again with your base URL:
+In `UsersModule.controller()`, change `UsersController(loadSampleUsers)` to `UsersController(loadApiUsers)`. Tests have no API, so end the start test in `test/widget_test.dart` with these lines instead of the ones that look for a sample name:
+
+```dart
+await tester.pump();
+expect(find.text('Users'), findsWidgets);
+```
+
+Stop Flutter with `q`, then run it again with your base URL:
 
 ```sh
 flutter run -d chrome --web-port=8080 --dart-define=API_BASE_URL=http://localhost:8000/api

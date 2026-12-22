@@ -53,7 +53,7 @@ void main() {
       'new',
       'blog',
       '--with-users',
-      '--platforms=web',
+      '--platforms=android,web',
     ]);
 
     final app = '${temp.path}/blog';
@@ -66,6 +66,10 @@ void main() {
       'packages/nimvello_cli',
     );
     expect(File('$app/web/index.html').existsSync(), isTrue);
+    expect(
+      File('$app/android/app/src/main/AndroidManifest.xml').readAsStringSync(),
+      contains('android.permission.INTERNET'),
+    );
 
     await run('$cache/bin/nimvello', ['make:auth'], directory: app);
     await run('dart', [

@@ -436,6 +436,20 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
   ),
 };
 
+/// Lets a release build reach the API: Flutter's Android template asks for
+/// network access in debug and profile builds only.
+String addInternetPermission(String manifest) {
+  const permission = 'android.permission.INTERNET';
+  final open = RegExp(r'<manifest[^>]*>').firstMatch(manifest);
+  if (open == null || manifest.contains(permission)) return manifest;
+  final newline = manifest.contains('\r\n') ? '\r\n' : '\n';
+  return manifest.replaceRange(
+    open.end,
+    open.end,
+    '$newline    <uses-permission android:name="$permission"/>',
+  );
+}
+
 /// The location of the top-level `dependencies:` block within a
 /// `pubspec.yaml` [content] string, as found by [pubspecDependenciesBlock]:
 /// [start] is the index (into [content]) of the first character of the

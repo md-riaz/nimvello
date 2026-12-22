@@ -570,6 +570,10 @@ Future<void> _new(List<String> args) async {
   final appName = p.basename(p.normalize(rootName));
   final packageName = _snake(appName);
   final title = _title(packageName);
+  if (File(p.join(rootName, 'lib', 'app', 'routes', 'app_router.dart'))
+      .existsSync()) {
+    _fail('$rootName already holds a Nimvello app. Choose another name.');
+  }
   final root = Directory(rootName)..createSync(recursive: true);
   if (platforms != null) {
     final result = await _flutter([
@@ -588,6 +592,14 @@ Future<void> _new(List<String> args) async {
     }
     if (result.exitCode != 0) {
       _fail('flutter create failed: ${_processError(result)}');
+    }
+    final manifest = File(
+      p.join(root.path, 'android', 'app', 'src', 'main', 'AndroidManifest.xml'),
+    );
+    if (manifest.existsSync()) {
+      manifest.writeAsStringSync(
+        addInternetPermission(manifest.readAsStringSync()),
+      );
     }
   }
 
@@ -1067,26 +1079,40 @@ void _makeAuth(List<String> arguments) {
   final startRoute = startRouteName(main) ?? 'dashboard';
 
   final base = p.join('lib', 'app', 'modules', 'auth');
+  var kept = false;
   for (final entry in {
     'auth_module.dart': authModule,
     'controllers/login_controller.dart': loginController(startRoute),
     'pages/login_page.dart': loginPage,
     'widgets/logout_button.dart': logoutButton,
   }.entries) {
-    _writeModuleFile(p.join(base, entry.key), entry.value);
+    if (!_writeModuleFile(p.join(base, entry.key), entry.value)) kept = true;
   }
   _addToModuleMap('auth', '/login');
   stdout.writeln('Created auth module.');
 
   if (routerOpensLogin(router)) {
     stdout.writeln('${routerFile.path} already opens the login page.');
+    if (!routerGuardsRoutes(router)) {
+      stdout.writeln(
+        'Check that it sends guests there from every other route. This case, '
+        'first in the switch, does it:\n${loginRouteCases(startRoute)}',
+      );
+    }
     return;
   }
   final newRoutes = addLoginRouteName(routes);
-  final newRouter = wireLoginIntoRouter(router);
-  if (newRoutes == null || newRouter == null) {
+  final newRouter = wireLoginIntoRouter(router, startRoute: startRoute);
+  if (newRoutes == null ||
+      newRouter == null ||
+      !hasRouteName(routes, startRoute) ||
+      !authModuleFitsRoute(
+        module: _readIfExists(File(p.join(base, 'auth_module.dart'))),
+        page: _readIfExists(File(p.join(base, 'pages', 'login_page.dart'))),
+      )) {
     stdout.writeln(
-      'This app has its own router, so finish these steps yourself:\n'
+      'This app has its own router or login, so finish these steps '
+      'yourself:\n'
       "1. Add `static const login = '/login';` to AppRoutes.\n"
       '2. Open LoginPage(controller: AuthModule.loginController()) on that '
       'route.\n'
@@ -1099,7 +1125,10 @@ void _makeAuth(List<String> arguments) {
   routesFile.writeAsStringSync(newRoutes);
   routerFile.writeAsStringSync(newRouter);
   stdout.writeln(
-    'Registered /login. Guests see it first, then the route they opened.',
+    kept
+        ? 'Registered /login. Guests see it first. The kept files decide what '
+              'happens after signing in.'
+        : 'Registered /login. Guests see it first, then the route they opened.',
   );
 
   var hasLogout = false;

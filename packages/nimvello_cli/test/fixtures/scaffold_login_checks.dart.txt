@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -13,6 +14,7 @@ import 'package:sample/main.dart';
 class Backend implements HttpClientAdapter {
   final requests = <String>[];
   final tokens = <Object?>[];
+  Completer<void>? logout;
 
   @override
   Future<ResponseBody> fetch(
@@ -32,6 +34,7 @@ class Backend implements HttpClientAdapter {
         'user': {'id': 1, 'name': 'Ada', 'email': data['email']},
       });
     }
+    if (options.path == '/auth/logout') await logout?.future;
     return _json(200, {
       'data': options.path == '/posts/7' ? {'id': 7, 'name': 'Seven'} : null,
     });
@@ -121,5 +124,39 @@ void main() {
       expect(find.byType(LoginPage), findsOneWidget, reason: route);
     }
     expect(backend.requests, isEmpty);
+
+    // No login page is left under the app.
+    await signIn(tester, 'secret');
+    expect(find.text('Route not found'), findsOneWidget);
+    expect(Get.key.currentState!.canPop(), isFalse);
+
+    // The login page has nothing for a signed-in user.
+    Nimvello.nav.offAll<void>('/login');
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsNothing);
+    expect(find.text('Ada Lovelace'), findsOneWidget);
+  });
+
+  testWidgets('a login during a slow logout is kept', (tester) async {
+    await tester.pumpWidget(const SampleApp());
+    await tester.pumpAndSettle();
+    await signIn(tester, 'secret');
+
+    final server = backend.logout = Completer<void>();
+    await tester.tap(find.byTooltip('Log out'));
+    await tester.pump();
+    Nimvello.nav.to<void>('/dashboard');
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).first, 'ada@example.com');
+    await tester.enterText(find.byType(TextFormField).last, 'secret');
+    await tester.tap(find.text('Login'));
+    await tester.pump();
+    server.complete();
+    await tester.pumpAndSettle();
+    expect(Nimvello.auth.check, isTrue);
+    expect(find.byType(LoginPage), findsNothing);
+    expect(find.widgetWithText(AppBar, 'Dashboard'), findsOneWidget);
   });
 }
