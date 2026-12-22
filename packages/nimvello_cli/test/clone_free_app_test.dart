@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:isolate';
 
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -18,7 +20,18 @@ void main() {
       }
       final temp = Directory.systemTemp.createTempSync('nimvello_clone_free_');
       addTearDown(() => temp.deleteSync(recursive: true));
-      final top = await Process.run('git', ['rev-parse', '--show-toplevel']);
+      // Other test files change the current directory of this process.
+      final top = await Process.run('git', [
+        '-C',
+        p.dirname(
+          Isolate.resolvePackageUriSync(
+            Uri.parse('package:nimvello_cli/nimvello_cli.dart'),
+          )!.toFilePath(),
+        ),
+        'rev-parse',
+        '--show-toplevel',
+      ]);
+      expect(top.exitCode, 0, reason: '${top.stderr}');
       final url = Uri.directory(top.stdout.toString().trim()).toString();
       final cache = '${temp.path}/pub_cache';
 

@@ -308,6 +308,26 @@ void main() {
     expect(manual.exitCode, 0, reason: manual.stderr.toString());
     expect(manual.stdout, contains('finish these steps yourself'));
     expect(ownRouter.readAsStringSync(), before);
+
+    // A logout button that needs arguments stays out of the app bars.
+    final ownAuth = '${app.path}/own/lib/app/modules/auth';
+    File('$ownAuth/auth_module.dart').deleteSync();
+    File('$ownAuth/widgets/logout_button.dart').writeAsStringSync(
+      'class LogoutButton { const LogoutButton({required this.label}); }\n',
+    );
+    final kept = await Process.run(Platform.resolvedExecutable, [
+      cli,
+      'make:auth',
+    ], workingDirectory: '${app.path}/own');
+    expect(kept.exitCode, 0, reason: kept.stderr.toString());
+    expect(kept.stdout, contains('Registered /login'));
+    expect(kept.stdout, contains('Put LogoutButton() in an app bar.'));
+    expect(
+      File(
+        '${app.path}/own/lib/app/modules/dashboard/pages/dashboard_page.dart',
+      ).readAsStringSync(),
+      isNot(contains('LogoutButton')),
+    );
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('generated app runs with CRUD routes, route-owned controllers and Material feedback', () async {
