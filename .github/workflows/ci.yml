@@ -140,7 +140,8 @@ jobs:
             dart test
           fi
 
-  # Native desktop checks (Dart tests + cnativeapi build hook + macOS Swift plugin).
+  # Native desktop checks (Dart tests + cnativeapi build hook + macOS Swift plugin
+  # + Windows startup in a real runner).
   desktop-native:
     name: Desktop (${{ matrix.os }})
     needs: changes
@@ -204,6 +205,37 @@ jobs:
           cd "$SMOKE_DIR"
           flutter pub get
           flutter build macos --debug
+
+      - name: Test Windows startup without Flutter
+        if: matrix.os == 'windows-latest'
+        run: |
+          BUILD_DIR="$RUNNER_TEMP/startup_test"
+          cmake -S packages/nimvello_desktop/windows/test -B "$BUILD_DIR"
+          cmake --build "$BUILD_DIR" --config Release
+          "$BUILD_DIR/Release/startup_test.exe"
+
+      - name: Build the Windows example
+        if: matrix.os == 'windows-latest'
+        working-directory: examples/desktop_readiness
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build windows --release
+
+      - name: Check how the Windows example starts
+        if: matrix.os == 'windows-latest'
+        run: |
+          python tool/windows_startup_smoke.py \
+            examples/desktop_readiness/build/windows/x64/runner/Release/desktop_readiness.exe \
+            "$RUNNER_TEMP/startup_screenshots"
+
+      - name: Keep the startup screenshots
+        if: always() && matrix.os == 'windows-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-startup-screenshots
+          path: ${{ runner.temp }}/startup_screenshots
+          if-no-files-found: ignore
+          retention-days: 7
 
   # One stable check name for branch protection, whatever the matrix ran.
   analyze:
