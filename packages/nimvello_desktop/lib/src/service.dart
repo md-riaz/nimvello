@@ -347,8 +347,10 @@ abstract interface class DesktopService {
   /// Records why the app is about to exit, for an exit that does not go through
   /// [quit], such as an installer that ends the process.
   ///
-  /// Does nothing when the session ledger is off. If the app keeps running, the
-  /// next window or power change marks the session active again.
+  /// Does nothing when the session ledger is off. Afterwards, a request to close
+  /// the window ends the app, even with [DesktopConfig.closeToTray]. If the app
+  /// keeps running, the next window or power change marks the session active
+  /// again.
   Future<void> recordExitIntent(ExitIntent intent);
 
   /// Closes the window for real, bypassing close-to-tray.

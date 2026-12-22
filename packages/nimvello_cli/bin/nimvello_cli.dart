@@ -1395,7 +1395,12 @@ void _install(List<String> args) {
         pluginExpr: package.pluginExpr!,
       );
       mainFile.writeAsStringSync(result.content);
-      if (result.wired) {
+      if (result.alreadyWired) {
+        final plugin = package.pluginExpr!.split('(').first;
+        stdout.writeln(
+          'lib/main.dart already creates $plugin, so it was left as it is.',
+        );
+      } else if (result.wired) {
         stdout.writeln('Wired ${package.pluginExpr} into Nimvello.boot().');
       } else {
         stdout.writeln(

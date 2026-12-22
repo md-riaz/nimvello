@@ -163,8 +163,10 @@ class DesktopCoordinator implements DesktopService {
           final ledger = SessionLedger(sessionMarker);
           try {
             await ledger.begin();
-            _ledger = ledger;
           } finally {
+            // Kept after a failure too: a later write can still replace the
+            // record of the previous session, which would be wrong by then.
+            _ledger = ledger;
             _previousSession = ledger.previous;
           }
           return true;
@@ -365,7 +367,7 @@ class DesktopCoordinator implements DesktopService {
     );
     _notifyTitleBarListeners();
     final state = hidden ? SessionState.hidden : SessionState.visible;
-    await _updateLedger((ledger) => ledger.setState(state));
+    await _updateLedger((ledger) => ledger.started(state));
   }
 
   @override
@@ -1015,7 +1017,10 @@ class DesktopCoordinator implements DesktopService {
   /// Decides a close request: `true` lets the window close.
   bool _onCloseRequested() {
     if (_quitting) return true;
-    final hideInstead = config.closeToTray && _trayReady;
+    // Once the app has recorded why it exits, a close comes from whatever ends
+    // it, such as an installer. Hiding would keep it running.
+    final hideInstead =
+        config.closeToTray && _trayReady && _ledger?.exitIntent == null;
     _emit(
       DesktopEvent(
         type: DesktopEventType.closeRequested,

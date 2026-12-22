@@ -132,8 +132,9 @@ final class BootReport {
 /// Receives boot measurements as they happen. Extend it and override what you
 /// need.
 ///
-/// An observer that throws, or returns a future that fails, is ignored. It can
-/// never delay or fail startup.
+/// An observer that throws, or returns a future that fails, is ignored, and
+/// startup never waits for that future. The call itself is synchronous, so do
+/// slow work after an `await` or later.
 abstract class BootObserver {
   const BootObserver();
 
