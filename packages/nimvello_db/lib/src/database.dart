@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:get/get.dart';
 
 import 'driver/db_factory.dart';
+import 'location.dart';
 import 'migration/migration_runner.dart';
 import 'migration/migration.dart';
 import 'schema.dart';
@@ -35,6 +36,13 @@ class AppDatabase extends GetxService {
   /// real apps normally leave this `null`.
   final QueryExecutor? executor;
 
+  /// Where a relative [databaseName] is stored on native platforms.
+  final DbLocation location;
+
+  /// Overrides how [location] maps to a directory. Defaults to
+  /// `path_provider`.
+  final DbDirectoryResolver? directoryResolver;
+
   final DbMigrationRunner _runner;
   SqlDatabase? _db;
 
@@ -43,6 +51,8 @@ class AppDatabase extends GetxService {
     required this.version,
     required this.migrations,
     this.executor,
+    this.location = DbLocation.documents,
+    this.directoryResolver,
   }) : _runner = DbMigrationRunner(migrations);
 
   /// Creates an un-opened in-memory [AppDatabase] configured from [schema].
@@ -77,7 +87,13 @@ class AppDatabase extends GetxService {
   /// Returns `this` for fluent chaining, mirroring
   /// `StorageService.init()` / `OfflineRequestQueue.load()`.
   Future<AppDatabase> open() async {
-    final queryExecutor = executor ?? defaultNimvelloDbExecutor(databaseName);
+    final queryExecutor =
+        executor ??
+        defaultNimvelloDbExecutor(
+          databaseName,
+          location: location,
+          directoryResolver: directoryResolver,
+        );
     final database = SqlDatabase(
       queryExecutor,
       schemaVersion: version,

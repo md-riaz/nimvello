@@ -20,6 +20,7 @@ dependencies:
   app_links: ^7.2.2
   windows_single_instance: ^1.2.0
   power_state_monitor: ^0.1.2
+  path_provider: ^2.1.5
   shared_preferences: ^2.5.3
   ffi: ^2.2.0
   win32: ^6.4.0

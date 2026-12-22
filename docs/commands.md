@@ -119,7 +119,7 @@ Installable packages:
 | `nimvello_realtime` | Cursor polling, raw WebSockets, and missed-event recovery. | Explicit host construction and lifecycle hooks | [realtime](packages/realtime.md) |
 | `nimvello_auth` | Authentication service, user/session types, and auth settings. | Composed by Nimvello.boot() (automatic) | [auth](packages/auth.md) |
 | `nimvello_offline` | Offline-first data layer: connectivity, write outbox, optimistic repository over nimvello_db. | `plugins: [NimvelloOfflinePlugin()]` (automatic) | [offline](packages/offline.md) |
-| `nimvello_db` | Reactive local database on drift (native and web WASM SQLite). | `plugins: [NimvelloDbPlugin()]` (automatic) | [db](packages/db.md) |
+| `nimvello_db` | Reactive local database on drift (native and web WASM SQLite). | `plugins: [NimvelloDbPlugin(...)]` (automatic) | [db](packages/db.md) |
 | `nimvello_env` | `.env` config and dev/staging/prod flavors. | `plugins: [NimvelloEnvPlugin()]` (automatic) | [env](packages/env.md) |
 | `nimvello_fcm` | Firebase Cloud Messaging push adapter. | `pushAdapter: FcmAdapter()` (manual) | [fcm](packages/fcm.md) |
 | `nimvello_local_notifications` | On-device local notifications adapter. | `localAdapter: LocalNotificationsAdapter()` (manual) | [local-notifications](packages/local-notifications.md) |

@@ -964,6 +964,51 @@ Future<void> main() async {
       expect(importLine.allMatches(twice.content).length, 1);
     });
 
+    test('leaves a plugin alone that is created outside the list', () {
+      for (final main in [
+        'final offline = NimvelloOfflinePlugin(store: store);\n'
+            'void main() => Nimvello.boot(plugins: [offline]);',
+        'final plugins = [NimvelloOfflinePlugin()];\n'
+            'void main() => Nimvello.boot(plugins: plugins);',
+      ]) {
+        final result = wirePluginIntoBoot(
+          main,
+          importLine: importLine,
+          pluginExpr: pluginExpr,
+        );
+        expect(result.alreadyWired, isTrue);
+        expect(result.content, main);
+      }
+    });
+
+    test('finds a plugin after a raw string that ends in a backslash', () {
+      const main =
+          "const root = r'C:\\';\n"
+          'void main() => Nimvello.boot(plugins: [NimvelloOfflinePlugin()]);';
+      expect(mainCallsNimvelloBoot(main), isTrue);
+      expect(bootWiresPlugin(main, pluginExpr), isTrue);
+      final result = wirePluginIntoBoot(
+        main,
+        importLine: importLine,
+        pluginExpr: pluginExpr,
+      );
+      expect(result.alreadyWired, isTrue);
+    });
+
+    test('is not fooled by a plugin in a comment', () {
+      final result = wirePluginIntoBoot(
+        '// NimvelloOfflinePlugin() comes later.\n'
+        'void main() => Nimvello.boot();',
+        importLine: importLine,
+        pluginExpr: pluginExpr,
+      );
+      expect(result.alreadyWired, isFalse);
+      expect(
+        result.content,
+        contains('Nimvello.boot(plugins: [NimvelloOfflinePlugin()])'),
+      );
+    });
+
     test('returns wired: false when there is no Nimvello.boot(', () {
       const main = '''void main() {
   print('no nimvello here');
@@ -1175,6 +1220,35 @@ Future<void> main() async {
 ''';
       expect(bootWiresPlugin(main, pluginExpr), isTrue);
     });
+
+    test('is true with other arguments or a named constructor', () {
+      for (final wired in [
+        'NimvelloDbPlugin()',
+        "NimvelloDbPlugin(databaseName: 'voip.db')",
+        'NimvelloDbPlugin.fromSchema(schema)',
+      ]) {
+        final main = 'void main() => Nimvello.boot(plugins: [$wired]);';
+        final package = nimvelloPackageCatalog['nimvello_db']!;
+        expect(bootWiresPlugin(main, package.pluginExpr!), isTrue);
+
+        // Installing again must not register the plugin a second time.
+        final result = wirePluginIntoBoot(
+          main,
+          importLine: package.importLine!,
+          pluginExpr: package.pluginExpr!,
+        );
+        expect(result.wired, isTrue);
+        expect(result.alreadyWired, isTrue);
+        expect(result.content, main);
+      }
+    });
+
+    test('is true after a plugin whose arguments hold a list', () {
+      const main =
+          'void main() => Nimvello.boot('
+          'plugins: [OtherPlugin(tables: []), NimvelloDbPlugin()]);';
+      expect(bootWiresPlugin(main, 'NimvelloDbPlugin()'), isTrue);
+    });
   });
 
   test('catalog contains nimvello_offline', () {
@@ -1214,7 +1288,10 @@ dependencies:
     expect(nimvelloPackageCatalog.containsKey('nimvello_db'), isTrue);
     final package = nimvelloPackageCatalog['nimvello_db']!;
     expect(package.name, 'nimvello_db');
-    expect(package.pluginExpr, 'NimvelloDbPlugin()');
+    expect(
+      package.pluginExpr,
+      'NimvelloDbPlugin(location: DbLocation.applicationSupport)',
+    );
     expect(
       package.importLine,
       "import 'package:nimvello_db/nimvello_db.dart';",

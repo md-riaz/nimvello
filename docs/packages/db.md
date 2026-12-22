@@ -34,7 +34,7 @@ Or let the CLI do it:
 nimvello install nimvello_db
 ```
 
-This adds the dependency, adds the import, and wires `NimvelloDbPlugin()` into your `Nimvello.boot(plugins: [...])` call.
+This adds the dependency, adds the import, and wires `NimvelloDbPlugin(location: DbLocation.applicationSupport)` into your `Nimvello.boot(plugins: [...])` call.
 
 **Native platforms (iOS/Android/macOS/Windows/Linux):** nothing manual to do. `nimvello_db` depends on [`sqlite3`](https://pub.dev/packages/sqlite3) 3.x, whose build hook bundles a native SQLite build for each of those platforms automatically -- no separate plugin needed (drift's older `sqlite3_flutter_libs` companion package is now end-of-life and obsolete as of `sqlite3` 3.x; see [Cross-platform](#cross-platform) below). There is no equivalent of the old sqflite native setup step.
 
@@ -66,6 +66,7 @@ class CreateTodosTable extends DbMigration {
 
 final appDbSchema = DbSchema.fromMigrations(
   databaseName: 'app.db',
+  location: DbLocation.applicationSupport,
   migrations: [CreateTodosTable()],
 );
 
@@ -79,9 +80,69 @@ await Nimvello.boot(
 
 `DbSchema.fromMigrations(...)` derives the schema version from the highest migration version, with a minimum of 1. Use `DbSchema(version: ..., migrations: ...)` to retain an existing database version that was set independently of its migration list. Switching to a different version on an existing database can trigger an upgrade or downgrade.
 
-The direct `NimvelloDbPlugin()` constructor defaults to `'app.db'`, version `1`, and an empty migration list. Each `DbMigration.version` must be unique. Migrations run in ascending version order (`up()` for every migration on create, and only the migrations whose version falls in `(oldVersion, newVersion]` on upgrade).
+The direct `NimvelloDbPlugin()` constructor defaults to `'app.db'`, version `1`, an empty migration list, and `DbLocation.documents`. Each `DbMigration.version` must be unique. Migrations run in ascending version order (`up()` for every migration on create, and only the migrations whose version falls in `(oldVersion, newVersion]` on upgrade).
 
 `DbMigration.up`/`down` receive a `DbMigrationContext` rather than a raw database handle — a thin, engine-agnostic wrapper exposing `execute(sql, [args])`. Migrations are always plain SQL strings; they never need to know they're running on drift.
+
+## Where the database file lives
+
+`location` decides where a relative `databaseName` is stored on native platforms. Set it on `NimvelloDbPlugin`, `DbSchema`, or `AppDatabase`.
+
+| `location` | Directory | Use it for |
+|---|---|---|
+| `DbLocation.applicationSupport` | `getApplicationSupportDirectory()`: the app's private data | Internal app data. `nimvello install nimvello_db` wires this one. |
+| `DbLocation.documents` | `getApplicationDocumentsDirectory()`: user-visible on desktop | A database the user is meant to find or export |
+
+The constructors default to `documents`, because that is where earlier versions stored the file. Changing the default would make an existing app open a new, empty database.
+
+An absolute `databaseName` is used as given, whatever `location` says. Web ignores `location`, since the browser owns the storage. Pass `directoryResolver` to choose the directory yourself, for example a temporary one in a test:
+
+```dart
+AppDatabase(
+  databaseName: 'app.db',
+  version: 1,
+  migrations: [CreateTodosTable()],
+  directoryResolver: (location) async => temporaryDirectory.path,
+);
+```
+
+### Move an existing database
+
+Nimvello never moves a database for you. When you switch a released app to `applicationSupport`, copy the file before `Nimvello.boot()`, while nothing has it open. After a crash, SQLite needs the files next to the database to bring it back to a correct state, so they have to travel with it:
+
+```dart
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+Future<void> moveDatabaseToAppSupport(String name) async {
+  final from = p.join((await getApplicationDocumentsDirectory()).path, name);
+  final to = p.join((await getApplicationSupportDirectory()).path, name);
+  if (File(to).existsSync() || !File(from).existsSync()) return;
+
+  await Directory(p.dirname(to)).create(recursive: true);
+  for (final sidecar in ['-journal', '-wal', '-shm']) {
+    final source = File('$from$sidecar');
+    final target = File('$to$sidecar');
+    // One left by an interrupted copy may no longer match the database.
+    if (target.existsSync()) await target.delete();
+    if (source.existsSync()) await source.copy(target.path);
+  }
+  // The database goes last, under its final name only once it is complete, so
+  // an interrupted copy starts again on the next launch.
+  final partial = await File(from).copy('$to.partial');
+  await partial.rename(to);
+}
+```
+
+Keep the old files until a release has opened the new location successfully, then delete the database and its sidecar files. Until then, the old copy still holds the data of whoever was signed in: `clearOnLogout` only reaches the open database, so on a shared device delete the old files at logout too. If the app can run twice at once, claim the single instance before you copy.
+
+### Windows and MSIX
+
+`applicationSupport` resolves under the user's roaming `AppData` folder, in a directory named after the company and product in `Runner.rc`. Keep those two names stable across releases, since changing either one changes the path.
+
+A Microsoft Store or other MSIX build sees the same path, but Windows redirects new files to storage private to the package, under `%LOCALAPPDATA%\Packages\<Package Family Name>\LocalCache`. The Package Family Name ends in a suffix derived from the publisher, so a build signed by a different publisher gets different storage. Windows removes that storage when the user uninstalls the app. Never put the database next to the executable: `C:\Program Files\WindowsApps` is read-only and replaced by each update.
 
 ## Define a table & query it
 

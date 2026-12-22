@@ -57,6 +57,7 @@ class OfflinePlugin extends NimvelloPlugin {
 | `context.addInterceptor(interceptor)` | Add a `ApiInterceptor` to the shared API client, after the built-in auth injector and any interceptors passed to `boot()`. |
 | `context.onLogout(participant)` | Register a `LogoutAware` participant with the logout lifecycle registry. |
 | `context.onBeforeLogout(hook)` | Shorthand for a `beforeLogout`-only hook — the common case (clear caches, cancel timers). |
+| `context.measure(step, body)` | Time a part of `register` for the app's [boot report](packages/core.md#measure-startup). Runs `body` as is when the app does not measure startup. |
 | `context.configExtension<T>()` | Retrieve a typed `NimvelloConfigExtension` the app registered on `NimvelloConfig.extensions`, so your plugin can read its own config without a bespoke parameter on `boot()`. |
 
 ## Registering plugins
@@ -89,7 +90,7 @@ This lets shared UI (e.g. a settings screen) conditionally show plugin-specific 
 Six official packages are installable with `nimvello install <package>`:
 
 - [`nimvello_offline`](packages/offline.md) — the reference implementation: connectivity awareness plus an offline write queue, installed as `plugins: [NimvelloOfflinePlugin()]`.
-- [`nimvello_db`](packages/db.md) — a cross-platform local database with an Eloquent-style query API, installed as `plugins: [NimvelloDbPlugin()]`.
+- [`nimvello_db`](packages/db.md) — a cross-platform local database with an Eloquent-style query API, installed as `plugins: [NimvelloDbPlugin(location: DbLocation.applicationSupport)]`.
 - [`nimvello_env`](packages/env.md) — Laravel-style `.env` config and dev/staging/prod flavors, installed as `plugins: [NimvelloEnvPlugin()]`.
 - [`nimvello_fcm`](packages/fcm.md) — a Firebase Cloud Messaging `PushAdapter`, wired as `Nimvello.boot(pushAdapter: FcmAdapter())`.
 - [`nimvello_local_notifications`](packages/local-notifications.md) — a `flutter_local_notifications`-backed `LocalNotificationAdapter`, wired as `Nimvello.boot(localAdapter: LocalNotificationsAdapter())`.

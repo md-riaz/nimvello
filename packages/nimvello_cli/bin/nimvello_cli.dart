@@ -1380,6 +1380,7 @@ void _install(List<String> args) {
   // NimvelloPackageInstall.wiresPlugin) have nothing for wirePluginIntoBoot to
   // splice in, so skip the wiring step entirely for them; their setup notes
   // (printed below) carry the manual wiring instructions instead.
+  var alreadyWired = false;
   if (!noWire && package.wiresPlugin) {
     final mainFile = File(p.join(Directory.current.path, 'lib', 'main.dart'));
     if (!mainFile.existsSync()) {
@@ -1395,7 +1396,16 @@ void _install(List<String> args) {
         pluginExpr: package.pluginExpr!,
       );
       mainFile.writeAsStringSync(result.content);
-      if (result.wired) {
+      alreadyWired = result.alreadyWired;
+      if (alreadyWired) {
+        final plugin = package.pluginExpr!.split('(').first;
+        stdout.writeln(
+          'lib/main.dart already creates $plugin, so it was left as it is.',
+        );
+        if (!bootWiresPlugin(result.content, package.pluginExpr!)) {
+          stdout.writeln('Check that it is in the plugins of Nimvello.boot().');
+        }
+      } else if (result.wired) {
         stdout.writeln('Wired ${package.pluginExpr} into Nimvello.boot().');
       } else {
         stdout.writeln(
@@ -1453,7 +1463,8 @@ void _install(List<String> args) {
       'was NOT updated. Add plugins: [${package.pluginExpr}] yourself.',
     );
   } else {
-    for (final note in package.notes) {
+    // The first note of such a package says that it was wired.
+    for (final note in package.notes.skip(alreadyWired ? 1 : 0)) {
       stdout.writeln(note);
     }
   }

@@ -291,13 +291,14 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
   'nimvello_db': NimvelloPackageInstall(
     name: 'nimvello_db',
     summary: 'Reactive local database on drift (native and web WASM SQLite).',
-    wiring: '`plugins: [NimvelloDbPlugin()]` (automatic)',
+    wiring: '`plugins: [NimvelloDbPlugin(...)]` (automatic)',
     docs: 'docs/packages/db.md',
     constraint: '^0.0.1',
     importLine: "import 'package:nimvello_db/nimvello_db.dart';",
-    pluginExpr: 'NimvelloDbPlugin()',
+    pluginExpr: 'NimvelloDbPlugin(location: DbLocation.applicationSupport)',
     notes: [
-      'Added nimvello_db and wired NimvelloDbPlugin() into Nimvello.boot().',
+      'Added nimvello_db and wired NimvelloDbPlugin(...) into Nimvello.boot().',
+      'With location: DbLocation.applicationSupport the database file goes in the app\'s private data directory. Without a location it goes in Documents, where databases of existing apps are.',
       'Configure it: pass databaseName, version, and a migrations list to NimvelloDbPlugin(...) — the wired call opens an empty database named app.db at version 1.',
       'Define a table with a DbMigration and query it via NimvelloDb.table<Model, int>(...) or a DbRepository.',
       'To clear user-scoped data on logout (shared devices), pass clearOnLogout: [...tables] to NimvelloDbPlugin.',
@@ -697,19 +698,27 @@ bool bootWiresPlugin(String mainContent, String pluginExpr) {
   if (call == null) return false;
 
   final maskedCallBody = mask.substring(call.argsStart, call.argsEnd);
-  final pluginsListPattern = RegExp(r'plugins\s*:\s*\[([^\]]*)\]');
-  final pluginsMatch = pluginsListPattern.firstMatch(maskedCallBody);
-  if (pluginsMatch == null) return false;
+  final listMatch = RegExp(r'plugins\s*:\s*\[').firstMatch(maskedCallBody);
+  if (listMatch == null) return false;
 
-  final wholeMatchText = maskedCallBody.substring(
-    pluginsMatch.start,
-    pluginsMatch.end,
-  );
-  final listStart = pluginsMatch.start + wholeMatchText.indexOf('[') + 1;
-  final listEnd = pluginsMatch.end - 1;
-  final listContent = maskedCallBody.substring(listStart, listEnd);
-  final type = pluginExpr.split('(').first;
-  return RegExp('\\b${RegExp.escape(type)}\\s*\\(').hasMatch(listContent);
+  // Up to the matching bracket, because a plugin's own arguments can hold
+  // lists too.
+  var depth = 1;
+  var end = listMatch.end;
+  while (end < maskedCallBody.length && depth > 0) {
+    if (maskedCallBody[end] == '[') depth++;
+    if (maskedCallBody[end] == ']') depth--;
+    end++;
+  }
+  final listContent = maskedCallBody.substring(listMatch.end, end);
+  return _constructsPlugin(listContent, pluginExpr);
+}
+
+/// Whether [mask] creates the plugin of [pluginExpr], with any arguments and
+/// through any constructor.
+bool _constructsPlugin(String mask, String pluginExpr) {
+  final type = RegExp.escape(pluginExpr.split('(').first);
+  return RegExp('\\b$type(?:\\.\\w+)?\\s*\\(').hasMatch(mask);
 }
 
 /// Result of attempting to wire a plugin into `Nimvello.boot(...)`.
@@ -717,7 +726,10 @@ class PluginWireResult {
   final String content;
   final bool wired;
 
-  const PluginWireResult(this.content, this.wired);
+  /// The app already creates the plugin, so nothing was changed.
+  final bool alreadyWired;
+
+  const PluginWireResult(this.content, this.wired, {this.alreadyWired = false});
 }
 
 /// Builds an offset-preserving mask of [source]: every character inside a
@@ -729,10 +741,12 @@ class PluginWireResult {
 /// by a mention of the same text inside a doc comment or a string literal.
 ///
 /// This is a pragmatic scanner, not a full Dart lexer: it does not
-/// special-case triple-quoted strings or raw (`r'...'`) strings, but it does
-/// handle ordinary `'...'`/`"..."` strings with backslash-escaped
-/// characters, which covers the vast majority of real `main.dart` files.
+/// special-case triple-quoted strings, but it does handle ordinary
+/// `'...'`/`"..."` strings with backslash-escaped characters, and raw
+/// (`r'...'`) strings without them, which covers the vast majority of real
+/// `main.dart` files.
 String _maskNonCode(String source) {
+  final rawPrefix = RegExp(r'(?:^|[^A-Za-z0-9_$])r$');
   final buffer = StringBuffer();
   final len = source.length;
   var i = 0;
@@ -767,10 +781,11 @@ String _maskNonCode(String source) {
 
     if (char == "'" || char == '"') {
       final quote = char;
+      final raw = rawPrefix.hasMatch(source.substring(i < 2 ? 0 : i - 2, i));
       buffer.write(' ');
       i++;
       while (i < len && source[i] != quote) {
-        if (source[i] == r'\' && i + 1 < len) {
+        if (!raw && source[i] == r'\' && i + 1 < len) {
           buffer.write(source[i] == '\n' ? '\n' : ' ');
           i++;
           buffer.write(source[i] == '\n' ? '\n' : ' ');
@@ -796,10 +811,11 @@ String _maskNonCode(String source) {
 /// Adds [importLine] (if absent) and inserts [pluginExpr] into the
 /// `plugins: [...]` list passed to the real `Nimvello.boot(...)` call inside
 /// [mainContent] — a `Nimvello.boot(` mentioned only in a comment or string
-/// literal is ignored (see [_maskNonCode]). Idempotent: if [pluginExpr]
-/// already appears anywhere in the content, the content is returned
-/// unchanged with `wired: true`. If no real `Nimvello.boot(` call is found,
-/// the import may still be added, but `wired` is false.
+/// literal is ignored (see [_maskNonCode]). Idempotent: if the content already
+/// creates the same plugin anywhere, with any arguments, it is returned
+/// unchanged with `wired: true` and `alreadyWired: true`. If no real
+/// `Nimvello.boot(` call is found, the import may still be added, but `wired`
+/// is false.
 ///
 /// If the call already has a `plugins:` argument that is a plain inline
 /// list literal (e.g. `plugins: [Foo()]`), [pluginExpr] is merged into it.
@@ -815,8 +831,8 @@ PluginWireResult wirePluginIntoBoot(
   required String importLine,
   required String pluginExpr,
 }) {
-  if (mainContent.contains(pluginExpr)) {
-    return PluginWireResult(mainContent, true);
+  if (_constructsPlugin(_maskNonCode(mainContent), pluginExpr)) {
+    return PluginWireResult(mainContent, true, alreadyWired: true);
   }
 
   var content = mainContent;

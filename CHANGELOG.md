@@ -8,6 +8,7 @@
 - `nimvello_lints` now uses Dart's native analyzer plugin API. Existing projects should move the plugin configuration to the top-level `plugins` section and remove the legacy `custom_lint` dependencies. See [the migration guide](docs/migration/v-next.md#analyzer-configuration).
 
 - Custom `NimvelloDesktopWindowPort` and `NimvelloDesktopService` implementations must implement title bar style and window button visibility setters; custom `NimvelloDesktopService` implementations must also implement `titleBarTheme` and `titleBarListenable`.
+- Custom `DesktopService` implementations must implement `previousSession` and `recordExitIntent`, and accept `{ExitIntent? intent}` on `quit`.
 
 - Core visual APIs, feedback renderers, theme service, permission widgets, responsive helper and attachment widgets were removed; `run(showErrorToast:)` is now `run(reportError:)` and `showLoader` was removed. Apps own presentation through `FeedbackPresenter`. `nimvello_flutter_ui` now uses native widgets, `ThemePreset`, `DesignTokens`, `StatusColors`, and renamed composite components. The complete removed and renamed API list and replacements are in [the migration guide](docs/migration/v-next.md).
 - Removed `NimvelloApp`, `ThemeService`, core `NimvelloTheme`, `Nimvello.toast`, `Nimvello.dialog`, `Nimvello.loader`, `NimvelloToast`, `NimvelloDialog`, `NimvelloLoader`, `Can`, `Responsive`, `NimvelloResponsive`, `NimvelloResponsiveContext`, `NimvelloEmptyState`, `NimvelloErrorView`, `NimvelloFormField`, `NimvelloLoadingButton`, `NimvelloLoadingOutlinedButton`, `NimvelloAttachmentChip`, `NimvelloAttachmentStrip`, and `NimvelloAttachmentPickerSheet`.
@@ -28,6 +29,14 @@
 ### Added
 
 - `nimvello_realtime` adds an injected recovery client with ordered history delivery, bounded stable-ID deduplication, lifecycle fencing, and checkpoints after accepted history events; the existing connection remains the sole transport/retry owner.
+
+- `nimvello_desktop` can record how a session ends. Set `DesktopConfig.sessionLedger` and read `NimvelloDesktop.previousSession` on the next launch: a recorded exit has its intent, and anything else is reported as ended for an unknown reason. See [Session ledger](docs/packages/desktop.md#session-ledger).
+
+- `nimvello_desktop` adds `DesktopRailLayout`, a fixed navigation rail beside a full-height body. It fills the window and scrolls when needed without `IntrinsicHeight`, so a resize does not lay the rail out again. See [Rail layout](docs/packages/desktop.md#rail-layout).
+
+- `Nimvello.boot(timer: BootTimer())` measures startup: storage, session restore, notifications, each plugin, and the app's own steps. Read the result from `Nimvello.bootReport` or receive it through a `BootObserver`. Reports carry fixed outcomes and error codes, never exception messages. See [Measure startup](docs/packages/core.md#measure-startup).
+
+- `nimvello_db` takes a `location`: `DbLocation.applicationSupport` stores the database in the app's private data directory, and `DbLocation.documents` stays the default for existing callers. `nimvello install nimvello_db` wires new apps to `applicationSupport`, and `nimvello install` leaves `main.dart` alone when it already creates the plugin, with any arguments. See [where the database file lives](docs/packages/db.md#where-the-database-file-lives).
 
 - `nimvello_desktop` supports title bar style and native window button visibility configuration and runtime updates, plus an opt-in Windows 10 Flutter-rendered caption fallback (`NimvelloDesktopConfig.titleBarFallback`, `NimvelloTitleBarFrame`, and `NimvelloDesktopCapabilities.titleBarCaptionMode`) when native `DWMWA_CAPTION_COLOR` is unsupported.
 - `nimvello_desktop` adds a generic, non-activating floating overlay / HUD port (`OverlayHudPort`, `OverlayHudAdapter`, `OverlayHudState`, `OverlayHudConfig`, `FakeOverlayHudPort`) for Windows (`WS_EX_NOACTIVATE` / `WS_EX_TOPMOST`) and macOS (`NSPanel` with `NSWindowStyleMaskNonactivatingPanel`, `NSFloatingWindowLevel`, and `CanJoinAllSpaces` / `FullScreenAuxiliary`).

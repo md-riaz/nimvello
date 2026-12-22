@@ -52,6 +52,7 @@ Each native capability has a **port interface** in `ports.dart`, implemented onc
 | Sleep/wake | power_state_monitor | 0.1.2 | Windows only |
 | Global hotkeys | win32 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | 6.4.0 | Windows only |
 | Window storage | shared_preferences | 2.5.6 | Persists window bounds |
+| Session ledger | path_provider | 2.1.x | Locates the file for the session record |
 
 ### Why not launch_at_startup?
 
@@ -323,6 +324,67 @@ display data, valid saved coordinates are restored as supplied.
 
 Custom setups can pass any `DesktopStoragePort` implementation to the coordinator, or omit the `storage` parameter to disable persistence.
 
+## Session ledger
+
+Turn on `sessionLedger` to learn at startup how the previous session ended:
+
+```dart
+DesktopConfig(
+  appId: 'com.example.myapp',
+  appName: 'My App',
+  sessionLedger: true, // needs singleInstance, which is on by default
+)
+```
+
+Read the answer after boot:
+
+```dart
+final previous = NimvelloDesktop.previousSession;
+if (previous.outcome == PreviousSessionOutcome.ungracefulUnknown) {
+  breadcrumbs.add(
+    'previous session ended without a recorded exit',
+    data: {'lastState': previous.lastState?.name},
+  );
+}
+```
+
+| `outcome` | Meaning |
+|---|---|
+| `none` | No earlier session is on record, the ledger is off, or its file could not be read. In the last case `capabilities.problems['sessionLedger']` says so |
+| `graceful` | The app recorded why it was exiting. See `exitIntent` |
+| `ungracefulUnknown` | The app did not record an exit, or the record is damaged |
+
+`ungracefulUnknown` is all that can be known from a missing record. It can be a crash, a forced end from Task Manager, a power loss, or an exit your app never reported. Don't label it a crash in a report or in front of a user.
+
+**Exit intents.** The tray's Quit entry, `NimvelloDesktop.quit()`, and closing a window that does not hide to the tray all record `userQuit`. Pass another intent when you know it:
+
+```dart
+await NimvelloDesktop.quit(intent: ExitIntent.updateRestart);
+```
+
+When something else ends the process, such as an installer, record the intent just before you hand over with `NimvelloDesktop.recordExitIntent(ExitIntent.updateRestart)`. `ExitIntent.systemShutdown` works the same way. Nimvello does not detect a shutdown for you, so an app that is ended by one without recording it reports `ungracefulUnknown`.
+
+From then on, a request to close the window ends the app even when `closeToTray` is on, so an installer can close it. If the app carries on and shows its window again, the session counts as active again.
+
+On macOS, Cmd+Q and Quit in the app menu end the app without asking Nimvello, so such an exit is `ungracefulUnknown` unless your app records it:
+
+```dart
+AppLifecycleListener(
+  onExitRequested: () async {
+    await NimvelloDesktop.recordExitIntent(ExitIntent.userQuit);
+    return AppExitResponse.exit;
+  },
+);
+```
+
+Hiding to the tray is not an exit. `lastState` tells you whether the session was last `starting`, `visible`, `hidden`, or `suspended`.
+
+**What is stored.** One JSON file in the app's private data directory, with a format version, one boolean, and two of the fixed names above. It has no arguments, links, window titles, or identifiers. The file is replaced atomically, only when the state changes, and there is no timer.
+
+**One writer.** The ledger starts after the single-instance claim, so a second launch never touches it. Where `singleInstance` is off or unsupported, which includes Linux, the ledger stays off and `capabilities.problems['sessionLedger']` says why.
+
+To keep the record elsewhere, implement `SessionMarkerPort` and pass it as `sessionMarker` to `DesktopCoordinator`. Its `write` must be atomic.
+
 ## Protocol / deep-link registration
 
 `DesktopConfig.protocolSchemes` tells the coordinator which URI schemes to watch for, but the OS must know about them too. Registration is per-platform:
@@ -551,6 +613,54 @@ Platform behavior:
 
 `showOverlay`, `updateOverlay`, and `setOverlayLevel` throw `UnsupportedError` when `capabilities.overlay` is `false`; `hideOverlay()` is a safe no-op when unavailable or already hidden. Custom `DesktopService` implementations must implement the overlay getters and methods.
 
+## Rail layout
+
+`DesktopRailLayout` places a fixed navigation rail beside a body that fills the rest of the window:
+
+```dart
+DesktopRailLayout(
+  rail: AppDestinations(selected: selected, onSelected: open),
+  railFooter: const AccountButton(),
+  divider: const VerticalDivider(width: 1),
+  body: pages[selected],
+)
+```
+
+Use it when `AdaptiveShell` from `nimvello_flutter_ui` does not fit, for example when the rail holds a call panel or a dialpad. It has no destinations and no routing, so navigation stays in your app.
+
+| Parameter | Default | Purpose |
+|---|---|---|
+| `rail` | required | Content at the top of the rail |
+| `railFooter` | `null` | Content at the bottom edge while there is room, after `rail` when it scrolls |
+| `body` | required | Main content. It gets the exact remaining size, so a `ListView` works directly |
+| `divider` | `null` | Placed between the rail and the body |
+| `railWidth` | `80` | Rail width at the default text size |
+| `maxRailTextScale` | `1.5` | How far the rail may widen when the user enlarges text |
+
+The rail and the body scroll separately, and Tab visits the whole rail before the body.
+
+### Replace `IntrinsicHeight`
+
+A rail that fills the height and scrolls when it has to is often built with `IntrinsicHeight` around a `Column` with a `Spacer`. Flutter then measures the whole rail before it lays it out, on every resize. To move away from that, split the column at the `Spacer`: what was above it becomes `rail`, and what was below it becomes `railFooter`. `rail` can't contain `Expanded` or `Spacer`, because its height is not limited.
+
+The same approach works for any panel that should fill the height or scroll. Give a `Column` a minimum height and space its children, with no `IntrinsicHeight`:
+
+```dart
+LayoutBuilder(
+  builder: (context, constraints) => SingleChildScrollView(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [history, dialpad],
+      ),
+    ),
+  ),
+)
+```
+
+The widget test for this layout resizes the window 120 times and checks that the rail is laid out once and never asked for its intrinsic size. It counts layout work and does not measure frame times on a real window.
+
 ## Testing
 
 Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `testing.dart` with in-memory fakes of every port:
@@ -563,6 +673,7 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `
 - `FakePowerPort` — emits power signals on demand
 - `FakeHotkeyPort` — simulates registrations, conflicts, and `trigger()`/`press()`/`release()` signals
 - `FakeDesktopStoragePort` — `Map<String, String>` backed storage
+- `FakeSessionMarkerPort` — in-memory session record with a write history and controllable failures
 - `FakePermissionPort` — controllable permission statuses, request outcomes, and settings deep-link tracking
 - `FakeForegroundAppPort` — controllable foreground status and `ForegroundTarget`
 - `FakeClipboardPastePort` — in-memory multi-format snapshot/restore with external-write simulation

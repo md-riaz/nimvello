@@ -14,6 +14,7 @@ import 'input/foreground_window.dart';
 import 'input/secure_field_guard.dart';
 import 'input/text_injection.dart';
 import 'overlay/overlay_hud.dart';
+import 'session/session_ledger.dart';
 
 /// The policy behind [DesktopService]: it owns no native code and
 /// decides only what the ports are asked to do and which events are reported.
@@ -27,6 +28,8 @@ import 'overlay/overlay_hud.dart';
 ///   delivered twice within [DesktopConfig.deduplicationWindow] is
 ///   reported once.
 /// - A wake is reported once per sleep.
+/// - The session ledger is written only by the process that owns the single
+///   instance, and an exit is recorded before the window closes.
 class DesktopCoordinator implements DesktopService {
   DesktopCoordinator({
     required this.config,
@@ -43,6 +46,7 @@ class DesktopCoordinator implements DesktopService {
     this._textInjection,
     this._secureField,
     this._overlay,
+    this._sessionMarker,
     this._now = DateTime.now,
   });
 
@@ -60,6 +64,7 @@ class DesktopCoordinator implements DesktopService {
   final TextInjectionPort? _textInjection;
   final SecureFieldGuardPort? _secureField;
   final OverlayHudPort? _overlay;
+  final SessionMarkerPort? _sessionMarker;
 
   /// Storage key under which the window bounds are saved.
   static const boundsKey = 'velora_desktop.window_bounds';
@@ -77,9 +82,12 @@ class DesktopCoordinator implements DesktopService {
   bool _hotkeysAvailable = false;
   bool _overlayReady = false;
   bool _quitting = false;
+  bool _closing = false;
   bool _asleep = false;
   bool _disposed = false;
   bool _isCompactWindow = false;
+  SessionLedger? _ledger;
+  PreviousSession _previousSession = const PreviousSession.none();
   late Size? _startupMinimumSize = config.minimumSize;
   WindowBounds? _normalBounds;
   Future<void> _compactToggle = Future<void>.value();
@@ -147,6 +155,27 @@ class DesktopCoordinator implements DesktopService {
             onSecondaryLaunch: _onSecondaryLaunch,
           ),
         );
+
+    // After the claim, so a second copy never touches the record of the first.
+    final sessionMarker = _sessionMarker;
+    if (config.sessionLedger && sessionMarker != null) {
+      if (singleInstance) {
+        await attempt('sessionLedger', () async {
+          final ledger = SessionLedger(sessionMarker);
+          try {
+            await ledger.begin();
+          } finally {
+            // Kept after a failure too: a later write can still replace the
+            // record of the previous session, which would be wrong by then.
+            _ledger = ledger;
+            _previousSession = ledger.previous;
+          }
+          return true;
+        });
+      } else {
+        problems['sessionLedger'] = 'Needs single-instance ownership.';
+      }
+    }
 
     final window = await attempt('window', () async {
       return _window.attach(onCloseRequested: _onCloseRequested);
@@ -221,9 +250,10 @@ class DesktopCoordinator implements DesktopService {
       });
     }
 
+    var hidden = false;
     if (window && config.startHidden) {
       if (_trayReady) {
-        await attempt('startHidden', () async {
+        hidden = await attempt('startHidden', () async {
           await _window.hide(skipTaskbar: true);
           return true;
         });
@@ -337,6 +367,8 @@ class DesktopCoordinator implements DesktopService {
       hotkeyConflicts: Map.unmodifiable(_hotkeyConflicts),
     );
     _notifyTitleBarListeners();
+    final state = hidden ? SessionState.hidden : SessionState.visible;
+    await _updateLedger((ledger) => ledger.started(state));
   }
 
   @override
@@ -345,6 +377,7 @@ class DesktopCoordinator implements DesktopService {
       await _window.setDockIconVisible(true);
     }
     await _window.show(focus: focus);
+    await _updateLedger((ledger) => ledger.setState(SessionState.visible));
   }
 
   @override
@@ -353,6 +386,7 @@ class DesktopCoordinator implements DesktopService {
     if (config.hideDockIconWhenHidden) {
       await _window.setDockIconVisible(false);
     }
+    await _updateLedger((ledger) => ledger.setState(SessionState.hidden));
   }
 
   @override
@@ -553,11 +587,42 @@ class DesktopCoordinator implements DesktopService {
       _window.setDockIconVisible(visible);
 
   @override
-  Future<void> quit() async {
+  PreviousSession get previousSession => _previousSession;
+
+  @override
+  Future<void> recordExitIntent(ExitIntent intent) async {
+    await _ledger?.recordExit(intent);
+  }
+
+  @override
+  Future<void> quit({ExitIntent? intent}) async {
     await _saveBounds();
     await _enqueueHotkeyUpdate(_quitHotkeys);
     _quitting = true;
-    await _window.close();
+    final ledger = _ledger;
+    if (ledger != null) {
+      final reason = intent ?? ledger.exitIntent ?? ExitIntent.userQuit;
+      // Quitting must not depend on the record.
+      await _ignoreErrors(() => ledger.recordExit(reason));
+    }
+    _closing = true;
+    try {
+      await _window.close();
+    } on Object {
+      _closing = false;
+      _quitting = false;
+      if (ledger != null) await _ignoreErrors(ledger.cancelExit);
+      rethrow;
+    }
+  }
+
+  /// Applies a state change to the ledger, unless the exit is already recorded.
+  Future<void> _updateLedger(
+    Future<void> Function(SessionLedger ledger) update,
+  ) async {
+    final ledger = _ledger;
+    if (ledger == null || _quitting) return;
+    await _ignoreErrors(() => update(ledger));
   }
 
   @override
@@ -955,8 +1020,13 @@ class DesktopCoordinator implements DesktopService {
 
   /// Decides a close request: `true` lets the window close.
   bool _onCloseRequested() {
-    if (_quitting) return true;
-    final hideInstead = config.closeToTray && _trayReady;
+    if (_closing) return true;
+    // The close at the end of quit() follows once the exit is recorded.
+    if (_quitting) return false;
+    // Once the app has recorded why it exits, a close comes from whatever ends
+    // it, such as an installer. Hiding would keep it running.
+    final exitIntent = _ledger?.exitIntent;
+    final hideInstead = config.closeToTray && _trayReady && exitIntent == null;
     _emit(
       DesktopEvent(
         type: DesktopEventType.closeRequested,
@@ -967,7 +1037,7 @@ class DesktopCoordinator implements DesktopService {
       unawaited(_hideToTray());
     } else {
       // Defer to quit() so bounds are persisted before the window is destroyed.
-      unawaited(quit());
+      unawaited(quit(intent: exitIntent));
     }
     return false;
   }
@@ -1124,12 +1194,14 @@ class DesktopCoordinator implements DesktopService {
         if (_asleep) return;
         _asleep = true;
         _emit(const DesktopEvent(type: DesktopEventType.suspending));
+        unawaited(_updateLedger((ledger) => ledger.suspend()));
         unawaited(_enqueueHotkeyUpdate(_suspendHotkeys));
       case PowerSignal.resumed:
         // The system can announce one wake more than once.
         if (!_asleep) return;
         _asleep = false;
         _emit(const DesktopEvent(type: DesktopEventType.resumed));
+        unawaited(_updateLedger((ledger) => ledger.resume()));
         unawaited(_enqueueHotkeyUpdate(_resumeHotkeys));
     }
   }

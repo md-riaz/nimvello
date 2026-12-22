@@ -10,6 +10,7 @@ import 'input/secure_field_guard.dart';
 import 'input/text_injection.dart';
 import 'overlay/overlay_hud.dart';
 import 'permissions/permissions.dart';
+import 'session/session_ledger.dart';
 
 /// Package-level facade for the service `NimvelloDesktopPlugin` registers.
 /// Kept out of core `Nimvello` so the framework stays agnostic of this plugin.
@@ -73,7 +74,13 @@ class NimvelloDesktop {
 
   static Future<void> hide() => service.hide();
 
-  static Future<void> quit() => service.quit();
+  static Future<void> quit({ExitIntent? intent}) =>
+      service.quit(intent: intent);
+
+  static PreviousSession get previousSession => service.previousSession;
+
+  static Future<void> recordExitIntent(ExitIntent intent) =>
+      service.recordExitIntent(intent);
 
   static void reportNotificationActivation({
     required String id,
