@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Checks how a built desktop_readiness.exe starts on a real Windows desktop.
+
+    python tool/windows_startup_smoke.py <desktop_readiness.exe> [screenshot dir]
+
+It launches the app the way a user, a login, and a second click do, and watches
+the top-level windows of each process. The native unit tests cover the same
+rules without Flutter; this covers them with the real engine and plugins.
+"""
+
+import ctypes
+import struct
+import subprocess
+import sys
+import time
+from ctypes import wintypes
+from pathlib import Path
+
+STARTUP = "NimvelloDesktopStartup"
+MAIN = "FLUTTER_RUNNER_WIN32_WINDOW"
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+EnumProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+for function, result, arguments in (
+    (user32.GetDC, wintypes.HDC, [wintypes.HWND]),
+    (user32.ReleaseDC, ctypes.c_int, [wintypes.HWND, wintypes.HDC]),
+    (user32.EnumWindows, wintypes.BOOL, [EnumProc, wintypes.LPARAM]),
+    (user32.EnumChildWindows, wintypes.BOOL, [wintypes.HWND, EnumProc, wintypes.LPARAM]),
+    (user32.IsWindowVisible, wintypes.BOOL, [wintypes.HWND]),
+    (user32.GetWindowRect, wintypes.BOOL, [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]),
+    (user32.PostMessageW, wintypes.BOOL, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]),
+    (gdi32.CreateCompatibleDC, wintypes.HDC, [wintypes.HDC]),
+    (gdi32.CreateCompatibleBitmap, wintypes.HBITMAP, [wintypes.HDC, ctypes.c_int, ctypes.c_int]),
+    (gdi32.SelectObject, wintypes.HGDIOBJ, [wintypes.HDC, wintypes.HGDIOBJ]),
+    (gdi32.BitBlt, wintypes.BOOL, [wintypes.HDC] + [ctypes.c_int] * 4 + [wintypes.HDC, ctypes.c_int, ctypes.c_int, wintypes.DWORD]),
+    (gdi32.GetDIBits, ctypes.c_int, [wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]),
+    (gdi32.DeleteObject, wintypes.BOOL, [wintypes.HGDIOBJ]),
+    (gdi32.DeleteDC, wintypes.BOOL, [wintypes.HDC]),
+):
+    function.restype = result
+    function.argtypes = arguments
+
+failures = []
+screenshots = None
+
+
+def expect(condition, what):
+    print(f"  {'ok    ' if condition else 'FAILED'} {what}", flush=True)
+    if not condition:
+        failures.append(what)
+
+
+def class_name(window):
+    buffer = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(wintypes.HWND(window), buffer, 256)
+    return buffer.value
+
+
+def window_text(window):
+    buffer = ctypes.create_unicode_buffer(512)
+    user32.GetWindowTextW(wintypes.HWND(window), buffer, 512)
+    return buffer.value
+
+
+def visible_windows(pid):
+    """The visible top-level windows of a process, by class name."""
+    found = {}
+
+    def visit(window, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(wintypes.HWND(window), ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(window):
+            found[class_name(window)] = window
+        return True
+
+    user32.EnumWindows(EnumProc(visit), 0)
+    return found
+
+
+def visible_children(window):
+    found = {}
+
+    def visit(child, _):
+        if user32.IsWindowVisible(child):
+            found[window_text(child)] = child
+        return True
+
+    user32.EnumChildWindows(window, EnumProc(visit), 0)
+    return found
+
+
+def capture(window, name):
+    """Returns how many colors the window shows, and saves it as a picture."""
+    rect = wintypes.RECT()
+    user32.GetWindowRect(window, ctypes.byref(rect))
+    left, top = max(rect.left, 0), max(rect.top, 0)
+    width, height = rect.right - left, rect.bottom - top
+    screen = user32.GetDC(None)
+    memory = gdi32.CreateCompatibleDC(screen)
+    bitmap = gdi32.CreateCompatibleBitmap(screen, width, height)
+    previous = gdi32.SelectObject(memory, bitmap)
+    gdi32.BitBlt(memory, 0, 0, width, height, screen, left, top, 0x00CC0020)
+    gdi32.SelectObject(memory, previous)
+    header = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 32, 0, 0, 0, 0, 0, 0)
+    info = ctypes.create_string_buffer(header, len(header))
+    pixels = ctypes.create_string_buffer(width * height * 4)
+    gdi32.GetDIBits(memory, bitmap, 0, height, pixels, info, 0)
+    gdi32.DeleteObject(bitmap)
+    gdi32.DeleteDC(memory)
+    user32.ReleaseDC(None, screen)
+    if screenshots:
+        data = header + pixels.raw
+        head = struct.pack("<2sIHHI", b"BM", 14 + len(data), 0, 0, 14 + len(header))
+        (screenshots / f"{name}.bmp").write_bytes(head + data)
+    return len(set(struct.unpack(f"<{width * height}I", pixels.raw)))
+
+
+def wait_for(condition, seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        value = condition()
+        if value:
+            return value
+        time.sleep(0.01)
+    return None
+
+
+class App:
+    """One process of the app, ended at the end of a with block."""
+
+    def __init__(self, exe, *arguments):
+        self.started = time.monotonic()
+        self.process = subprocess.Popen([exe, *arguments])
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.process.kill()
+        self.process.wait()
+
+    def shows(self, kind):
+        return visible_windows(self.process.pid).get(kind)
+
+    def wait_until_shows(self, kind, seconds):
+        return wait_for(lambda: self.shows(kind), seconds)
+
+
+def second_launch(exe):
+    """Launches again. Returns the exit code and the windows it ever showed."""
+    seen = set()
+    with App(exe) as second:
+
+        def ended():
+            seen.update(visible_windows(second.process.pid))
+            return second.process.poll() is not None
+
+        wait_for(ended, 15)
+        return second.process.poll(), seen
+
+
+def normal(exe):
+    print("a slow launch by the user, clicked twice")
+    with App(exe, "--startup-delay=6") as app:
+        startup = app.wait_until_shows(STARTUP, 5)
+        print(f"  startup window after {(time.monotonic() - app.started) * 1000:.0f} ms")
+        expect(startup, "the startup window shows")
+        code, seen = second_launch(exe)
+        expect(code == 0, f"the second launch exits with success (was {code})")
+        expect(not seen, f"the second launch shows no window (saw {seen or 'none'})")
+        time.sleep(1.5)
+        expect(not app.shows(MAIN), "the main window waits for its first frame")
+        startup = app.shows(STARTUP)
+        expect(startup, "the startup window is still there")
+        if startup:
+            print(f"  it says: {[text for text in visible_children(startup) if text]}")
+            capture(startup, "startup")
+        window = app.wait_until_shows(MAIN, 20)
+        print(f"  main window after {(time.monotonic() - app.started) * 1000:.0f} ms")
+        expect(window, "the main window shows")
+        if window:
+            capture(window, "first_frame")
+            time.sleep(1)
+            colors = capture(window, "main")
+            expect(colors > 20, f"the main window has content ({colors} colors)")
+        expect(not app.shows(STARTUP), "the startup window is gone")
+
+        user32.PostMessageW(window, 0x0010, 0, 0)  # WM_CLOSE hides to the tray.
+        expect(wait_for(lambda: not app.shows(MAIN), 5), "closing hides to the tray")
+        expect(app.process.poll() is None, "the app keeps running")
+        code, seen = second_launch(exe)
+        expect(code == 0 and not seen, "another launch hands over without a window")
+        expect(app.wait_until_shows(MAIN, 5), "it brings the window back")
+
+
+def fast(exe):
+    print("an ordinary launch")
+    with App(exe) as app:
+        expect(app.wait_until_shows(MAIN, 30), "the main window shows")
+        print(f"  main window after {(time.monotonic() - app.started) * 1000:.0f} ms")
+
+
+def auto_start(exe):
+    print("a launch at login")
+    with App(exe, "--autostart") as app:
+        seen = set()
+
+        def watch():
+            seen.update(visible_windows(app.process.pid))
+            return False
+
+        wait_for(watch, 10)
+        expect(not seen & {MAIN, STARTUP}, f"it shows no window (saw {seen or 'none'})")
+        expect(app.process.poll() is None, "it keeps running")
+        code, _ = second_launch(exe)
+        expect(code == 0, "a launch by the user exits with success")
+        window = app.wait_until_shows(MAIN, 5)
+        expect(window, "it shows the window of the first process")
+        if window:
+            time.sleep(1)
+            colors = capture(window, "after_auto_start")
+            expect(colors > 20, f"that window has content ({colors} colors)")
+
+
+def failure(exe):
+    print("a launch that fails in Dart")
+    with App(exe, "--startup-failure") as app:
+
+        def exit_button():
+            startup = app.shows(STARTUP)
+            return startup and visible_children(startup).get("Exit")
+
+        button = wait_for(exit_button, 30)
+        expect(button, "the startup window offers to exit")
+        expect(not app.shows(MAIN), "there is no empty main window")
+        if app.shows(STARTUP):
+            capture(app.shows(STARTUP), "failure")
+        if button:
+            user32.PostMessageW(button, 0x00F5, 0, 0)  # BM_CLICK
+            ended = wait_for(lambda: app.process.poll() is not None, 5)
+            expect(ended, "Exit ends the process")
+
+
+def main():
+    global screenshots
+    exe = str(Path(sys.argv[1]).resolve(strict=True))
+    if len(sys.argv) > 2:
+        screenshots = Path(sys.argv[2])
+        screenshots.mkdir(parents=True, exist_ok=True)
+    user32.SetProcessDPIAware()
+    for scenario in (normal, fast, auto_start, failure):
+        scenario(exe)
+    print(f"{len(failures)} failed checks")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
