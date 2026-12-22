@@ -11,12 +11,14 @@
 /// }
 /// ```
 class SessionExpired {
-  /// The route that was open, or `null` when it has no name or a
-  /// dialog was on top of it.
+  /// The route that was open, or `null` when its name alone can't open it
+  /// again: it has no name, it was opened with arguments, or a dialog was on
+  /// top of it.
+  ///
+  /// Arguments can hold data of the user whose session ended, and somebody else
+  /// may sign in next, so they are not kept. Put what a page needs in its path,
+  /// for example `/posts/7`.
   final String? from;
 
-  /// The arguments of [from].
-  final Object? arguments;
-
-  const SessionExpired({this.from, this.arguments});
+  const SessionExpired({this.from});
 }

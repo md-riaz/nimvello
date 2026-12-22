@@ -83,7 +83,7 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
     }
   }
 
-  /// The page to come back to: the one on top, if it is a page with a name.
+  /// The page to come back to: the one on top, if its name alone opens it.
   SessionExpired _expiredPage() {
     RouteSettings? page;
     // Looks at the top route and pops nothing.
@@ -92,10 +92,10 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
       return true;
     });
     final name = page?.name;
-    if (name == null || name == logoutRedirectRoute) {
+    if (name == logoutRedirectRoute || page?.arguments != null) {
       return const SessionExpired();
     }
-    return SessionExpired(from: name, arguments: page?.arguments);
+    return SessionExpired(from: name);
   }
 
   Future<void> _nextFrame() async {

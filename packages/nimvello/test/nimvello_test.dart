@@ -414,6 +414,29 @@ void main() {
     },
   );
 
+  test('a server that refuses to unregister keeps no push token', () async {
+    final push = _RecordingPushAdapter();
+    final auth = await _authService();
+    final permission = PermissionService(auth: auth);
+    final service = NotificationService(
+      repository: _RefusingNotificationRepository(),
+      pushAdapter: push,
+      localAdapter: InMemoryLocalNotificationAdapter(),
+      auth: auth,
+      feature: FeatureService(permissionCheck: permission.can),
+      permission: permission,
+      nav: NimvelloNav(),
+      config: const NotificationConfig(provider: PushProvider.none),
+    );
+    await service.initForUser();
+
+    await expectLater(service.disposeForUser(), throwsA(isA<ApiException>()));
+
+    expect(push.deleted, isTrue);
+    expect(push.disposed, isTrue);
+    expect(service.initialized.value, isFalse);
+  });
+
   test(
     'auth lifecycle initializes and disposes notifications when configured',
     () async {
@@ -609,6 +632,27 @@ void main() {
     await logout;
   });
 
+  test('a token that expired before boot ends the session after it', () async {
+    final storage = InMemoryStorage();
+    await storage.setToken('auth-token');
+    await storage.setJson('velora.auth.user', {'id': 7, 'name': 'Admin'});
+    final plugin = _RequestPlugin();
+    await Nimvello.testBoot(storage: storage, plugins: [plugin]);
+
+    expect(plugin.error?.statusCode, 401);
+    expect(plugin.error?.sessionEnded, isFalse);
+    expect(Nimvello.auth.check, isTrue);
+
+    await expectLater(
+      Nimvello.api.get<Object?>('/posts'),
+      throwsA(isA<ApiException>().having((e) => e.sessionEnded, 'ended', true)),
+    );
+    await Nimvello.auth.logout();
+    expect(Nimvello.auth.check, isFalse);
+    expect(plugin.loggedOut, isTrue);
+    expect(await storage.getToken(), isNull);
+  });
+
   testWidgets('an expired token leads to login and names the open page', (
     tester,
   ) async {
@@ -637,7 +681,7 @@ void main() {
         ),
       ),
     );
-    Nimvello.nav.to<void>('/posts/7', arguments: 'draft');
+    Nimvello.nav.to<void>('/posts/7');
     await tester.pumpAndSettle();
 
     final controllers = [_RequestController(), _RequestController()];
@@ -648,14 +692,21 @@ void main() {
 
     expect(find.text('page /login'), findsOneWidget);
     expect(find.text('page /posts/7'), findsNothing);
-    final expired = loginArguments! as SessionExpired;
-    expect(expired.from, '/posts/7');
-    expect(expired.arguments, 'draft');
+    expect((loginArguments! as SessionExpired).from, '/posts/7');
     expect(Nimvello.auth.check, isFalse);
     expect(await storage.getToken(), isNull);
     expect(requests, ['/posts', '/posts']);
     expect(feedback.errors, isEmpty);
     expect(controllers.first.error.value, isNotEmpty);
+
+    // Another user must not get what the last one passed to a page.
+    Nimvello.actingAs(const AuthUser(id: 7, name: 'Admin'));
+    await storage.setToken('auth-token-2');
+    Nimvello.nav.to<void>('/posts/7', arguments: 'draft');
+    await tester.pumpAndSettle();
+    unawaited(controllers.first.load());
+    await tester.pumpAndSettle();
+    expect((loginArguments! as SessionExpired).from, isNull);
   });
 
   test('auth guard fails closed when Nimvello is not booted', () {
@@ -1024,6 +1075,46 @@ class _FakePlugin extends NimvelloPlugin {
     });
     registered = true;
   }
+}
+
+/// Sends a request that the server refuses while the app boots.
+class _RequestPlugin extends NimvelloPlugin {
+  ApiException? error;
+  bool loggedOut = false;
+
+  @override
+  String get name => 'request_plugin';
+
+  @override
+  Future<void> register(NimvelloContext context) async {
+    final api = context.find<ApiHttpClient>();
+    api.dio.httpClientAdapter = _FakeAdapter(
+      (_) => _jsonResponse(401, {'message': 'Unauthenticated.'}),
+    );
+    context.onBeforeLogout(() async {
+      loggedOut = true;
+    });
+    try {
+      await api.get<Object?>('/config');
+    } on ApiException catch (e) {
+      error = e;
+    }
+  }
+}
+
+class _RefusingNotificationRepository extends InMemoryNotificationRepository {
+  @override
+  Future<void> unregisterDeviceToken({required String token}) async =>
+      throw const ApiException(message: 'Unauthenticated.', statusCode: 401);
+}
+
+class _RecordingPushAdapter extends NoopPushAdapter {
+  _RecordingPushAdapter() : super(permissionGranted: true, token: 'push-token');
+
+  bool deleted = false;
+
+  @override
+  Future<void> deleteToken() async => deleted = true;
 }
 
 class _LazyFakeService {}

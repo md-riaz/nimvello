@@ -59,7 +59,7 @@ final pendingCount = NimvelloOffline.queue.pending.length;
 await NimvelloOffline.queue.flush(); // force a replay attempt
 ```
 
-Queued writes persist across app restarts (backed by `StorageService`), and are cleared automatically on logout.
+Queued writes persist across app restarts (backed by `StorageService`), and are cleared automatically on logout. A token that [expires](../auth.md#when-the-token-expires) is a logout too, so writes that weren't sent by then are lost.
 
 ## How replay works
 

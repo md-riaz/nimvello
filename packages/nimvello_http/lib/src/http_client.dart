@@ -18,7 +18,10 @@ class ApiHttpClient extends GetxService {
   /// with a 401, after every interceptor had a chance to recover from it.
   /// Requests without a token, outside the user scope, or to another server
   /// say nothing about the session and don't call it.
-  void Function(String token)? onUnauthorized;
+  ///
+  /// Completes with whether the session is over, which becomes
+  /// [ApiException.sessionEnded]. The failed request waits for the answer.
+  Future<bool> Function(String token)? onUnauthorized;
 
   static const _tokenKey = '_nimvello_token';
 
@@ -187,6 +190,7 @@ class ApiHttpClient extends GetxService {
     void Function(int sent, int total)? onSendProgress,
     bool userScoped = true,
   }) async {
+    final scope = userScoped ? _userCancelToken : null;
     final formData = FormData.fromMap({
       ...fields,
       field: await MultipartFile.fromFile(
@@ -202,14 +206,14 @@ class ApiHttpClient extends GetxService {
         path,
         data: formData,
         onSendProgress: onSendProgress,
-        cancelToken: userScoped ? _userCancelToken : null,
+        cancelToken: scope,
       );
       final data = response.data;
       if (data is Map<String, dynamic>) return data;
       if (data is Map) return Map<String, dynamic>.from(data);
       return <String, dynamic>{};
     } on DioException catch (error) {
-      throw _normalize(error, sessionEnded: userScoped && _endsSession(error));
+      throw _normalize(error, sessionEnded: await _sessionEnded(error, scope));
     }
   }
 
@@ -218,6 +222,7 @@ class ApiHttpClient extends GetxService {
     T Function(Object? value)? parser, {
     required bool userScoped,
   }) async {
+    final scope = userScoped ? _userCancelToken : null;
     try {
       final response = await request();
       final r = responseConfig;
@@ -231,14 +236,16 @@ class ApiHttpClient extends GetxService {
         errorsKey: r.errorsKey,
       );
     } on DioException catch (error) {
-      throw _normalize(error, sessionEnded: userScoped && _endsSession(error));
+      throw _normalize(error, sessionEnded: await _sessionEnded(error, scope));
     }
   }
 
-  /// Whether the user-scoped request that failed with [error] belonged to a
-  /// session that is over. Reports a rejected token to [onUnauthorized].
-  bool _endsSession(DioException error) {
-    if (error.type == DioExceptionType.cancel) return true;
+  /// Whether the request that failed with [error] belonged to a session that is
+  /// over. [scope] is the user scope it was sent in, or `null` outside of one.
+  /// Reports a rejected token to [onUnauthorized].
+  Future<bool> _sessionEnded(DioException error, CancelToken? scope) async {
+    if (scope == null) return false;
+    if (scope.isCancelled) return true;
     final report = onUnauthorized;
     final options = error.requestOptions;
     final token = options.extra[_tokenKey];
@@ -247,8 +254,7 @@ class ApiHttpClient extends GetxService {
     final api = Uri.parse(options.baseUrl);
     final target = options.uri;
     if (target.host != api.host || target.port != api.port) return false;
-    report(token);
-    return true;
+    return report(token);
   }
 
   ApiException _normalize(DioException error, {bool sessionEnded = false}) {

@@ -53,6 +53,7 @@ void main() {
   group('a rejected token', () {
     late ApiHttpClient client;
     late List<String> reported;
+    var ended = true;
     String? stored;
     var status = 401;
 
@@ -60,10 +61,15 @@ void main() {
       stored = 'token';
       status = 401;
       reported = [];
+      ended = true;
       client = ApiHttpClient(
         baseUrl: 'https://example.invalid/api',
         readToken: () async => stored,
-      )..onUnauthorized = reported.add;
+      );
+      client.onUnauthorized = (token) async {
+        reported.add(token);
+        return ended;
+      };
       client.dio.httpClientAdapter = _StatusAdapter(() => status);
       addTearDown(client.dio.close);
     });
@@ -82,6 +88,13 @@ void main() {
       expect(error.statusCode, 401);
       expect(error.message, 'Unauthenticated.');
       expect(error.sessionEnded, isTrue);
+      expect(reported, ['token']);
+    });
+
+    test('is an ordinary error while the session goes on', () async {
+      ended = false;
+      final error = await failure(client.get<Object?>('/posts'));
+      expect(error.sessionEnded, isFalse);
       expect(reported, ['token']);
     });
 

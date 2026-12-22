@@ -21,10 +21,10 @@ class LoginController extends NimvelloController {
   Future<void> login(BuildContext context) async {
     // A guest who opened another route sees this page under that route's name.
     final asked = ModalRoute.of(context)?.settings;
-    final expired = asked?.arguments;
-    final (name, arguments) = expired is SessionExpired
-        ? (expired.from, expired.arguments)
-        : (asked?.name, asked?.arguments);
+    final (name, arguments) = switch (asked?.arguments) {
+      SessionExpired(:final from) => (from, null),
+      final arguments => (asked?.name, arguments),
+    };
     final user = await run(
       () => Nimvello.auth.login({
         'email': emailController.text.trim(),

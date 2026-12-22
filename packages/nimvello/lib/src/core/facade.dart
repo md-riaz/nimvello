@@ -287,6 +287,10 @@ class Nimvello {
     );
     final auth = await measure(BootPhase.auth, 'auth', authService.init);
     Get.put<AuthService>(auth, permanent: true);
+    // A 401 during boot can't end the session yet: the logout hooks below are
+    // missing and there is no page to leave. The next request ends it.
+    final onUnauthorized = api.onUnauthorized;
+    api.onUnauthorized = null;
 
     final nav = NimvelloNav();
     Get.put<NimvelloNav>(nav, permanent: true);
@@ -377,6 +381,7 @@ class Nimvello {
       await measure(BootPhase.plugin, p.name, () => p.register(context));
       _plugins.add(p);
     }
+    api.onUnauthorized = onUnauthorized;
   }
 }
 

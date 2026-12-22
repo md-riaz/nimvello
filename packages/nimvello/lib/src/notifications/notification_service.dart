@@ -254,12 +254,19 @@ class NotificationService {
   Future<void> disposeForUser() async {
     try {
       final token = pushToken.value;
-      if (token != null && token.isNotEmpty) {
-        await repository.unregisterDeviceToken(token: token);
+      try {
+        if (token != null && token.isNotEmpty) {
+          await repository.unregisterDeviceToken(token: token);
+        }
+      } finally {
+        // The server refuses the request when the session expired. Without its
+        // token the device still gets no more messages for this user.
+        try {
+          await pushAdapter.deleteToken();
+        } finally {
+          await pushAdapter.dispose();
+        }
       }
-
-      await pushAdapter.deleteToken();
-      await pushAdapter.dispose();
     } finally {
       await _foregroundSubscription?.cancel();
       await _openedSubscription?.cancel();

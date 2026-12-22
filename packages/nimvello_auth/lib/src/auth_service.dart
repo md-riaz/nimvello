@@ -137,15 +137,21 @@ class AuthService extends GetxService {
   Future<void> logout() => _runningLogout ?? _endSession(expired: false);
 
   /// Ends the session whose [token] the server rejected.
-  Future<void> _onUnauthorized(String token) async {
+  /// Completes with whether that session is over, before its teardown is done.
+  Future<bool> _onUnauthorized(String token) async {
+    final String? current;
     try {
-      // Several requests can fail at once, and an old one can fail after a new
-      // login. Only the first with the current token ends the session.
-      if (!check || await tokenStore.getToken() != token || !check) return;
-      await _endSession(expired: true);
+      current = await tokenStore.getToken();
     } catch (_) {
-      // The token store failed. The session is already over in memory.
+      return false;
     }
+    // Several requests can fail at once, and a logout may already run.
+    if (_runningLogout != null) return true;
+    if (!check) return _sessionExpired;
+    // The token of an earlier session, or one that was refreshed since.
+    if (current != token) return false;
+    _endSession(expired: true).ignore();
+    return true;
   }
 
   Future<void> _endSession({required bool expired}) {

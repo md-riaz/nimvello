@@ -65,10 +65,11 @@ void main() {
 
   test('requests with an expired token end the session once', () async {
     final (api, auth, logout) = await _signedIn();
-    for (var i = 0; i < 3; i++) {
-      api.onUnauthorized!('token-1');
-    }
+    final ended = await Future.wait([
+      for (var i = 0; i < 3; i++) api.onUnauthorized!('token-1'),
+    ]);
     await Future<void>.delayed(Duration.zero);
+    expect(ended, everyElement(isTrue));
     expect(logout.runs, 1);
     expect(auth.currentUser.value, isNull);
     expect(await auth.token(), isNull);
@@ -78,10 +79,31 @@ void main() {
     expect(auth.sessionExpired, isFalse);
 
     // An answer that was still on its way belongs to the old session.
-    api.onUnauthorized!('token-1');
+    expect(await api.onUnauthorized!('token-1'), isFalse);
     await Future<void>.delayed(Duration.zero);
     expect(logout.runs, 1);
     expect(await auth.token(), 'token-2');
+  });
+
+  test('a rejected token does not start a second logout', () async {
+    final (api, auth, _) = await _signedIn();
+    final slow = _SlowLogout();
+    auth.attachLogoutCoordinator(slow);
+    final logout = auth.logout();
+    expect(await api.onUnauthorized!('token-1'), isTrue);
+    expect(auth.logout(), same(logout));
+    expect(auth.sessionExpired, isFalse);
+    slow.server.complete();
+    await logout;
+  });
+
+  test('a rejected token without a session ends nothing', () async {
+    final (api, auth, logout) = await _signedIn();
+    await auth.logout();
+    await auth.tokenStore.setToken('token-3');
+    expect(await api.onUnauthorized!('token-3'), isFalse);
+    expect(logout.runs, 1);
+    expect(await auth.token(), 'token-3');
   });
 
   test('a logout by the user is not an expired session', () async {
