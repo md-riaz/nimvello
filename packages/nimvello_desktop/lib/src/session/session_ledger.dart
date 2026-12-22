@@ -84,6 +84,7 @@ class SessionLedger {
   SessionState _state = SessionState.starting;
   SessionState _stateBeforeSuspend = SessionState.starting;
   ExitIntent? _intent;
+  bool _saved = false;
   Future<void> _writes = Future<void>.value();
 
   /// How the session before this one ended. Known once [begin] has read the
@@ -96,10 +97,24 @@ class SessionLedger {
     await _write();
   }
 
+  /// Records the [state] in which startup ended, unless the session has already
+  /// moved on, for example because the user opened it from the tray.
+  Future<void> started(SessionState state) async {
+    if (_state == SessionState.suspended) {
+      if (_stateBeforeSuspend == SessionState.starting) {
+        _stateBeforeSuspend = state;
+      }
+      return;
+    }
+    if (_state == SessionState.starting && _intent == null) {
+      await setState(state);
+    }
+  }
+
   /// Records a state change. A session that carries on after an exit intent
   /// was recorded is active again.
   Future<void> setState(SessionState state) async {
-    if (_state == state && _intent == null) return;
+    if (_state == state && _intent == null && _saved) return;
     _state = state;
     _intent = null;
     await _write();
@@ -136,7 +151,11 @@ class SessionLedger {
       'state': _state.name,
       'intent': _intent?.name,
     });
-    final next = _writes.then((_) => _port.write(marker));
+    _saved = false;
+    final next = _writes.then((_) async {
+      await _port.write(marker);
+      _saved = true;
+    });
     // A failed write must not block the ones after it.
     _writes = next.catchError((Object _) {});
     return next;

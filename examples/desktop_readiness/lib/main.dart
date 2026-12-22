@@ -12,6 +12,7 @@ import 'src/contracts/realtime_port.dart';
 import 'src/controllers/readiness_controller.dart';
 import 'src/data/readiness_database.dart';
 import 'src/diagnostics/diagnostics_log.dart';
+import 'src/diagnostics/window_event_log.dart';
 import 'src/models/work_item.dart';
 import 'src/services/readiness_coordinator.dart';
 import 'src/services/realtime_readiness_scenario.dart';
@@ -33,11 +34,17 @@ Future<void> main(List<String> args) async {
 
 /// `--startup-delay=<seconds>` and `--startup-failure` simulate a slow and a
 /// failed start, to see what the native startup window does.
+/// `--window-events=<file>` logs window events.
 Future<void> _simulateStartup(List<String> args) async {
+  const events = '--window-events=';
   const delay = '--startup-delay=';
-  for (final argument in args.where((value) => value.startsWith(delay))) {
-    final seconds = int.tryParse(argument.substring(delay.length)) ?? 0;
-    await Future<void>.delayed(Duration(seconds: seconds));
+  for (final argument in args) {
+    if (argument.startsWith(events)) {
+      logWindowEvents(argument.substring(events.length));
+    } else if (argument.startsWith(delay)) {
+      final seconds = int.tryParse(argument.substring(delay.length)) ?? 0;
+      await Future<void>.delayed(Duration(seconds: seconds));
+    }
   }
   if (args.contains('--startup-failure')) {
     throw StateError('Simulated startup failure.');

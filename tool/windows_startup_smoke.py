@@ -12,6 +12,7 @@ import ctypes
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 from ctypes import wintypes
 from pathlib import Path
@@ -202,12 +203,19 @@ def normal(exe):
 
 def fast(exe):
     print("an ordinary launch")
-    with App(exe) as app:
+    events = Path(tempfile.mkdtemp()) / "events.txt"
+    with App(exe, f"--window-events={events}") as app:
         if app.wait_until_shows(STARTUP, 2):
             print(f"  startup window after {(time.monotonic() - app.started) * 1000:.0f} ms")
         expect(app.wait_until_shows(MAIN, 30), "the main window shows")
         print(f"  main window after {(time.monotonic() - app.started) * 1000:.0f} ms")
         expect(wait_for(lambda: not app.shows(STARTUP), 2), "only the main window stays")
+
+        # nativeapi watches the thread of the first window it finds. It must not
+        # find the startup window, or the app never hears of its main window.
+        user32.PostMessageW(app.shows(MAIN), 0x0112, 0xF030, 0)  # SC_MAXIMIZE
+        heard = wait_for(lambda: events.exists() and "maximized" in events.read_text(), 5)
+        expect(heard, "Dart hears that the window was maximized")
 
 
 def auto_start(exe):

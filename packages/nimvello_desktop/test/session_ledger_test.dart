@@ -113,6 +113,17 @@ void main() {
       expect((await nextLaunch()).exitIntent, ExitIntent.updateRestart);
     });
 
+    test('an installer can close an app that hides to the tray', () async {
+      final coordinator = buildCoordinator();
+      await coordinator.initialize();
+      await coordinator.recordExitIntent(ExitIntent.updateRestart);
+      window.onCloseRequested!();
+      await pumpEventQueue();
+
+      expect(window.closed, isTrue);
+      expect((await nextLaunch()).exitIntent, ExitIntent.updateRestart);
+    });
+
     test('quit does not replace an intent recorded earlier', () async {
       final coordinator = buildCoordinator();
       await coordinator.initialize();
@@ -181,6 +192,22 @@ void main() {
       await buildCoordinator(startHidden: true).initialize();
 
       expect((await nextLaunch()).lastState, SessionState.hidden);
+    });
+
+    test('keeps a change made while startup was still running', () async {
+      final ledger = SessionLedger(marker);
+      await ledger.begin();
+      await ledger.setState(SessionState.visible);
+      await ledger.started(SessionState.hidden);
+      expect(marker.marker, contains('visible'));
+
+      final asleep = SessionLedger(marker);
+      await asleep.begin();
+      await asleep.suspend();
+      await asleep.started(SessionState.hidden);
+      expect(marker.marker, contains('suspended'));
+      await asleep.resume();
+      expect(marker.marker, contains('hidden'));
     });
 
     test('follows sleep and goes back on wake', () async {
@@ -253,6 +280,26 @@ void main() {
       await coordinator.hide();
       await coordinator.quit();
       expect(window.closed, isTrue);
+    });
+
+    test('a failed first write does not leave the old exit standing', () async {
+      final first = buildCoordinator();
+      await first.initialize();
+      await first.quit();
+
+      window = FakeWindowPort();
+      marker.failWrites = true;
+      final second = buildCoordinator();
+      await second.initialize();
+      expect(second.previousSession.outcome, PreviousSessionOutcome.graceful);
+      expect(second.capabilities.problems, contains('sessionLedger'));
+      marker.failWrites = false;
+      await second.show();
+
+      expect(
+        (await nextLaunch()).outcome,
+        PreviousSessionOutcome.ungracefulUnknown,
+      );
     });
 
     test('a second copy never touches the record', () async {

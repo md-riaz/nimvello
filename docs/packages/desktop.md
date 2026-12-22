@@ -466,6 +466,19 @@ await NimvelloDesktop.quit(intent: ExitIntent.updateRestart);
 
 When something else ends the process, such as an installer, record the intent just before you hand over with `NimvelloDesktop.recordExitIntent(ExitIntent.updateRestart)`. `ExitIntent.systemShutdown` works the same way. Nimvello does not detect a shutdown for you, so an app that is ended by one without recording it reports `ungracefulUnknown`.
 
+From then on, a request to close the window ends the app even when `closeToTray` is on, so an installer can close it. If the app carries on and shows its window again, the session counts as active again.
+
+On macOS, Cmd+Q and Quit in the app menu end the app without asking Nimvello, so such an exit is `ungracefulUnknown` unless your app records it:
+
+```dart
+AppLifecycleListener(
+  onExitRequested: () async {
+    await NimvelloDesktop.recordExitIntent(ExitIntent.userQuit);
+    return AppExitResponse.exit;
+  },
+);
+```
+
 Hiding to the tray is not an exit. `lastState` tells you whether the session was last `starting`, `visible`, `hidden`, or `suspended`.
 
 **What is stored.** One JSON file in the app's private data directory, with a format version, one boolean, and two of the fixed names above. It has no arguments, links, window titles, or identifiers. The file is replaced atomically, only when the state changes, and there is no timer.
