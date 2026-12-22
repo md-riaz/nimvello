@@ -360,18 +360,15 @@ int APIENTRY wWinMain(/* … */) {
       return EXIT_FAILURE;
   }
 
-  // … the code that was here, with two additions:
+  // … the code that was here, with one addition:
 
   if (!window.Create(L"My App", origin, size)) {
     NimvelloStartupFailed();
     return EXIT_FAILURE;
   }
-
-  // … the message loop …
-  NimvelloStartupEnd();
 ```
 
-In `windows/runner/flutter_window.cpp`, let the first frame decide whether to show the window:
+In `windows/runner/flutter_window.cpp`, let the first frame decide whether to show the window, and stop taking launches before the engine shuts down:
 
 ```cpp
 #include <nimvello_desktop/startup.h>
@@ -379,6 +376,12 @@ In `windows/runner/flutter_window.cpp`, let the first frame decide whether to sh
 flutter_controller_->engine()->SetNextFrameCallback([&]() {
   NimvelloStartupFirstFrame(this->GetHandle());  // was: this->Show();
 });
+
+void FlutterWindow::OnDestroy() {
+  // A launch from here on waits for this process and starts the app again.
+  NimvelloStartupEnd();
+  // … the code that was here …
+}
 ```
 
 `app_id` must be the same as `DesktopConfig.appId`. If it differs, your app does not receive the arguments of a second launch. Set `auto_start_argument` too if you changed `DesktopConfig.autoStartArgument`. The runner decides alone, so it also allows only one process when `singleInstance` is `false`. If your app should run more than once, don't make these calls.
@@ -415,12 +418,13 @@ The stages are `starting`, `loadingData`, `restoringSession`, and `almostReady`.
 | `startup_window_delay_ms` | 50 | Wait before the window appears. Raise it if your app starts fast and you would rather show nothing than a short window |
 | `start_hidden` | `FALSE` | Set it to `TRUE` together with `DesktopConfig.startHidden`. Otherwise the startup window shows until Dart has read your configuration |
 | `slow_start_ms` | 20000 | When to offer **Try again** and **Exit** |
-| `disable_startup_window` | `FALSE` | Turns only the window off |
+| `disable_startup_window` | `FALSE` | No window while the app starts normally. It still shows when the start is slow or fails, or nobody could end the process |
 
-The window uses system fonts and colors, so it follows high-contrast themes. A screen reader can read its texts and is told when the status changes. Its size and layout are fixed.
+The window uses system fonts and colors, so it follows high-contrast themes. Its texts are ordinary labels that a screen reader can read. A change of the status text is reported to the system, but not every screen reader speaks it unasked. Its size and layout are fixed.
 
 ### Limits
 
+- A second launch with `autoStartArgument`, from a second login entry, is ignored: it opens no window and raises no event.
 - One process owns the app for each signed-in Windows session, not for each PC.
 - When the running app was started as administrator and the second launch was not, Windows keeps them apart. The second process then exits with `EXIT_FAILURE` and shows nothing.
 - **Try again** and **Exit** end the process at once, because it may not respond. Your app gets no chance to save.

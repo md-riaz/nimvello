@@ -43,6 +43,10 @@ constexpr UINT kDeliverLaunches = WM_APP + 1;
 constexpr UINT_PTR kDelayTimer = 1;
 constexpr UINT_PTR kSlowTimer = 2;
 
+// Tells the process that Retry starts that a user is waiting for it, even if the
+// first launch was by the system at login.
+constexpr wchar_t kRetryVariable[] = L"NIMVELLO_DESKTOP_RETRY";
+
 constexpr int kRetryButton = 101;
 constexpr int kExitButton = 102;
 
@@ -81,8 +85,8 @@ struct State {
   bool startup_window_enabled = true;
   UINT delay_ms = kDefaultDelayMs;
   UINT slow_ms = kDefaultSlowMs;
-  // The launch is by the system at login, or the app always starts hidden.
-  bool background = false;
+  std::wstring auto_start_argument;
+  bool auto_start = false;
 
   // Held until the process ends, so that Windows releases it.
   HANDLE instance_mutex = nullptr;
@@ -94,13 +98,14 @@ struct State {
   HWND bridge = nullptr;
   HWND main_window = nullptr;
   LaunchHandler handler;
+  const void* handler_owner = nullptr;
   bool first_frame = false;
 
   // Shared between the two threads.
   SRWLOCK lock = SRWLOCK_INIT;
   std::deque<Arguments> launches;
   bool launched_again = false;
-  bool keep_hidden = false;
+  bool start_hidden = false;
 };
 
 State* g_state = nullptr;
@@ -123,8 +128,13 @@ StartupWindow g_window;
 // ends that.
 bool StaysHidden() {
   ScopedLock lock(&g_state->lock);
-  return (g_state->background || g_state->keep_hidden) &&
+  return (g_state->auto_start || g_state->start_hidden) &&
          !g_state->launched_again;
+}
+
+bool IsAutoStart(const Arguments& arguments) {
+  return std::find(arguments.begin(), arguments.end(),
+                   g_state->auto_start_argument) != arguments.end();
 }
 
 Arguments CurrentArguments() {
@@ -250,8 +260,12 @@ void CreateStartupWindow() {
   const RECT area = monitor.rcWork;
   // Not a caption or a close button: closing would only hide what the user
   // needs to know.
+  //
+  // WS_EX_APPWINDOW gives it a taskbar button. WS_EX_TOOLWINDOW keeps libraries
+  // from taking it for the app's window. nativeapi looks for that window to find
+  // the thread whose window events it reports, and would settle on this thread.
   g_window.window = ::CreateWindowExW(
-      WS_EX_APPWINDOW, kStartupClass, g_state->app_name.c_str(),
+      WS_EX_APPWINDOW | WS_EX_TOOLWINDOW, kStartupClass, g_state->app_name.c_str(),
       WS_POPUP | WS_DLGFRAME, area.left + (area.right - area.left - width) / 2,
       area.top + (area.bottom - area.top - height) / 2, width, height, nullptr,
       nullptr, ::GetModuleHandleW(nullptr), nullptr);
@@ -325,9 +339,10 @@ void OfferExit(NimvelloStartupText text) {
 }
 
 void ShowStartupWindow() {
-  if (g_window.closed || !g_state->startup_window_enabled || StaysHidden()) {
-    return;
-  }
+  // Without the window, an app that hangs or fails here would keep running
+  // unseen and take every later launch. So it shows for that in any case.
+  if (!g_state->startup_window_enabled && !g_window.offers_exit) return;
+  if (g_window.closed || StaysHidden()) return;
   CreateStartupWindow();
   if (g_window.window == nullptr) return;
   ::ShowWindow(g_window.window, SW_SHOWNORMAL);
@@ -378,6 +393,7 @@ void Retry() {
     }
     program.resize(program.size() * 2);
   }
+  ::SetEnvironmentVariableW(kRetryVariable, L"1");
   STARTUPINFOW startup{};
   startup.cb = sizeof(startup);
   PROCESS_INFORMATION process{};
@@ -419,6 +435,9 @@ LRESULT CALLBACK StartupProc(HWND window, UINT message, WPARAM wparam,
 LRESULT OnLaunch(const COPYDATASTRUCT* data) {
   Arguments arguments;
   if (!Decode(data, &arguments)) return FALSE;
+  // The system starts an app at login once for each entry it has. That is no
+  // user who wants to see it.
+  if (IsAutoStart(arguments)) return TRUE;
   {
     ScopedLock lock(&g_state->lock);
     g_state->launches.push_back(std::move(arguments));
@@ -558,27 +577,31 @@ void PostToStartupThread(UINT message, WPARAM wparam = 0) {
 
 }  // namespace
 
-bool ClaimInstance(const std::wstring& app_id, LaunchHandler handler) {
+bool ClaimInstance(const std::wstring& app_id, const void* owner,
+                   LaunchHandler handler) {
   if (g_state == nullptr || g_state->receiver == nullptr ||
       g_state->app_id != app_id) {
     return false;
   }
   g_state->handler = std::move(handler);
+  g_state->handler_owner = owner;
   ::PostMessageW(g_state->bridge, kDeliverLaunches, 0, 0);
   return true;
 }
 
-void ReleaseInstanceHandler() {
-  if (g_state != nullptr) g_state->handler = nullptr;
+void ReleaseInstanceHandler(const void* owner) {
+  if (g_state == nullptr || g_state->handler_owner != owner) return;
+  g_state->handler = nullptr;
+  g_state->handler_owner = nullptr;
 }
 
-void KeepHidden() {
+void SetStartHidden(bool hidden) {
   if (g_state == nullptr) return;
   {
     ScopedLock lock(&g_state->lock);
-    g_state->keep_hidden = true;
+    g_state->start_hidden = hidden;
   }
-  PostToStartupThread(kHideStartupWindow);
+  if (hidden) PostToStartupThread(kHideStartupWindow);
 }
 
 bool StartsHidden() { return g_state != nullptr && StaysHidden(); }
@@ -633,13 +656,14 @@ NimvelloStartupResult NimvelloStartupBegin(
     g_state->texts[i] =
         options->texts[i] == nullptr ? kDefaultTexts[i] : options->texts[i];
   }
-  const std::wstring auto_start_argument =
-      options->auto_start_argument == nullptr ? L"--autostart"
-                                              : options->auto_start_argument;
-  const Arguments arguments = CurrentArguments();
-  const bool auto_start = std::find(arguments.begin(), arguments.end(),
-                                    auto_start_argument) != arguments.end();
-  g_state->background = auto_start || options->start_hidden;
+  g_state->auto_start_argument = options->auto_start_argument == nullptr
+                                     ? L"--autostart"
+                                     : options->auto_start_argument;
+  g_state->auto_start = IsAutoStart(CurrentArguments());
+  g_state->start_hidden = options->start_hidden != FALSE;
+  g_state->launched_again =
+      ::GetEnvironmentVariableW(kRetryVariable, nullptr, 0) != 0;
+  ::SetEnvironmentVariableW(kRetryVariable, nullptr);
 
   RegisterWindowClass(kBridgeClass, BridgeProc);
   g_state->bridge = CreateMessageWindow(kBridgeClass, nullptr);
@@ -674,8 +698,7 @@ void NimvelloStartupFirstFrame(HWND window) {
 
 void NimvelloStartupFailed(void) {
   using namespace nimvello_desktop;
-  if (g_state == nullptr || g_state->receiver == nullptr ||
-      !g_state->startup_window_enabled || StaysHidden()) {
+  if (g_state == nullptr || g_state->receiver == nullptr || StaysHidden()) {
     return;
   }
   ReportFailure();
@@ -687,6 +710,7 @@ void NimvelloStartupEnd(void) {
   using namespace nimvello_desktop;
   if (g_state == nullptr || g_state->thread == nullptr) return;
   g_state->handler = nullptr;
+  g_state->main_window = nullptr;
   PostToStartupThread(kStopReceiving);
   ::WaitForSingleObject(g_state->thread, kThreadReadyTimeoutMs);
   // The mutex stays held until the process is gone, so a launch in between

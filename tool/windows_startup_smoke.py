@@ -91,6 +91,30 @@ def visible_children(window):
     return found
 
 
+def taskbar_buttons(name):
+    """The taskbar buttons whose text contains name, as UI Automation sees them."""
+    script = """
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+        $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+        $root = [System.Windows.Automation.AutomationElement]::RootElement
+        $class = [System.Windows.Automation.AutomationElement]::ClassNameProperty
+        $bar = $root.FindFirst('Children', (New-Object `
+            System.Windows.Automation.PropertyCondition($class, 'Shell_TrayWnd')))
+        $all = [System.Windows.Automation.Condition]::TrueCondition
+        foreach ($item in $bar.FindAll('Descendants', $all)) {
+            $parent = $walker.GetParent($item)
+            $item.Current.ClassName + '|' + $parent.Current.ClassName + '|' + $item.Current.Name
+        }
+    """
+    command = ["powershell", "-NoProfile", "-Command", script]
+    found = subprocess.run(command, capture_output=True, text=True, timeout=60)
+    lines = [line for line in found.stdout.splitlines() if name in line]
+    if not lines:
+        print(f"  taskbar: {found.stdout.splitlines()} {found.stderr[:300]}")
+    # The app's tray icon has the same text, so go by the kind of element.
+    return [line for line in lines if "TaskList" in line]
+
+
 def capture(window, name):
     """Returns how many colors the window shows, and saves it as a picture."""
     rect = wintypes.RECT()
@@ -163,7 +187,7 @@ def second_launch(exe):
 
 def normal(exe):
     print("a slow launch by the user, clicked twice")
-    with App(exe, "--startup-delay=6") as app:
+    with App(exe, "--startup-delay=15") as app:
         startup = app.wait_until_shows(STARTUP, 5)
         print(f"  startup window after {(time.monotonic() - app.started) * 1000:.0f} ms")
         expect(startup, "the startup window shows")
@@ -177,7 +201,10 @@ def normal(exe):
         if startup:
             print(f"  it says: {[text for text in visible_children(startup) if text]}")
             capture(startup, "startup")
-        window = app.wait_until_shows(MAIN, 20)
+            buttons = taskbar_buttons("Nimvello Desktop Readiness")
+            still_starting = not app.shows(MAIN)
+            expect(buttons and still_starting, f"it has a taskbar button ({buttons})")
+        window = app.wait_until_shows(MAIN, 30)
         print(f"  main window after {(time.monotonic() - app.started) * 1000:.0f} ms")
         expect(window, "the main window shows")
         if window:

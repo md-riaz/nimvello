@@ -64,7 +64,9 @@ typedef struct NimvelloStartupOptions {
   BOOL start_hidden;
   // Icon resource of the runner, usually IDI_APP_ICON. Zero shows no icon.
   int icon_resource;
-  // Turns the startup window off. Everything else still works.
+  // Keeps the startup window away while the app starts normally. It still shows
+  // when the start is slow or fails, because the user would have no way out of a
+  // process that has no window.
   BOOL disable_startup_window;
   // How long to wait before the startup window appears. A launch whose first
   // frame comes sooner never shows it. Zero means 50 ms, because Windows has
@@ -90,8 +92,10 @@ NIMVELLO_DESKTOP_EXPORT void NimvelloStartupFirstFrame(HWND window);
 // Exit, either of which ends the process. In a hidden launch it returns at once.
 NIMVELLO_DESKTOP_EXPORT void NimvelloStartupFailed(void);
 
-// Stops accepting launches. Call it after the message loop. A launch that
-// arrives from then on waits for this process to exit and starts normally.
+// Stops accepting launches. Call it when the main window is destroyed, before
+// the engine shuts down, because that takes a moment in which a launch would be
+// accepted and then lost. A launch that arrives from then on waits for this
+// process to exit and starts normally.
 NIMVELLO_DESKTOP_EXPORT void NimvelloStartupEnd(void);
 
 #ifdef __cplusplus

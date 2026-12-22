@@ -57,20 +57,21 @@ void main() {
       useRunner((call) => call.method == 'isHidden' ? true : null);
       const startup = DesktopStartup();
       await startup.reportFailure();
-      await startup.keepHidden();
+      await startup.setStartHidden(true);
       expect(await startup.isHidden(), isTrue);
       expect(calls.map((call) => call.method), [
         'reportFailure',
-        'keepHidden',
+        'setStartHidden',
         'isHidden',
       ]);
+      expect(calls[1].arguments, isTrue);
     });
 
     test('does nothing without a native plugin', () async {
       const startup = DesktopStartup();
       await startup.setStage(StartupStage.loadingData);
       await startup.reportFailure();
-      await startup.keepHidden();
+      await startup.setStartHidden(true);
       expect(await startup.isHidden(), isFalse);
     });
   });
@@ -151,6 +152,8 @@ void main() {
     late FakeWindowPort window;
     late FakeSessionMarkerPort marker;
 
+    late FakeTrayPort tray;
+
     DesktopCoordinator coordinator(
       StartupPort startup, {
       bool startHidden = false,
@@ -163,7 +166,7 @@ void main() {
         sessionLedger: true,
       ),
       window: window,
-      tray: FakeTrayPort(),
+      tray: tray,
       singleInstance: FakeSingleInstancePort(),
       sessionMarker: marker,
       startup: startup,
@@ -171,25 +174,34 @@ void main() {
 
     setUp(() {
       window = FakeWindowPort();
+      tray = FakeTrayPort();
       marker = FakeSessionMarkerPort();
     });
 
     test('keeps a tray start hidden at the first frame', () async {
       final startup = FakeStartupPort();
       await coordinator(startup, startHidden: true).initialize();
-      expect(startup.keepHiddenCalls, 1);
+      expect(startup.startHidden, [true]);
       expect(window.visible, isFalse);
     });
 
-    test('leaves a normal start to the runner', () async {
+    test('shows the first frame when the tray is missing', () async {
+      tray.supported = false;
+      final startup = FakeStartupPort(hidden: true);
+      await coordinator(startup, startHidden: true).initialize();
+      expect(startup.startHidden, [false]);
+      expect(marker.marker, contains('visible'));
+    });
+
+    test('shows the first frame of a normal start', () async {
       final startup = FakeStartupPort();
       await coordinator(startup).initialize();
-      expect(startup.keepHiddenCalls, 0);
+      expect(startup.startHidden, [false]);
       expect(marker.marker, contains('visible'));
     });
 
     test('records an auto-start as hidden', () async {
-      await coordinator(FakeStartupPort(hidden: true)).initialize();
+      await coordinator(FakeStartupPort(autoStart: true)).initialize();
       expect(marker.marker, contains('hidden'));
     });
   });

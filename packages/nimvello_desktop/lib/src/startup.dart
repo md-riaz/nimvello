@@ -47,7 +47,8 @@ class DesktopStartup implements StartupPort {
   Future<void> reportFailure() => _invoke<void>('reportFailure');
 
   @override
-  Future<void> keepHidden() => _invoke<void>('keepHidden');
+  Future<void> setStartHidden(bool hidden) =>
+      _invoke<void>('setStartHidden', hidden);
 
   @override
   Future<bool> isHidden() async => await _invoke<bool>('isHidden') ?? false;

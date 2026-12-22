@@ -255,8 +255,6 @@ class DesktopCoordinator implements DesktopService {
     if (window && config.startHidden) {
       if (_trayReady) {
         hidden = await attempt('startHidden', () async {
-          // The runner shows the window at the first frame, which comes later.
-          await _startup?.keepHidden();
           await _window.hide(skipTaskbar: true);
           return true;
         });
@@ -264,6 +262,9 @@ class DesktopCoordinator implements DesktopService {
         problems['startHidden'] = 'Tray is not configured.';
       }
     }
+    // The runner shows the window at the first frame, which comes later. It must
+    // show it when there is no tray to open the app from.
+    await _ignoreErrors(() async => _startup?.setStartHidden(hidden));
 
     final autoStartPort = _autoStart;
     final autoStart =

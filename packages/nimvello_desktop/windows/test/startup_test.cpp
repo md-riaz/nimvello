@@ -60,13 +60,14 @@ void Log(const std::wstring& line) {
 
 void Claim() {
   const bool claimed = nimvello_desktop::ClaimInstance(
-      L"test.app", [](const std::vector<std::wstring>& arguments) {
+      L"test.app", nullptr, [](const std::vector<std::wstring>& arguments) {
         std::wstring line = L"launch";
         for (const std::wstring& argument : arguments) line += L"|" + argument;
         Log(line);
       });
   Log(claimed ? L"claimed" : L"not claimed");
-  if (Number(L"KEEP_HIDDEN") != 0) nimvello_desktop::KeepHidden();
+  if (Number(L"KEEP_HIDDEN") != 0) nimvello_desktop::SetStartHidden(true);
+  if (Number(L"NO_TRAY") != 0) nimvello_desktop::SetStartHidden(false);
   Log(nimvello_desktop::StartsHidden() ? L"starts hidden" : L"starts visible");
   if (Number(L"STAGE") != 0) nimvello_desktop::SetStage(Number(L"STAGE"));
   if (Number(L"DART_FAILS") != 0) nimvello_desktop::ReportFailure();
@@ -83,7 +84,11 @@ LRESULT CALLBACK ChildProc(HWND window, UINT message, WPARAM wparam,
         Log(::IsWindowVisible(window) ? L"frame visible" : L"frame hidden");
       }
       return 0;
-    case WM_CLOSE:
+    case WM_DESTROY:
+      NimvelloStartupEnd();
+      Log(L"closing");
+      // Shutting the engine down blocks the main thread.
+      ::Sleep(Number(L"SHUTDOWN_MS"));
       ::PostQuitMessage(0);
       return 0;
   }
@@ -98,6 +103,7 @@ int RunChild() {
   options.startup_window_delay_ms = Number(L"DELAY_MS");
   options.slow_start_ms = Number(L"SLOW_MS");
   options.start_hidden = Number(L"START_HIDDEN");
+  options.disable_startup_window = Number(L"NO_STARTUP_WINDOW");
   const NimvelloStartupResult result = NimvelloStartupBegin(&options);
   if (result == kNimvelloStartupForwarded) return EXIT_SUCCESS;
   if (result == kNimvelloStartupForwardFailed) return EXIT_FAILURE;
@@ -129,7 +135,6 @@ int RunChild() {
     ::TranslateMessage(&message);
     ::DispatchMessageW(&message);
   }
-  NimvelloStartupEnd();
   Log(L"ended");
   ::Sleep(Number(L"EXIT_MS"));
   return EXIT_SUCCESS;
@@ -315,6 +320,8 @@ void NormalLaunch() {
   Expect(!HasText(startup, L"Exit"), "it has no buttons yet");
   Expect((::GetWindowLongW(startup, GWL_EXSTYLE) & WS_EX_APPWINDOW) != 0,
          "it has a taskbar button");
+  Expect((::GetWindowLongW(startup, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0,
+         "nativeapi does not take it for the app's window");
   Expect(app.MainWindow() == nullptr, "the main window waits for its frame");
   Expect(test.WaitFor(L"frame visible"), "the first frame shows the window");
   Expect(WaitUntil([&] { return app.StartupWindow() == nullptr; }),
@@ -361,6 +368,25 @@ void AutoStartThenUser() {
   Expect(app.StartupWindow() != nullptr, "the user now sees it starting");
   Expect(test.WaitFor(L"frame visible"), "the first frame shows the window");
   Expect(test.WaitFor(L"starts visible"), "Dart knows it is visible");
+}
+
+void SecondAutoStart() {
+  Test test;
+  Child app(test.log(), {}, L"--autostart");
+  Expect(test.WaitFor(L"frame hidden"), "the app runs in the background");
+  Child second(test.log(), {}, L"--autostart");
+  Expect(second.ExitCode() == 0, "a second login entry exits with success");
+  ::Sleep(200);
+  Expect(app.MainWindow() == nullptr, "it does not open the window");
+  Expect(test.Count(L"launch|--autostart") == 0, "Dart does not hear of it");
+}
+
+void StartHiddenWithoutTray() {
+  Test test;
+  Child app(test.log(),
+            {{L"START_HIDDEN", L"1"}, {L"NO_TRAY", L"1"}, {L"FRAME_MS", L"300"}},
+            L"");
+  Expect(test.WaitFor(L"frame visible"), "an app without a tray shows itself");
 }
 
 void StartHidden() {
@@ -477,6 +503,17 @@ void LaunchWhileExiting() {
   Expect(test.WaitFor(L"frame visible", 2), "it starts normally");
 }
 
+void LaunchWhileClosing() {
+  Test test;
+  Child first(test.log(), {{L"SHUTDOWN_MS", L"600"}}, L"");
+  Expect(test.WaitFor(L"frame visible"), "the app is running");
+  ::PostMessageW(first.MainWindow(), WM_CLOSE, 0, 0);
+  Expect(test.WaitFor(L"closing"), "the engine is shutting down");
+  Child next(test.log(), {}, L"myapp://open");
+  Expect(test.WaitFor(L"frame visible", 2), "the next launch is not lost");
+  Expect(!first.Running(), "it waited for the first process to end");
+}
+
 void LaunchAfterCrash() {
   Test test;
   { Child first(test.log(), {}, L""); test.WaitFor(L"frame visible"); }
@@ -560,15 +597,24 @@ void FailedDart() {
   Expect(app.MainWindow() == nullptr, "no empty main window shows");
 }
 
-void RetryStartsAgain() {
+void FailedDartWithoutStartupWindow() {
   Test test;
-  Child app(test.log(), {{L"ENGINE_FAILS", L"1"}}, L"myapp://open");
-  Expect(WaitUntil([&] { return app.StartupWindow() != nullptr; }),
-         "the failure is visible");
-  Click(app.StartupWindow(), L"Try again");
-  Expect(app.ExitCode() == EXIT_FAILURE, "the failed process ends");
-  Expect(test.WaitFor(L"primary", 2), "a new process owns the instance");
-  // It fails the same way. End it through its receiver's process.
+  Child app(test.log(),
+            {{L"NO_STARTUP_WINDOW", L"1"},
+             {L"DART_FAILS", L"1"},
+             {L"CLAIM_MS", L"300"},
+             {L"FRAME_MS", L"-1"}},
+            L"");
+  Expect(test.WaitFor(L"primary"), "the app is starting");
+  Expect(app.StartupWindow() == nullptr, "a normal start shows no window");
+  Expect(WaitUntil([&] {
+           return HasText(app.StartupWindow(), L"The app could not start.");
+         }),
+         "a failure does, or the user could not end the process");
+}
+
+// Ends the process that owns the instance, for one that the test did not start.
+void EndOwner() {
   const HWND receiver =
       ::FindWindowExW(HWND_MESSAGE, nullptr, L"NimvelloDesktopReceiver",
                       L"nimvello_desktop.test.app");
@@ -582,9 +628,40 @@ void RetryStartsAgain() {
   ::CloseHandle(handle);
 }
 
+void RetryStartsAgain() {
+  Test test;
+  Child app(test.log(), {{L"ENGINE_FAILS", L"1"}}, L"myapp://open");
+  Expect(WaitUntil([&] { return app.StartupWindow() != nullptr; }),
+         "the failure is visible");
+  Click(app.StartupWindow(), L"Try again");
+  Expect(app.ExitCode() == EXIT_FAILURE, "the failed process ends");
+  Expect(test.WaitFor(L"primary", 2), "a new process owns the instance");
+  EndOwner();  // It fails the same way.
+}
+
+void RetryAfterLogin() {
+  Test test;
+  Child app(test.log(), {{L"ENGINE_MS", L"800"}, {L"ENGINE_FAILS", L"1"}},
+            L"--autostart");
+  Expect(test.WaitFor(L"primary"), "the app starts at login");
+  Child second(test.log(), {}, L"");
+  Expect(WaitUntil([&] {
+           return HasText(app.StartupWindow(), L"The app could not start.");
+         }),
+         "the user opens it and sees the failure");
+  Click(app.StartupWindow(), L"Try again");
+  Expect(app.ExitCode() == EXIT_FAILURE, "the failed process ends");
+  Expect(WaitUntil([&] {
+           const HWND window = ::FindWindowW(kStartupClass, nullptr);
+           return window != nullptr && ::IsWindowVisible(window);
+         }),
+         "the new process is visible although it has the login argument");
+  EndOwner();
+}
+
 void AnotherAppId() {
   Test test;
-  Expect(!nimvello_desktop::ClaimInstance(L"test.app", nullptr),
+  Expect(!nimvello_desktop::ClaimInstance(L"test.app", nullptr, nullptr),
          "Dart can't claim without the runner");
   NimvelloStartupOptions options{};
   Expect(NimvelloStartupBegin(&options) == kNimvelloStartupPrimary,
@@ -594,9 +671,9 @@ void AnotherAppId() {
   options.disable_startup_window = TRUE;
   Expect(NimvelloStartupBegin(&options) == kNimvelloStartupPrimary,
          "an app ID is claimed");
-  Expect(!nimvello_desktop::ClaimInstance(L"test.app", nullptr),
+  Expect(!nimvello_desktop::ClaimInstance(L"test.app", nullptr, nullptr),
          "Dart can't claim a different app ID");
-  Expect(nimvello_desktop::ClaimInstance(L"parent.app", nullptr),
+  Expect(nimvello_desktop::ClaimInstance(L"parent.app", nullptr, nullptr),
          "Dart can claim the same app ID");
   NimvelloStartupEnd();
 }
@@ -611,11 +688,14 @@ int wmain(int argc, wchar_t** argv) {
       {L"fast launch", FastLaunch},
       {L"auto-start", AutoStart},
       {L"auto-start, then a user launch", AutoStartThenUser},
+      {L"second auto-start", SecondAutoStart},
       {L"start in the tray", StartHidden},
+      {L"start in the tray, without a tray", StartHiddenWithoutTray},
       {L"start in the tray, decided in Dart", KeepHiddenLaunch},
       {L"launches during startup", EarlyLaunches},
       {L"second launch", SecondLaunchHasNoWindow},
       {L"simultaneous launches", SimultaneousLaunches},
+      {L"launch while closing", LaunchWhileClosing},
       {L"launch while exiting", LaunchWhileExiting},
       {L"launch after a crash", LaunchAfterCrash},
       {L"foreign messages", ForeignMessagesAreRejected},
@@ -624,7 +704,9 @@ int wmain(int argc, wchar_t** argv) {
       {L"failed engine", FailedEngine},
       {L"failed engine, hidden", FailedHiddenEngine},
       {L"failure in Dart", FailedDart},
+      {L"failure in Dart, no startup window", FailedDartWithoutStartupWindow},
       {L"retry", RetryStartsAgain},
+      {L"retry after login", RetryAfterLogin},
       {L"app IDs", AnotherAppId},
   };
   int run = 0;

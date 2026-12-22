@@ -44,6 +44,9 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  // Before the engine shuts down, so that a launch in the meantime starts the
+  // app again instead of getting lost.
+  NimvelloStartupEnd();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

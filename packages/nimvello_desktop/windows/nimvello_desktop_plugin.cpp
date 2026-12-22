@@ -55,7 +55,7 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
 
   ~NimvelloDesktopPlugin() override {
     channel_.SetMethodCallHandler(nullptr);
-    if (claimed_) ReleaseInstanceHandler();
+    ReleaseInstanceHandler(this);
   }
 
  private:
@@ -64,8 +64,9 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
     if (method == "claimInstance") {
       const auto* app_id = std::get_if<std::string>(call.arguments());
       if (app_id == nullptr) return result.Error("bad_arguments");
-      claimed_ = ClaimInstance(
-          ToUtf16(*app_id), [this](const std::vector<std::wstring>& launch) {
+      const bool claimed = ClaimInstance(
+          ToUtf16(*app_id), this,
+          [this](const std::vector<std::wstring>& launch) {
             flutter::EncodableList arguments;
             for (const std::wstring& argument : launch) {
               arguments.emplace_back(ToUtf8(argument));
@@ -73,11 +74,13 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
             channel_.InvokeMethod("onSecondaryLaunch",
                                   std::make_unique<Value>(arguments));
           });
-      result.Success(Value(claimed_));
+      result.Success(Value(claimed));
     } else if (method == "mainWindow") {
       result.Success(Value(MainWindow()));
-    } else if (method == "keepHidden") {
-      KeepHidden();
+    } else if (method == "setStartHidden") {
+      const auto* hidden = std::get_if<bool>(call.arguments());
+      if (hidden == nullptr) return result.Error("bad_arguments");
+      SetStartHidden(*hidden);
       result.Success();
     } else if (method == "isHidden") {
       result.Success(Value(StartsHidden()));
@@ -104,7 +107,6 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
 
   flutter::PluginRegistrarWindows* registrar_;
   flutter::MethodChannel<Value> channel_;
-  bool claimed_ = false;
 };
 
 }  // namespace

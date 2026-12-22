@@ -188,9 +188,9 @@ abstract interface class SingleInstancePort {
 
 /// The runner's decision whether to show the window at the first frame.
 abstract interface class StartupPort {
-  /// Keeps the window hidden at the first frame, unless the user launches the
-  /// app again before that.
-  Future<void> keepHidden();
+  /// Decides whether the window stays hidden at the first frame. The user can
+  /// still open it by launching the app again.
+  Future<void> setStartHidden(bool hidden);
 
   /// Whether the runner keeps the window hidden at the first frame, for example
   /// because the system launched the app at login.

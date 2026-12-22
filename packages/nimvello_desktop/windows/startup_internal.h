@@ -18,17 +18,21 @@ using LaunchHandler =
 // false when the runner does not use it, or uses it with another app ID, so
 // that Dart can fall back to claiming the instance itself.
 //
+// |owner| identifies the caller for ReleaseInstanceHandler.
+//
 // Launches that arrived earlier are delivered once |handler| is set and the
 // first frame is drawn. Waiting for the frame keeps Dart from showing a window
 // that has nothing in it yet.
-bool ClaimInstance(const std::wstring& app_id, LaunchHandler handler);
+bool ClaimInstance(const std::wstring& app_id, const void* owner,
+                   LaunchHandler handler);
 
-// Forgets the handler. Later launches are kept until there is a new one.
-void ReleaseInstanceHandler();
+// Forgets the handler if it is still the one of |owner|. Later launches are
+// kept until there is a new one.
+void ReleaseInstanceHandler(const void* owner);
 
-// Keeps the main window hidden at the first frame, unless the user launched the
-// app again in the meantime.
-void KeepHidden();
+// Replaces the start_hidden option. While it is set, no window shows until the
+// user launches the app again. A launch at login stays hidden either way.
+void SetStartHidden(bool hidden);
 
 // Whether the main window stays hidden at the first frame, as things stand.
 bool StartsHidden();

@@ -266,21 +266,25 @@ class FakeSingleInstancePort implements SingleInstancePort {
 
 /// In-memory [StartupPort].
 class FakeStartupPort implements StartupPort {
-  FakeStartupPort({this.hidden = false});
+  FakeStartupPort({this.hidden = false, this.autoStart = false});
 
-  /// Set to `true` to simulate an auto-start launch.
+  /// The runner's `start_hidden` option, until [setStartHidden] replaces it.
   bool hidden;
 
-  int keepHiddenCalls = 0;
+  /// Set to `true` to simulate a launch at login.
+  bool autoStart;
+
+  /// Every value given to [setStartHidden], oldest first.
+  final List<bool> startHidden = [];
 
   @override
-  Future<void> keepHidden() async {
-    keepHiddenCalls++;
-    hidden = true;
+  Future<void> setStartHidden(bool hidden) async {
+    startHidden.add(hidden);
+    this.hidden = hidden;
   }
 
   @override
-  Future<bool> isHidden() async => hidden;
+  Future<bool> isHidden() async => hidden || autoStart;
 }
 
 /// In-memory [LinkPort].
