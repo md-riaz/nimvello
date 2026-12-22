@@ -140,8 +140,7 @@ jobs:
             dart test
           fi
 
-  # Native desktop checks (Dart tests + cnativeapi build hook + macOS Swift plugin
-  # + Windows startup in a real runner).
+  # Native desktop checks (Dart tests + cnativeapi build hook + macOS Swift plugin).
   desktop-native:
     name: Desktop (${{ matrix.os }})
     needs: changes
@@ -206,8 +205,32 @@ jobs:
           flutter pub get
           flutter build macos --debug
 
+  # Windows startup: the native code alone, then in a real runner with a real
+  # engine.
+  windows-startup:
+    name: Windows startup
+    needs: changes
+    if: >-
+      contains(fromJSON(needs.changes.outputs.packages), 'packages/nimvello_desktop') ||
+      contains(fromJSON(needs.changes.outputs.packages), 'examples/desktop_readiness')
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
       - name: Test Windows startup without Flutter
-        if: matrix.os == 'windows-latest'
         run: |
           BUILD_DIR="$RUNNER_TEMP/startup_test"
           cmake -S packages/nimvello_desktop/windows/test -B "$BUILD_DIR"
@@ -215,21 +238,19 @@ jobs:
           "$BUILD_DIR/Release/startup_test.exe"
 
       - name: Build the Windows example
-        if: matrix.os == 'windows-latest'
         working-directory: examples/desktop_readiness
         run: |
           flutter pub get --enforce-lockfile
           flutter build windows --release
 
       - name: Check how the Windows example starts
-        if: matrix.os == 'windows-latest'
         run: |
           python tool/windows_startup_smoke.py \
             examples/desktop_readiness/build/windows/x64/runner/Release/desktop_readiness.exe \
             "$RUNNER_TEMP/startup_screenshots"
 
       - name: Keep the startup screenshots
-        if: always() && matrix.os == 'windows-latest'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: windows-startup-screenshots
@@ -240,7 +261,7 @@ jobs:
   # One stable check name for branch protection, whatever the matrix ran.
   analyze:
     name: Analyze & Test
-    needs: [changes, check, desktop-native]
+    needs: [changes, check, desktop-native, windows-startup]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -249,9 +270,11 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           CHECK: ${{ needs.check.result }}
           DESKTOP_NATIVE: ${{ needs.desktop-native.result }}
+          WINDOWS_STARTUP: ${{ needs.windows-startup.result }}
         run: |
-          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE"
+          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP"
           [ "$CHANGES" = "success" ] || exit 1
           # "skipped" means no package was affected.
           [ "$CHECK" = "success" ] || [ "$CHECK" = "skipped" ] || exit 1
           [ "$DESKTOP_NATIVE" = "success" ] || [ "$DESKTOP_NATIVE" = "skipped" ] || exit 1
+          [ "$WINDOWS_STARTUP" = "success" ] || [ "$WINDOWS_STARTUP" = "skipped" ] || exit 1

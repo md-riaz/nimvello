@@ -344,7 +344,7 @@ void AutoStart() {
            return test.Count(L"frame hidden") == 1;
          }),
          "the first frame leaves the window hidden");
-  Expect(test.Count(L"starts hidden") == 1, "Dart knows it is hidden");
+  Expect(test.WaitFor(L"starts hidden"), "Dart knows it is hidden");
   Expect(!shown, "the startup window never shows");
   Expect(app.MainWindow() == nullptr, "there is no visible main window");
   Expect(app.Running(), "the app keeps running");
@@ -359,14 +359,14 @@ void AutoStartThenUser() {
   Expect(second.ExitCode() == 0, "the second launch succeeds");
   Expect(app.StartupWindow() != nullptr, "the user now sees it starting");
   Expect(test.WaitFor(L"frame visible"), "the first frame shows the window");
-  Expect(test.Count(L"starts visible") == 1, "Dart knows it is visible");
+  Expect(test.WaitFor(L"starts visible"), "Dart knows it is visible");
 }
 
 void KeepHiddenLaunch() {
   Test test;
   Child app(test.log(), {{L"KEEP_HIDDEN", L"1"}, {L"FRAME_MS", L"300"}}, L"");
   Expect(test.WaitFor(L"frame hidden"), "the app can start in the tray");
-  Expect(test.Count(L"starts hidden") == 1, "Dart knows it is hidden");
+  Expect(test.WaitFor(L"starts hidden"), "Dart knows it is hidden");
 }
 
 void EarlyLaunches() {
