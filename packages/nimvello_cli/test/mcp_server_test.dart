@@ -7,8 +7,7 @@ import 'package:nimvello_cli/nimvello_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-/// The other test files change the current directory of this process, so the
-/// checkout is found through the package.
+/// The checkout, found through the package so it works from any directory.
 String _repoRoot() => p.normalize(
   p.join(
     Isolate.resolvePackageUriSync(

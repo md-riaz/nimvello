@@ -29,8 +29,7 @@ Directory _project(Map<String, String> packages) {
   return dir;
 }
 
-/// The package root, independent of the working directory (other test files
-/// in this process change it).
+/// The package root, independent of the working directory.
 final _cliRoot = p.dirname(
   p.dirname(
     Isolate.resolvePackageUriSync(
