@@ -18,6 +18,7 @@ export 'src/event.dart';
 export 'src/ports.dart';
 export 'src/service.dart';
 export 'src/session/session_ledger.dart';
+export 'src/startup.dart';
 export 'src/hotkey/hotkey.dart';
 export 'src/input/clipboard_paste.dart';
 export 'src/input/foreground_window.dart';

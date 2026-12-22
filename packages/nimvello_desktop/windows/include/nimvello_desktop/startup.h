@@ -1,0 +1,97 @@
+#ifndef NIMVELLO_DESKTOP_STARTUP_H_
+#define NIMVELLO_DESKTOP_STARTUP_H_
+
+// Startup support for a Flutter Windows runner. Call it from the runner itself,
+// because it does its work before a Flutter engine or window exists:
+//
+//   - One process owns the app. A second launch hands its arguments to that
+//     process and exits without creating an engine or a window.
+//   - A small native window says that the app is starting until Flutter has
+//     drawn its first frame.
+//   - An auto-start launch stays hidden.
+//
+// See docs/packages/desktop.md for the changes to make in the runner.
+
+#include <windows.h>
+
+#ifdef FLUTTER_PLUGIN_IMPL
+#define NIMVELLO_DESKTOP_EXPORT __declspec(dllexport)
+#else
+#define NIMVELLO_DESKTOP_EXPORT __declspec(dllimport)
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum NimvelloStartupResult {
+  // This process owns the app. Carry on and create the Flutter window.
+  kNimvelloStartupPrimary = 0,
+  // Another process owns the app and has accepted the arguments. Exit with
+  // success.
+  kNimvelloStartupForwarded = 1,
+  // Another process owns the app but did not accept the arguments. Exit with
+  // failure, and do not create a window.
+  kNimvelloStartupForwardFailed = 2,
+} NimvelloStartupResult;
+
+// Texts of the startup window. Leave an entry null for the English default.
+typedef enum NimvelloStartupText {
+  // One text for each value of the Dart enum StartupStage, in the same order.
+  kNimvelloTextStarting = 0,
+  kNimvelloTextLoadingData,
+  kNimvelloTextRestoringSession,
+  kNimvelloTextAlmostReady,
+  // Shown after slow_start_ms, together with the two buttons.
+  kNimvelloTextSlow,
+  // Shown when the app reports that it could not start.
+  kNimvelloTextFailed,
+  kNimvelloTextRetry,
+  kNimvelloTextExit,
+  kNimvelloTextCount,
+} NimvelloStartupText;
+
+typedef struct NimvelloStartupOptions {
+  // The same value as DesktopConfig.appId. Required.
+  const wchar_t* app_id;
+  // Shown in the startup window and on its taskbar button. Required.
+  const wchar_t* app_name;
+  // The same value as DesktopConfig.autoStartArgument. Null means
+  // "--autostart".
+  const wchar_t* auto_start_argument;
+  // Icon resource of the runner, usually IDI_APP_ICON. Zero shows no icon.
+  int icon_resource;
+  // Turns the startup window off. Everything else still works.
+  BOOL disable_startup_window;
+  // How long a launch may take before the startup window appears, so that a
+  // fast launch does not flash it. Zero means 150 ms.
+  UINT startup_window_delay_ms;
+  // When to offer Retry and Exit. Zero means 20 seconds.
+  UINT slow_start_ms;
+  const wchar_t* texts[kNimvelloTextCount];
+} NimvelloStartupOptions;
+
+// Decides which process owns the app. Call it first in wWinMain, before COM and
+// before the Flutter engine. The strings in |options| are copied.
+NIMVELLO_DESKTOP_EXPORT NimvelloStartupResult
+NimvelloStartupBegin(const NimvelloStartupOptions* options);
+
+// Reports that Flutter has drawn its first frame. Call it from the engine's
+// next-frame callback, in place of showing the window. It shows |window| unless
+// the launch should stay hidden, and then closes the startup window.
+NIMVELLO_DESKTOP_EXPORT void NimvelloStartupFirstFrame(HWND window);
+
+// Reports that the runner could not create its engine or window. In a launch
+// the user can see, this shows the failure and waits until they choose Retry or
+// Exit, either of which ends the process. In a hidden launch it returns at once.
+NIMVELLO_DESKTOP_EXPORT void NimvelloStartupFailed(void);
+
+// Stops accepting launches. Call it after the message loop. A launch that
+// arrives from then on waits for this process to exit and starts normally.
+NIMVELLO_DESKTOP_EXPORT void NimvelloStartupEnd(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif  // NIMVELLO_DESKTOP_STARTUP_H_

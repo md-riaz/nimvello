@@ -27,6 +27,7 @@ import 'overlay/adapter.dart';
 import 'overlay/overlay_hud.dart';
 import 'permissions/permissions.dart';
 import 'session/session_ledger.dart';
+import 'startup.dart';
 
 /// Wires desktop lifecycle (close-to-tray, single instance, protocol links,
 /// auto-start, power events) into a Nimvello app.
@@ -89,6 +90,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
             : null,
         overlay: OverlayHudAdapter(config: resolved.overlay),
         sessionMarker: FileSessionMarkerAdapter.applicationSupport(),
+        startup: const DesktopStartup(),
       );
       permissions = DesktopPermissions(
         port: permissionPort ?? PermissionsAdapter(),

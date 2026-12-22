@@ -47,6 +47,7 @@ class DesktopCoordinator implements DesktopService {
     this._secureField,
     this._overlay,
     this._sessionMarker,
+    this._startup,
     this._now = DateTime.now,
   });
 
@@ -65,6 +66,7 @@ class DesktopCoordinator implements DesktopService {
   final SecureFieldGuardPort? _secureField;
   final OverlayHudPort? _overlay;
   final SessionMarkerPort? _sessionMarker;
+  final StartupPort? _startup;
 
   /// Storage key under which the window bounds are saved.
   static const boundsKey = 'velora_desktop.window_bounds';
@@ -251,6 +253,8 @@ class DesktopCoordinator implements DesktopService {
     if (window && config.startHidden) {
       if (_trayReady) {
         hidden = await attempt('startHidden', () async {
+          // The runner shows the window at the first frame, which comes later.
+          await _startup?.keepHidden();
           await _window.hide(skipTaskbar: true);
           return true;
         });
@@ -364,8 +368,18 @@ class DesktopCoordinator implements DesktopService {
       hotkeyConflicts: Map.unmodifiable(_hotkeyConflicts),
     );
     _notifyTitleBarListeners();
-    final state = hidden ? SessionState.hidden : SessionState.visible;
+    final state = hidden || await _runnerKeepsHidden()
+        ? SessionState.hidden
+        : SessionState.visible;
     await _updateLedger((ledger) => ledger.setState(state));
+  }
+
+  Future<bool> _runnerKeepsHidden() async {
+    try {
+      return await _startup?.isHidden() ?? false;
+    } on Object {
+      return false;
+    }
   }
 
   @override

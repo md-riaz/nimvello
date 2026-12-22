@@ -264,6 +264,25 @@ class FakeSingleInstancePort implements SingleInstancePort {
   }
 }
 
+/// In-memory [StartupPort].
+class FakeStartupPort implements StartupPort {
+  FakeStartupPort({this.hidden = false});
+
+  /// Set to `true` to simulate an auto-start launch.
+  bool hidden;
+
+  int keepHiddenCalls = 0;
+
+  @override
+  Future<void> keepHidden() async {
+    keepHiddenCalls++;
+    hidden = true;
+  }
+
+  @override
+  Future<bool> isHidden() async => hidden;
+}
+
 /// In-memory [LinkPort].
 class FakeLinkPort implements LinkPort {
   FakeLinkPort({this.initial});

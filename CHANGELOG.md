@@ -19,6 +19,7 @@
 
 ### Changed
 
+- `nimvello_desktop` now has a native Windows plugin. Flutter adds it to `windows/flutter/generated_plugins.cmake` and `generated_plugin_registrant.cc` on the next build; commit those files.
 - An unknown command now suggests the closest command name.
 - `nimvello doctor` prints the required and detected Flutter/Dart versions and warns when either is missing or below the baseline.
 - `nimvello new` generates apps with the baseline `environment` constraints.
@@ -29,6 +30,8 @@
 ### Added
 
 - `nimvello_realtime` adds an injected recovery client with ordered history delivery, bounded stable-ID deduplication, lifecycle fencing, and checkpoints after accepted history events; the existing connection remains the sole transport/retry owner.
+
+- `nimvello_desktop` covers the time before the first frame on Windows. With four calls in the runner, a second launch hands over its arguments without starting an engine, a slow start shows a small native window instead of nothing, launches at login stay hidden, and a failed start offers to try again or exit. `DesktopStartup` sets the stage text from Dart. Runners without these calls behave as before. See [Windows startup](docs/packages/desktop.md#windows-startup).
 
 - `nimvello_desktop` can record how a session ends. Set `DesktopConfig.sessionLedger` and read `NimvelloDesktop.previousSession` on the next launch: a recorded exit has its intent, and anything else is reported as ended for an unknown reason. See [Session ledger](docs/packages/desktop.md#session-ledger).
 
