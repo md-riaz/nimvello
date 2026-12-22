@@ -47,6 +47,7 @@ class DesktopCoordinator implements DesktopService {
     this._secureField,
     this._overlay,
     this._sessionMarker,
+    this._startup,
     this._now = DateTime.now,
   });
 
@@ -65,6 +66,7 @@ class DesktopCoordinator implements DesktopService {
   final SecureFieldGuardPort? _secureField;
   final OverlayHudPort? _overlay;
   final SessionMarkerPort? _sessionMarker;
+  final StartupPort? _startup;
 
   /// Storage key under which the window bounds are saved.
   static const boundsKey = 'velora_desktop.window_bounds';
@@ -261,6 +263,9 @@ class DesktopCoordinator implements DesktopService {
         problems['startHidden'] = 'Tray is not configured.';
       }
     }
+    // The runner shows the window at the first frame, which comes later. It must
+    // show it when there is no tray to open the app from.
+    await _ignoreErrors(() async => _startup?.setStartHidden(hidden));
 
     final autoStartPort = _autoStart;
     final autoStart =
@@ -367,8 +372,18 @@ class DesktopCoordinator implements DesktopService {
       hotkeyConflicts: Map.unmodifiable(_hotkeyConflicts),
     );
     _notifyTitleBarListeners();
-    final state = hidden ? SessionState.hidden : SessionState.visible;
+    final state = hidden || await _runnerKeepsHidden()
+        ? SessionState.hidden
+        : SessionState.visible;
     await _updateLedger((ledger) => ledger.started(state));
+  }
+
+  Future<bool> _runnerKeepsHidden() async {
+    try {
+      return await _startup?.isHidden() ?? false;
+    } on Object {
+      return false;
+    }
   }
 
   @override

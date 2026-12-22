@@ -26,6 +26,10 @@ Nimvello needs a desktop lifecycle package that covers window management, tray i
 
 No stable Flutter package provides session lock/unlock on Windows. `DesktopCapabilities.lockEvents` is `false` and can be implemented later without breaking changes.
 
+### Amended 2026-12-22: Windows startup in our own native code
+
+`windows_single_instance` decides after the engine has started, so a second launch costs an engine and can show an empty window. No Flutter package can act earlier, because plugins load with the engine. `nimvello_desktop` therefore ships a small C API that the runner calls first in `wWinMain`. It owns the single instance and the native startup window, and Dart connects to it through `SingleInstancePort` and `StartupPort`. `windows_single_instance` stays as the fallback for runners that do not call it. See [Windows startup](../packages/desktop.md#windows-startup).
+
 ## Consequences
 
 - All six packages resolve together with `win32 6.4.0`.

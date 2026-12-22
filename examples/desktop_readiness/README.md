@@ -25,6 +25,20 @@ flutter test
 flutter build windows --debug
 ```
 
+## Windows startup
+
+`windows/runner` uses the startup support of `nimvello_desktop`. Try it with a built app:
+
+| Arguments | What you should see |
+|---|---|
+| `--startup-delay=5` | The native startup window, then the app |
+| `--startup-delay=30` | The startup window, and after 20 seconds **Try again** and **Exit** |
+| `--startup-failure` | "The app could not start." with **Try again** and **Exit** |
+| `--autostart` | Only the tray icon |
+| none, twice | The first window comes forward, and the second process exits |
+
+`python tool/windows_startup_smoke.py <path to desktop_readiness.exe>` from the repository root checks the same on a Windows machine. CI runs it for every change to `nimvello_desktop`.
+
 ## Windows Packaging & Identity Rules
 
 - **Development:** Use a stable reverse-DNS `appId` (`dev.nimvello.desktop_readiness`) for single-instance IPC, auto-start registration, and Windows toast AUMID.

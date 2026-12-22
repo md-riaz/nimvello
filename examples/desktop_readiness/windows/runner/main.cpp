@@ -1,12 +1,28 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
+#include <nimvello_desktop/startup.h>
 #include <windows.h>
 
 #include "flutter_window.h"
+#include "resource.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // First, so that a second launch ends here, before COM and the engine.
+  NimvelloStartupOptions startup{};
+  startup.app_id = L"dev.nimvello.desktop_readiness";
+  startup.app_name = L"Nimvello Desktop Readiness";
+  startup.icon_resource = IDI_APP_ICON;
+  switch (NimvelloStartupBegin(&startup)) {
+    case kNimvelloStartupPrimary:
+      break;
+    case kNimvelloStartupForwarded:
+      return EXIT_SUCCESS;
+    case kNimvelloStartupForwardFailed:
+      return EXIT_FAILURE;
+  }
+
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
@@ -28,6 +44,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"desktop_readiness", origin, size)) {
+    NimvelloStartupFailed();
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

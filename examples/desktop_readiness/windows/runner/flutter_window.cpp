@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <nimvello_desktop/startup.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -27,8 +29,10 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  // Shows the window, unless this launch stays hidden, and closes the startup
+  // window.
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    NimvelloStartupFirstFrame(this->GetHandle());
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -41,6 +45,9 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
+    // Before the engine shuts down, so that a launch in the meantime starts the
+    // app again instead of getting lost.
+    NimvelloStartupEnd();
     flutter_controller_ = nullptr;
   }
 

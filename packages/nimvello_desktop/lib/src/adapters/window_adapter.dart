@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'dart:ffi' hide Size;
 import 'dart:io';
 import 'dart:ui';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:win32/win32.dart' as win32;
 
 import '../ports.dart';
 import '../service.dart';
+import '../startup.dart';
 
 /// [WindowPort] over nativeapi [nativeapi.Window].
 ///
@@ -24,12 +27,13 @@ class WindowManagerAdapter implements WindowPort, DisplayPort {
     @visibleForTesting this._setMacosDockIconVisible,
   }) : assert(attachMaxAttempts >= 1),
        assert(!attachRetryDelay.isNegative),
-       _getCurrentWindow =
-           getCurrentWindow ?? nativeapi.WindowManager.instance.getCurrent,
+       _getCurrentWindow = getCurrentWindow ?? _findMainWindow,
        _attachMaxAttempts = attachMaxAttempts,
        _attachRetryDelay = attachRetryDelay;
 
-  final nativeapi.Window? Function() _getCurrentWindow;
+  static const _channel = MethodChannel(DesktopStartup.channelName);
+
+  final FutureOr<nativeapi.Window?> Function() _getCurrentWindow;
   final int _attachMaxAttempts;
   final Duration _attachRetryDelay;
 
@@ -42,6 +46,25 @@ class WindowManagerAdapter implements WindowPort, DisplayPort {
   bool _skippedTaskbar = false;
   int _attachGeneration = 0;
 
+  /// On Windows, `getCurrent` answers with the foreground window of the
+  /// process, which is the native startup window until the first frame. So this
+  /// asks the plugin for the window that holds the Flutter view.
+  static Future<nativeapi.Window?> _findMainWindow() async {
+    if (Platform.isWindows) {
+      try {
+        final address = await _channel.invokeMethod<int>('mainWindow');
+        if (address != null && address != 0) {
+          return nativeapi.Window.createWithNativeWindow(
+            Pointer.fromAddress(address),
+          );
+        }
+      } on MissingPluginException {
+        // No native plugin, as in a test.
+      }
+    }
+    return nativeapi.WindowManager.instance.getCurrent();
+  }
+
   @override
   Future<bool> attach({required bool Function() onCloseRequested}) async {
     _onCloseRequested = onCloseRequested;
@@ -51,7 +74,7 @@ class WindowManagerAdapter implements WindowPort, DisplayPort {
     nativeapi.Window? resolved;
     for (var attempt = 0; attempt < _attachMaxAttempts; attempt++) {
       if (generation != _attachGeneration) return false;
-      resolved = _getCurrentWindow();
+      resolved = await _getCurrentWindow();
       if (resolved != null) break;
       if (attempt + 1 < _attachMaxAttempts &&
           _attachRetryDelay > Duration.zero) {

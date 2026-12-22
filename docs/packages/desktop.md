@@ -48,7 +48,7 @@ Each native capability has a **port interface** in `ports.dart`, implemented onc
 | Tray | tray_manager (nativeapi) | 0.9.2 | Re-exports nativeapi TrayIcon |
 | Auto-start | nativeapi `LaunchAtLogin` | 0.6.3 | Not `launch_at_startup` — see below |
 | Deep links | app_links | 7.2.2 | |
-| Single instance | `windows_single_instance` (Windows), `nativeapi` + macOS reopen plugin (macOS) | 1.2.0 / 0.6.3 | `SingleInstanceAdapter` selects per OS |
+| Single instance | The Windows runner, or `windows_single_instance` without [its support](#windows-startup); `nativeapi` + macOS reopen plugin (macOS) | 1.2.0 / 0.6.3 | `SingleInstanceAdapter` selects per OS |
 | Sleep/wake | power_state_monitor | 0.1.2 | Windows only |
 | Global hotkeys | win32 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | 6.4.0 | Windows only |
 | Window storage | shared_preferences | 2.5.6 | Persists window bounds |
@@ -272,7 +272,7 @@ await NimvelloDesktop.setTrayMenuItems([
 
 - **Dock icon / activation policy**: Call `NimvelloDesktop.setDockIconVisible(false)` (or `NimvelloDesktop.service.setDockIconVisible(false)`) to switch a macOS app to `NSApplicationActivationPolicyAccessory` (hiding the Dock icon for menu-bar-first apps), and `setDockIconVisible(true)` to restore `NSApplicationActivationPolicyRegular`. Set `hideDockIconWhenHidden: true` on `DesktopConfig` to switch automatically on `hide()` / `show()`. On Windows and Linux, `setDockIconVisible` is a safe no-op. Custom `WindowPort` and `DesktopService` implementations must implement `setDockIconVisible(bool visible)`.
 - **Template tray icons**: Set `isTemplate: true` on `TrayConfig` (or pass `isTemplate:` to `setTrayIcon(...)`) so macOS adapts monochrome menu bar icons automatically between light and dark menu bars. Omitting `isTemplate` on `setTrayIcon` preserves the existing template setting.
-- **Single instance on macOS**: `SingleInstanceAdapter` (wired automatically by `NimvelloDesktopPlugin`) uses `MacosSingleInstanceAdapter` on macOS (`nativeapi`'s POSIX single-instance lock + Unix socket for secondary launch arguments, plus the macOS plugin's `NSRunningApplication` activation and `kAEReopenApplication` reopen forwarding) and `WindowsSingleInstanceAdapter` on Windows.
+- **Single instance on macOS**: `SingleInstanceAdapter` (wired automatically by `NimvelloDesktopPlugin`) uses `MacosSingleInstanceAdapter` on macOS (`nativeapi`'s POSIX single-instance lock + Unix socket for secondary launch arguments, plus the macOS plugin's `NSRunningApplication` activation and `kAEReopenApplication` reopen forwarding) and `WindowsSingleInstanceAdapter` on Windows. See [Windows startup](#windows-startup).
 
 ## Tray menu items
 
@@ -323,6 +323,115 @@ display data, valid saved coordinates are restored as supplied.
 - Set `persistWindowBounds: false` to disable restoring and saving bounds
 
 Custom setups can pass any `DesktopStoragePort` implementation to the coordinator, or omit the `storage` parameter to disable persistence.
+
+## Windows startup
+
+By default, a Flutter app on Windows shows nothing until its first frame, and a second launch starts a whole engine before Dart finds out that the app is already running. Four calls in your runner change that:
+
+- A second launch hands its arguments to the running app and exits, with no engine and no window.
+- A small native window says that the app is starting until the first frame is ready. It has a taskbar button, so the user does not click the icon again. If they do, it comes forward and its taskbar button flashes.
+- The main window shows at the first frame your app draws, with content in it.
+- A launch at login (`autoStartArgument`) shows no window at all. An app with `startHidden` doesn't either, when the runner sets `start_hidden` too.
+- After 20 seconds, or when your app reports a failure, the startup window offers **Try again** and **Exit**.
+
+Without these calls everything else in this page still works, and `singleInstance` uses `windows_single_instance`.
+
+### Change your runner
+
+In `windows/runner/main.cpp`, decide first which process owns the app:
+
+```cpp
+#include <nimvello_desktop/startup.h>
+
+#include "resource.h"
+
+int APIENTRY wWinMain(/* … */) {
+  // First, so that a second launch ends here, before COM and the engine.
+  NimvelloStartupOptions startup{};
+  startup.app_id = L"com.example.myapp";
+  startup.app_name = L"My App";
+  startup.icon_resource = IDI_APP_ICON;
+  switch (NimvelloStartupBegin(&startup)) {
+    case kNimvelloStartupPrimary:
+      break;
+    case kNimvelloStartupForwarded:
+      return EXIT_SUCCESS;
+    case kNimvelloStartupForwardFailed:
+      return EXIT_FAILURE;
+  }
+
+  // … the code that was here, with one addition:
+
+  if (!window.Create(L"My App", origin, size)) {
+    NimvelloStartupFailed();
+    return EXIT_FAILURE;
+  }
+```
+
+In `windows/runner/flutter_window.cpp`, let the first frame decide whether to show the window, and stop taking launches before the engine shuts down:
+
+```cpp
+#include <nimvello_desktop/startup.h>
+
+flutter_controller_->engine()->SetNextFrameCallback([&]() {
+  NimvelloStartupFirstFrame(this->GetHandle());  // was: this->Show();
+});
+
+void FlutterWindow::OnDestroy() {
+  if (flutter_controller_) {
+    // A launch from here on waits for this process and starts the app again.
+    NimvelloStartupEnd();
+    flutter_controller_ = nullptr;
+  }
+  // … the code that was here …
+}
+```
+
+`app_id` must be the same as `DesktopConfig.appId`. If it differs, your app does not receive the arguments of a second launch. Set `auto_start_argument` too if you changed `DesktopConfig.autoStartArgument`. The runner decides alone, so it also allows only one process when `singleInstance` is `false`. If your app should run more than once, don't make these calls.
+
+[`examples/desktop_readiness`](../../examples/desktop_readiness/) has the complete runner, with arguments that simulate a slow and a failed start.
+
+### Say what is happening
+
+`DesktopStartup` works before `Nimvello.boot`:
+
+```dart
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  const startup = DesktopStartup();
+  try {
+    await startup.setStage(StartupStage.loadingData);
+    await Nimvello.boot(config: config, plugins: plugins);
+  } on Object {
+    await startup.reportFailure();
+    rethrow;
+  }
+  runApp(const MyApp());
+}
+```
+
+The stages are `starting`, `loadingData`, `restoringSession`, and `almostReady`. There is no way to pass your own text from Dart, so that no name or file title can show before the user is known. If your app can draw its own error page, call `runApp` with it instead of `reportFailure`. The startup window closes at any first frame. On other platforms these calls do nothing.
+
+### Change the window
+
+| Option | Default | Purpose |
+|---|---|---|
+| `texts` | English | One text for each `NimvelloStartupText`. Set these to translate the window |
+| `icon_resource` | none | Icon from `Runner.rc` |
+| `startup_window_delay_ms` | 50 | Wait before the window appears. Raise it if your app starts fast and you would rather show nothing than a short window |
+| `start_hidden` | `FALSE` | Set it to `TRUE` together with `DesktopConfig.startHidden`. Otherwise the startup window shows until Dart has read your configuration |
+| `slow_start_ms` | 20000 | When to offer **Try again** and **Exit** |
+| `disable_startup_window` | `FALSE` | No window while the app starts normally. It still shows when the start is slow or fails, or nobody could end the process |
+
+The window uses system fonts and colors, so it follows high-contrast themes. Its texts are ordinary labels that a screen reader can read. A change of the status text is reported to the system, but not every screen reader speaks it unasked. Its size and layout are fixed.
+
+### Limits
+
+- A second launch with `autoStartArgument`, from a second login entry, is ignored: it opens no window and raises no event.
+- One process owns the app for each signed-in Windows session, not for each PC.
+- When the running app was started as administrator and the second launch was not, Windows keeps them apart. The second process then exits with `EXIT_FAILURE` and shows nothing.
+- **Try again** and **Exit** end the process at once, because it may not respond. Your app gets no chance to save.
+- `reportFailure` and the slow state do not show in a launch at login, because no window does.
 
 ## Session ledger
 
@@ -669,6 +778,7 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `
 - `FakeTrayPort` — exposes `onActivate`/`onShow`/`onQuit` triggers; tracks `iconAsset`, `isTemplate`, `tooltip`, `menuItems`
 - `FakeAutoStartPort` — in-memory enabled flag
 - `FakeSingleInstancePort` — controllable claim success
+- `FakeStartupPort` — whether the runner keeps the window hidden at the first frame
 - `FakeLinkPort` — settable initial link and stream
 - `FakePowerPort` — emits power signals on demand
 - `FakeHotkeyPort` — simulates registrations, conflicts, and `trigger()`/`press()`/`release()` signals

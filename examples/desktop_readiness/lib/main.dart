@@ -12,6 +12,7 @@ import 'src/contracts/realtime_port.dart';
 import 'src/controllers/readiness_controller.dart';
 import 'src/data/readiness_database.dart';
 import 'src/diagnostics/diagnostics_log.dart';
+import 'src/diagnostics/window_event_log.dart';
 import 'src/models/work_item.dart';
 import 'src/services/readiness_coordinator.dart';
 import 'src/services/realtime_readiness_scenario.dart';
@@ -20,17 +21,49 @@ import 'src/ui/readiness_app.dart';
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  const desktopConfig = DesktopConfig(
+  const startup = DesktopStartup();
+  try {
+    await startup.setStage(StartupStage.loadingData);
+    await _start(args);
+  } on Object {
+    // Offers to try again or exit, because there is no page to show it on.
+    await startup.reportFailure();
+    rethrow;
+  }
+}
+
+/// `--startup-delay=<seconds>` and `--startup-failure` simulate a slow and a
+/// failed start, to see what the native startup window does.
+/// `--window-events=<file>` logs window events.
+Future<void> _simulateStartup(List<String> args) async {
+  const events = '--window-events=';
+  const delay = '--startup-delay=';
+  for (final argument in args) {
+    if (argument.startsWith(events)) {
+      logWindowEvents(argument.substring(events.length));
+    } else if (argument.startsWith(delay)) {
+      final seconds = int.tryParse(argument.substring(delay.length)) ?? 0;
+      await Future<void>.delayed(Duration(seconds: seconds));
+    }
+  }
+  if (args.contains('--startup-failure')) {
+    throw StateError('Simulated startup failure.');
+  }
+}
+
+Future<void> _start(List<String> args) async {
+  final desktopConfig = DesktopConfig(
+    // The same ID as in windows/runner/main.cpp.
     appId: 'dev.nimvello.desktop_readiness',
     appName: 'Nimvello Desktop Readiness',
-    tray: TrayConfig(
+    launchArguments: args,
+    tray: const TrayConfig(
       iconAsset: 'windows/runner/resources/app_icon.ico',
       tooltip: 'Nimvello Desktop Readiness',
     ),
     closeToTray: true,
-    singleInstance: false,
-    minimumSize: Size(640, 480),
-    initialSize: Size(1100, 760),
+    minimumSize: const Size(640, 480),
+    initialSize: const Size(1100, 760),
   );
 
   await Nimvello.boot(
@@ -44,6 +77,7 @@ Future<void> main(List<String> args) async {
       NimvelloDesktopPlugin(config: desktopConfig),
     ],
   );
+  await _simulateStartup(args);
 
   final diagnostics = ReadinessDiagnosticsLog();
   final connectivity = ToggleConnectivitySource(online: true);
