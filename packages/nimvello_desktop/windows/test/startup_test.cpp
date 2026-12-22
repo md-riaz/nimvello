@@ -97,6 +97,7 @@ int RunChild() {
   options.app_name = L"Test App";
   options.startup_window_delay_ms = Number(L"DELAY_MS");
   options.slow_start_ms = Number(L"SLOW_MS");
+  options.start_hidden = Number(L"START_HIDDEN");
   const NimvelloStartupResult result = NimvelloStartupBegin(&options);
   if (result == kNimvelloStartupForwarded) return EXIT_SUCCESS;
   if (result == kNimvelloStartupForwardFailed) return EXIT_FAILURE;
@@ -362,10 +363,34 @@ void AutoStartThenUser() {
   Expect(test.WaitFor(L"starts visible"), "Dart knows it is visible");
 }
 
+void StartHidden() {
+  Test test;
+  Child app(test.log(),
+            {{L"START_HIDDEN", L"1"}, {L"ENGINE_MS", L"300"}, {L"DELAY_MS", L"20"}},
+            L"");
+  bool shown = false;
+  Expect(WaitUntil([&] {
+           shown = shown || app.StartupWindow() != nullptr;
+           return test.Count(L"frame hidden") == 1;
+         }),
+         "the first frame leaves the window hidden");
+  Expect(!shown, "the startup window never shows");
+}
+
 void KeepHiddenLaunch() {
   Test test;
-  Child app(test.log(), {{L"KEEP_HIDDEN", L"1"}, {L"FRAME_MS", L"300"}}, L"");
-  Expect(test.WaitFor(L"frame hidden"), "the app can start in the tray");
+  Child app(test.log(),
+            {{L"KEEP_HIDDEN", L"1"},
+             {L"ENGINE_MS", L"400"},
+             {L"DELAY_MS", L"20"},
+             {L"FRAME_MS", L"1500"}},
+            L"");
+  Expect(WaitUntil([&] { return app.StartupWindow() != nullptr; }),
+         "the startup window shows before Dart decides");
+  Expect(WaitUntil([&] { return app.StartupWindow() == nullptr; }),
+         "it goes away when Dart starts the app in the tray");
+  Expect(test.Count(L"frame hidden") == 0, "that is before the first frame");
+  Expect(test.WaitFor(L"frame hidden"), "the main window stays hidden");
   Expect(test.WaitFor(L"starts hidden"), "Dart knows it is hidden");
 }
 
@@ -586,7 +611,8 @@ int wmain(int argc, wchar_t** argv) {
       {L"fast launch", FastLaunch},
       {L"auto-start", AutoStart},
       {L"auto-start, then a user launch", AutoStartThenUser},
-      {L"start in the tray", KeepHiddenLaunch},
+      {L"start in the tray", StartHidden},
+      {L"start in the tray, decided in Dart", KeepHiddenLaunch},
       {L"launches during startup", EarlyLaunches},
       {L"second launch", SecondLaunchHasNoWindow},
       {L"simultaneous launches", SimultaneousLaunches},

@@ -331,7 +331,7 @@ By default, a Flutter app on Windows shows nothing until its first frame, and a 
 - A second launch hands its arguments to the running app and exits, with no engine and no window.
 - A small native window says that the app is starting until the first frame is ready. It has a taskbar button, so the user does not click the icon again. If they do, it comes forward and its taskbar button flashes.
 - The main window shows at the first frame your app draws, with content in it.
-- A launch at login (`autoStartArgument`) and `startHidden` show no window at all.
+- A launch at login (`autoStartArgument`) shows no window at all. An app with `startHidden` doesn't either, when the runner sets `start_hidden` too.
 - After 20 seconds, or when your app reports a failure, the startup window offers **Try again** and **Exit**.
 
 Without these calls everything else in this page still works, and `singleInstance` uses `windows_single_instance`.
@@ -381,7 +381,7 @@ flutter_controller_->engine()->SetNextFrameCallback([&]() {
 });
 ```
 
-`app_id` must be the same as `DesktopConfig.appId`. If it differs, your app does not receive the arguments of a second launch. Set `auto_start_argument` too if you changed `DesktopConfig.autoStartArgument`. The runner decides alone, so it also allows only one process when `singleInstance` is `false`. In that case, leave the runner as it is.
+`app_id` must be the same as `DesktopConfig.appId`. If it differs, your app does not receive the arguments of a second launch. Set `auto_start_argument` too if you changed `DesktopConfig.autoStartArgument`. The runner decides alone, so it also allows only one process when `singleInstance` is `false`. If your app should run more than once, don't make these calls.
 
 [`examples/desktop_readiness`](../../examples/desktop_readiness/) has the complete runner, with arguments that simulate a slow and a failed start.
 
@@ -413,6 +413,7 @@ The stages are `starting`, `loadingData`, `restoringSession`, and `almostReady`.
 | `texts` | English | One text for each `NimvelloStartupText`. Set these to translate the window |
 | `icon_resource` | none | Icon from `Runner.rc` |
 | `startup_window_delay_ms` | 50 | Wait before the window appears. Raise it if your app starts fast and you would rather show nothing than a short window |
+| `start_hidden` | `FALSE` | Set it to `TRUE` together with `DesktopConfig.startHidden`. Otherwise the startup window shows until Dart has read your configuration |
 | `slow_start_ms` | 20000 | When to offer **Try again** and **Exit** |
 | `disable_startup_window` | `FALSE` | Turns only the window off |
 

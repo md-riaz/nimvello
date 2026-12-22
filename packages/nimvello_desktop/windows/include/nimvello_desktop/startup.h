@@ -59,6 +59,9 @@ typedef struct NimvelloStartupOptions {
   // The same value as DesktopConfig.autoStartArgument. Null means
   // "--autostart".
   const wchar_t* auto_start_argument;
+  // The same value as DesktopConfig.startHidden. Without it, the startup window
+  // shows until Dart says that the app starts in the tray.
+  BOOL start_hidden;
   // Icon resource of the runner, usually IDI_APP_ICON. Zero shows no icon.
   int icon_resource;
   // Turns the startup window off. Everything else still works.

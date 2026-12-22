@@ -35,6 +35,7 @@ constexpr UINT kSetText = WM_APP + 1;
 constexpr UINT kShowFailure = WM_APP + 2;
 constexpr UINT kCloseStartupWindow = WM_APP + 3;
 constexpr UINT kStopReceiving = WM_APP + 4;
+constexpr UINT kHideStartupWindow = WM_APP + 5;
 
 // Messages to the bridge window, on the main thread.
 constexpr UINT kDeliverLaunches = WM_APP + 1;
@@ -80,7 +81,8 @@ struct State {
   bool startup_window_enabled = true;
   UINT delay_ms = kDefaultDelayMs;
   UINT slow_ms = kDefaultSlowMs;
-  bool auto_start = false;
+  // The launch is by the system at login, or the app always starts hidden.
+  bool background = false;
 
   // Held until the process ends, so that Windows releases it.
   HANDLE instance_mutex = nullptr;
@@ -93,12 +95,12 @@ struct State {
   HWND main_window = nullptr;
   LaunchHandler handler;
   bool first_frame = false;
-  bool keep_hidden = false;
 
   // Shared between the two threads.
   SRWLOCK lock = SRWLOCK_INIT;
   std::deque<Arguments> launches;
   bool launched_again = false;
+  bool keep_hidden = false;
 };
 
 State* g_state = nullptr;
@@ -117,9 +119,12 @@ struct StartupWindow {
 
 StartupWindow g_window;
 
-bool LaunchedAgain() {
+// Whether this launch shows no window. A launch by the user in the meantime
+// ends that.
+bool StaysHidden() {
   ScopedLock lock(&g_state->lock);
-  return g_state->launched_again;
+  return (g_state->background || g_state->keep_hidden) &&
+         !g_state->launched_again;
 }
 
 Arguments CurrentArguments() {
@@ -319,8 +324,6 @@ void OfferExit(NimvelloStartupText text) {
   ::SetFocus(g_window.retry);
 }
 
-bool StaysHidden() { return g_state->auto_start && !LaunchedAgain(); }
-
 void ShowStartupWindow() {
   if (g_window.closed || !g_state->startup_window_enabled || StaysHidden()) {
     return;
@@ -456,6 +459,11 @@ LRESULT CALLBACK ReceiverProc(HWND window, UINT message, WPARAM wparam,
         ShowStartupWindow();
       }
       return 0;
+    case kHideStartupWindow:
+      if (g_window.window != nullptr && StaysHidden()) {
+        ::ShowWindow(g_window.window, SW_HIDE);
+      }
+      return 0;
     case kCloseStartupWindow:
       CloseStartupWindow();
       return 0;
@@ -565,13 +573,15 @@ void ReleaseInstanceHandler() {
 }
 
 void KeepHidden() {
-  if (g_state != nullptr) g_state->keep_hidden = true;
+  if (g_state == nullptr) return;
+  {
+    ScopedLock lock(&g_state->lock);
+    g_state->keep_hidden = true;
+  }
+  PostToStartupThread(kHideStartupWindow);
 }
 
-bool StartsHidden() {
-  return g_state != nullptr &&
-         (g_state->auto_start || g_state->keep_hidden) && !LaunchedAgain();
-}
+bool StartsHidden() { return g_state != nullptr && StaysHidden(); }
 
 void SetStage(int stage) {
   if (stage < kNimvelloTextStarting || stage > kNimvelloTextAlmostReady) return;
@@ -627,8 +637,9 @@ NimvelloStartupResult NimvelloStartupBegin(
       options->auto_start_argument == nullptr ? L"--autostart"
                                               : options->auto_start_argument;
   const Arguments arguments = CurrentArguments();
-  g_state->auto_start = std::find(arguments.begin(), arguments.end(),
-                                  auto_start_argument) != arguments.end();
+  const bool auto_start = std::find(arguments.begin(), arguments.end(),
+                                    auto_start_argument) != arguments.end();
+  g_state->background = auto_start || options->start_hidden;
 
   RegisterWindowClass(kBridgeClass, BridgeProc);
   g_state->bridge = CreateMessageWindow(kBridgeClass, nullptr);
