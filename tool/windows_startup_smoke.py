@@ -111,7 +111,6 @@ def taskbar_buttons(name):
     lines = [line for line in found.stdout.splitlines() if name in line]
     if not lines:
         print(f"  taskbar: {found.stdout.splitlines()} {found.stderr[:300]}")
-    # The app's tray icon has the same text, so go by the kind of element.
     return [line for line in lines if "TaskList" in line]
 
 
@@ -201,7 +200,8 @@ def normal(exe):
         if startup:
             print(f"  it says: {[text for text in visible_children(startup) if text]}")
             capture(startup, "startup")
-            buttons = taskbar_buttons("Nimvello Desktop Readiness")
+            # Windows names the button after the program, not after the window.
+            buttons = taskbar_buttons("desktop_readiness")
             still_starting = not app.shows(MAIN)
             expect(buttons and still_starting, f"it has a taskbar button ({buttons})")
         window = app.wait_until_shows(MAIN, 30)
