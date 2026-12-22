@@ -709,6 +709,8 @@ void NimvelloStartupFailed(void) {
 void NimvelloStartupEnd(void) {
   using namespace nimvello_desktop;
   if (g_state == nullptr || g_state->thread == nullptr) return;
+  // Flutter's runner calls its OnDestroy once before it creates the window.
+  if (!g_state->first_frame) return;
   g_state->handler = nullptr;
   g_state->main_window = nullptr;
   PostToStartupThread(kStopReceiving);

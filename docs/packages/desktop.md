@@ -378,8 +378,11 @@ flutter_controller_->engine()->SetNextFrameCallback([&]() {
 });
 
 void FlutterWindow::OnDestroy() {
-  // A launch from here on waits for this process and starts the app again.
-  NimvelloStartupEnd();
+  if (flutter_controller_) {
+    // A launch from here on waits for this process and starts the app again.
+    NimvelloStartupEnd();
+    flutter_controller_ = nullptr;
+  }
   // … the code that was here …
 }
 ```

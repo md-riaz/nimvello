@@ -109,6 +109,10 @@ int RunChild() {
   if (result == kNimvelloStartupForwardFailed) return EXIT_FAILURE;
   Log(L"primary");
 
+  // Win32Window::Create of Flutter's runner starts with a Destroy, which calls
+  // the OnDestroy that ends the startup support.
+  NimvelloStartupEnd();
+
   // Creating the engine blocks the main thread.
   ::Sleep(Number(L"ENGINE_MS"));
   if (Number(L"ENGINE_FAILS") != 0) {

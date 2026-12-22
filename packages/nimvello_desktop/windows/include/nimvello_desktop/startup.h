@@ -95,7 +95,8 @@ NIMVELLO_DESKTOP_EXPORT void NimvelloStartupFailed(void);
 // Stops accepting launches. Call it when the main window is destroyed, before
 // the engine shuts down, because that takes a moment in which a launch would be
 // accepted and then lost. A launch that arrives from then on waits for this
-// process to exit and starts normally.
+// process to exit and starts normally. Before the first frame, this does
+// nothing.
 NIMVELLO_DESKTOP_EXPORT void NimvelloStartupEnd(void);
 
 #ifdef __cplusplus
