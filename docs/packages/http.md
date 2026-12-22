@@ -22,7 +22,9 @@ final response = await client.get<Map<String, dynamic>>(
 `readToken` is optional. The client reads it for each request and adds an
 Authorization header when it returns a non-empty token. Your app decides where
 tokens are stored. `cancelUserScope()` cancels outstanding user-scoped requests
-and starts a fresh scope for the next session.
+and starts a fresh scope for the next session. Set `onUnauthorized` to learn when
+the server rejects the token of a user-scoped request. `AuthService` uses it to
+end the session.
 
 Apps using the umbrella can keep importing `package:nimvello/nimvello.dart`.
 `Nimvello.boot()` registers a `NimvelloApiService` that wires the HTTP client to the

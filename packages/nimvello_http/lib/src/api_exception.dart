@@ -18,11 +18,18 @@ class ApiException implements Exception {
   /// request).
   final bool isConnectionError;
 
+  /// `true` when the request belonged to a user session that is over: the
+  /// server rejected its token, or `ApiHttpClient.cancelUserScope` cancelled
+  /// it. The user is on the way to the login page, so there is nothing to
+  /// report about this one request.
+  final bool sessionEnded;
+
   const ApiException({
     required this.message,
     this.statusCode,
     this.errors = const {},
     this.isConnectionError = false,
+    this.sessionEnded = false,
   });
 
   @override

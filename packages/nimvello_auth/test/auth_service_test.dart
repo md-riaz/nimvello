@@ -63,6 +63,40 @@ void main() {
     expect(await auth.token(), 'token-2');
   });
 
+  test('requests with an expired token end the session once', () async {
+    final (api, auth, logout) = await _signedIn();
+    for (var i = 0; i < 3; i++) {
+      api.onUnauthorized!('token-1');
+    }
+    await Future<void>.delayed(Duration.zero);
+    expect(logout.runs, 1);
+    expect(auth.currentUser.value, isNull);
+    expect(await auth.token(), isNull);
+    expect(auth.sessionExpired, isTrue);
+
+    await auth.login({'email': 'second'});
+    expect(auth.sessionExpired, isFalse);
+
+    // An answer that was still on its way belongs to the old session.
+    api.onUnauthorized!('token-1');
+    await Future<void>.delayed(Duration.zero);
+    expect(logout.runs, 1);
+    expect(await auth.token(), 'token-2');
+  });
+
+  test('a logout by the user is not an expired session', () async {
+    final (_, auth, _) = await _signedIn();
+    await auth.logout();
+    expect(auth.sessionExpired, isFalse);
+  });
+
+  test('an app can keep the session on a 401', () async {
+    final (api, _, _) = await _signedIn(
+      config: const AuthConfig(endSessionOnUnauthorized: false),
+    );
+    expect(api.onUnauthorized, isNull);
+  });
+
   testWidgets('a server that does not answer cannot block a logout', (
     tester,
   ) async {
@@ -86,6 +120,36 @@ void main() {
     expect(auth.check, isFalse);
     expect(await auth.token(), isNull);
   });
+}
+
+/// A client that only passes on what the server rejected.
+Future<(ApiHttpClient, AuthService, _CountingLogout)> _signedIn({
+  AuthConfig config = const AuthConfig(),
+}) async {
+  final api = _LoginApi();
+  final auth = await AuthService(
+    api: api,
+    storage: await InMemoryStorage().init(),
+    config: config,
+  ).init();
+  final logout = _CountingLogout();
+  auth.attachLogoutCoordinator(logout);
+  await auth.login({'email': 'first'});
+  return (api, auth, logout);
+}
+
+class _CountingLogout implements LogoutHandler {
+  int runs = 0;
+
+  @override
+  Future<void> run({
+    required Future<void> Function() remoteLogout,
+    required Future<void> Function() clearSession,
+  }) async {
+    runs++;
+    await remoteLogout();
+    await clearSession();
+  }
 }
 
 class _LoginApi extends ApiHttpClient {

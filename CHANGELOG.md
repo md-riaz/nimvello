@@ -15,6 +15,7 @@
 - Removed UI `NimvelloButton`, `NimvelloButtonVariant`, `NimvelloButtonSize`, `NimvelloTextField`, `NimvelloCard`, `NimvelloCheckbox`, `NimvelloSwitch`, `NimvelloRadioGroup`, `NimvelloRadioOption`, `NimvelloSelect`, `NimvelloSelectOption`, `NimvelloChip`, `NimvelloBadge`, `NimvelloBadgeStyle`, `NimvelloAvatar`, `NimvelloDivider`, `NimvelloTooltip`, `NimvelloDialog`, `NimvelloBottomSheet`, `NimvelloToast`, `NimvelloNavRail`, `NimvelloNavBar`, `NimvelloTabs`, `NimvelloStepper`, `NimvelloStep`, `NimvelloStepState`, `NimvelloProgress`, `NimvelloListTile`, `NimvelloScaffold`, `NimvelloSectionHeader`, `NimvelloPagination`, `NimvelloWizard`, `NimvelloMasterDetailShell`, and `NimvelloStatusStrip`.
 - Renamed `NimvelloThemePreset` to `ThemePreset`, `NimvelloTokens` to `DesignTokens`, `NimvelloStatus` to `StatusTone`, `NimvelloStatusColors` to `StatusColors`, `NimvelloAdaptiveShell` to `AdaptiveShell`, `NimvelloShellBreakpoint` to `ShellBreakpoint`, `NimvelloNavDestination` to `ShellDestination`, `NimvelloDataTable` to `ResponsiveDataTable`, `NimvelloDataColumn` to `ResponsiveDataColumn`, `NimvelloSortState` to `TableSortState`, `NimvelloSkeleton` to `Skeleton`, UI `NimvelloEmptyState` to `EmptyState`, and `NimvelloAlert` to `InlineAlert`. Removed `buildNimvelloTheme`, UI `NimvelloTheme`, `nimvelloTextTheme`, `NimvelloTokensContext`, `context.nimvelloTokens`, and `NimvelloStatusResolver`.
 - `nimvello new` runs `flutter create` for Android, iOS, and web, then `flutter pub get`, so the app is ready to run. Scripts that only want the app files pass `--no-platforms --no-pub-get`.
+- A 401 answer to a user-scoped request now ends the session and opens the login route. Apps whose API answers 401 for other reasons set `AuthConfig(endSessionOnUnauthorized: false)`, or send those requests with `userScoped: false`. See [When the token expires](docs/auth.md#when-the-token-expires).
 - **Toolchain baseline raised to Flutter 3.47.0 / Dart 3.13.0** for every package, example, and generated app (`sdk: ^3.13.0`, `flutter: '>=3.47.0'`). Older SDKs are unsupported; there is no compatibility path. See `docs/toolchain.md`.
 - Dependency lines moved to new majors: `file_picker` 13, `flutter_secure_storage` 11, `connectivity_plus` 7, `firebase_core` 5, `firebase_messaging` 17, `flutter_local_notifications` 23, `flutter_timezone` 5, `timezone` 0.11. Apps that use these plugins directly must move to the same lines.
 
@@ -33,6 +34,8 @@
 - A new app needs no checkout of this repository. `nimvello new` takes the packages from the Git repository that the CLI was activated from. See [Build your first app](docs/first-app.md).
 
 - `nimvello make:auth` finishes the login of a generated app: it registers `/login`, shows it to guests in place of every other route, continues to that route afterwards, and adds a logout button and tests. It keeps existing files, and the form no longer starts with sample credentials. See [Scaffold auth](docs/scaffolding.md#scaffold-auth).
+
+- The login route receives a `SessionExpired` with the page that was open when a token expired, and the login page from `make:auth` continues there. `ApiException.sessionEnded` marks requests whose session is over; `run()` no longer reports them.
 
 - `Nimvello.actingAs(user)` signs a user in for tests, after `Nimvello.testBoot()`.
 

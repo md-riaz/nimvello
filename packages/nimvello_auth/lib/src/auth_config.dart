@@ -6,6 +6,15 @@ class AuthConfig {
   final String meEndpoint;
   final String logoutRedirectRoute;
 
+  /// Whether a 401 answer to a user-scoped request ends the session and
+  /// returns to [logoutRedirectRoute]. On by default.
+  ///
+  /// Set `false` when your API answers 401 for other reasons than an invalid
+  /// token. To exempt single requests, send them with `userScoped: false`.
+  /// An interceptor that refreshes the token and retries needs no change: only
+  /// a 401 that is still there afterwards counts.
+  final bool endSessionOnUnauthorized;
+
   /// Extracts the bearer token from the login response payload.
   ///
   /// Override when your API uses a different token field name:
@@ -91,6 +100,7 @@ class AuthConfig {
     this.logoutEndpoint = '/auth/logout',
     this.meEndpoint = '/auth/me',
     this.logoutRedirectRoute = '/login',
+    this.endSessionOnUnauthorized = true,
     this.tokenExtractor,
     this.userExtractor,
     this.meUserExtractor,

@@ -1,9 +1,12 @@
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
 import '../core/lifecycle.dart';
 import '../routing/nav.dart';
 
 import 'package:nimvello_auth/nimvello_auth.dart';
+
+import 'session_expired.dart';
 
 class LogoutCoordinator extends GetxService implements LogoutHandler {
   final LifecycleRegistry lifecycle;
@@ -69,10 +72,30 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
   void _navigateToGuestRoute() {
     try {
       // The navigation future completes when the new route is removed.
-      nav.offAll<void>(logoutRedirectRoute)?.ignore();
+      nav
+          .offAll<void>(
+            logoutRedirectRoute,
+            arguments: auth.sessionExpired ? _expiredPage() : null,
+          )
+          ?.ignore();
     } catch (_) {
       // Navigation is best-effort in tests and headless runtimes.
     }
+  }
+
+  /// The page to come back to: the one on top, if it is a page with a name.
+  SessionExpired _expiredPage() {
+    RouteSettings? page;
+    // Looks at the top route and pops nothing.
+    Get.key.currentState?.popUntil((route) {
+      if (route is PageRoute) page = route.settings;
+      return true;
+    });
+    final name = page?.name;
+    if (name == null || name == logoutRedirectRoute) {
+      return const SessionExpired();
+    }
+    return SessionExpired(from: name, arguments: page?.arguments);
   }
 
   Future<void> _nextFrame() async {

@@ -4,7 +4,7 @@
 - **Breaking:** requires Dart >=3.13.0; generated apps require Flutter >=3.47.0 / Dart >=3.13.0.
 - **Breaking:** `new` runs `flutter create` for Android, iOS, and web, then `flutter pub get`. Pass `--no-platforms --no-pub-get` for the app files only.
 - `new` uses the Git repository that the CLI was activated from, so an app needs no checkout.
-- `make:auth` registers the login route, guards the other routes, and adds logout and tests. `--sanctum` is optional, existing files are kept, and the form has no sample credentials.
+- `make:auth` registers the login route, guards the other routes, and adds logout and tests. `--sanctum` is optional, existing files are kept, and the form has no sample credentials. After an expired session it says so and returns to the page that was open.
 - `doctor` prints required and detected Flutter/Dart versions and warns when either is missing or below the baseline.
 
 ## 0.0.1

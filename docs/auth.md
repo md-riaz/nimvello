@@ -100,6 +100,19 @@ A login that starts while a logout runs waits for it, so the new session is not 
 
 **Never** call `Nimvello.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
 
+### When the token expires
+
+A 401 answer to a request that carried the current token ends the session: the same teardown runs without a call to the logout endpoint, and the app opens the login route. The route's arguments are a `SessionExpired` with the page that was open, so the login page can say what happened and continue there. The login page from `nimvello make:auth` does both.
+
+These don't end a session:
+
+- a wrong password, because a guest's request carries no token
+- a request with `userScoped: false`, or to another server
+- a late answer to a request from an earlier session
+- a 401 that an interceptor recovers from, for example by refreshing the token
+
+Several requests that fail together end the session once, and `run()` doesn't report them. Their `ApiException.sessionEnded` is `true`. If your API answers 401 for other reasons, set `AuthConfig(endSessionOnUnauthorized: false)`.
+
 ### Session states
 
 ```dart

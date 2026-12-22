@@ -4,6 +4,7 @@ export 'package:nimvello_auth/nimvello_auth.dart';
 export 'package:nimvello_core/nimvello_core.dart';
 
 export 'src/auth/logout_coordinator.dart';
+export 'src/auth/session_expired.dart';
 export 'src/config/config.dart';
 export 'src/core/facade.dart';
 export 'src/core/lifecycle.dart';

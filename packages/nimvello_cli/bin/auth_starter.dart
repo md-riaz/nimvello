@@ -21,6 +21,10 @@ class LoginController extends NimvelloController {
   Future<void> login(BuildContext context) async {
     // A guest who opened another route sees this page under that route's name.
     final asked = ModalRoute.of(context)?.settings;
+    final expired = asked?.arguments;
+    final (name, arguments) = expired is SessionExpired
+        ? (expired.from, expired.arguments)
+        : (asked?.name, asked?.arguments);
     final user = await run(
       () => Nimvello.auth.login({
         'email': emailController.text.trim(),
@@ -30,12 +34,11 @@ class LoginController extends NimvelloController {
     );
 
     if (user == null) return;
-    final name = asked?.name;
     // Clears the stack, so Back can't return to a login page.
     Nimvello.nav
         .offAll<void>(
           name == null || name == AppRoutes.login ? AppRoutes.{{startRoute}} : name,
-          arguments: asked?.arguments,
+          arguments: arguments,
         )
         ?.ignore();
   }
@@ -80,6 +83,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final expired = ModalRoute.of(context)?.settings.arguments is SessionExpired;
     return Scaffold(
       appBar: AppBar(title: const Text('Sign in')),
       body: Center(
@@ -98,6 +102,10 @@ class _LoginPageState extends State<LoginPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         Text('Welcome back', style: Theme.of(context).textTheme.headlineSmall),
+                        if (expired) ...[
+                          const SizedBox(height: 8),
+                          const Text('Your session has ended. Sign in again to continue.'),
+                        ],
                         const SizedBox(height: 24),
                         TextFormField(
                           controller: widget.controller.emailController,

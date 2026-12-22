@@ -54,7 +54,13 @@ class AuthService extends GetxService {
     _logoutCoordinator = coordinator;
   }
 
+  /// Whether the server ended the last session, for example because its token
+  /// expired. Stays `true` until the next login.
+  bool get sessionExpired => _sessionExpired;
+  bool _sessionExpired = false;
+
   Future<AuthService> init() async {
+    if (config.endSessionOnUnauthorized) api.onUnauthorized = _onUnauthorized;
     final token = await tokenStore.getToken();
     final json = storage.getJson(_userKey);
     if (token != null && token.isNotEmpty && json != null) {
@@ -112,6 +118,7 @@ class AuthService extends GetxService {
       await tokenStore.setToken(token);
       await storage.setJson(_userKey, user.toJson());
       currentUser.value = user;
+      _sessionExpired = false;
       state.value = SessionState.authenticated;
       try {
         await onLoginSuccess?.call(user);
@@ -127,27 +134,48 @@ class AuthService extends GetxService {
     }
   }
 
-  Future<void> logout() => _runningLogout ??= _startLogout().whenComplete(
-    () => _runningLogout = null,
-  );
+  Future<void> logout() => _runningLogout ?? _endSession(expired: false);
 
-  Future<void> _startLogout() {
+  /// Ends the session whose [token] the server rejected.
+  Future<void> _onUnauthorized(String token) async {
+    try {
+      // Several requests can fail at once, and an old one can fail after a new
+      // login. Only the first with the current token ends the session.
+      if (!check || await tokenStore.getToken() != token || !check) return;
+      await _endSession(expired: true);
+    } catch (_) {
+      // The token store failed. The session is already over in memory.
+    }
+  }
+
+  Future<void> _endSession({required bool expired}) {
+    _sessionExpired = expired;
+    // An expired token can't be revoked.
+    final revoke = expired ? () async {} : _remoteLogout;
+    return _runningLogout = _startLogout(revoke).whenComplete(
+      () => _runningLogout = null,
+    );
+  }
+
+  Future<void> _startLogout(Future<void> Function() remoteLogout) {
     final coordinator = _logoutCoordinator;
     if (coordinator == null) {
-      return _logoutWithoutCoordinator();
+      return _logoutWithoutCoordinator(remoteLogout);
     }
 
     return coordinator.run(
-      remoteLogout: _remoteLogout,
+      remoteLogout: remoteLogout,
       clearSession: _clearLocalSession,
     );
   }
 
-  Future<void> _logoutWithoutCoordinator() async {
+  Future<void> _logoutWithoutCoordinator(
+    Future<void> Function() remoteLogout,
+  ) async {
     state.value = SessionState.loggingOut;
     try {
       try {
-        await _remoteLogout();
+        await remoteLogout();
       } catch (_) {
         // Local logout must finish even if the API is offline or token expired.
       }

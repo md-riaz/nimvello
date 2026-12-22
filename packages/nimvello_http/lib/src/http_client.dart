@@ -14,6 +14,14 @@ class ApiHttpClient extends GetxService {
   late final Dio dio;
   CancelToken _userCancelToken = CancelToken();
 
+  /// Called with the token of a user-scoped request that the server answered
+  /// with a 401, after every interceptor had a chance to recover from it.
+  /// Requests without a token, outside the user scope, or to another server
+  /// say nothing about the session and don't call it.
+  void Function(String token)? onUnauthorized;
+
+  static const _tokenKey = '_nimvello_token';
+
   ApiHttpClient({
     required String baseUrl,
     this.responseConfig = const ResponseConfig(),
@@ -33,6 +41,7 @@ class ApiHttpClient extends GetxService {
           final token = await readToken?.call();
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
+            options.extra[_tokenKey] = token;
           }
           handler.next(options);
         },
@@ -74,6 +83,7 @@ class ApiHttpClient extends GetxService {
         cancelToken: userScoped ? _userCancelToken : null,
       ),
       parser,
+      userScoped: userScoped,
     );
   }
 
@@ -90,6 +100,7 @@ class ApiHttpClient extends GetxService {
         cancelToken: userScoped ? _userCancelToken : null,
       ),
       parser,
+      userScoped: userScoped,
     );
   }
 
@@ -121,6 +132,7 @@ class ApiHttpClient extends GetxService {
         cancelToken: userScoped ? _userCancelToken : null,
       ),
       parser,
+      userScoped: userScoped,
     );
   }
 
@@ -137,6 +149,7 @@ class ApiHttpClient extends GetxService {
         cancelToken: userScoped ? _userCancelToken : null,
       ),
       parser,
+      userScoped: userScoped,
     );
   }
 
@@ -153,6 +166,7 @@ class ApiHttpClient extends GetxService {
         cancelToken: userScoped ? _userCancelToken : null,
       ),
       parser,
+      userScoped: userScoped,
     );
   }
 
@@ -195,14 +209,15 @@ class ApiHttpClient extends GetxService {
       if (data is Map) return Map<String, dynamic>.from(data);
       return <String, dynamic>{};
     } on DioException catch (error) {
-      throw _normalize(error);
+      throw _normalize(error, sessionEnded: userScoped && _endsSession(error));
     }
   }
 
   Future<ApiResponse<T>> _send<T>(
     Future<Response<Object?>> Function() request,
-    T Function(Object? value)? parser,
-  ) async {
+    T Function(Object? value)? parser, {
+    required bool userScoped,
+  }) async {
     try {
       final response = await request();
       final r = responseConfig;
@@ -216,11 +231,27 @@ class ApiHttpClient extends GetxService {
         errorsKey: r.errorsKey,
       );
     } on DioException catch (error) {
-      throw _normalize(error);
+      throw _normalize(error, sessionEnded: userScoped && _endsSession(error));
     }
   }
 
-  ApiException _normalize(DioException error) {
+  /// Whether the user-scoped request that failed with [error] belonged to a
+  /// session that is over. Reports a rejected token to [onUnauthorized].
+  bool _endsSession(DioException error) {
+    if (error.type == DioExceptionType.cancel) return true;
+    final report = onUnauthorized;
+    final options = error.requestOptions;
+    final token = options.extra[_tokenKey];
+    if (report == null || token is! String) return false;
+    if (error.response?.statusCode != 401) return false;
+    final api = Uri.parse(options.baseUrl);
+    final target = options.uri;
+    if (target.host != api.host || target.port != api.port) return false;
+    report(token);
+    return true;
+  }
+
+  ApiException _normalize(DioException error, {bool sessionEnded = false}) {
     final response = error.response;
     final data = response?.data;
     final r = responseConfig;
@@ -236,12 +267,14 @@ class ApiHttpClient extends GetxService {
           errorsKey: r.errorsKey,
         ).errors,
         isConnectionError: isConnectionError,
+        sessionEnded: sessionEnded,
       );
     }
     return ApiException(
       message: error.message ?? 'Request failed',
       statusCode: response?.statusCode,
       isConnectionError: isConnectionError,
+      sessionEnded: sessionEnded,
     );
   }
 }

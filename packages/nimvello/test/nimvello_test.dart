@@ -609,6 +609,55 @@ void main() {
     await logout;
   });
 
+  testWidgets('an expired token leads to login and names the open page', (
+    tester,
+  ) async {
+    final storage = InMemoryStorage();
+    await storage.setToken('auth-token');
+    await storage.setJson('velora.auth.user', {'id': 7, 'name': 'Admin'});
+    final feedback = _RecordingFeedback();
+    await Nimvello.testBoot(storage: storage, feedback: feedback);
+    final requests = <String>[];
+    Nimvello.api.dio.httpClientAdapter = _FakeAdapter((options) {
+      requests.add(options.path);
+      return _jsonResponse(401, {'message': 'Unauthenticated.'});
+    });
+    Object? loginArguments;
+    await tester.pumpWidget(
+      WidgetsApp(
+        navigatorKey: Get.key,
+        color: const Color(0xff000000),
+        initialRoute: '/',
+        onGenerateRoute: (settings) => PageRouteBuilder<void>(
+          settings: settings,
+          pageBuilder: (context, _, _) {
+            if (settings.name == '/login') loginArguments = settings.arguments;
+            return Text('page ${settings.name}');
+          },
+        ),
+      ),
+    );
+    Nimvello.nav.to<void>('/posts/7', arguments: 'draft');
+    await tester.pumpAndSettle();
+
+    final controllers = [_RequestController(), _RequestController()];
+    for (final controller in controllers) {
+      unawaited(controller.load());
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('page /login'), findsOneWidget);
+    expect(find.text('page /posts/7'), findsNothing);
+    final expired = loginArguments! as SessionExpired;
+    expect(expired.from, '/posts/7');
+    expect(expired.arguments, 'draft');
+    expect(Nimvello.auth.check, isFalse);
+    expect(await storage.getToken(), isNull);
+    expect(requests, ['/posts', '/posts']);
+    expect(feedback.errors, isEmpty);
+    expect(controllers.first.error.value, isNotEmpty);
+  });
+
   test('auth guard fails closed when Nimvello is not booted', () {
     // No AuthService registered → fail closed by default (redirect).
     expect(const NimvelloAuthGuard().redirect('/dashboard'), '/login');
@@ -1036,6 +1085,17 @@ ResponseBody _jsonResponse(int statusCode, Object? body) {
       Headers.contentTypeHeader: ['application/json'],
     },
   );
+}
+
+class _RequestController extends NimvelloController {
+  Future<void> load() => run(() => Nimvello.api.get<Object?>('/posts'));
+}
+
+class _RecordingFeedback extends NoopFeedbackPresenter {
+  final errors = <String>[];
+
+  @override
+  void error(String message) => errors.add(message);
 }
 
 class _FakeAdapter implements HttpClientAdapter {

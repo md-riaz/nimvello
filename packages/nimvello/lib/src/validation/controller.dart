@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
+import 'package:nimvello_http/nimvello_http.dart';
 
 import '../core/facade.dart';
 
@@ -19,7 +20,8 @@ abstract class NimvelloController extends GetxController {
   /// async work without forcing UI:
   ///
   /// - [reportError] (default `true`) — set `false` to handle the error via
-  ///   the reactive [error] field instead (e.g. inline field errors).
+  ///   the reactive [error] field instead (e.g. inline field errors). A
+  ///   request whose session ended is never reported.
   /// - [rethrowError] (default `false`) — set `true` to rethrow after recording
   ///   the error, so callers can branch on failure rather than a `null` result.
   Future<T?> run<T>(
@@ -43,7 +45,9 @@ abstract class NimvelloController extends GetxController {
               : null) ??
           exception.toString();
       error.value = message;
-      if (reportError) Nimvello.feedback.error(message);
+      // The app is leaving for the login page, which says why.
+      final sessionEnded = exception is ApiException && exception.sessionEnded;
+      if (reportError && !sessionEnded) Nimvello.feedback.error(message);
       if (rethrowError) rethrow;
       return null;
     } finally {
