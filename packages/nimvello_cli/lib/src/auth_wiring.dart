@@ -69,9 +69,10 @@ String? addLoginRouteName(String routes) => _edit(routes, (source) {
 /// The `AppRoutes` name that the app in [main] starts on, or `null` when
 /// [main] doesn't name one the way a generated app does. The login page is no
 /// start route: a signed-in user has to end up somewhere else.
-String? startRouteName(String main) => RegExp(
-  r'this\.initialRoute = AppRoutes\.(?!login\b)(\w+)',
-).firstMatch(main)?.group(1);
+String? startRouteName(String main) =>
+    RegExp(r'this\.initialRoute = AppRoutes\.(?!login\b)(\w+)')
+        .firstMatch(main)
+        ?.group(1);
 
 /// Whether an existing auth module with these sources fits the route that
 /// [wireLoginIntoRouter] adds. A file that an app replaced may not.
