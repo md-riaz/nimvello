@@ -187,10 +187,14 @@ def normal(exe):
         expect(not app.shows(STARTUP), "the startup window is gone")
 
         user32.PostMessageW(window, 0x0010, 0, 0)  # WM_CLOSE hides to the tray.
-        expect(wait_for(lambda: not app.shows(MAIN), 5), "closing hides to the tray")
-        expect(app.process.poll() is None, "the app keeps running")
+        expect(wait_for(lambda: not app.shows(MAIN), 5), "closing hides the window")
+        ended = wait_for(lambda: app.process.poll() is not None, 3)
+        expect(not ended, f"the app stays in the tray (exit code {app.process.poll()})")
+        if ended:
+            return
         code, seen = second_launch(exe)
-        expect(code == 0 and not seen, "another launch hands over without a window")
+        expect(code == 0, f"another launch exits with success (was {code})")
+        expect(not seen, f"another launch shows no window (saw {seen or 'none'})")
         expect(app.wait_until_shows(MAIN, 5), "it brings the window back")
 
 
@@ -249,6 +253,8 @@ def main():
         screenshots = Path(sys.argv[2])
         screenshots.mkdir(parents=True, exist_ok=True)
     user32.SetProcessDPIAware()
+    tray = user32.FindWindowW("Shell_TrayWnd", None)
+    print(f"taskbar and tray: {'present' if tray else 'missing'}")
     for scenario in (normal, fast, auto_start, failure):
         scenario(exe)
     print(f"{len(failures)} failed checks")
