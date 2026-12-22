@@ -186,7 +186,9 @@ def normal(exe):
             expect(colors > 20, f"the main window has content ({colors} colors)")
         expect(not app.shows(STARTUP), "the startup window is gone")
 
-        user32.PostMessageW(window, 0x0010, 0, 0)  # WM_CLOSE hides to the tray.
+        # What the close button sends: WM_SYSCOMMAND with SC_CLOSE. A bare WM_CLOSE
+        # is a forced close, which an app does not turn into hiding.
+        user32.PostMessageW(window, 0x0112, 0xF060, 0)
         expect(wait_for(lambda: not app.shows(MAIN), 5), "closing hides the window")
         ended = wait_for(lambda: app.process.poll() is not None, 3)
         expect(not ended, f"the app stays in the tray (exit code {app.process.poll()})")
