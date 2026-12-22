@@ -131,6 +131,24 @@ class Nimvello {
     );
   }
 
+  /// Signs [user] in without a request, for tests that ran [testBoot] first.
+  ///
+  /// ```dart
+  /// await Nimvello.testBoot();
+  /// Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada', roles: ['admin']));
+  /// ```
+  ///
+  /// No token is stored, so [logout] sends no request either. Throws a
+  /// [StateError] outside [testBoot], because it skips the login endpoint.
+  static void actingAs(Authenticatable user) {
+    if (!isBooted || !Get.testMode) {
+      throw StateError('Call Nimvello.testBoot() before Nimvello.actingAs().');
+    }
+    auth.currentUser.value = user;
+    auth.state.value = SessionState.authenticated;
+    feature.syncFromUserFeatures(user.features);
+  }
+
   static Future<void> reset() async {
     Get.reset();
     _plugins.clear();

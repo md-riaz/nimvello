@@ -1,0 +1,125 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+// The generated app reaches Dio through Nimvello. The fixture stubs its transport.
+// ignore: depend_on_referenced_packages
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:sample/app/modules/auth/pages/login_page.dart';
+import 'package:sample/main.dart';
+
+class Backend implements HttpClientAdapter {
+  final requests = <String>[];
+  final tokens = <Object?>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add('${options.method} ${options.path}');
+    tokens.add(options.headers['Authorization']);
+    if (options.path == '/auth/login') {
+      final data = options.data as Map;
+      if (data['password'] != 'secret') {
+        return _json(422, {'message': 'These credentials do not match.'});
+      }
+      return _json(200, {
+        'token': 'token-1',
+        'user': {'id': 1, 'name': 'Ada', 'email': data['email']},
+      });
+    }
+    return _json(200, {
+      'data': options.path == '/posts/7' ? {'id': 7, 'name': 'Seven'} : null,
+    });
+  }
+
+  ResponseBody _json(int status, Object? body) => ResponseBody.fromString(
+    jsonEncode(body),
+    status,
+    headers: {
+      Headers.contentTypeHeader: ['application/json'],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
+}
+
+void main() {
+  late Backend backend;
+
+  setUp(() async {
+    await Nimvello.testBoot(feedback: const MaterialFeedback());
+    backend = Backend();
+    Nimvello.api.dio.httpClientAdapter = backend;
+  });
+  tearDown(Nimvello.reset);
+
+  Future<void> signIn(WidgetTester tester, String password) async {
+    await tester.enterText(find.byType(TextFormField).first, 'ada@example.com');
+    await tester.enterText(find.byType(TextFormField).last, password);
+    await tester.tap(find.text('Login'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a guest signs in, uses the app, and logs out', (tester) async {
+    await tester.pumpWidget(const SampleApp());
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.text('Ada Lovelace'), findsNothing);
+
+    await tester.tap(find.text('Login'));
+    await tester.pumpAndSettle();
+    expect(find.text('Email is required'), findsOneWidget);
+    expect(backend.requests, isEmpty);
+
+    await signIn(tester, 'wrong');
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.text('These credentials do not match.'), findsOneWidget);
+
+    await signIn(tester, 'secret');
+    expect(find.byType(LoginPage), findsNothing);
+    expect(find.text('Ada Lovelace'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Log out'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(Get.key.currentState!.canPop(), isFalse);
+    expect(backend.requests.last, 'POST /auth/logout');
+    expect(backend.tokens.last, 'Bearer token-1');
+    expect(await Nimvello.storage.getToken(), isNull);
+
+    // From /login itself the app continues to its start route.
+    await signIn(tester, 'secret');
+    expect(find.text('Ada Lovelace'), findsOneWidget);
+  });
+
+  testWidgets('a link opened by a guest continues after signing in', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SampleApp(initialRoute: '/posts/7'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(backend.requests, isEmpty);
+
+    await signIn(tester, 'secret');
+    expect(find.text('Posts details'), findsOneWidget);
+    expect(find.text('Seven'), findsWidgets);
+    expect(backend.requests, ['POST /auth/login', 'GET /posts/7']);
+  });
+
+  testWidgets('a guest cannot push past the login page', (tester) async {
+    await tester.pumpWidget(const SampleApp());
+    await tester.pumpAndSettle();
+    for (final route in ['/dashboard', '/posts', '/posts/7/edit', '/nowhere']) {
+      Nimvello.nav.to<void>(route);
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginPage), findsOneWidget, reason: route);
+    }
+    expect(backend.requests, isEmpty);
+  });
+}

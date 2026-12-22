@@ -5,13 +5,16 @@ import 'package:nimvello_cli/nimvello_cli.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
+/// Flags for `nimvello new` that need no Flutter and no network.
+const _appFilesOnly = ['--no-platforms', '--no-pub-get'];
+
 void main() {
   test('new forwards platforms to flutter in the app directory', () async {
     final temp = Directory.systemTemp.createTempSync('nimvello_platforms_');
     addTearDown(() => temp.deleteSync(recursive: true));
     final bin = Directory('${temp.path}/bin')..createSync();
     final flutter = File('${bin.path}/flutter')
-      ..writeAsStringSync('#!/bin/sh\nprintf "%s\\n" "\$@" > flutter_args\n');
+      ..writeAsStringSync('#!/bin/sh\necho "\$@" >> flutter_args\n');
     await Process.run('chmod', ['+x', flutter.path]);
     final result = await Process.run(
       Platform.resolvedExecutable,
@@ -26,11 +29,61 @@ void main() {
     );
     expect(result.exitCode, 0, reason: result.stderr.toString());
     expect(File('${temp.path}/app/flutter_args').readAsLinesSync(), [
-      'create',
-      '--project-name=app',
-      '--platforms=android,windows',
-      '.',
+      'create --no-pub --project-name=app --platforms=android,windows .',
+      'pub get',
     ]);
+    expect(result.stdout, endsWith('Next:\n  cd app\n  flutter run\n'));
+
+    final byDefault = await Process.run(
+      Platform.resolvedExecutable,
+      ['${Directory.current.path}/bin/nimvello_cli.dart', 'new', 'phone'],
+      workingDirectory: temp.path,
+      environment: {'PATH': '${bin.path}:${Platform.environment['PATH']}'},
+    );
+    expect(byDefault.exitCode, 0, reason: byDefault.stderr.toString());
+    expect(
+      File('${temp.path}/phone/flutter_args').readAsLinesSync().first,
+      contains('--platforms=android,ios,web'),
+    );
+  }, testOn: '!windows');
+
+  test('new says what is left when Flutter is missing or fails', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_no_flutter_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final bin = Directory('${temp.path}/bin')..createSync();
+    Future<ProcessResult> create(String name, List<String> flags) =>
+        Process.run(
+          Platform.resolvedExecutable,
+          [
+            '${Directory.current.path}/bin/nimvello_cli.dart',
+            'new',
+            name,
+            ...flags,
+          ],
+          workingDirectory: temp.path,
+          environment: {'PATH': bin.path},
+        );
+
+    final missing = await create('missing', []);
+    expect(missing.exitCode, 64);
+    expect(missing.stderr, contains('Flutter was not found on PATH'));
+    expect(File('${temp.path}/missing/pubspec.yaml').existsSync(), isFalse);
+
+    final both = await create('both', ['--platforms=web', '--no-platforms']);
+    expect(both.exitCode, 64);
+
+    final skeleton = await create('skeleton', _appFilesOnly);
+    expect(skeleton.exitCode, 0, reason: skeleton.stderr.toString());
+    expect(skeleton.stdout, contains('flutter create --platforms=<list> .'));
+    expect(skeleton.stdout, contains('flutter pub get'));
+
+    final flutter = File('${bin.path}/flutter')
+      ..writeAsStringSync('#!/bin/sh\necho "no network"\nexit 69\n');
+    await Process.run('chmod', ['+x', flutter.path]);
+    final offline = await create('offline', ['--no-platforms']);
+    expect(offline.exitCode, 1);
+    expect(offline.stderr, contains('no network'));
+    expect(File('${temp.path}/offline/pubspec.yaml').existsSync(), isTrue);
   }, testOn: '!windows');
 
   test('standalone CLI generates hosted dependencies', () async {
@@ -38,7 +91,11 @@ void main() {
     addTearDown(() => temp.deleteSync(recursive: true));
     final cli = Directory('${temp.path}/nimvello_cli/bin')
       ..createSync(recursive: true);
-    for (final file in ['nimvello_cli.dart', 'users_starter.dart']) {
+    for (final file in [
+      'nimvello_cli.dart',
+      'auth_starter.dart',
+      'users_starter.dart',
+    ]) {
       File('bin/$file').copySync('${cli.path}/$file');
     }
     final result = await Process.run(Platform.resolvedExecutable, [
@@ -46,6 +103,7 @@ void main() {
       '${cli.path}/nimvello_cli.dart',
       'new',
       'app',
+      ..._appFilesOnly,
     ], workingDirectory: temp.path);
     expect(result.exitCode, 0, reason: result.stderr.toString());
 
@@ -70,6 +128,7 @@ void main() {
         cli,
         'new',
         name,
+        ..._appFilesOnly,
         if (withUsers) '--with-users',
       ], workingDirectory: temp.path);
       expect(result.exitCode, 0, reason: result.stderr.toString());
@@ -177,7 +236,7 @@ void main() {
       if (source.startsWith('git')) expect(content, contains('"ref":"main"'));
     }
 
-    final created = await run(['new', 'sample']);
+    final created = await run(['new', 'sample', ..._appFilesOnly]);
     expect(created.exitCode, 0, reason: created.stderr.toString());
     final main = File('${app.path}/sample/lib/main.dart').readAsStringSync();
     expect(main, contains('scaffoldMessengerKey: messengerKey'));
@@ -199,6 +258,37 @@ void main() {
     final login = authController.readAsStringSync();
     expect(login, contains("'email': emailController.text.trim()"));
     expect(login, isNot(contains('showLoader')));
+    expect(login, isNot(contains("text: 'password'")));
+
+    String read(String path) =>
+        File('${app.path}/sample/$path').readAsStringSync();
+    expect(auth.stdout, contains('Registered /login'));
+    expect(
+      read('lib/app/routes/app_routes.dart'),
+      contains("static const login = '/login';"),
+    );
+    final router = read('lib/app/routes/app_router.dart');
+    expect(router, contains(loginRouteImports));
+    expect(router, contains(loginRouteCase));
+    expect(
+      read('lib/app/modules/dashboard/pages/dashboard_page.dart'),
+      contains('actions: const [LogoutButton()]'),
+    );
+    expect(read('test/widget_test.dart'), contains('Nimvello.actingAs('));
+    expect(read('.ai/module-map.json'), contains('"/login"'));
+
+    // A second run keeps what the app changed since.
+    authController.writeAsStringSync('// ours\n$login');
+    final again = await Process.run(Platform.resolvedExecutable, [
+      cli,
+      'make:auth',
+    ], workingDirectory: '${app.path}/sample');
+    expect(again.exitCode, 0, reason: again.stderr.toString());
+    expect(again.stdout, contains('already opens the login page'));
+    expect(authController.readAsStringSync(), startsWith('// ours'));
+    expect(read('lib/app/routes/app_router.dart'), router);
+    final unknown = await run(['make:auth', '--oauth']);
+    expect(unknown.exitCode, 64);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('generated app runs with CRUD routes, route-owned controllers and Material feedback', () async {
@@ -217,6 +307,7 @@ void main() {
       'new',
       'sample',
       '--with-users',
+      ..._appFilesOnly,
     ], workingDirectory: temp.path);
     expect(generated.exitCode, 0, reason: generated.stderr.toString());
 
@@ -255,7 +346,28 @@ void main() {
     expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
     final analyze = await flutter(['analyze', '--no-pub']);
     expect(analyze.exitCode, 0, reason: '${analyze.stdout}\n${analyze.stderr}');
-  }, timeout: const Timeout(Duration(minutes: 5)));
+
+    // The same app with login: every route now needs a session.
+    final auth = await Process.run(Platform.resolvedExecutable, [
+      'run',
+      'nimvello_cli',
+      'make:auth',
+    ], workingDirectory: app);
+    expect(auth.exitCode, 0, reason: auth.stderr.toString());
+    expect(auth.stdout, contains('Added a logout button to Users.'));
+    File('$app/test/scaffold_widget_checks_test.dart').deleteSync();
+    File('test/fixtures/scaffold_login_checks.dart.txt')
+        .copySync('$app/test/scaffold_login_checks_test.dart');
+    final login = await flutter(['test', '--no-pub']);
+    expect(login.exitCode, 0, reason: '${login.stdout}\n${login.stderr}');
+    final analyzeLogin = await flutter(['analyze', '--no-pub']);
+    expect(
+      analyzeLogin.exitCode,
+      0,
+      reason: '${analyzeLogin.stdout}\n${analyzeLogin.stderr}',
+    );
+  }, timeout: const Timeout(Duration(minutes: 8)));
+
   group('make:theme', () {
     late Directory app;
     late File theme;
@@ -474,7 +586,10 @@ void main() {
             ...args,
           ], workingDirectory: directory);
 
-      expect((await run(temp.path, ['new', 'sample'])).exitCode, 0);
+      expect(
+        (await run(temp.path, ['new', 'sample', ..._appFilesOnly])).exitCode,
+        0,
+      );
       final app = '${temp.path}/sample';
       final router = File('$app/lib/app/routes/app_router.dart');
       const customImport = "import 'other.dart';";
@@ -2171,6 +2286,7 @@ Future<void> main() async {
       '$packageRoot/bin/nimvello_cli.dart',
       'new',
       'app',
+      ..._appFilesOnly,
     ], workingDirectory: temp.path);
 
     final combined = result.stdout.toString() + result.stderr.toString();

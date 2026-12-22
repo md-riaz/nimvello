@@ -5,6 +5,7 @@ import 'package:nimvello_cli/nimvello_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'auth_starter.dart';
 import 'users_starter.dart';
 
 Future<void> main(List<String> arguments) async {
@@ -34,7 +35,7 @@ Future<void> main(List<String> arguments) async {
       case 'make:repository':
         _makeDatabaseFile(arguments.skip(1).toList(), migration: false);
       case 'new':
-        _new(arguments.skip(1).toList());
+        await _new(arguments.skip(1).toList());
       case 'make:module':
         _makeModule(arguments.skip(1).toList());
       case 'make:auth':
@@ -545,12 +546,22 @@ void _printHelp() {
   stdout.write(nimvelloHelpText());
 }
 
-void _new(List<String> args) {
+Future<void> _new(List<String> args) async {
   final parsed = _Args(args)
-    ..parse(flags: {'with-users'}, options: {'platforms'});
+    ..parse(
+      flags: {'with-users', 'no-platforms', 'no-pub-get'},
+      options: {'platforms'},
+    );
   if (parsed.positional.isEmpty) _fail('Missing app name.');
   final rootName = parsed.positional.first;
-  final platforms = parsed.option('platforms');
+  final noPlatforms = parsed.flag('no-platforms');
+  final pubGet = !parsed.flag('no-pub-get');
+  if (noPlatforms && parsed.option('platforms') != null) {
+    _fail('Use --platforms or --no-platforms, not both.');
+  }
+  final platforms = noPlatforms
+      ? null
+      : parsed.option('platforms') ?? 'android,ios,web';
   final withUsers = parsed.flag('with-users');
   final initialRoute = withUsers ? 'users' : 'dashboard';
   if (platforms != null && !RegExp(r'^[a-z]+(,[a-z]+)*$').hasMatch(platforms)) {
@@ -561,13 +572,23 @@ void _new(List<String> args) {
   final title = _title(packageName);
   final root = Directory(rootName)..createSync(recursive: true);
   if (platforms != null) {
-    final result = Process.runSync(
-      'flutter',
-      ['create', '--project-name=$packageName', '--platforms=$platforms', '.'],
-      workingDirectory: root.path,
-      runInShell: Platform.isWindows,
-    );
-    if (result.exitCode != 0) _fail('flutter create failed: ${result.stderr}');
+    final result = await _flutter([
+      'create',
+      '--no-pub',
+      '--project-name=$packageName',
+      '--platforms=$platforms',
+      '.',
+    ], root.path);
+    if (result == null) {
+      _fail(
+        'Flutter was not found on PATH. Install it from '
+        'https://docs.flutter.dev/get-started, or pass --no-platforms '
+        '--no-pub-get to write the app files only.',
+      );
+    }
+    if (result.exitCode != 0) {
+      _fail('flutter create failed: ${_processError(result)}');
+    }
   }
 
   _write(p.join(root.path, 'pubspec.yaml'), _pubspec(packageName, root.path));
@@ -649,6 +670,46 @@ void main() {
   );
   _write(p.join(root.path, 'AGENTS.md'), upsertNimvelloAgentsSection(''));
   stdout.writeln('Created Nimvello app: $rootName');
+  var fetched = false;
+  if (pubGet) {
+    stdout.writeln('Fetching packages...');
+    final result = await _flutter(['pub', 'get'], root.path);
+    fetched = result?.exitCode == 0;
+    if (!fetched) {
+      exitCode = 1;
+      stderr.writeln(
+        'The app is written, but `flutter pub get` failed: '
+        '${result == null ? 'Flutter was not found on PATH.' : _processError(result)}',
+      );
+    }
+  }
+  final steps = [
+    'cd $rootName',
+    if (platforms == null) 'flutter create --platforms=<list> .',
+    if (!fetched) 'flutter pub get',
+    'flutter run',
+  ];
+  stdout.writeln('\nNext:\n  ${steps.join('\n  ')}');
+}
+
+/// Runs `flutter` in [directory], or returns `null` when it isn't on PATH.
+Future<ProcessResult?> _flutter(List<String> args, String directory) async {
+  try {
+    return await Process.run(
+      'flutter',
+      args,
+      workingDirectory: directory,
+      runInShell: Platform.isWindows,
+    );
+  } on ProcessException {
+    return null;
+  }
+}
+
+/// What a failed [result] printed: tools differ in which stream they use.
+String _processError(ProcessResult result) {
+  final error = result.stderr.toString().trim();
+  return error.isEmpty ? result.stdout.toString().trim() : error;
 }
 
 void _makeDatabaseFile(List<String> args, {required bool migration}) {
@@ -810,19 +871,21 @@ void _makeModule(List<String> args) {
     _ensureCrudUiDependency(pubspec, pubspecSource, pubspecDoc);
     _wireCrudRoutes(name, className, title, retainedSource: retainedSource);
   }
-  final moduleMap = File(p.join('.ai', 'module-map.json'));
-  if (moduleMap.existsSync()) {
-    final map =
-        jsonDecode(moduleMap.readAsStringSync()) as Map<String, dynamic>;
-    final modules = map['modules'] as List<dynamic>;
-    if (!modules.any((entry) => entry is Map && entry['name'] == name)) {
-      modules.add({'name': name, 'route': '/$name'});
-      moduleMap.writeAsStringSync(
-        '${const JsonEncoder.withIndent('  ').convert(map)}\n',
-      );
-    }
-  }
+  _addToModuleMap(name, '/$name');
   stdout.writeln('Created ${crud ? 'CRUD ' : ''}module: $name');
+}
+
+/// Records a module in the generated `.ai/module-map.json`, if there is one.
+void _addToModuleMap(String name, String route) {
+  final file = File(p.join('.ai', 'module-map.json'));
+  if (!file.existsSync()) return;
+  final map = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+  final modules = map['modules'] as List<dynamic>;
+  if (modules.any((entry) => entry is Map && entry['name'] == name)) return;
+  modules.add({'name': name, 'route': route});
+  file.writeAsStringSync(
+    '${const JsonEncoder.withIndent('  ').convert(map)}\n',
+  );
 }
 
 bool _writeModuleFile(String path, String content, {String? replaceExact}) {
@@ -993,29 +1056,104 @@ import '../modules/$name/pages/${name}_edit_page.dart';""";
   stdout.writeln('Registered /$name in $path and the app navigation.');
 }
 
-void _makeAuth(List<String> args) {
-  if (!args.contains('--sanctum')) _fail('Only --sanctum auth is supported.');
-  _write(
-    p.join('lib', 'app', 'modules', 'auth', 'auth_module.dart'),
-    _authModule(),
+void _makeAuth(List<String> arguments) {
+  _Args(arguments).parse(flags: {'sanctum'}, maxPositional: 0);
+  final routesFile = File(p.join('lib', 'app', 'routes', 'app_routes.dart'));
+  final routerFile = File(p.join('lib', 'app', 'routes', 'app_router.dart'));
+  final mainFile = File(p.join('lib', 'main.dart'));
+  final routes = _readIfExists(routesFile);
+  final router = _readIfExists(routerFile);
+  final main = _readIfExists(mainFile);
+  final startRoute = startRouteName(main) ?? 'dashboard';
+
+  final base = p.join('lib', 'app', 'modules', 'auth');
+  for (final entry in {
+    'auth_module.dart': authModule,
+    'controllers/login_controller.dart': loginController(startRoute),
+    'pages/login_page.dart': loginPage,
+    'widgets/logout_button.dart': logoutButton,
+  }.entries) {
+    _writeModuleFile(p.join(base, entry.key), entry.value);
+  }
+  _addToModuleMap('auth', '/login');
+  stdout.writeln('Created auth module.');
+
+  if (routerOpensLogin(router)) {
+    stdout.writeln('${routerFile.path} already opens the login page.');
+    return;
+  }
+  final newRoutes = addLoginRouteName(routes);
+  final newRouter = wireLoginIntoRouter(router);
+  if (newRoutes == null || newRouter == null) {
+    stdout.writeln(
+      'This app has its own router, so finish these steps yourself:\n'
+      "1. Add `static const login = '/login';` to AppRoutes.\n"
+      '2. Open LoginPage(controller: AuthModule.loginController()) on that '
+      'route.\n'
+      '3. Send guests there from every other route: check '
+      'Nimvello.auth.check, or use Nimvello.authOnly on a GetPage.\n'
+      '4. Put LogoutButton() in an app bar.',
+    );
+    return;
+  }
+  routesFile.writeAsStringSync(newRoutes);
+  routerFile.writeAsStringSync(newRouter);
+  stdout.writeln(
+    'Registered /login. Guests see it first, then the route they opened.',
   );
-  _write(
-    p.join(
-      'lib',
-      'app',
-      'modules',
-      'auth',
-      'controllers',
-      'login_controller.dart',
+
+  var hasLogout = false;
+  for (final (path, title, importPath) in [
+    (
+      p.join('dashboard', 'pages', 'dashboard_page.dart'),
+      'Dashboard',
+      '../../auth/widgets/logout_button.dart',
     ),
-    _loginController(),
-  );
-  _write(
-    p.join('lib', 'app', 'modules', 'auth', 'pages', 'login_page.dart'),
-    _loginPage(),
-  );
-  stdout.writeln('Created Sanctum auth module.');
+    (
+      p.join('users', 'users_module.dart'),
+      'Users',
+      '../auth/widgets/logout_button.dart',
+    ),
+  ]) {
+    final file = File(p.join('lib', 'app', 'modules', path));
+    final page = addLogoutButton(
+      _readIfExists(file),
+      title: title,
+      importPath: importPath,
+    );
+    if (page == null) continue;
+    file.writeAsStringSync(page);
+    hasLogout = true;
+    stdout.writeln('Added a logout button to $title.');
+  }
+  if (!hasLogout) stdout.writeln('Put LogoutButton() in an app bar.');
+
+  final startTest = File(p.join('test', 'widget_test.dart'));
+  if (startTest.existsSync()) {
+    final signedIn = signInForStartTest(startTest.readAsStringSync());
+    if (signedIn == null) {
+      stdout.writeln(
+        'Guests now start on the login page. Call Nimvello.actingAs(user) in '
+        'tests that need a signed-in user.',
+      );
+    } else {
+      startTest.writeAsStringSync(signedIn);
+    }
+  }
+  final package = _parseModulePubspec(
+    _readIfExists(File('pubspec.yaml')),
+  )?['name'];
+  final app = RegExp(r'runApp\(const (\w+)\(\)\)').firstMatch(main)?.group(1);
+  if (package is String && app != null) {
+    _writeModuleFile(
+      p.join('test', 'modules', 'auth', 'auth_flow_test.dart'),
+      authFlowTest(package, app),
+    );
+  }
 }
+
+String _readIfExists(File file) =>
+    file.existsSync() ? file.readAsStringSync() : '';
 
 void _makeNotifications(List<String> args) {
   if (args.isNotEmpty) _fail('make:notifications does not accept arguments.');
@@ -1707,7 +1845,7 @@ Do not import transitive packages directly from app code unless they are declare
 
 Default API shape follows Laravel Sanctum JSON endpoints.
 
-Optional Sanctum authentication (generated by `nimvello make:auth --sanctum`):
+Optional Sanctum authentication (generated by `nimvello make:auth`):
 - `POST /auth/login` expects `email` and `password`.
 - Login response must include `token` or `access_token`, plus `user`.
 - `POST /auth/logout` revokes the active token.
@@ -1760,11 +1898,14 @@ Rules:
 }
 
 String _pubspec(String name, String root) {
-  final nimvelloPath = _nimvelloPackagePath(root);
+  final git = _gitSource();
+  final nimvelloPath = git == null ? _nimvelloPackagePath(root) : null;
   final packagesPath = nimvelloPath == null
       ? null
       : p.posix.dirname(nimvelloPath);
-  String dependency(String package, String constraint) => packagesPath == null
+  String dependency(String package, String constraint) => git != null
+      ? git.dependency(package)
+      : packagesPath == null
       ? '  $package: $constraint'
       : '  $package:\n    path: ${p.posix.join(packagesPath, package)}';
   return '''name: $name
@@ -2015,119 +2156,6 @@ class UnknownRoutePage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Route not found')),
       body: Center(child: Text('Unknown route: \${routeName ?? 'unknown'}')),
-    );
-  }
-}
-''';
-
-String _authModule() => '''import 'controllers/login_controller.dart';
-
-class AuthModule {
-  const AuthModule._();
-
-  static LoginController loginController() => LoginController();
-}
-''';
-
-String _loginController() => r'''import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart';
-
-import '../../../routes/app_routes.dart';
-
-class LoginController extends NimvelloController {
-  final emailController = TextEditingController(text: 'admin@example.com');
-  final passwordController = TextEditingController(text: 'password');
-
-  Future<void> login(BuildContext context) async {
-    final user = await run(
-      () => Nimvello.auth.login({
-        'email': emailController.text.trim(),
-        'password': passwordController.text,
-      }),
-      successMessage: 'Welcome back',
-    );
-
-    if (user != null && context.mounted) {
-      Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard);
-    }
-  }
-
-  void closeTextFields() {
-    emailController.dispose();
-    passwordController.dispose();
-  }
-}
-''';
-
-String _loginPage() => r'''import 'package:material_ui/material_ui.dart';
-
-import '../controllers/login_controller.dart';
-
-class LoginPage extends StatefulWidget {
-  final LoginController controller;
-
-  const LoginPage({required this.controller, super.key});
-
-  @override
-  State<LoginPage> createState() => _LoginPageState();
-}
-
-class _LoginPageState extends State<LoginPage> {
-  final _formKey = GlobalKey<FormState>();
-
-  @override
-  void dispose() {
-    widget.controller.closeTextFields();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Sign in')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Text('Welcome back', style: Theme.of(context).textTheme.headlineSmall),
-                    const SizedBox(height: 24),
-                    TextFormField(
-                      controller: widget.controller.emailController,
-                      decoration: const InputDecoration(labelText: 'Email'),
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (value) => value == null || value.trim().isEmpty ? 'Email is required' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: widget.controller.passwordController,
-                      decoration: const InputDecoration(labelText: 'Password'),
-                      obscureText: true,
-                      validator: (value) => value == null || value.isEmpty ? 'Password is required' : null,
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: () {
-                        if (_formKey.currentState?.validate() ?? false) {
-                          widget.controller.login(context);
-                        }
-                      },
-                      child: const Text('Login'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -3719,6 +3747,34 @@ String _title(String value) {
       .map((part) => part[0].toUpperCase() + part.substring(1))
       .join(' ');
 }
+
+/// The Git repository this CLI was activated from, read from the lockfile
+/// that pub keeps beside the tool.
+NimvelloGitSource? _gitSource() {
+  final config = Platform.packageConfig;
+  final starts = [
+    if (config != null) p.dirname(_filePath(config)),
+    p.dirname(Platform.script.toFilePath()),
+  ];
+  for (var dir in starts) {
+    while (true) {
+      final lockfile = File(p.join(dir, 'pubspec.lock'));
+      if (lockfile.existsSync()) {
+        final source = nimvelloGitSource(lockfile.readAsStringSync());
+        if (source != null) return source;
+      }
+      final parent = p.dirname(dir);
+      if (parent == dir) break;
+      dir = parent;
+    }
+  }
+  return null;
+}
+
+/// [location] as a path: `--packages` takes a path or a file URI.
+String _filePath(String location) => location.startsWith('file:')
+    ? Uri.parse(location).toFilePath()
+    : p.absolute(location);
 
 String? _nimvelloPackagePath(String generatedRoot) {
   final cliDir = File(Platform.script.toFilePath()).parent;

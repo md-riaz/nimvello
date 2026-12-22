@@ -60,6 +60,30 @@ void main() {
     },
   );
 
+  test('actingAs signs a user in without a request', () async {
+    await Nimvello.testBoot();
+    expect(Nimvello.auth.check, isFalse);
+    Nimvello.actingAs(CustomUser());
+    expect(Nimvello.auth.check, isTrue);
+    expect(Nimvello.auth.isAuthenticated.value, isTrue);
+    expect(const NimvelloAuthGuard().redirect('/home'), isNull);
+    expect(Nimvello.permission.can('read'), isTrue);
+    expect(Nimvello.feature.enabled('feature'), isTrue);
+
+    await Nimvello.logout();
+    expect(Nimvello.auth.check, isFalse);
+    expect(Nimvello.user, isNull);
+    expect(const NimvelloAuthGuard().redirect('/home'), '/login');
+  });
+
+  test('actingAs refuses to skip the login of a real app', () async {
+    expect(() => Nimvello.actingAs(CustomUser()), throwsStateError);
+    await Nimvello.testBoot();
+    Get.testMode = false;
+    expect(() => Nimvello.actingAs(CustomUser()), throwsStateError);
+    expect(Nimvello.auth.check, isFalse);
+  });
+
   test('controller errorMessage reflects the reactive error', () {
     final controller = TestController();
     expect(controller.errorMessage, isNull);

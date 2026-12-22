@@ -741,7 +741,12 @@ typedef Callback = void Function(int);
     test('new writes AGENTS.md and a nimvello_cli dev dependency', () async {
       final dir = Directory.systemTemp.createTempSync('nimvello_cli_new_');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final result = await _cli(dir, ['new', 'shop']);
+      final result = await _cli(dir, [
+        'new',
+        'shop',
+        '--no-platforms',
+        '--no-pub-get',
+      ]);
       expect(result.exitCode, 0, reason: result.stderr.toString());
 
       final app = p.join(dir.path, 'shop');
