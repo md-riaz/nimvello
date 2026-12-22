@@ -82,6 +82,7 @@ class DesktopCoordinator implements DesktopService {
   bool _hotkeysAvailable = false;
   bool _overlayReady = false;
   bool _quitting = false;
+  bool _closing = false;
   bool _asleep = false;
   bool _disposed = false;
   bool _isCompactWindow = false;
@@ -604,9 +605,12 @@ class DesktopCoordinator implements DesktopService {
       // Quitting must not depend on the record.
       await _ignoreErrors(() => ledger.recordExit(reason));
     }
+    _closing = true;
     try {
       await _window.close();
     } on Object {
+      _closing = false;
+      _quitting = false;
       if (ledger != null) await _ignoreErrors(ledger.cancelExit);
       rethrow;
     }
@@ -1016,11 +1020,13 @@ class DesktopCoordinator implements DesktopService {
 
   /// Decides a close request: `true` lets the window close.
   bool _onCloseRequested() {
-    if (_quitting) return true;
+    if (_closing) return true;
+    // The close at the end of quit() follows once the exit is recorded.
+    if (_quitting) return false;
     // Once the app has recorded why it exits, a close comes from whatever ends
     // it, such as an installer. Hiding would keep it running.
-    final hideInstead =
-        config.closeToTray && _trayReady && _ledger?.exitIntent == null;
+    final exitIntent = _ledger?.exitIntent;
+    final hideInstead = config.closeToTray && _trayReady && exitIntent == null;
     _emit(
       DesktopEvent(
         type: DesktopEventType.closeRequested,
@@ -1031,7 +1037,7 @@ class DesktopCoordinator implements DesktopService {
       unawaited(_hideToTray());
     } else {
       // Defer to quit() so bounds are persisted before the window is destroyed.
-      unawaited(quit());
+      unawaited(quit(intent: exitIntent));
     }
     return false;
   }

@@ -84,6 +84,7 @@ class SessionLedger {
   SessionState _state = SessionState.starting;
   SessionState _stateBeforeSuspend = SessionState.starting;
   ExitIntent? _intent;
+  int _revision = 0;
   bool _saved = false;
   Future<void> _writes = Future<void>.value();
 
@@ -151,10 +152,12 @@ class SessionLedger {
       'state': _state.name,
       'intent': _intent?.name,
     });
+    final revision = ++_revision;
     _saved = false;
     final next = _writes.then((_) async {
       await _port.write(marker);
-      _saved = true;
+      // An older marker says nothing about the ones queued after it.
+      if (revision == _revision) _saved = true;
     });
     // A failed write must not block the ones after it.
     _writes = next.catchError((Object _) {});

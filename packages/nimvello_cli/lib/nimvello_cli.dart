@@ -726,7 +726,7 @@ class PluginWireResult {
   final String content;
   final bool wired;
 
-  /// The app already had the plugin, so nothing was changed.
+  /// The app already creates the plugin, so nothing was changed.
   final bool alreadyWired;
 
   const PluginWireResult(this.content, this.wired, {this.alreadyWired = false});
@@ -741,10 +741,12 @@ class PluginWireResult {
 /// by a mention of the same text inside a doc comment or a string literal.
 ///
 /// This is a pragmatic scanner, not a full Dart lexer: it does not
-/// special-case triple-quoted strings or raw (`r'...'`) strings, but it does
-/// handle ordinary `'...'`/`"..."` strings with backslash-escaped
-/// characters, which covers the vast majority of real `main.dart` files.
+/// special-case triple-quoted strings, but it does handle ordinary
+/// `'...'`/`"..."` strings with backslash-escaped characters, and raw
+/// (`r'...'`) strings without them, which covers the vast majority of real
+/// `main.dart` files.
 String _maskNonCode(String source) {
+  final rawPrefix = RegExp(r'(?:^|[^A-Za-z0-9_$])r$');
   final buffer = StringBuffer();
   final len = source.length;
   var i = 0;
@@ -779,10 +781,11 @@ String _maskNonCode(String source) {
 
     if (char == "'" || char == '"') {
       final quote = char;
+      final raw = rawPrefix.hasMatch(source.substring(i < 2 ? 0 : i - 2, i));
       buffer.write(' ');
       i++;
       while (i < len && source[i] != quote) {
-        if (source[i] == r'\' && i + 1 < len) {
+        if (!raw && source[i] == r'\' && i + 1 < len) {
           buffer.write(source[i] == '\n' ? '\n' : ' ');
           i++;
           buffer.write(source[i] == '\n' ? '\n' : ' ');
