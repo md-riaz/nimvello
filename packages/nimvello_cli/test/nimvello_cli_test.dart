@@ -981,6 +981,20 @@ Future<void> main() async {
       }
     });
 
+    test('finds a plugin after a raw string that ends in a backslash', () {
+      const main =
+          "const root = r'C:\\';\n"
+          'void main() => Nimvello.boot(plugins: [NimvelloOfflinePlugin()]);';
+      expect(mainCallsNimvelloBoot(main), isTrue);
+      expect(bootWiresPlugin(main, pluginExpr), isTrue);
+      final result = wirePluginIntoBoot(
+        main,
+        importLine: importLine,
+        pluginExpr: pluginExpr,
+      );
+      expect(result.alreadyWired, isTrue);
+    });
+
     test('is not fooled by a plugin in a comment', () {
       final result = wirePluginIntoBoot(
         '// NimvelloOfflinePlugin() comes later.\n'

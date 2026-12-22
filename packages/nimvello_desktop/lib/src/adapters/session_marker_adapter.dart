@@ -13,13 +13,17 @@ class FileSessionMarkerAdapter implements SessionMarkerPort {
   /// [file] is resolved once, on first use.
   FileSessionMarkerAdapter(Future<File> Function() file) : _resolve = file;
 
-  /// Keeps the marker in the app's private data directory.
-  FileSessionMarkerAdapter.applicationSupport({
-    String fileName = 'nimvello_desktop_session.json',
-  }) : _resolve = (() async {
-         final directory = await getApplicationSupportDirectory();
-         return File('${directory.path}${Platform.pathSeparator}$fileName');
-       });
+  /// Keeps the marker in the app's private data directory. [appId] is part of
+  /// the file name, because two variants of an app can share that directory.
+  FileSessionMarkerAdapter.applicationSupport({required String appId})
+    : _resolve = (() async {
+        final directory = await getApplicationSupportDirectory();
+        final name = appId.replaceAll(RegExp('[^A-Za-z0-9._-]'), '_');
+        return File(
+          '${directory.path}${Platform.pathSeparator}'
+          'nimvello_desktop_session.$name.json',
+        );
+      });
 
   final Future<File> Function() _resolve;
   late final Future<File> _file = _resolve();

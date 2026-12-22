@@ -134,6 +134,9 @@ class FakeSessionMarkerPort implements SessionMarkerPort {
   bool failReads = false;
   bool failWrites = false;
 
+  /// When set, a write waits for this future.
+  Future<void>? gate;
+
   /// Every marker written, oldest first.
   final List<String> writes = [];
 
@@ -145,6 +148,7 @@ class FakeSessionMarkerPort implements SessionMarkerPort {
 
   @override
   Future<void> write(String marker) async {
+    await gate;
     if (failWrites) throw StateError('Session marker is not writable');
     writes.add(marker);
     this.marker = marker;

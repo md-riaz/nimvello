@@ -459,9 +459,9 @@ if (previous.outcome == PreviousSessionOutcome.ungracefulUnknown) {
 
 | `outcome` | Meaning |
 |---|---|
-| `none` | No earlier session is on record, or the ledger is off |
+| `none` | No earlier session is on record, the ledger is off, or its file could not be read. In the last case `capabilities.problems['sessionLedger']` says so |
 | `graceful` | The app recorded why it was exiting. See `exitIntent` |
-| `ungracefulUnknown` | The app did not record an exit, or the record is unreadable |
+| `ungracefulUnknown` | The app did not record an exit, or the record is damaged |
 
 `ungracefulUnknown` is all that can be known from a missing record. It can be a crash, a forced end from Task Manager, a power loss, or an exit your app never reported. Don't label it a crash in a report or in front of a user.
 

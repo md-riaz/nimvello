@@ -21,6 +21,16 @@ class _FailingClosePort extends FakeWindowPort {
   Future<void> close() async => throw StateError('close failed');
 }
 
+class _ThirdWriteFailsPort extends FakeSessionMarkerPort {
+  int _count = 0;
+
+  @override
+  Future<void> write(String marker) {
+    failWrites = ++_count == 3;
+    return super.write(marker);
+  }
+}
+
 void main() {
   late FakeWindowPort window;
   late FakeTrayPort tray;
@@ -162,12 +172,32 @@ void main() {
       final coordinator = buildCoordinator();
       await coordinator.initialize();
       await expectLater(coordinator.quit(), throwsStateError);
+      await coordinator.hide();
 
       window = FakeWindowPort();
       expect(
-        (await nextLaunch()).outcome,
-        PreviousSessionOutcome.ungracefulUnknown,
+        await nextLaunch(),
+        const PreviousSession(
+          outcome: PreviousSessionOutcome.ungracefulUnknown,
+          lastState: SessionState.hidden,
+        ),
       );
+    });
+
+    test('the window stays until the exit is recorded', () async {
+      final coordinator = buildCoordinator();
+      await coordinator.initialize();
+      final write = Completer<void>();
+      marker.gate = write.future;
+      final quit = coordinator.quit();
+      await pumpEventQueue();
+
+      expect(window.onCloseRequested!(), isFalse);
+      expect(window.closed, isFalse);
+      write.complete();
+      await quit;
+      expect(window.closed, isTrue);
+      expect((await nextLaunch()).outcome, PreviousSessionOutcome.graceful);
     });
   });
 
@@ -300,6 +330,23 @@ void main() {
         (await nextLaunch()).outcome,
         PreviousSessionOutcome.ungracefulUnknown,
       );
+    });
+
+    test('retries when a later write failed after an earlier one', () async {
+      final marker = _ThirdWriteFailsPort();
+      final ledger = SessionLedger(marker);
+      await ledger.begin();
+      final exit = ledger.recordExit(ExitIntent.updateRestart);
+      final failure = expectLater(
+        ledger.setState(SessionState.visible),
+        throwsStateError,
+      );
+      await exit;
+      await failure;
+      expect(marker.marker, contains('updateRestart'));
+
+      await ledger.setState(SessionState.visible);
+      expect(marker.marker, isNot(contains('updateRestart')));
     });
 
     test('a second copy never touches the record', () async {

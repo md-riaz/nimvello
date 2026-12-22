@@ -89,7 +89,9 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
             ? const PlatformSecureFieldGuardAdapter()
             : null,
         overlay: OverlayHudAdapter(config: resolved.overlay),
-        sessionMarker: FileSessionMarkerAdapter.applicationSupport(),
+        sessionMarker: FileSessionMarkerAdapter.applicationSupport(
+          appId: resolved.appId,
+        ),
         startup: const DesktopStartup(),
       );
       permissions = DesktopPermissions(

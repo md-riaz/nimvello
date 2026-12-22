@@ -85,7 +85,9 @@ class BootTraceObserver extends BootObserver {
     for (final step in report.measurements) {
       sink.span(
         'boot.${step.phase.name}.${step.component}',
-        parent: step.parent ?? 'app.boot',
+        parent: step.parent == null
+            ? 'app.boot'
+            : 'boot.${step.phase.name}.${step.parent}',
         start: start.add(step.start),
         end: start.add(step.start + step.duration),
         status: step.errorCode?.name ?? 'ok',

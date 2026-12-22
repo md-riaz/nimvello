@@ -108,7 +108,7 @@ AppDatabase(
 
 ### Move an existing database
 
-Nimvello never moves a database for you. When you switch a released app to `applicationSupport`, copy the file before `Nimvello.boot()`, while nothing has it open. SQLite may still hold recent writes in the `-wal` file, so the sidecar files have to travel with the database:
+Nimvello never moves a database for you. When you switch a released app to `applicationSupport`, copy the file before `Nimvello.boot()`, while nothing has it open. After a crash, SQLite needs the files next to the database to bring it back to a correct state, so they have to travel with it:
 
 ```dart
 import 'dart:io';
@@ -122,9 +122,12 @@ Future<void> moveDatabaseToAppSupport(String name) async {
   if (File(to).existsSync() || !File(from).existsSync()) return;
 
   await Directory(p.dirname(to)).create(recursive: true);
-  for (final sidecar in ['-wal', '-shm']) {
+  for (final sidecar in ['-journal', '-wal', '-shm']) {
     final source = File('$from$sidecar');
-    if (source.existsSync()) await source.copy('$to$sidecar');
+    final target = File('$to$sidecar');
+    // One left by an interrupted copy may no longer match the database.
+    if (target.existsSync()) await target.delete();
+    if (source.existsSync()) await source.copy(target.path);
   }
   // The database goes last, under its final name only once it is complete, so
   // an interrupted copy starts again on the next launch.
@@ -133,7 +136,7 @@ Future<void> moveDatabaseToAppSupport(String name) async {
 }
 ```
 
-Keep the old files until a release has opened the new location successfully, then delete all three. If the app can run twice at once, claim the single instance before you copy.
+Keep the old files until a release has opened the new location successfully, then delete the database and its sidecar files. Until then, the old copy still holds the data of whoever was signed in: `clearOnLogout` only reaches the open database, so on a shared device delete the old files at logout too. If the app can run twice at once, claim the single instance before you copy.
 
 ### Windows and MSIX
 
