@@ -1,23 +1,25 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:nimvello_cli/nimvello_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-String _repoRoot() {
-  var dir = Directory.current.absolute;
-  while (true) {
-    if (File(p.join(dir.path, 'tool', 'check_docs.sh')).existsSync()) {
-      return dir.path;
-    }
-    if (dir.parent.path == dir.path) {
-      throw StateError('Repo root not found from ${Directory.current.path}');
-    }
-    dir = dir.parent;
-  }
-}
+/// The other test files change the current directory of this process, so the
+/// checkout is found through the package.
+String _repoRoot() => p.normalize(
+  p.join(
+    Isolate.resolvePackageUriSync(
+      Uri.parse('package:nimvello_cli/nimvello_cli.dart'),
+    )!.toFilePath(),
+    '..',
+    '..',
+    '..',
+    '..',
+  ),
+);
 
 void main() {
   late Directory projectRoot;

@@ -20,6 +20,10 @@ class AuthService extends GetxService {
   /// fail login itself — see the try/catch around its invocation below.
   final Future<void> Function(Authenticatable user)? onLoginSuccess;
   LogoutHandler? _logoutCoordinator;
+  Future<void>? _runningLogout;
+
+  /// How long [logout] waits for the server before it ends the local session.
+  static const _remoteLogoutTimeout = Duration(seconds: 10);
 
   AuthService({
     required this.api,
@@ -69,6 +73,14 @@ class AuthService extends GetxService {
   }
 
   Future<Authenticatable> login(Map<String, dynamic> credentials) async {
+    // A logout that still runs would clear the session this login creates.
+    if (_runningLogout case final running?) {
+      try {
+        await running;
+      } catch (_) {
+        // The caller of logout gets the error.
+      }
+    }
     state.value = SessionState.authenticating;
     try {
       final response = await api.post<Map<String, dynamic>>(
@@ -115,7 +127,11 @@ class AuthService extends GetxService {
     }
   }
 
-  Future<void> logout() {
+  Future<void> logout() => _runningLogout ??= _startLogout().whenComplete(
+    () => _runningLogout = null,
+  );
+
+  Future<void> _startLogout() {
     final coordinator = _logoutCoordinator;
     if (coordinator == null) {
       return _logoutWithoutCoordinator();
@@ -146,7 +162,7 @@ class AuthService extends GetxService {
     // skip the network round-trip that would otherwise block logout.
     final token = await tokenStore.getToken();
     if (token == null || token.isEmpty) return;
-    await api.post<Object?>(config.logoutEndpoint, userScoped: false);
+    await api.postWithin(_remoteLogoutTimeout, config.logoutEndpoint);
   }
 
   Future<void> _clearLocalSession() async {

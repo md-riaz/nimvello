@@ -1,6 +1,6 @@
 # 1 — Install & Boot
 
-Starting from scratch? [Build your first app](first-app.md) to run a users list from sample data.
+Starting from scratch? `nimvello new` does everything on this page for you: [build your first app](first-app.md).
 
 **What you'll do:** Add Nimvello to your app, call `Nimvello.boot()` before `runApp`, and verify the setup works in mock mode — no backend required.
 

@@ -1,6 +1,8 @@
 import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
+export 'src/auth_wiring.dart';
+export 'src/cli_source.dart';
 export 'src/discovery.dart';
 export 'src/mcp_server.dart';
 export 'src/source_scan.dart';
@@ -76,8 +78,10 @@ class NimvelloCommand {
 const nimvelloCommands = <NimvelloCommand>[
   NimvelloCommand(
     'new',
-    '<name> [--platforms=<list>] [--with-users]',
-    'Create a Nimvello app, optionally starting with a sample users list.',
+    '<name> [--platforms=<list>] [--with-users] [--no-platforms] '
+        '[--no-pub-get]',
+    'Create a Nimvello app for Android, iOS, and web, or for the listed '
+        'platforms, optionally starting with a sample users list.',
   ),
   NimvelloCommand('list', '', 'List available commands.'),
   NimvelloCommand('make:migration', '<name>', 'Generate a database migration.'),
@@ -90,8 +94,9 @@ const nimvelloCommands = <NimvelloCommand>[
   ),
   NimvelloCommand(
     'make:auth',
-    '--sanctum',
-    'Scaffold the login and auth flow.',
+    '',
+    'Add login and logout: the login page, its route, and a guard that sends '
+        'guests there.',
   ),
   NimvelloCommand(
     'make:theme',
@@ -430,6 +435,20 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     ],
   ),
 };
+
+/// Lets a release build reach the API: Flutter's Android template asks for
+/// network access in debug and profile builds only.
+String addInternetPermission(String manifest) {
+  const permission = 'android.permission.INTERNET';
+  final open = RegExp(r'<manifest[^>]*>').firstMatch(manifest);
+  if (open == null || manifest.contains(permission)) return manifest;
+  final newline = manifest.contains('\r\n') ? '\r\n' : '\n';
+  return manifest.replaceRange(
+    open.end,
+    open.end,
+    '$newline    <uses-permission android:name="$permission"/>',
+  );
+}
 
 /// The location of the top-level `dependencies:` block within a
 /// `pubspec.yaml` [content] string, as found by [pubspecDependenciesBlock]:

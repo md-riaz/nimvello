@@ -1,20 +1,26 @@
 # Commands
 
-Run commands from the package or generated app directory they target. No project-wide command is required for MVP setup.
+Install the CLI once, from Git while the packages aren't on pub.dev:
+
+```sh
+dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
+```
+
+Run the same command again to update it. Then use `nimvello` from the generated app directory. Every generated app also has the CLI as a dev dependency, so `dart run nimvello_cli` works there without a global install.
 
 ## CLI commands
 
-`dart run nimvello_cli help` prints the same list.
+`nimvello help` prints the same list.
 
 <!-- generated:cli-commands source=packages/nimvello_cli/lib/nimvello_cli.dart — do not edit; run tool/check_docs.sh --write -->
 | Command | What it does |
 |---|---|
-| `nimvello new <name> [--platforms=<list>] [--with-users]` | Create a Nimvello app, optionally starting with a sample users list. |
+| `nimvello new <name> [--platforms=<list>] [--with-users] [--no-platforms] [--no-pub-get]` | Create a Nimvello app for Android, iOS, and web, or for the listed platforms, optionally starting with a sample users list. |
 | `nimvello list` | List available commands. |
 | `nimvello make:migration <name>` | Generate a database migration. |
 | `nimvello make:repository <name>` | Generate a data repository. |
 | `nimvello make:module <name> [--crud] [--form]` | Generate a module: factory, routes, model, data source, repository, service, controller, and pages. |
-| `nimvello make:auth --sanctum` | Scaffold the login and auth flow. |
+| `nimvello make:auth` | Add login and logout: the login page, its route, and a guard that sends guests there. |
 | `nimvello make:theme [--preset <aurora\|meadow\|neutral\|corporate>] [--font <family>] [--force]` | Generate an app theme from a nimvello_flutter_ui preset. |
 | `nimvello make:notifications` | Generate the in-app notification center module. |
 | `nimvello make:pwa` | Write a production web manifest and an offline service worker. |
@@ -46,7 +52,9 @@ flutter analyze
 flutter test
 ```
 
-## CLI package
+## Working on the CLI
+
+Run it from a checkout of this repository. An app created this way depends on the checkout by path.
 
 ```bash
 cd packages/nimvello_cli
@@ -61,7 +69,7 @@ The commands above run fine from `packages/nimvello_cli` because `dart run nimve
 
 ```bash
 cd admin_panel
-dart run nimvello_cli make:auth --sanctum
+dart run nimvello_cli make:auth
 dart run nimvello_cli make:module users --crud
 dart run nimvello_cli make:notifications
 dart run nimvello_cli make:pwa
@@ -130,7 +138,7 @@ Installable packages:
 | `nimvello_flutter_ui` | Material theme presets, tokens, and composite components. | `theme: ThemePreset.aurora.light()` on your app (manual) | [ui](packages/ui.md) |
 <!-- /generated:installable-packages -->
 
-Packages marked *automatic* are `NimvelloPlugin`s and get spliced into `plugins: [...]`. Packages marked *manual* only get the pubspec dependency; the command prints the remaining wiring steps. None of these are published to pub.dev yet, so override each with a git or path dependency after installing.
+Packages marked *automatic* are `NimvelloPlugin`s and get spliced into `plugins: [...]`. Packages marked *manual* only get the pubspec dependency; the command prints the remaining wiring steps. A package comes from the same place as the app's `nimvello`: its Git repository, its path, or pub.dev.
 
 ```bash
 dart run nimvello_cli install nimvello_offline

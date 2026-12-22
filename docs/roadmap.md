@@ -28,6 +28,7 @@
 - CRUD scaffolding with an adaptive app shell, a responsive data table, and Material detail and form pages. `nimvello make:module <name> --crud` registers the index and child routes in a generated app's router. See [Scaffolding](scaffolding.md#scaffold-a-crud-module).
 - Six GetX and UI lint rules load through Dart's native analyzer plugin API. See [Toolchain baseline](toolchain.md#analyzer-plugin).
 - Installed component guidance for the adaptive shell, data table, search field, and expandable form sections: keyboard behavior, caller-supplied labels, and supported theme overrides in human and JSON `nimvello component` details. See [Agent Tooling](agent-tooling.md#nimvello-component).
+- App creation without a checkout, and login with its route, guard and logout from one command: `nimvello new` and `nimvello make:auth`. See [Scaffolding](scaffolding.md#start-a-new-app).
 - [Authenticated Users walkthrough](first-app.md#authenticate-and-read-users-from-your-api) for the Laravel Sanctum scaffold, with endpoint and response contracts.
 
 ## Later

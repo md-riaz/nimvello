@@ -34,7 +34,11 @@ jobs:
         run: tool/pub_get_all.sh
 
       - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed packages examples
+        run: |
+          if ! dart format --set-exit-if-changed packages examples; then
+            git diff -- '*.dart'
+            exit 1
+          fi
 
       - name: Check docs match shipped code
         run: tool/check_docs.sh

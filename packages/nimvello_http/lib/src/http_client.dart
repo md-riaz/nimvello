@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:get/get.dart' hide FormData, MultipartFile, Response;
 
@@ -89,6 +91,21 @@ class ApiHttpClient extends GetxService {
       ),
       parser,
     );
+  }
+
+  /// Sends a POST outside the user scope and cancels it after [limit]. A plain
+  /// `Future.timeout` would leave the request running, and an interceptor that
+  /// retries it later would send whichever token is stored by then.
+  Future<void> postWithin(Duration limit, String path) async {
+    final cancelToken = CancelToken();
+    final timer = Timer(limit, () => cancelToken.cancel('No answer in time.'));
+    try {
+      await dio.post<Object?>(path, cancelToken: cancelToken);
+    } on DioException catch (error) {
+      throw _normalize(error);
+    } finally {
+      timer.cancel();
+    }
   }
 
   Future<ApiResponse<T>> put<T>(

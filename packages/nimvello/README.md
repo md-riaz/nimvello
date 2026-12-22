@@ -86,7 +86,8 @@ custom model.
 For tests, `await Nimvello.testBoot()` resets the service locator and uses
 in-memory storage, no-op feedback and disabled notifications by default. Pass
 `config`, `storage`, `feedback` or `plugins` to customize it, and call
-`await Nimvello.reset()` during teardown. Controllers expose `errorMessage` as
+`await Nimvello.reset()` during teardown. `Nimvello.actingAs(user)` signs a user
+in without a request. Controllers expose `errorMessage` as
 null when their reactive `error` is empty.
 
 ---
