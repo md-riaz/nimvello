@@ -13,5 +13,6 @@ dependencies:
     path: ../nimvello_storage
 
 dev_dependencies:
+  dio: ^5.9.0
   flutter_test:
     sdk: flutter

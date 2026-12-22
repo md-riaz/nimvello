@@ -66,10 +66,11 @@ AppRoutes.users when !Nimvello.auth.check => page(LoginPage()),
     const module = 'static LoginController loginController() => ours();';
     const page = 'const LoginPage({required this.controller, super.key});';
     bool fits(String module, String page) =>
-        authModuleFitsRoute(module: module, page: page);
+        authModuleFitsRoute(module: module, controller: '', page: page);
     expect(fits(module, page), isTrue);
     expect(fits('static AuthController controller() => x();', page), isFalse);
     expect(fits(module, 'const LoginPage({super.key});'), isFalse);
+    expect(fits(module, '$page widget.controller.closeTextFields();'), isFalse);
     expect(hasRouteName("static const home = '/';", 'home'), isTrue);
     expect(hasRouteName("static const homes = '/';", 'home'), isFalse);
   });
@@ -102,5 +103,9 @@ AppRoutes.users when !Nimvello.auth.check => page(LoginPage()),
       'users',
     );
     expect(startRouteName('void main() {}'), isNull);
+    expect(
+      startRouteName('const App({this.initialRoute = AppRoutes.login});'),
+      isNull,
+    );
   });
 }

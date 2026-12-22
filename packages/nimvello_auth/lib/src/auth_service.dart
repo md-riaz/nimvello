@@ -162,9 +162,7 @@ class AuthService extends GetxService {
     // skip the network round-trip that would otherwise block logout.
     final token = await tokenStore.getToken();
     if (token == null || token.isEmpty) return;
-    await api
-        .post<Object?>(config.logoutEndpoint, userScoped: false)
-        .timeout(_remoteLogoutTimeout);
+    await api.postWithin(_remoteLogoutTimeout, config.logoutEndpoint);
   }
 
   Future<void> _clearLocalSession() async {

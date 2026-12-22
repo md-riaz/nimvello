@@ -59,7 +59,7 @@ Once logged in, session state is available from anywhere:
 ```dart
 Nimvello.auth.check;         // bool — true when authenticated
 Nimvello.auth.user;          // AuthUser? — current user
-Nimvello.auth.sessionState;  // SessionState enum
+Nimvello.auth.state;         // Rx<SessionState>
 ```
 
 `Nimvello.auth.user` carries the roles and permissions that power the [Permissions](permissions.md) system.
@@ -96,7 +96,7 @@ The coordinator runs in order:
 8. Clears token, user, permissions, and private user cache.
 9. Disposes user-scope and feature-scope dependencies.
 
-A login that starts while a logout runs waits for it, so the new session is not cleared.
+A login that starts while a logout runs waits for it, so the new session is not cleared. Don't sign in from a logout hook: the login would wait for the logout that runs the hook.
 
 **Never** call `Nimvello.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
 

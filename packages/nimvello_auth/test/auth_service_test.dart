@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_http/nimvello_http.dart';
@@ -64,8 +66,11 @@ void main() {
   testWidgets('a server that does not answer cannot block a logout', (
     tester,
   ) async {
+    final api = _LoginApi();
+    final server = _SilentServer();
+    api.dio.httpClientAdapter = server;
     final auth = await AuthService(
-      api: _LoginApi(),
+      api: api,
       storage: await InMemoryStorage().init(),
       config: const AuthConfig(),
     ).init();
@@ -77,6 +82,7 @@ void main() {
     expect(ended, isFalse);
     await tester.pump(const Duration(seconds: 2));
     expect(ended, isTrue);
+    expect(server.cancelled, isTrue);
     expect(auth.check, isFalse);
     expect(await auth.token(), isNull);
   });
@@ -87,7 +93,6 @@ class _LoginApi extends ApiHttpClient {
 
   int logins = 0;
 
-  /// Answers a login, and leaves every other request open.
   @override
   Future<ApiResponse<T>> post<T>(
     String path, {
@@ -95,7 +100,6 @@ class _LoginApi extends ApiHttpClient {
     T Function(Object? value)? parser,
     bool userScoped = true,
   }) {
-    if (path != '/auth/login') return Completer<ApiResponse<T>>().future;
     logins++;
     return Future.value(
       ApiResponse(
@@ -107,6 +111,24 @@ class _LoginApi extends ApiHttpClient {
       ),
     );
   }
+}
+
+/// Never answers, and records whether the request was given up.
+class _SilentServer implements HttpClientAdapter {
+  bool cancelled = false;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    unawaited(cancelFuture?.whenComplete(() => cancelled = true));
+    return Completer<ResponseBody>().future;
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 class _SlowLogout implements LogoutHandler {

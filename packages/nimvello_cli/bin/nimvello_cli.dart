@@ -1108,6 +1108,9 @@ void _makeAuth(List<String> arguments) {
       !hasRouteName(routes, startRoute) ||
       !authModuleFitsRoute(
         module: _readIfExists(File(p.join(base, 'auth_module.dart'))),
+        controller: _readIfExists(
+          File(p.join(base, 'controllers', 'login_controller.dart')),
+        ),
         page: _readIfExists(File(p.join(base, 'pages', 'login_page.dart'))),
       )) {
     stdout.writeln(
