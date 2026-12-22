@@ -118,6 +118,17 @@ abstract interface class DesktopStoragePort {
   Future<void> set(String key, String value);
 }
 
+/// Durable storage for the single marker of `SessionLedger`.
+///
+/// A write must be atomic: after a crash, [read] returns either the old marker
+/// or the new one.
+abstract interface class SessionMarkerPort {
+  /// The stored marker, or `null` when there is none.
+  Future<String?> read();
+
+  Future<void> write(String marker);
+}
+
 /// The tray icon.
 abstract interface class TrayPort {
   /// Creates the icon and its menu. Returns `false` when the platform has no

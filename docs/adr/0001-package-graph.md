@@ -46,7 +46,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `nimvello_cli` | — | `path`, `pub_semver`, `yaml` |
 | `nimvello_core` | — | `get` |
 | `nimvello_db` | `nimvello_core`, `nimvello_http` | `dio`, `drift`, `get`, `path`, `path_provider`, `sqlite3` |
-| `nimvello_desktop` | `nimvello_core` | `app_links`, `ffi`, `get`, `nativeapi`, `nativeapi_flutter`, `power_state_monitor`, `shared_preferences`, `tray_manager`, `win32`, `window_manager`, `windows_single_instance` |
+| `nimvello_desktop` | `nimvello_core` | `app_links`, `ffi`, `get`, `nativeapi`, `nativeapi_flutter`, `path_provider`, `power_state_monitor`, `shared_preferences`, `tray_manager`, `win32`, `window_manager`, `windows_single_instance` |
 | `nimvello_env` | `nimvello_core` | `get` |
 | `nimvello_fcm` | `nimvello_notifications` | `firebase_core`, `firebase_messaging` |
 | `nimvello_flutter_ui` | — | `material_ui` |

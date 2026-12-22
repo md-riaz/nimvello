@@ -52,6 +52,7 @@ Each native capability has a **port interface** in `ports.dart`, implemented onc
 | Sleep/wake | power_state_monitor | 0.1.2 | Windows only |
 | Global hotkeys | win32 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | 6.4.0 | Windows only |
 | Window storage | shared_preferences | 2.5.6 | Persists window bounds |
+| Session ledger | path_provider | 2.1.x | Locates the file for the session record |
 
 ### Why not launch_at_startup?
 
@@ -322,6 +323,54 @@ display data, valid saved coordinates are restored as supplied.
 - Set `persistWindowBounds: false` to disable restoring and saving bounds
 
 Custom setups can pass any `DesktopStoragePort` implementation to the coordinator, or omit the `storage` parameter to disable persistence.
+
+## Session ledger
+
+Turn on `sessionLedger` to learn at startup how the previous session ended:
+
+```dart
+DesktopConfig(
+  appId: 'com.example.myapp',
+  appName: 'My App',
+  sessionLedger: true, // needs singleInstance, which is on by default
+)
+```
+
+Read the answer after boot:
+
+```dart
+final previous = NimvelloDesktop.previousSession;
+if (previous.outcome == PreviousSessionOutcome.ungracefulUnknown) {
+  breadcrumbs.add(
+    'previous session ended without a recorded exit',
+    data: {'lastState': previous.lastState?.name},
+  );
+}
+```
+
+| `outcome` | Meaning |
+|---|---|
+| `none` | No earlier session is on record, or the ledger is off |
+| `graceful` | The app recorded why it was exiting. See `exitIntent` |
+| `ungracefulUnknown` | The app did not record an exit, or the record is unreadable |
+
+`ungracefulUnknown` is all that can be known from a missing record. It can be a crash, a forced end from Task Manager, a power loss, or an exit your app never reported. Don't label it a crash in a report or in front of a user.
+
+**Exit intents.** The tray's Quit entry, `NimvelloDesktop.quit()`, and closing a window that does not hide to the tray all record `userQuit`. Pass another intent when you know it:
+
+```dart
+await NimvelloDesktop.quit(intent: ExitIntent.updateRestart);
+```
+
+When something else ends the process, such as an installer, record the intent just before you hand over with `NimvelloDesktop.recordExitIntent(ExitIntent.updateRestart)`. `ExitIntent.systemShutdown` works the same way. Nimvello does not detect a shutdown for you, so an app that is ended by one without recording it reports `ungracefulUnknown`.
+
+Hiding to the tray is not an exit. `lastState` tells you whether the session was last `starting`, `visible`, `hidden`, or `suspended`.
+
+**What is stored.** One JSON file in the app's private data directory, with a format version, one boolean, and two of the fixed names above. It has no arguments, links, window titles, or identifiers. The file is replaced atomically, only when the state changes, and there is no timer.
+
+**One writer.** The ledger starts after the single-instance claim, so a second launch never touches it. Where `singleInstance` is off or unsupported, which includes Linux, the ledger stays off and `capabilities.problems['sessionLedger']` says why.
+
+To keep the record elsewhere, implement `SessionMarkerPort` and pass it as `sessionMarker` to `DesktopCoordinator`. Its `write` must be atomic.
 
 ## Protocol / deep-link registration
 
@@ -611,6 +660,7 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `
 - `FakePowerPort` — emits power signals on demand
 - `FakeHotkeyPort` — simulates registrations, conflicts, and `trigger()`/`press()`/`release()` signals
 - `FakeDesktopStoragePort` — `Map<String, String>` backed storage
+- `FakeSessionMarkerPort` — in-memory session record with a write history and controllable failures
 - `FakePermissionPort` — controllable permission statuses, request outcomes, and settings deep-link tracking
 - `FakeForegroundAppPort` — controllable foreground status and `ForegroundTarget`
 - `FakeClipboardPastePort` — in-memory multi-format snapshot/restore with external-write simulation

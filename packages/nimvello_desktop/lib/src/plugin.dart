@@ -11,6 +11,7 @@ import 'adapters/hotkey_adapter.dart';
 import 'adapters/link_adapter.dart';
 import 'adapters/permissions_adapter.dart';
 import 'adapters/power_adapter.dart';
+import 'adapters/session_marker_adapter.dart';
 import 'adapters/single_instance_adapter.dart';
 import 'adapters/storage_adapter.dart';
 import 'adapters/tray_adapter.dart';
@@ -25,6 +26,7 @@ import 'input/text_injection.dart';
 import 'overlay/adapter.dart';
 import 'overlay/overlay_hud.dart';
 import 'permissions/permissions.dart';
+import 'session/session_ledger.dart';
 
 /// Wires desktop lifecycle (close-to-tray, single instance, protocol links,
 /// auto-start, power events) into a Nimvello app.
@@ -86,6 +88,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
             ? const PlatformSecureFieldGuardAdapter()
             : null,
         overlay: OverlayHudAdapter(config: resolved.overlay),
+        sessionMarker: FileSessionMarkerAdapter.applicationSupport(),
       );
       permissions = DesktopPermissions(
         port: permissionPort ?? PermissionsAdapter(),
@@ -182,7 +185,13 @@ class _InertDesktopService implements DesktopService {
   Future<void> setDockIconVisible(bool visible) async {}
 
   @override
-  Future<void> quit() async {}
+  PreviousSession get previousSession => const PreviousSession.none();
+
+  @override
+  Future<void> recordExitIntent(ExitIntent intent) async {}
+
+  @override
+  Future<void> quit({ExitIntent? intent}) async {}
 
   @override
   void reportNotificationActivation({

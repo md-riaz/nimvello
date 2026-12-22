@@ -124,6 +124,33 @@ class FakeDesktopStoragePort implements DesktopStoragePort {
   Future<void> set(String key, String value) async => values[key] = value;
 }
 
+/// In-memory [SessionMarkerPort].
+class FakeSessionMarkerPort implements SessionMarkerPort {
+  FakeSessionMarkerPort([this.marker]);
+
+  String? marker;
+
+  /// Set to make reads or writes fail.
+  bool failReads = false;
+  bool failWrites = false;
+
+  /// Every marker written, oldest first.
+  final List<String> writes = [];
+
+  @override
+  Future<String?> read() async {
+    if (failReads) throw StateError('Session marker is not readable');
+    return marker;
+  }
+
+  @override
+  Future<void> write(String marker) async {
+    if (failWrites) throw StateError('Session marker is not writable');
+    writes.add(marker);
+    this.marker = marker;
+  }
+}
+
 /// In-memory [TrayPort].
 class FakeTrayPort implements TrayPort {
   bool ready = false;

@@ -6,6 +6,7 @@ import 'event.dart';
 import 'hotkey/hotkey.dart';
 import 'input/text_injection.dart';
 import 'overlay/overlay_hud.dart';
+import 'session/session_ledger.dart';
 
 /// Native title bar, no title bar, or content underneath the title bar.
 enum TitleBarStyle { normal, hidden, customTitleBar }
@@ -110,6 +111,7 @@ final class DesktopConfig {
     this.hotkeys = const [],
     this.hideDockIconWhenHidden = false,
     this.overlay,
+    this.sessionLedger = false,
   }) : assert(
          !closeToTray || tray != null,
          'closeToTray needs a tray configuration',
@@ -188,6 +190,14 @@ final class DesktopConfig {
 
   /// Optional defaults for the floating overlay / HUD window.
   final OverlayHudConfig? overlay;
+
+  /// Whether to record how each session ends, so that the next one can read it
+  /// from [DesktopService.previousSession].
+  ///
+  /// Needs [singleInstance], because only the process that owns the instance
+  /// may write the record. Where that is off or unsupported, the ledger stays
+  /// off and [DesktopCapabilities.problems] says so under `sessionLedger`.
+  final bool sessionLedger;
 
   /// Whether this process was started by the auto-start entry.
   bool get launchedByAutoStart => launchArguments.contains(autoStartArgument);
@@ -328,8 +338,24 @@ abstract interface class DesktopService {
   /// between regular and accessory). Clean no-op on platforms without a Dock.
   Future<void> setDockIconVisible(bool visible);
 
+  /// How the session before this one ended.
+  ///
+  /// [PreviousSession.none] until [initialize] completes, and always when
+  /// [DesktopConfig.sessionLedger] is off.
+  PreviousSession get previousSession;
+
+  /// Records why the app is about to exit, for an exit that does not go through
+  /// [quit], such as an installer that ends the process.
+  ///
+  /// Does nothing when the session ledger is off. If the app keeps running, the
+  /// next window or power change marks the session active again.
+  Future<void> recordExitIntent(ExitIntent intent);
+
   /// Closes the window for real, bypassing close-to-tray.
-  Future<void> quit();
+  ///
+  /// [intent] is what the session ledger records. It defaults to the intent
+  /// given to [recordExitIntent], or else to [ExitIntent.userQuit].
+  Future<void> quit({ExitIntent? intent});
 
   /// Turns launching at login on or off. Throws [UnsupportedError] when
   /// [DesktopCapabilities.autoStart] is `false`.
