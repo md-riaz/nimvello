@@ -40,7 +40,7 @@ In a generated app this is the whole setup:
 - The generated Dashboard and Users pages get the logout button.
 - `test/modules/auth/auth_flow_test.dart` checks the guest and logout flow. The generated start test now signs a user in with `Nimvello.actingAs`.
 
-To let guests open a route, such as a registration page, put its case above the login case in `AppRouter.onGenerateRoute`.
+To let guests open a route, such as a registration page, put its case above `_ when !Nimvello.auth.check` in `AppRouter.onGenerateRoute`.
 
 The command keeps files that already exist, so it is safe to run again. When the app has its own router or auth module, it writes the missing files and prints the steps that are left. For `GetPage` routes, use `middlewares: Nimvello.authOnly`.
 

@@ -1134,6 +1134,10 @@ void _makeAuth(List<String> arguments) {
         : 'Registered /login. Guests see it first, then the route they opened.',
   );
 
+  // A kept button can need arguments that only the app knows.
+  final fitsAppBar = _readIfExists(
+    File(p.join(base, 'widgets', 'logout_button.dart')),
+  ).contains('const LogoutButton({super.key});');
   var hasLogout = false;
   for (final (path, title, importPath) in [
     (
@@ -1148,11 +1152,13 @@ void _makeAuth(List<String> arguments) {
     ),
   ]) {
     final file = File(p.join('lib', 'app', 'modules', path));
-    final page = addLogoutButton(
-      _readIfExists(file),
-      title: title,
-      importPath: importPath,
-    );
+    final page = fitsAppBar
+        ? addLogoutButton(
+            _readIfExists(file),
+            title: title,
+            importPath: importPath,
+          )
+        : null;
     if (page == null) continue;
     file.writeAsStringSync(page);
     hasLogout = true;
@@ -3794,6 +3800,9 @@ NimvelloGitSource? _gitSource() {
       if (lockfile.existsSync()) {
         final source = nimvelloGitSource(lockfile.readAsStringSync());
         if (source != null) return source;
+        // The nearest lockfile is the one of this CLI. Another one further up
+        // says nothing about where it came from.
+        break;
       }
       final parent = p.dirname(dir);
       if (parent == dir) break;
