@@ -7,80 +7,86 @@ import 'package:yaml/yaml.dart';
 /// checkout, then creates, extends and tests an app. The URL is this
 /// repository, so the test covers the last commit, not uncommitted changes.
 void main() {
-  test('an app is created and tested without cloning Nimvello', () async {
-    try {
-      await Process.run('flutter', ['--version']);
-    } on ProcessException {
-      markTestSkipped('Flutter is required to create an app.');
-      return;
-    }
-    final temp = Directory.systemTemp.createTempSync('nimvello_clone_free_');
-    addTearDown(() => temp.deleteSync(recursive: true));
-    final top = await Process.run('git', ['rev-parse', '--show-toplevel']);
-    final url = Uri.directory(top.stdout.toString().trim()).toString();
-    final cache = '${temp.path}/pub_cache';
+  test(
+    'an app is created and tested without cloning Nimvello',
+    () async {
+      try {
+        await Process.run('flutter', ['--version']);
+      } on ProcessException {
+        markTestSkipped('Flutter is required to create an app.');
+        return;
+      }
+      final temp = Directory.systemTemp.createTempSync('nimvello_clone_free_');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final top = await Process.run('git', ['rev-parse', '--show-toplevel']);
+      final url = Uri.directory(top.stdout.toString().trim()).toString();
+      final cache = '${temp.path}/pub_cache';
 
-    Future<ProcessResult> run(
-      String executable,
-      List<String> args, {
-      String? directory,
-    }) async {
-      final result = await Process.run(
-        executable,
-        args,
-        workingDirectory: directory ?? temp.path,
-        environment: {'PUB_CACHE': cache},
-      );
+      Future<ProcessResult> run(
+        String executable,
+        List<String> args, {
+        String? directory,
+      }) async {
+        final result = await Process.run(
+          executable,
+          args,
+          workingDirectory: directory ?? temp.path,
+          environment: {'PUB_CACHE': cache},
+        );
+        expect(
+          result.exitCode,
+          0,
+          reason: '$executable $args\n${result.stdout}\n${result.stderr}',
+        );
+        return result;
+      }
+
+      await run('dart', [
+        'pub',
+        'global',
+        'activate',
+        '--source',
+        'git',
+        url,
+        '--git-path',
+        'packages/nimvello_cli',
+      ]);
+      await run('$cache/bin/nimvello', [
+        'new',
+        'blog',
+        '--with-users',
+        '--platforms=android,web',
+      ]);
+
+      final app = '${temp.path}/blog';
+      final pubspec = loadYaml(File('$app/pubspec.yaml').readAsStringSync());
+      expect(pubspec['dependencies']['nimvello'], {
+        'git': {'url': url, 'path': 'packages/nimvello'},
+      });
       expect(
-        result.exitCode,
-        0,
-        reason: '$executable $args\n${result.stdout}\n${result.stderr}',
+        pubspec['dev_dependencies']['nimvello_cli']['git']['path'],
+        'packages/nimvello_cli',
       );
-      return result;
-    }
+      expect(File('$app/web/index.html').existsSync(), isTrue);
+      expect(
+        File('$app/android/app/src/main/AndroidManifest.xml')
+            .readAsStringSync(),
+        contains('android.permission.INTERNET'),
+      );
 
-    await run('dart', [
-      'pub',
-      'global',
-      'activate',
-      '--source',
-      'git',
-      url,
-      '--git-path',
-      'packages/nimvello_cli',
-    ]);
-    await run('$cache/bin/nimvello', [
-      'new',
-      'blog',
-      '--with-users',
-      '--platforms=android,web',
-    ]);
-
-    final app = '${temp.path}/blog';
-    final pubspec = loadYaml(File('$app/pubspec.yaml').readAsStringSync());
-    expect(pubspec['dependencies']['nimvello'], {
-      'git': {'url': url, 'path': 'packages/nimvello'},
-    });
-    expect(
-      pubspec['dev_dependencies']['nimvello_cli']['git']['path'],
-      'packages/nimvello_cli',
-    );
-    expect(File('$app/web/index.html').existsSync(), isTrue);
-    expect(
-      File('$app/android/app/src/main/AndroidManifest.xml').readAsStringSync(),
-      contains('android.permission.INTERNET'),
-    );
-
-    await run('$cache/bin/nimvello', ['make:auth'], directory: app);
-    await run('dart', [
-      'run',
-      'nimvello_cli',
-      'make:module',
-      'posts',
-      '--crud',
-    ], directory: app);
-    await run('flutter', ['analyze'], directory: app);
-    await run('flutter', ['test'], directory: app);
-    await run('flutter', ['build', 'web'], directory: app);
-  }, testOn: 'linux', timeout: const Timeout(Duration(minutes: 12)));
+      await run('$cache/bin/nimvello', ['make:auth'], directory: app);
+      await run('dart', [
+        'run',
+        'nimvello_cli',
+        'make:module',
+        'posts',
+        '--crud',
+      ], directory: app);
+      await run('flutter', ['analyze'], directory: app);
+      await run('flutter', ['test'], directory: app);
+      await run('flutter', ['build', 'web'], directory: app);
+    },
+    testOn: 'linux',
+    timeout: const Timeout(Duration(minutes: 12)),
+  );
 }

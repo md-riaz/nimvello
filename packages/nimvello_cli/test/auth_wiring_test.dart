@@ -17,8 +17,7 @@ class AppRouter {
 }
 ''';
 
-String? _wire(String router) =>
-    wireLoginIntoRouter(router, startRoute: 'home');
+String? _wire(String router) => wireLoginIntoRouter(router, startRoute: 'home');
 
 void main() {
   test('the login case comes before every other route', () {

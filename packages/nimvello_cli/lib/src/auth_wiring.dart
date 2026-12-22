@@ -15,25 +15,23 @@ bool routerGuardsRoutes(String router) =>
 /// route, and sends a signed-in user from it to `AppRoutes.[startRoute]`.
 /// Returns `null` when the source isn't shaped like a generated
 /// `app_router.dart`, so the caller can print the manual steps instead.
-String? wireLoginIntoRouter(
-  String router, {
-  required String startRoute,
-}) => _edit(router, (source) {
-  if (!_once(source, _routerImport) ||
-      !_once(source, _routerSwitch) ||
-      !source.contains('static MaterialPageRoute<void> page<') ||
-      !source.contains("import 'package:nimvello/nimvello.dart';") ||
-      source.contains('AppRoutes.login') ||
-      source.contains('LoginPage')) {
-    return null;
-  }
-  return source
-      .replaceFirst(_routerImport, '$loginRouteImports$_routerImport')
-      .replaceFirst(
-        _routerSwitch,
-        '$_routerSwitch${loginRouteCases(startRoute)}',
-      );
-});
+String? wireLoginIntoRouter(String router, {required String startRoute}) =>
+    _edit(router, (source) {
+      if (!_once(source, _routerImport) ||
+          !_once(source, _routerSwitch) ||
+          !source.contains('static MaterialPageRoute<void> page<') ||
+          !source.contains("import 'package:nimvello/nimvello.dart';") ||
+          source.contains('AppRoutes.login') ||
+          source.contains('LoginPage')) {
+        return null;
+      }
+      return source
+          .replaceFirst(_routerImport, '$loginRouteImports$_routerImport')
+          .replaceFirst(
+            _routerSwitch,
+            '$_routerSwitch${loginRouteCases(startRoute)}',
+          );
+    });
 
 /// The imports [wireLoginIntoRouter] adds.
 const loginRouteImports = '''
@@ -70,9 +68,8 @@ String? addLoginRouteName(String routes) => _edit(routes, (source) {
 
 /// The `AppRoutes` name that the app in [main] starts on, or `null` when
 /// [main] doesn't name one the way a generated app does.
-String? startRouteName(String main) => RegExp(
-  r'this\.initialRoute = AppRoutes\.(\w+)',
-).firstMatch(main)?.group(1);
+String? startRouteName(String main) =>
+    RegExp(r'this\.initialRoute = AppRoutes\.(\w+)').firstMatch(main)?.group(1);
 
 /// Whether an existing auth module with these sources fits the route that
 /// [wireLoginIntoRouter] adds. A file that an app replaced may not.
