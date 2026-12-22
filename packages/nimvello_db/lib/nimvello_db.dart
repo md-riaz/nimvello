@@ -6,6 +6,7 @@ export 'src/query/cached_repository.dart';
 export 'src/query/db_repository.dart';
 export 'src/query/table.dart';
 export 'src/database.dart';
+export 'src/location.dart';
 export 'src/plugin.dart';
 export 'src/schema.dart';
 export 'src/sql_database.dart';

@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:drift/wasm.dart';
 
+import '../location.dart';
+
 /// Web default executor: a `WasmDatabase`, resolved via [WasmDatabase.open]
 /// which probes the browser for the best available persistence backend
 /// (OPFS when available, falling back to IndexedDB) and runs the database in
@@ -15,7 +17,14 @@ import 'package:drift/wasm.dart';
 ///
 /// Wrapped in a [LazyDatabase] so the async probing/worker-spawning only
 /// happens once the database is first used, not at construction time.
-QueryExecutor defaultNimvelloDbExecutor(String databaseName) {
+///
+/// [location] and [directoryResolver] only apply to native platforms. The
+/// browser decides where the data lives.
+QueryExecutor defaultNimvelloDbExecutor(
+  String databaseName, {
+  DbLocation location = DbLocation.documents,
+  DbDirectoryResolver? directoryResolver,
+}) {
   return LazyDatabase(() async {
     final result = await WasmDatabase.open(
       databaseName: databaseName,

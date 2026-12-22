@@ -1,3 +1,4 @@
+import 'location.dart';
 import 'migration/migration_runner.dart';
 import 'migration/migration.dart';
 
@@ -10,11 +11,15 @@ class DbSchema {
   final List<DbMigration> migrations;
   final List<String> clearOnLogout;
 
+  /// Where a relative [databaseName] is stored on native platforms.
+  final DbLocation location;
+
   const DbSchema({
     this.databaseName = 'app.db',
     this.version = 1,
     this.migrations = const [],
     this.clearOnLogout = const [],
+    this.location = DbLocation.documents,
   });
 
   /// Uses the highest migration version, with a minimum of 1.
@@ -25,6 +30,7 @@ class DbSchema {
     String databaseName = 'app.db',
     required List<DbMigration> migrations,
     List<String> clearOnLogout = const [],
+    DbLocation location = DbLocation.documents,
   }) {
     final runner = DbMigrationRunner(migrations);
     final version = runner.maxVersion;
@@ -33,6 +39,7 @@ class DbSchema {
       version: version > 0 ? version : 1,
       migrations: runner.migrations,
       clearOnLogout: clearOnLogout,
+      location: location,
     );
   }
 }

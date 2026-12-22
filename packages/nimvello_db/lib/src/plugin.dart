@@ -6,6 +6,7 @@ import 'migration/migration.dart';
 import 'query/sql_identifier.dart';
 import 'query/table.dart';
 import 'database.dart';
+import 'location.dart';
 import 'schema.dart';
 import 'sql_database.dart';
 
@@ -18,6 +19,7 @@ import 'sql_database.dart';
 ///   plugins: [
 ///     NimvelloDbPlugin(
 ///       databaseName: 'app.db',
+///       location: DbLocation.applicationSupport,
 ///       version: 1,
 ///       migrations: [CreateTodosTable()],
 ///       clearOnLogout: ['messages', 'permission_cache'],
@@ -52,6 +54,17 @@ class NimvelloDbPlugin extends NimvelloPlugin {
   /// normally leave this `null`.
   final QueryExecutor? executor;
 
+  /// Where a relative [databaseName] is stored on native platforms.
+  ///
+  /// Defaults to [DbLocation.documents], where earlier versions put it, so an
+  /// existing app keeps opening the same file. New apps should pass
+  /// [DbLocation.applicationSupport]; `nimvello install nimvello_db` does.
+  final DbLocation location;
+
+  /// Overrides how [location] maps to a directory. Defaults to
+  /// `path_provider`.
+  final DbDirectoryResolver? directoryResolver;
+
   /// Table names whose rows are deleted on logout (`DELETE FROM "<table>"` —
   /// all rows, schema and connection preserved), all inside a single
   /// transaction so a failure partway through rolls back every delete rather
@@ -75,6 +88,8 @@ class NimvelloDbPlugin extends NimvelloPlugin {
     this.version = 1,
     this.migrations = const [],
     this.executor,
+    this.location = DbLocation.documents,
+    this.directoryResolver,
     this.clearOnLogout = const [],
     this.onLogout,
   });
@@ -83,12 +98,15 @@ class NimvelloDbPlugin extends NimvelloPlugin {
   NimvelloDbPlugin.fromSchema(
     DbSchema schema, {
     QueryExecutor? executor,
+    DbDirectoryResolver? directoryResolver,
     Future<void> Function(SqlDatabase db)? onLogout,
   }) : this(
          databaseName: schema.databaseName,
          version: schema.version,
          migrations: schema.migrations,
          clearOnLogout: schema.clearOnLogout,
+         location: schema.location,
+         directoryResolver: directoryResolver,
          executor: executor,
          onLogout: onLogout,
        );
@@ -103,6 +121,8 @@ class NimvelloDbPlugin extends NimvelloPlugin {
       version: version,
       migrations: migrations,
       executor: executor,
+      location: location,
+      directoryResolver: directoryResolver,
     ).open();
     context.put<AppDatabase>(db);
 

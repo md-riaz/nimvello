@@ -291,13 +291,14 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
   'nimvello_db': NimvelloPackageInstall(
     name: 'nimvello_db',
     summary: 'Reactive local database on drift (native and web WASM SQLite).',
-    wiring: '`plugins: [NimvelloDbPlugin()]` (automatic)',
+    wiring: '`plugins: [NimvelloDbPlugin(...)]` (automatic)',
     docs: 'docs/packages/db.md',
     constraint: '^0.0.1',
     importLine: "import 'package:nimvello_db/nimvello_db.dart';",
-    pluginExpr: 'NimvelloDbPlugin()',
+    pluginExpr: 'NimvelloDbPlugin(location: DbLocation.applicationSupport)',
     notes: [
-      'Added nimvello_db and wired NimvelloDbPlugin() into Nimvello.boot().',
+      'Added nimvello_db and wired NimvelloDbPlugin(...) into Nimvello.boot().',
+      'The database file goes in the app\'s private data directory. Pass location: DbLocation.documents for a file the user should be able to find.',
       'Configure it: pass databaseName, version, and a migrations list to NimvelloDbPlugin(...) — the wired call opens an empty database named app.db at version 1.',
       'Define a table with a DbMigration and query it via NimvelloDb.table<Model, int>(...) or a DbRepository.',
       'To clear user-scoped data on logout (shared devices), pass clearOnLogout: [...tables] to NimvelloDbPlugin.',
@@ -708,8 +709,8 @@ bool bootWiresPlugin(String mainContent, String pluginExpr) {
   final listStart = pluginsMatch.start + wholeMatchText.indexOf('[') + 1;
   final listEnd = pluginsMatch.end - 1;
   final listContent = maskedCallBody.substring(listStart, listEnd);
-  final type = pluginExpr.split('(').first;
-  return RegExp('\\b${RegExp.escape(type)}\\s*\\(').hasMatch(listContent);
+  final type = RegExp.escape(pluginExpr.split('(').first);
+  return RegExp('\\b$type(?:\\.\\w+)?\\s*\\(').hasMatch(listContent);
 }
 
 /// Result of attempting to wire a plugin into `Nimvello.boot(...)`.
@@ -797,8 +798,9 @@ String _maskNonCode(String source) {
 /// `plugins: [...]` list passed to the real `Nimvello.boot(...)` call inside
 /// [mainContent] — a `Nimvello.boot(` mentioned only in a comment or string
 /// literal is ignored (see [_maskNonCode]). Idempotent: if [pluginExpr]
-/// already appears anywhere in the content, the content is returned
-/// unchanged with `wired: true`. If no real `Nimvello.boot(` call is found,
+/// already appears anywhere in the content, or the boot call already lists the
+/// same plugin with other arguments, the content is returned unchanged with
+/// `wired: true`. If no real `Nimvello.boot(` call is found,
 /// the import may still be added, but `wired` is false.
 ///
 /// If the call already has a `plugins:` argument that is a plain inline
@@ -815,7 +817,8 @@ PluginWireResult wirePluginIntoBoot(
   required String importLine,
   required String pluginExpr,
 }) {
-  if (mainContent.contains(pluginExpr)) {
+  if (mainContent.contains(pluginExpr) ||
+      bootWiresPlugin(mainContent, pluginExpr)) {
     return PluginWireResult(mainContent, true);
   }
 

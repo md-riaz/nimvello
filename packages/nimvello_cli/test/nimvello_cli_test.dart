@@ -1175,6 +1175,27 @@ Future<void> main() async {
 ''';
       expect(bootWiresPlugin(main, pluginExpr), isTrue);
     });
+
+    test('is true with other arguments or a named constructor', () {
+      for (final wired in [
+        'NimvelloDbPlugin()',
+        "NimvelloDbPlugin(databaseName: 'voip.db')",
+        'NimvelloDbPlugin.fromSchema(schema)',
+      ]) {
+        final main = 'void main() => Nimvello.boot(plugins: [$wired]);';
+        final package = nimvelloPackageCatalog['nimvello_db']!;
+        expect(bootWiresPlugin(main, package.pluginExpr!), isTrue);
+
+        // Installing again must not register the plugin a second time.
+        final result = wirePluginIntoBoot(
+          main,
+          importLine: package.importLine!,
+          pluginExpr: package.pluginExpr!,
+        );
+        expect(result.wired, isTrue);
+        expect(result.content, main);
+      }
+    });
   });
 
   test('catalog contains nimvello_offline', () {
@@ -1214,7 +1235,10 @@ dependencies:
     expect(nimvelloPackageCatalog.containsKey('nimvello_db'), isTrue);
     final package = nimvelloPackageCatalog['nimvello_db']!;
     expect(package.name, 'nimvello_db');
-    expect(package.pluginExpr, 'NimvelloDbPlugin()');
+    expect(
+      package.pluginExpr,
+      'NimvelloDbPlugin(location: DbLocation.applicationSupport)',
+    );
     expect(
       package.importLine,
       "import 'package:nimvello_db/nimvello_db.dart';",

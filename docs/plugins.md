@@ -89,7 +89,7 @@ This lets shared UI (e.g. a settings screen) conditionally show plugin-specific 
 Six official packages are installable with `nimvello install <package>`:
 
 - [`nimvello_offline`](packages/offline.md) — the reference implementation: connectivity awareness plus an offline write queue, installed as `plugins: [NimvelloOfflinePlugin()]`.
-- [`nimvello_db`](packages/db.md) — a cross-platform local database with an Eloquent-style query API, installed as `plugins: [NimvelloDbPlugin()]`.
+- [`nimvello_db`](packages/db.md) — a cross-platform local database with an Eloquent-style query API, installed as `plugins: [NimvelloDbPlugin(location: DbLocation.applicationSupport)]`.
 - [`nimvello_env`](packages/env.md) — Laravel-style `.env` config and dev/staging/prod flavors, installed as `plugins: [NimvelloEnvPlugin()]`.
 - [`nimvello_fcm`](packages/fcm.md) — a Firebase Cloud Messaging `PushAdapter`, wired as `Nimvello.boot(pushAdapter: FcmAdapter())`.
 - [`nimvello_local_notifications`](packages/local-notifications.md) — a `flutter_local_notifications`-backed `LocalNotificationAdapter`, wired as `Nimvello.boot(localAdapter: LocalNotificationsAdapter())`.

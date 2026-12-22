@@ -4,7 +4,7 @@
 /// `dart:io`-only code into the wrong build.
 ///
 /// Both branches expose the same top-level symbols:
-/// - `QueryExecutor defaultNimvelloDbExecutor(String databaseName)`
+/// - `QueryExecutor defaultNimvelloDbExecutor(String databaseName, {...})`
 /// - `QueryExecutor inMemoryNimvelloDbExecutor()`
 ///
 /// Callers can import this file without caring which platform they're building

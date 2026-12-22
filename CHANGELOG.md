@@ -29,6 +29,8 @@
 
 - `nimvello_realtime` adds an injected recovery client with ordered history delivery, bounded stable-ID deduplication, lifecycle fencing, and checkpoints after accepted history events; the existing connection remains the sole transport/retry owner.
 
+- `nimvello_db` takes a `location`: `DbLocation.applicationSupport` stores the database in the app's private data directory, and `DbLocation.documents` stays the default for existing callers. `nimvello install nimvello_db` wires new apps to `applicationSupport`, and no longer adds the plugin again when it is already registered with other arguments. See [where the database file lives](docs/packages/db.md#where-the-database-file-lives).
+
 - `nimvello_desktop` supports title bar style and native window button visibility configuration and runtime updates, plus an opt-in Windows 10 Flutter-rendered caption fallback (`NimvelloDesktopConfig.titleBarFallback`, `NimvelloTitleBarFrame`, and `NimvelloDesktopCapabilities.titleBarCaptionMode`) when native `DWMWA_CAPTION_COLOR` is unsupported.
 - `nimvello_desktop` adds a generic, non-activating floating overlay / HUD port (`OverlayHudPort`, `OverlayHudAdapter`, `OverlayHudState`, `OverlayHudConfig`, `FakeOverlayHudPort`) for Windows (`WS_EX_NOACTIVATE` / `WS_EX_TOPMOST`) and macOS (`NSPanel` with `NSWindowStyleMaskNonactivatingPanel`, `NSFloatingWindowLevel`, and `CanJoinAllSpaces` / `FullScreenAuxiliary`).
 
