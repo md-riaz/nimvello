@@ -4,15 +4,17 @@ Run a users list with sample data, show an email under each name, then connect t
 
 ## Run the users list
 
-Install [Flutter and Chrome](https://docs.flutter.dev/platform-integration/web/setup), Git, and the [required Flutter and Dart versions](toolchain.md). In a terminal, run:
+Install [Flutter and Chrome](https://docs.flutter.dev/platform-integration/web/setup), Git, and the [required Flutter and Dart versions](toolchain.md). Then install the Nimvello CLI once:
 
 ```sh
-git clone https://github.com/md-riaz/nimvello.git
-cd nimvello/packages/nimvello_cli
-dart pub get
-dart run nimvello_cli new ../../users_demo --platforms=web --with-users
-cd ../../users_demo
-flutter pub get
+dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
+```
+
+If Dart warns that its `bin` directory isn't on your `PATH`, add the directory it names. Now create the app and run it:
+
+```sh
+nimvello new users_demo --with-users
+cd users_demo
 flutter run -d chrome
 ```
 
@@ -49,52 +51,17 @@ Type `R` in the Flutter terminal for a hot restart. Reloading the sample list sh
 
 ## Authenticate and read users from your API
 
-From the generated app directory, scaffold the Sanctum login screen:
+From the app directory, add the login:
 
 ```sh
-dart run nimvello_cli make:auth --sanctum
+nimvello make:auth
 ```
 
-The command generates the login module, but leaves routing decisions to the app. Add the login route to `lib/app/routes/app_routes.dart`:
+Restart the app. It now opens on **Sign in**, because the command registered `/login` in `lib/app/routes/app_router.dart` and sends guests there from every route. After signing in, a guest continues to the route they opened first. **Users** and **Dashboard** have a logout button. See [what the command writes](scaffolding.md#scaffold-auth).
 
-```dart
-static const login = '/login';
-```
+Signing in needs the login endpoint of your API, described in the [JSON contract](#laravel-json-contract) below. `flutter test` runs without one: the generated tests sign a user in with `Nimvello.actingAs`.
 
-In `lib/app/routes/app_router.dart`, import the generated auth files:
-
-```dart
-import '../modules/auth/auth_module.dart';
-import '../modules/auth/pages/login_page.dart';
-```
-
-Then add the login case and require a restored or newly-created session before the existing Users case:
-
-```dart
-AppRoutes.login => page(
-    settings,
-    create: AuthModule.loginController,
-    builder: (controller) => LoginPage(controller: controller),
-  ),
-AppRoutes.users when !Nimvello.auth.check => page(
-    settings,
-    create: AuthModule.loginController,
-    builder: (controller) => LoginPage(controller: controller),
-  ),
-```
-
-In the generated `login_controller.dart`, change the successful-login destination from `AppRoutes.dashboard` to `AppRoutes.users`.
-
-Finally, in `main.dart`, choose the first route after `Nimvello.boot()` restores any persisted local session:
-
-```dart
-final initialRoute = Nimvello.auth.check ? AppRoutes.users : AppRoutes.login;
-runApp(UsersDemoApp(initialRoute: initialRoute));
-```
-
-Restore is local: boot reads the persisted bearer token and user. It does **not** call the configured `meEndpoint` automatically. Call `await Nimvello.auth.me()` explicitly after boot when startup must refresh the user from the server.
-
-The generated `test/widget_test.dart` boots a guest session. Change its startup assertion to `expect(find.text('Sign in'), findsOneWidget);`, then run `flutter test`.
+`Nimvello.boot()` restores a session from the stored token and user. It does **not** call the configured `meEndpoint` automatically. Call `await Nimvello.auth.me()` explicitly after boot when startup must refresh the user from the server.
 
 ### Connect the protected Users request
 
@@ -136,22 +103,7 @@ flutter run -d chrome --web-port=8080 --dart-define=API_BASE_URL=http://localhos
 
 Replace the URL with your API base URL. Nimvello automatically sends the stored token as `Authorization: Bearer <token>` for `GET /users`.
 
-Add logout to the `UsersPage` app bar:
-
-```dart
-appBar: AppBar(
-  title: const Text('Users'),
-  actions: [
-    IconButton(
-      onPressed: () => Nimvello.logout(),
-      icon: const Icon(Icons.logout),
-      tooltip: 'Log out',
-    ),
-  ],
-),
-```
-
-Logout calls the configured endpoint while the token still exists, clears the local session even if that request fails, and redirects to `/login`.
+The logout button calls the configured endpoint while the token still exists, clears the local session even if that request fails, and redirects to `/login`.
 
 ### Laravel JSON contract
 
@@ -165,7 +117,7 @@ auth: AuthConfig(
 ),
 ```
 
-The generated login sends:
+The generated login form sends what the user typed:
 
 ```json
 {"email": "admin@example.com", "password": "password"}
@@ -189,7 +141,7 @@ Return either a flat payload or the same payload under `data`:
 
 `access_token` also works instead of `token`. `GET /auth/me` may return the user object directly, under `user`, or under `data`; it is used only when your app explicitly calls `Nimvello.auth.me()`. `POST /auth/logout` may return JSON or an empty successful response.
 
-Seed `admin@example.com` with password `password`, or replace the generated controller defaults with credentials from your own seed. Protect `/users`, `/auth/me`, and `/auth/logout` with `auth:sanctum`; the login route remains public.
+Seed a user to sign in with. Protect `/users`, `/auth/me`, and `/auth/logout` with `auth:sanctum`; the login route remains public.
 
 For Chrome at `http://localhost:8080`, allow that exact origin in Laravel CORS, including `GET`, `POST`, and `OPTIONS` plus the `Authorization`, `Accept`, and `Content-Type` headers. This walkthrough uses Sanctum bearer tokens, not cookie-based SPA authentication, so it does not require the `/sanctum/csrf-cookie` flow.
 

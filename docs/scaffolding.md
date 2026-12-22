@@ -9,10 +9,11 @@
 Create a brand new Nimvello-powered Flutter app:
 
 ```sh
-dart run nimvello_cli new my_app
+dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
+nimvello new my_app
 ```
 
-Pass `--platforms=android,windows` to run `flutter create` for those platforms in the generated directory. Without it, the command writes the app skeleton only. The skeleton includes a constructor-injected dashboard, a theme file, `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `nimvello_flutter_ui` for the app's adaptive navigation and `nimvello_cli` as a dev dependency.
+The first line installs the CLI and is needed once. `nimvello new` runs `flutter create` for Android, iOS, and web, writes the app, and fetches its packages. Pass `--platforms=android,windows` to choose others. Pass `--no-platforms --no-pub-get` to write the app files only, which needs no Flutter. The app includes a constructor-injected dashboard, a theme file, `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `nimvello_flutter_ui` for the app's adaptive navigation and `nimvello_cli` as a dev dependency.
 
 In `main()`, initialize Flutter before loading any configuration that needs platform bindings. Await `Nimvello.boot()`, then do any app-specific setup that needs Nimvello (such as registering feature flags or restoring app state). Resolve the startup route after its dependencies are ready, and pass it as `initialRoute` to the app widget in `runApp`. The default is `/dashboard` and the route starts directly after bootstrap. The app's `material_ui` `MaterialApp` uses `Get.key` so that `Nimvello.nav` and the generated `AppRouter.onGenerateRoute` use the same navigator.
 
@@ -22,17 +23,26 @@ Use `nimvello list` or `nimvello --help` to list commands, and `nimvello new --h
 
 Pass `--with-users` to start on a registered `/users` route backed by sample data. The Users screen shares the app navigation with Dashboard and any CRUD features you add later. The list, controller, and data loader are in `lib/app/modules/users/users_module.dart`. Follow the [first app tutorial](first-app.md) to add an email field and connect your API.
 
-The generator uses sibling path dependencies when run from a Nimvello checkout and hosted dependencies when run outside one. The hosted flow is available once the required packages are published.
+The new app takes the Nimvello packages from where the CLI came from: the Git repository it was activated from (and its `--git-ref`, if you gave one), the checkout it runs in, or pub.dev once the packages are published. `flutter pub upgrade` moves a Git app to the newest commit.
 
 ## Scaffold auth
 
 Add the login screen and auth flow:
 
 ```sh
-dart run nimvello_cli make:auth --sanctum
+nimvello make:auth
 ```
 
-Generates `lib/app/modules/auth/` with a login page and an auth controller. Add a `/login` case in `AppRouter.onGenerateRoute` using `AppRouter.page(settings, create: AuthModule.loginController, builder: (controller) => LoginPage(controller: controller))`. If the app should start at login for guests, read `Nimvello.auth.check` after boot restores the session and pass the chosen initial route to the app widget. For apps with their own account lookup, resolve the initial route from their own account state.
+In a generated app this is the whole setup:
+
+- `lib/app/modules/auth/` gets the login page, its controller, and a `LogoutButton` for any app bar.
+- `app_routes.dart` gets `AppRoutes.login`, and `app_router.dart` gets one case above the others. It shows the login page to guests in place of every route, including deep links. After signing in, the user continues to that route.
+- The generated Dashboard and Users pages get the logout button.
+- `test/modules/auth/auth_flow_test.dart` checks the guest and logout flow. The generated start test now signs a user in with `Nimvello.actingAs`.
+
+To let guests open a route, such as a registration page, put its case above the login case in `AppRouter.onGenerateRoute`.
+
+The command keeps files that already exist, so it is safe to run again. When the app has its own router, it writes the module and prints the steps that are left. For `GetPage` routes, use `middlewares: Nimvello.authOnly`.
 
 ## Scaffold a theme
 
@@ -157,8 +167,8 @@ When `nimvello` uses a path or Git dependency, the installed package uses the sa
 
 | Command | What it does |
 |---|---|
-| `nimvello_cli new <name>` | Create a new app skeleton |
-| `nimvello_cli make:auth --sanctum` | Scaffold login + auth flow |
+| `nimvello_cli new <name>` | Create an app that is ready to run |
+| `nimvello_cli make:auth` | Add login, its route and guard, and logout |
 | `nimvello_cli make:theme [--preset <preset>] [--font <family>] [--force]` | Generate light and dark themes from a preset |
 | `nimvello_cli make:module <name> --crud` | Generate a full CRUD module |
 | `nimvello_cli make:module <name> --form` | Add a form page, validation controller, and controller test; can be combined with `--crud` |

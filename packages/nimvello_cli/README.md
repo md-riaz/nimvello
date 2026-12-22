@@ -3,10 +3,11 @@
 Scaffolding and lookup CLI for Nimvello apps: creates apps and modules, installs official packages, checks a project's setup, and describes the installed components and docs (`search`, `component`, `docs`, `manifest`, with `--json`).
 
 ```sh
-dart run nimvello_cli help
+dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
+nimvello new blog
 ```
 
-For a hosted release, install the executable with `dart pub global activate nimvello_cli`, then run `nimvello help`.
+A new app takes the Nimvello packages from the repository the CLI was activated from. For a hosted release, use `dart pub global activate nimvello_cli`.
 
 Commands and installable packages are defined once, in `nimvelloCommands` and `nimvelloPackageCatalog` (`lib/nimvello_cli.dart`). `nimvello help` and the tables in [`docs/commands.md`](../../docs/commands.md) are both generated from them; run `tool/check_docs.sh --write` from the repository root after changing either.
 

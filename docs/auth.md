@@ -4,6 +4,16 @@
 
 ---
 
+## Generate it
+
+In an app made with `nimvello new`, one command adds the login page, its route, a guard for every other route, and logout:
+
+```sh
+nimvello make:auth
+```
+
+See [Scaffold auth](scaffolding.md#scaffold-auth) for what it writes. The rest of this page explains the parts, for apps that wire them by hand.
+
 ## Configure auth endpoints
 
 `AuthService` works with any bearer-token API. Override the defaults in `NimvelloConfig` if your Laravel routes differ:
@@ -14,9 +24,9 @@ await Nimvello.boot(
     appName: 'My App',
     apiBaseUrl: 'https://api.example.com/api',
     auth: AuthConfig(
-      loginPath: '/auth/login',    // default
-      logoutPath: '/auth/logout',  // default
-      mePath: '/auth/me',          // default
+      loginEndpoint: '/auth/login',    // default
+      logoutEndpoint: '/auth/logout',  // default
+      meEndpoint: '/auth/me',          // default
     ),
   ),
 );
@@ -26,7 +36,7 @@ For a standard Laravel Sanctum setup the defaults work with no overrides.
 
 ## Login
 
-Pass credentials to `Nimvello.auth.login()`. It POSTs to your login endpoint, stores the returned token, and fetches the current user via `/auth/me`:
+Pass credentials to `Nimvello.auth.login()`. It POSTs to your login endpoint, and stores the token and the user from the response:
 
 ```dart
 class LoginController extends NimvelloController {
@@ -56,13 +66,13 @@ Nimvello.auth.sessionState;  // SessionState enum
 
 ## Protect routes
 
-Wrap authenticated routes with `NimvelloAuthGuard` to redirect unauthenticated users to `/login`:
+With `GetPage` routes, `Nimvello.authOnly` redirects guests to `/login`:
 
 ```dart
 GetPage(
   name: '/home',
   page: () => const HomePage(),
-  middlewares: [NimvelloAuthGuard()],
+  middlewares: Nimvello.authOnly,
 ),
 ```
 
@@ -117,9 +127,16 @@ Services that need to clean up user data implement logout-aware hooks:
 
 **Dispose during logout:** notification service, tenant/profile services, feature services, repositories, data sources, and controllers.
 
-## Mock auth
+## Test as a user
 
-In mock mode, `Nimvello.auth.login()` accepts any credentials and seeds a configurable `AuthUser` with roles and permissions — no backend required while building your UI.
+`Nimvello.actingAs` signs a user in without a request, like Laravel's helper of the same name. It works after `Nimvello.testBoot()` and throws in a real app:
+
+```dart
+await Nimvello.testBoot();
+Nimvello.actingAs(
+  const AuthUser(id: 1, name: 'Ada', roles: ['admin'], permissions: ['posts.edit']),
+);
+```
 
 ---
 

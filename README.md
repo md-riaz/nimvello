@@ -6,6 +6,13 @@ Laravel-like productivity for Flutter apps.
 
 Nimvello is a batteries-included Flutter DX framework for Android, iOS, and Web apps. It works with any JSON API — REST or otherwise — and handles bearer-token auth, storage, routing, permissions, notifications, and more so you can focus on building features.
 
+```sh
+dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
+nimvello new blog
+cd blog
+flutter run
+```
+
 Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolchain.md).
 
 ## Packages
@@ -60,20 +67,20 @@ View -> Controller -> Service -> Repository -> DataSource -> Nimvello core
 
 ## CLI examples
 
-Run CLI commands from `packages/nimvello_cli` during local development:
+Run these from the app directory:
 
 ```sh
-cd packages/nimvello_cli
-dart run nimvello_cli doctor
-dart run nimvello_cli new admin_panel
-dart run nimvello_cli make:auth --sanctum
-dart run nimvello_cli make:module users --crud
-dart run nimvello_cli make:notifications
-dart run nimvello_cli make:pwa
-dart run nimvello_cli install:push --fcm
-dart run nimvello_cli install:push --local
-dart run nimvello_cli install nimvello_db
+nimvello make:auth
+nimvello make:module posts --crud
+nimvello make:notifications
+nimvello make:pwa
+nimvello install:push --fcm
+nimvello install:push --local
+nimvello install nimvello_db
+nimvello doctor
 ```
+
+`nimvello help` lists every command. To work on the CLI itself, see [Commands](docs/commands.md#working-on-the-cli).
 
 ## Docs
 
