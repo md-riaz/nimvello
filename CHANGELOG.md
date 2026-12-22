@@ -29,6 +29,8 @@
 
 - `nimvello_realtime` adds an injected recovery client with ordered history delivery, bounded stable-ID deduplication, lifecycle fencing, and checkpoints after accepted history events; the existing connection remains the sole transport/retry owner.
 
+- `nimvello_desktop` adds `DesktopRailLayout`, a fixed navigation rail beside a full-height body. It fills the window and scrolls when needed without `IntrinsicHeight`, so a resize does not lay the rail out again. See [Rail layout](docs/packages/desktop.md#rail-layout).
+
 - `Nimvello.boot(timer: BootTimer())` measures startup: storage, session restore, notifications, each plugin, and the app's own steps. Read the result from `Nimvello.bootReport` or receive it through a `BootObserver`. Reports carry fixed outcomes and error codes, never exception messages. See [Measure startup](docs/packages/core.md#measure-startup).
 
 - `nimvello_db` takes a `location`: `DbLocation.applicationSupport` stores the database in the app's private data directory, and `DbLocation.documents` stays the default for existing callers. `nimvello install nimvello_db` wires new apps to `applicationSupport`, and no longer adds the plugin again when it is already registered with other arguments. See [where the database file lives](docs/packages/db.md#where-the-database-file-lives).

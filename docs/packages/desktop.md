@@ -551,6 +551,54 @@ Platform behavior:
 
 `showOverlay`, `updateOverlay`, and `setOverlayLevel` throw `UnsupportedError` when `capabilities.overlay` is `false`; `hideOverlay()` is a safe no-op when unavailable or already hidden. Custom `DesktopService` implementations must implement the overlay getters and methods.
 
+## Rail layout
+
+`DesktopRailLayout` places a fixed navigation rail beside a body that fills the rest of the window:
+
+```dart
+DesktopRailLayout(
+  rail: AppDestinations(selected: selected, onSelected: open),
+  railFooter: const AccountButton(),
+  divider: const VerticalDivider(width: 1),
+  body: pages[selected],
+)
+```
+
+Use it when `AdaptiveShell` from `nimvello_flutter_ui` does not fit, for example when the rail holds a call panel or a dialpad. It has no destinations and no routing, so navigation stays in your app.
+
+| Parameter | Default | Purpose |
+|---|---|---|
+| `rail` | required | Content at the top of the rail |
+| `railFooter` | `null` | Content at the bottom edge while there is room, after `rail` when it scrolls |
+| `body` | required | Main content. It gets the exact remaining size, so a `ListView` works directly |
+| `divider` | `null` | Placed between the rail and the body |
+| `railWidth` | `80` | Rail width at the default text size |
+| `maxRailTextScale` | `1.5` | How far the rail may widen when the user enlarges text |
+
+The rail and the body scroll separately, and Tab visits the whole rail before the body.
+
+### Replace `IntrinsicHeight`
+
+A rail that fills the height and scrolls when it has to is often built with `IntrinsicHeight` around a `Column` with a `Spacer`. Flutter then measures the whole rail before it lays it out, on every resize. To move away from that, split the column at the `Spacer`: what was above it becomes `rail`, and what was below it becomes `railFooter`. `rail` can't contain `Expanded` or `Spacer`, because its height is not limited.
+
+The same approach works for any panel that should fill the height or scroll. Give a `Column` a minimum height and space its children, with no `IntrinsicHeight`:
+
+```dart
+LayoutBuilder(
+  builder: (context, constraints) => SingleChildScrollView(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [history, dialpad],
+      ),
+    ),
+  ),
+)
+```
+
+The widget test for this layout resizes the window 120 times and checks that the rail is laid out once and never asked for its intrinsic size. It counts layout work and does not measure frame times on a real window.
+
 ## Testing
 
 Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `testing.dart` with in-memory fakes of every port:
