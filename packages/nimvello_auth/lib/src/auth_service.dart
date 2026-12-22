@@ -74,10 +74,12 @@ class AuthService extends GetxService {
 
   Future<Authenticatable> login(Map<String, dynamic> credentials) async {
     // A logout that still runs would clear the session this login creates.
-    try {
-      await _runningLogout;
-    } catch (_) {
-      // Its caller gets the error.
+    if (_runningLogout case final running?) {
+      try {
+        await running;
+      } catch (_) {
+        // The caller of logout gets the error.
+      }
     }
     state.value = SessionState.authenticating;
     try {
