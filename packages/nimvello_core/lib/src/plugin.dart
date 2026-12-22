@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import 'boot_timer.dart';
 import 'config_extension.dart';
 import 'lifecycle.dart';
 
@@ -21,7 +22,28 @@ abstract class NimvelloPlugin {
 /// so plugins never touch GetX or the facade directly.
 class NimvelloContext {
   final dynamic config;
-  const NimvelloContext(this.config);
+  final BootTimer? _timer;
+  final String? _component;
+
+  const NimvelloContext(this.config, {BootTimer? timer, String? component})
+    : _timer = timer,
+      _component = component;
+
+  /// Runs [body] and, when the app passed a `BootTimer` to `Nimvello.boot()`,
+  /// records it as a step inside this plugin's own boot measurement.
+  ///
+  /// [step] must be a constant name such as `open_queue`, never a value from
+  /// configuration or user data.
+  Future<T> measure<T>(String step, Future<T> Function() body) {
+    final timer = _timer;
+    if (timer == null) return body();
+    return timer.measure(
+      step,
+      body,
+      phase: BootPhase.plugin,
+      parent: _component,
+    );
+  }
 
   /// Register a permanent singleton, resolvable elsewhere via Get.find / a facade.
   void put<T>(T dependency) => Get.put<T>(dependency, permanent: true);

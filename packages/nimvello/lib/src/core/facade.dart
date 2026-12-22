@@ -45,6 +45,11 @@ class Nimvello {
     return null;
   }
 
+  /// Startup timings of the last [boot], or null when it ran without a
+  /// [BootTimer]. Also set when that boot failed.
+  static BootReport? get bootReport => _bootReport;
+  static BootReport? _bootReport;
+
   static NimvelloApiService get api => Get.find<NimvelloApiService>();
   static AuthService get auth => Get.find<AuthService>();
   static LogoutCoordinator get logoutCoordinator =>
@@ -107,6 +112,7 @@ class Nimvello {
     StorageService? storage,
     FeedbackPresenter? feedback,
     List<NimvelloPlugin> plugins = const [],
+    BootTimer? timer,
   }) async {
     await reset();
     Get.testMode = true;
@@ -121,12 +127,14 @@ class Nimvello {
       feedback: feedback ?? const NoopFeedbackPresenter(),
       plugins: plugins,
       storage: storage ?? InMemoryStorage(),
+      timer: timer,
     );
   }
 
   static Future<void> reset() async {
     Get.reset();
     _plugins.clear();
+    _bootReport = null;
   }
 
   static Future<void> boot({
@@ -158,7 +166,51 @@ class Nimvello {
     /// registered. Each plugin can add its own services, HTTP interceptors,
     /// and logout lifecycle hooks via the [NimvelloContext] it receives.
     List<NimvelloPlugin> plugins = const [],
+
+    /// Measures startup when given. Read the result from [bootReport], or
+    /// receive it live through the timer's [BootObserver].
+    BootTimer? timer,
   }) async {
+    _bootReport = null;
+    try {
+      await _bootServices(
+        config: config,
+        storage: storage,
+        feedback: feedback,
+        interceptors: interceptors,
+        pushAdapter: pushAdapter,
+        localAdapter: localAdapter,
+        onNotificationTap: onNotificationTap,
+        plugins: plugins,
+        timer: timer,
+      );
+      _bootReport = timer?.complete();
+    } on Object catch (error) {
+      _bootReport = timer?.complete(error: error);
+      rethrow;
+    }
+  }
+
+  static Future<void> _bootServices({
+    required NimvelloConfig config,
+    required StorageService? storage,
+    required FeedbackPresenter? feedback,
+    required List<ApiInterceptor> interceptors,
+    required PushAdapter? pushAdapter,
+    required LocalNotificationAdapter? localAdapter,
+    required NotificationTapHandler? onNotificationTap,
+    required List<NimvelloPlugin> plugins,
+    required BootTimer? timer,
+  }) async {
+    Future<T> measure<T>(
+      BootPhase phase,
+      String component,
+      Future<T> Function() body,
+    ) {
+      if (timer == null) return body();
+      return timer.measure(component, body, phase: phase);
+    }
+
     _plugins.clear();
     Nimvello.config = config;
 
@@ -170,8 +222,14 @@ class Nimvello {
     // Also register NimvelloConfig in GetX so guards can find it.
     Get.put<NimvelloConfig>(config, permanent: true);
 
-    storage ??= await StorageService(tokenKey: config.auth.tokenStorageKey)
-        .init();
+    final suppliedStorage = storage;
+    storage = await measure<StorageService>(
+      BootPhase.storage,
+      'storage',
+      () async =>
+          suppliedStorage ??
+          await StorageService(tokenKey: config.auth.tokenStorageKey).init(),
+    );
     Get.put<StorageService>(storage, permanent: true);
 
     final api = NimvelloApiService(
@@ -185,7 +243,7 @@ class Nimvello {
     final lifecycle = LifecycleRegistry();
     Get.put<LifecycleRegistry>(lifecycle, permanent: true);
 
-    final auth = await AuthService(
+    final authService = AuthService(
       api: api,
       storage: storage,
       config: config.auth,
@@ -208,7 +266,8 @@ class Nimvello {
           }
         }
       },
-    ).init();
+    );
+    final auth = await measure(BootPhase.auth, 'auth', authService.init);
     Get.put<AuthService>(auth, permanent: true);
 
     final nav = NimvelloNav();
@@ -268,7 +327,11 @@ class Nimvello {
         config.notifications.enabled &&
         config.notifications.requestPermissionAfterLogin) {
       try {
-        await notify.initForUser();
+        await measure(
+          BootPhase.notifications,
+          'notifications',
+          notify.initForUser,
+        );
       } catch (_) {
         // A boot-time notification failure must not leave the locator
         // partially initialized.
@@ -286,14 +349,14 @@ class Nimvello {
 
     Get.put<MediaService>(MediaService(), permanent: true);
 
-    final ctx = NimvelloContext(config);
     for (final p in plugins) {
       if (_plugins.any((existing) => existing.name == p.name)) {
         throw ArgumentError(
           'Plugin with name "${p.name}" is already registered.',
         );
       }
-      await p.register(ctx);
+      final context = NimvelloContext(config, timer: timer, component: p.name);
+      await measure(BootPhase.plugin, p.name, () => p.register(context));
       _plugins.add(p);
     }
   }

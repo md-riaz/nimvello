@@ -7,3 +7,90 @@ composed application configuration and HTTP interceptor integration.
 Plugins implement `NimvelloPlugin` and register services through
 `NimvelloContext`. Logout participants implement `LogoutAware` and
 register with `LifecycleRegistry`.
+
+## Measure startup
+
+Pass a `BootTimer` to `Nimvello.boot()` to see where startup time goes. Without one, nothing is measured.
+
+```dart
+Future<void> main() async {
+  final timer = BootTimer(observer: MyBootObserver());
+  WidgetsFlutterBinding.ensureInitialized();
+  await timer.measure('environment', NimvelloEnv.load);
+  await Nimvello.boot(config: config, timer: timer);
+
+  runApp(const MyApp());
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => timer.mark('first_frame'),
+  );
+}
+```
+
+`Nimvello.bootReport` holds the finished `BootReport`, including after a boot that threw. It is `null` when no timer was passed. Each `BootMeasurement` in the report has a fixed `phase`, a `component` name, a `start` offset, a `duration`, an `outcome`, and an `errorCode` when it did not succeed. Times come from a monotonic clock, so a change to the system clock does not affect them.
+
+| `BootPhase` | Component | Measured |
+|---|---|---|
+| `storage` | `storage` | Opening preferences and secure storage |
+| `auth` | `auth` | Restoring the saved session |
+| `notifications` | `notifications` | Notification setup, only when a session was restored and the config asks for it |
+| `plugin` | The plugin's name | Each plugin's `register`, such as `nimvello_db` opening its database |
+| `app` | Your own name | Steps you pass to `timer.measure` and milestones you pass to `timer.mark` |
+
+`outcome` is `success`, `failure`, `cancelled`, or `timeout`. A `TimeoutException` counts as a timeout, and a step that throws `BootCancelledException` counts as cancelled. The error itself is rethrown as usual.
+
+A plugin can time a part of its own `register` with `context.measure('open_queue', openQueue)`. The step appears with the plugin's name as its `parent`.
+
+A slow phase is where the time was spent, which is not always the cause. A database plugin that waits for a busy disk is slow for a reason outside the plugin.
+
+### What a report can contain
+
+A report has no configuration values, URLs, or exception messages, because errors are reduced to a `BootErrorCode`. Component names are the one free-form part, so keep them constant. A name with anything other than letters, digits, `_`, `-`, or `.`, or one longer than 64 characters, is reported as `unnamed`.
+
+An observer that throws, or whose future fails, is ignored.
+
+### Send a report to your monitoring
+
+Nimvello sends nothing. Your app decides what to sample and where it goes. Every tracing SDK has some way to record a span with explicit start and end times, so put that call behind a small interface of your own and map the report onto it:
+
+```dart
+/// Implemented by your app with Sentry, OpenTelemetry, or a local log.
+abstract interface class TraceSink {
+  void span(
+    String name, {
+    required DateTime start,
+    required DateTime end,
+    required String status,
+    String? parent,
+  });
+}
+
+class BootTraceObserver extends BootObserver {
+  const BootTraceObserver(this.sink);
+
+  final TraceSink sink;
+
+  @override
+  void onComplete(BootReport report) {
+    // Offsets are monotonic. Only the anchor uses the wall clock.
+    final end = DateTime.now().toUtc();
+    final start = end.subtract(report.duration);
+    sink.span(
+      'app.boot',
+      start: start,
+      end: end,
+      status: report.errorCode?.name ?? 'ok',
+    );
+    for (final step in report.measurements) {
+      sink.span(
+        'boot.${step.phase.name}.${step.component}',
+        parent: step.parent ?? 'app.boot',
+        start: start.add(step.start),
+        end: start.add(step.start + step.duration),
+        status: step.errorCode?.name ?? 'ok',
+      );
+    }
+  }
+}
+```
+
+`onComplete` runs before the first frame, so add `first_frame` from `onMeasurement` if you want it in the trace.

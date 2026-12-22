@@ -57,6 +57,7 @@ class OfflinePlugin extends NimvelloPlugin {
 | `context.addInterceptor(interceptor)` | Add a `ApiInterceptor` to the shared API client, after the built-in auth injector and any interceptors passed to `boot()`. |
 | `context.onLogout(participant)` | Register a `LogoutAware` participant with the logout lifecycle registry. |
 | `context.onBeforeLogout(hook)` | Shorthand for a `beforeLogout`-only hook — the common case (clear caches, cancel timers). |
+| `context.measure(step, body)` | Time a part of `register` for the app's [boot report](packages/core.md#measure-startup). Runs `body` as is when the app does not measure startup. |
 | `context.configExtension<T>()` | Retrieve a typed `NimvelloConfigExtension` the app registered on `NimvelloConfig.extensions`, so your plugin can read its own config without a bespoke parameter on `boot()`. |
 
 ## Registering plugins
