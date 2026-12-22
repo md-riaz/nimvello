@@ -57,8 +57,17 @@ class NotificationService {
   StreamSubscription<PushMessage>? _foregroundSubscription;
   StreamSubscription<PushMessage>? _openedSubscription;
 
+  /// How long a logout waits for each step of [disposeForUser] that needs the
+  /// network.
+  static const _disposeTimeout = Duration(seconds: 5);
+
+  /// Counts the calls of [disposeForUser], so an [initForUser] that still runs
+  /// notices that its session ended.
+  int _disposals = 0;
+
   Future<void> initForUser() async {
     if (!config.enabled || initialized.value) return;
+    final disposals = _disposals;
 
     await localAdapter.init();
     await pushAdapter.init();
@@ -67,12 +76,13 @@ class NotificationService {
     if (permissionGranted.value) {
       await registerDeviceToken();
     }
+    if (disposals != _disposals) return;
 
     _listenToForegroundMessages();
     _listenToNotificationOpenedApp();
 
     await fetch();
-    initialized.value = true;
+    if (disposals == _disposals) initialized.value = true;
   }
 
   Future<bool> requestPermission() async {
@@ -252,17 +262,20 @@ class NotificationService {
   }
 
   Future<void> disposeForUser() async {
+    _disposals++;
     try {
       final token = pushToken.value;
       try {
         if (token != null && token.isNotEmpty) {
-          await repository.unregisterDeviceToken(token: token);
+          await repository
+              .unregisterDeviceToken(token: token)
+              .timeout(_disposeTimeout);
         }
       } finally {
         // The server refuses the request when the session expired. Without its
         // token the device still gets no more messages for this user.
         try {
-          await pushAdapter.deleteToken();
+          await pushAdapter.deleteToken().timeout(_disposeTimeout);
         } finally {
           await pushAdapter.dispose();
         }

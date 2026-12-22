@@ -154,13 +154,17 @@ Future<(ApiHttpClient, AuthService, _CountingLogout)> _signedIn({
     storage: await InMemoryStorage().init(),
     config: config,
   ).init();
-  final logout = _CountingLogout();
+  final logout = _CountingLogout(auth);
   auth.attachLogoutCoordinator(logout);
   await auth.login({'email': 'first'});
   return (api, auth, logout);
 }
 
+/// Ends the session like the coordinator of `nimvello`, without pages.
 class _CountingLogout implements LogoutHandler {
+  _CountingLogout(this.auth);
+
+  final AuthService auth;
   int runs = 0;
 
   @override
@@ -169,8 +173,8 @@ class _CountingLogout implements LogoutHandler {
     required Future<void> Function() clearSession,
   }) async {
     runs++;
-    await remoteLogout();
     await clearSession();
+    auth.state.value = SessionState.guest;
   }
 }
 

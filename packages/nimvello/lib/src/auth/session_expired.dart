@@ -13,7 +13,8 @@
 class SessionExpired {
   /// The route that was open, or `null` when its name alone can't open it
   /// again: it has no name, it was opened with arguments, or a dialog was on
-  /// top of it.
+  /// top of it. A page opened with `Get.to` has a made-up name that no route
+  /// answers, so open pages by name.
   ///
   /// Arguments can hold data of the user whose session ended, and somebody else
   /// may sign in next, so they are not kept. Put what a page needs in its path,

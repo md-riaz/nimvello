@@ -112,7 +112,7 @@ These don't end a session:
 - a request with `userScoped: false`, or to another server
 - a late answer to a request from an earlier session
 - a 401 that an interceptor recovers from, for example by refreshing the token
-- a request during `Nimvello.boot()`; the next request ends the session
+- an answer during `Nimvello.boot()`; the next request ends the session
 - a request sent with `Nimvello.api.dio` directly
 
 Several requests that fail together end the session once, and `run()` doesn't report them. Their `ApiException.sessionEnded` is `true`.

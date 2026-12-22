@@ -437,6 +437,31 @@ void main() {
     expect(service.initialized.value, isFalse);
   });
 
+  test('a session that ends during its setup is not set up', () async {
+    final repository = _SlowNotificationRepository();
+    final auth = await _authService();
+    final permission = PermissionService(auth: auth);
+    final service = NotificationService(
+      repository: repository,
+      pushAdapter: NoopPushAdapter(),
+      localAdapter: InMemoryLocalNotificationAdapter(),
+      auth: auth,
+      feature: FeatureService(permissionCheck: permission.can),
+      permission: permission,
+      nav: NimvelloNav(),
+      config: const NotificationConfig(provider: PushProvider.none),
+    );
+    final setup = service.initForUser();
+    await repository.asked.future;
+    await service.disposeForUser();
+    repository.answer.complete([]);
+    await setup;
+    expect(service.initialized.value, isFalse);
+
+    await service.initForUser();
+    expect(service.initialized.value, isTrue);
+  });
+
   test(
     'auth lifecycle initializes and disposes notifications when configured',
     () async {
@@ -1108,6 +1133,17 @@ class _RefusingNotificationRepository extends InMemoryNotificationRepository {
       throw const ApiException(message: 'Unauthenticated.', statusCode: 401);
 }
 
+class _SlowNotificationRepository extends InMemoryNotificationRepository {
+  final asked = Completer<void>();
+  final answer = Completer<List<NotificationPayload>>();
+
+  @override
+  Future<List<NotificationPayload>> index() {
+    if (!asked.isCompleted) asked.complete();
+    return answer.future;
+  }
+}
+
 class _RecordingPushAdapter extends NoopPushAdapter {
   _RecordingPushAdapter() : super(permissionGranted: true, token: 'push-token');
 
@@ -1182,8 +1218,14 @@ class _RequestController extends NimvelloController {
   Future<void> load() => run(() => Nimvello.api.get<Object?>('/posts'));
 }
 
-class _RecordingFeedback extends NoopFeedbackPresenter {
+class _RecordingFeedback implements FeedbackPresenter {
   final errors = <String>[];
+
+  @override
+  void success(String message) {}
+
+  @override
+  Future<bool> confirm(ConfirmationRequest request) async => false;
 
   @override
   void error(String message) => errors.add(message);

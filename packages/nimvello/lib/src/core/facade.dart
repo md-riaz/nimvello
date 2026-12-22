@@ -381,7 +381,7 @@ class Nimvello {
       await measure(BootPhase.plugin, p.name, () => p.register(context));
       _plugins.add(p);
     }
-    api.onUnauthorized = onUnauthorized;
+    api.onUnauthorized ??= onUnauthorized;
   }
 }
 

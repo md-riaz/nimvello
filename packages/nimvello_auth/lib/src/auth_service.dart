@@ -158,9 +158,8 @@ class AuthService extends GetxService {
     _sessionExpired = expired;
     // An expired token can't be revoked.
     final revoke = expired ? () async {} : _remoteLogout;
-    return _runningLogout = _startLogout(revoke).whenComplete(
-      () => _runningLogout = null,
-    );
+    return _runningLogout = _startLogout(revoke)
+        .whenComplete(() => _runningLogout = null);
   }
 
   Future<void> _startLogout(Future<void> Function() remoteLogout) {
