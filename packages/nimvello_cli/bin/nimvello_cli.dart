@@ -1720,12 +1720,12 @@ self.addEventListener('fetch', (event) => {
 ''';
 
 void _installPush(List<String> args) {
-  _enableNotifications();
   final fcm = args.contains('--fcm');
   final local = args.contains('--local');
   if (args.length != 1 || fcm == local) {
     _fail('Use exactly one push installer: install:push --fcm or --local.');
   }
+  _enableNotifications();
 
   _writeNotificationsAi();
   _writePushReminderDocs(includeFcm: fcm, includeLocal: local);
