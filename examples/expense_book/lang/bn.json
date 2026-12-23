@@ -1,0 +1,50 @@
+{
+  "common": {
+    "route_not_found": "পাতাটি পাওয়া যায়নি",
+    "create": "নতুন",
+    "edit": "সম্পাদনা",
+    "delete": "মুছুন",
+    "save": "সংরক্ষণ",
+    "cancel": "বাতিল",
+    "refresh": "রিফ্রেশ",
+    "untitled": "নামহীন",
+    "confirm_delete": "এটি মুছে ফেলবেন?",
+    "no_records": "এখনো কিছু নেই।",
+    "record_not_found": "পাওয়া যায়নি।"
+  },
+  "dashboard": {
+    "title": "ড্যাশবোর্ড",
+    "total": "মোট খরচ",
+    "waiting": ":count টি পরিবর্তন সংযোগের অপেক্ষায়",
+    "synced": "সবকিছু সার্ভারে জমা আছে",
+    "language": "English"
+  },
+  "auth": {
+    "sign_in": "সাইন ইন",
+    "welcome_back": "আবার স্বাগতম",
+    "session_ended": "আপনার সেশন শেষ হয়েছে। চালিয়ে যেতে আবার সাইন ইন করুন।",
+    "email": "ইমেইল",
+    "password": "পাসওয়ার্ড",
+    "login": "লগইন",
+    "log_out": "লগ আউট"
+  },
+  "expenses": {
+    "title": "খরচ",
+    "create": "নতুন খরচ",
+    "edit": "খরচ সম্পাদনা",
+    "details": "খরচ",
+    "created": "খরচ যোগ হয়েছে",
+    "updated": "খরচ বদলানো হয়েছে",
+    "deleted": "খরচ মুছে ফেলা হয়েছে",
+    "name": "কিসের খরচ",
+    "amount": "পরিমাণ",
+    "spent_on": "তারিখ"
+  },
+  "validation": {
+    "required": "এই ঘরটি পূরণ করুন।",
+    "email": "সঠিক ইমেইল দিন।",
+    "numeric": "সংখ্যা দিন।",
+    "max": "সর্বোচ্চ :max অক্ষর দেওয়া যাবে।"
+  },
+  "validation.min.numeric": "কমপক্ষে :min দিন।"
+}

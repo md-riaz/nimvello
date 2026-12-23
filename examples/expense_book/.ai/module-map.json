@@ -1,0 +1,16 @@
+{
+  "modules": [
+    {
+      "name": "dashboard",
+      "route": "/dashboard"
+    },
+    {
+      "name": "auth",
+      "route": "/login"
+    },
+    {
+      "name": "expenses",
+      "route": "/expenses"
+    }
+  ]
+}
