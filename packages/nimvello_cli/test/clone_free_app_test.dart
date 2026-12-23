@@ -109,6 +109,17 @@ void main() {
         '--crud',
         '--full',
       ], directory: app);
+      // Installs nimvello_db and nimvello_offline.
+      await run('dart', [
+        'run',
+        'nimvello_cli',
+        'make:module',
+        'notes',
+        '--offline',
+      ], directory: app);
+      for (final file in ['sqlite3.wasm', 'drift_worker.dart.js']) {
+        expect(File('$app/web/$file').existsSync(), isTrue, reason: file);
+      }
       await run('flutter', ['analyze'], directory: app);
       await run('flutter', ['test'], directory: app);
       await run('flutter', ['build', 'web'], directory: app);

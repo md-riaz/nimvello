@@ -165,15 +165,18 @@ void main() {
       expect(shown['title'], 'here');
     });
 
-    test('store rejects data without a client-generated primary key and writes '
-        'nothing locally', () async {
+    test('store makes a UUID for a record without an id', () async {
       final repo = await buildRepo();
-      await expectLater(
-        repo.store({'title': 'no id'}),
-        throwsA(isA<ArgumentError>()),
+      final created = await repo.store({'title': 'no id'});
+
+      final id = created['id'] as String;
+      expect(
+        id,
+        matches(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-'
+            r'[0-9a-f]{12}$'),
       );
-      expect(await table.all(), isEmpty);
-      expect(queue.enqueued, isEmpty);
+      expect((queue.enqueued.single.data as Map)['id'], id);
+      expect((await repo.store({'title': 'other'}))['id'], isNot(id));
     });
 
     test('a failed enqueue rolls back the optimistic local store', () async {

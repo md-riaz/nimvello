@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math';
 
+import 'package:get/get.dart';
 import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 
@@ -31,20 +33,13 @@ import 'offline_request_queue.dart';
 ///    it on reconnect. If the outbox enqueue fails to persist, the optimistic
 ///    local mutation is rolled back (and the error rethrown) so [table] never
 ///    diverges from the durable outbox.
-/// 3. **IDs must be client-generated for offline creates.** Because [store]
-///    writes to [table] before the server has ever seen the row, there is no
-///    server-assigned id to fall back on while offline — include the primary
-///    key in the `data` map passed to [store] yourself (e.g. a UUID
-///    generated on-device), rather than relying on a database default or a
-///    server response to supply it. [store] enforces this: it throws an
-///    [ArgumentError] if the primary key is absent from `data`.
-/// 4. **Server→local reconciliation is the app's job.** This class only
-///    pushes local writes outward; it never pulls fresh data down. Wiring a
-///    poll or a websocket that writes server data back into [table] (via
-///    `table.create`/`table.update`, an upsert, etc.) is up to the app —
-///    once it does, the write reactively flows through to every open
-///    [watchAll] / [watchQuery] / [watchFind] stream, same as a local write
-///    would.
+/// 3. **Ids are made on the device.** The server can't give one to a record that
+///    is made offline. [store] adds a UUID when [ID] is `String` and the data
+///    has no id. With another [ID], put the id in the data yourself.
+/// 4. **[pull] brings the server's records.** It sends the waiting writes, then
+///    makes [table] match `GET {endpoint}`. Call it when a list opens and on a
+///    refresh. For live updates, write what a websocket brings into [table];
+///    every open [watchAll] / [watchQuery] / [watchFind] stream shows it.
 ///
 /// Contrast with `CachedRepository` (in `nimvello_db`): that repository
 /// is **network-first**, read-through caching — reads always try the remote
@@ -61,12 +56,14 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   final ConnectivityService connectivity;
   final String endpoint;
 
+  /// [queue] and [connectivity] default to those of `NimvelloOfflinePlugin`.
   OfflineFirstRepository({
     required this.table,
-    required this.queue,
-    required this.connectivity,
     required this.endpoint,
-  });
+    OfflineRequestQueue? queue,
+    ConnectivityService? connectivity,
+  }) : queue = queue ?? Get.find<OfflineRequestQueue>(),
+       connectivity = connectivity ?? Get.find<ConnectivityService>();
 
   /// A reactive version of [index]: emits the current rows immediately, then
   /// re-emits every time [table] changes -- the primary way UI should
@@ -85,6 +82,49 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   /// to pass to [watchQuery].
   QueryBuilder query() => table.query();
 
+  /// Sends the waiting writes, then makes [table] match the server: adds and
+  /// updates the records of [fetch], and deletes the others. A record with a
+  /// write that still waits stays as it is here.
+  ///
+  /// Does nothing while offline. Throws when the request fails, so call it
+  /// inside `run()`.
+  Future<void> pull() async {
+    if (!connectivity.isOnline.value) return;
+    await queue.flush();
+    final writes = queue.writeCount;
+    final records = (await fetch()).map(table.toMap).toList();
+    // Something was written meanwhile, and the answer may not have it.
+    if (queue.writeCount != writes) return pull();
+
+    final waiting = {
+      for (final OfflineRequest(:path, :data) in queue.pending)
+        if (path == endpoint && data is Map)
+          '${data[table.primaryKey]}'
+        else if (path.startsWith('$endpoint/'))
+          path.substring(endpoint.length + 1),
+    };
+    await table.replaceAll(records, keep: waiting);
+  }
+
+  /// The records that [pull] stores: all that `GET {endpoint}` answers, with or
+  /// without a `data` envelope. [pull] deletes what isn't in the list, so
+  /// override this when the server answers in pages.
+  Future<List<T>> fetch() async {
+    final response = await queue.api.get<List<T>>(
+      endpoint,
+      parser: (value) {
+        final data = value is Map && value.containsKey('data')
+            ? value['data']
+            : value;
+        return [
+          for (final record in data as List)
+            table.fromMap(Map<String, dynamic>.from(record as Map)),
+        ];
+      },
+    );
+    return response.data!;
+  }
+
   @override
   Future<List<T>> index() => table.all();
 
@@ -99,7 +139,8 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
 
   @override
   Future<T> store(Map<String, dynamic> data) async {
-    _requireClientGeneratedId(data);
+    data = _withId(data);
+    queue.writeCount++;
     // Local write first -- this is what makes watchAll()/watchQuery()/
     // watchFind() re-emit immediately, before the server ever hears about it.
     final model = await table.create(data);
@@ -116,6 +157,7 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
 
   @override
   Future<T> update(ID id, Map<String, dynamic> data) async {
+    queue.writeCount++;
     final prior = await table.find(id);
     await table.update(id, data);
     try {
@@ -134,6 +176,7 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
 
   @override
   Future<void> destroy(ID id) async {
+    queue.writeCount++;
     final prior = await table.find(id);
     await table.delete(id);
     try {
@@ -148,17 +191,32 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
     }
   }
 
-  void _requireClientGeneratedId(Map<String, dynamic> data) {
-    if (data[table.primaryKey] == null) {
-      throw ArgumentError.value(
-        data,
-        'data',
-        'store() requires a client-generated "${table.primaryKey}" value: an '
-            'offline create writes to the local table before any server '
-            'round-trip, so the primary key must be present in the data map '
-            '(e.g. a UUID generated on-device). See this class\'s dartdoc.',
-      );
-    }
+  /// [data] with an id: a new UUID when it has none and [ID] is `String`.
+  Map<String, dynamic> _withId(Map<String, dynamic> data) {
+    if (data[table.primaryKey] != null) return data;
+    if (ID == String) return {...data, table.primaryKey: _uuid()};
+    throw ArgumentError.value(
+      data,
+      'data',
+      'store() needs a "${table.primaryKey}", because the server gives none to '
+          'a record that is made offline. Make it a String to get a UUID.',
+    );
+  }
+
+  /// A random (version 4) UUID.
+  static String _uuid() {
+    final random = Random.secure();
+    final bytes = List.generate(16, (_) => random.nextInt(256));
+    bytes[6] = bytes[6] & 0x0f | 0x40;
+    bytes[8] = bytes[8] & 0x3f | 0x80;
+    final hex = [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')];
+    return [
+      hex.sublist(0, 4),
+      hex.sublist(4, 6),
+      hex.sublist(6, 8),
+      hex.sublist(8, 10),
+      hex.sublist(10),
+    ].map((part) => part.join()).join('-');
   }
 
   Future<void> _enqueueSync(String method, String path, Object? data) async {

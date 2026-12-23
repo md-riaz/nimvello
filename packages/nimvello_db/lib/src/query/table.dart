@@ -145,6 +145,43 @@ class DbTable<T, ID> {
     return model;
   }
 
+  /// Makes the table hold [rows] and nothing else, in one transaction that
+  /// watchers see as one change. Rows whose primary key, as text, is in [keep]
+  /// are neither changed nor deleted.
+  Future<void> replaceAll(
+    Iterable<Map<String, dynamic>> rows, {
+    Set<String> keep = const {},
+  }) {
+    final byId = {for (final row in rows) '${row[primaryKey]}': row};
+    for (final column in {for (final row in byId.values) ...row.keys}) {
+      validateSqlIdentifier(column, argumentName: 'column');
+    }
+    return db.transaction(() async {
+      final old = await query().get(db);
+      await db.batch((batch) {
+        final updates = {TableUpdate(table)};
+        for (final row in old) {
+          final id = row[primaryKey];
+          if (byId.containsKey('$id') || keep.contains('$id')) continue;
+          batch.customStatement(
+            'DELETE FROM $table WHERE $primaryKey = ?',
+            [id],
+            updates,
+          );
+        }
+        for (final MapEntry(key: id, value: row) in byId.entries) {
+          if (keep.contains(id)) continue;
+          batch.customStatement(
+            'INSERT OR REPLACE INTO $table (${row.keys.join(', ')}) '
+            'VALUES (${List.filled(row.length, '?').join(', ')})',
+            row.values.toList(),
+            updates,
+          );
+        }
+      });
+    });
+  }
+
   /// Updates the row identified by [id] with [data]. Returns the number of
   /// rows affected (`0` or `1`).
   Future<int> update(ID id, Map<String, dynamic> data) async {

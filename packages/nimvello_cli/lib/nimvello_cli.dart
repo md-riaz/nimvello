@@ -3,6 +3,7 @@ import 'package:yaml/yaml.dart';
 
 export 'src/auth_wiring.dart';
 export 'src/cli_source.dart';
+export 'src/database_wiring.dart';
 export 'src/discovery.dart';
 export 'src/mcp_server.dart';
 export 'src/source_scan.dart';
@@ -88,9 +89,10 @@ const nimvelloCommands = <NimvelloCommand>[
   NimvelloCommand('make:repository', '<name>', 'Generate a data repository.'),
   NimvelloCommand(
     'make:module',
-    '<name> [--crud] [--form] [--full]',
+    '<name> [--crud] [--form] [--full | --offline]',
     'Generate a module: factory, routes, model, repository, controller, and '
-        'pages. --full adds a service and a data source.',
+        'pages. --full adds a service and a data source. --offline keeps the '
+        'records on the device and sends the changes later.',
   ),
   NimvelloCommand(
     'make:auth',
@@ -235,6 +237,16 @@ class NimvelloPackageInstall {
   /// [...])` by [wirePluginIntoBoot].
   bool get wiresPlugin => importLine != null && pluginExpr != null;
 }
+
+/// The installable packages that other Nimvello packages depend on. See
+/// [addOverrideToPubspec].
+const nimvelloSharedPackages = {
+  'nimvello_core',
+  'nimvello_http',
+  'nimvello_auth',
+  'nimvello_media',
+  'nimvello_db',
+};
 
 /// Catalog of packages installable via `nimvello install <package>`.
 const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
@@ -645,7 +657,8 @@ String addDependencyToPubspec(String content, String name, String constraint) {
   final block = pubspecDependenciesBlock(content);
   if (block == null) {
     final separator = content.endsWith('\n') ? '' : '\n';
-    return '$content$separator\ndependencies:\n  $name: $constraint\n';
+    return '$content$separator\ndependencies:\n'
+        '${_pubspecEntry(name, constraint)}\n';
   }
 
   // YAML permits any consistent (non-zero) indentation for block-mapping
@@ -660,7 +673,45 @@ String addDependencyToPubspec(String content, String name, String constraint) {
   return content.replaceRange(
     block.start,
     block.start,
-    '\n  $name: $constraint',
+    '\n${_pubspecEntry(name, constraint)}',
+  );
+}
+
+/// A path or Git [source] starts on the next line, a version on this one.
+String _pubspecEntry(String name, String source) =>
+    '  $name:${source.startsWith('\n') ? '' : ' '}$source';
+
+/// Adds `name: source` under `dependency_overrides:` in a `pubspec.yaml`.
+///
+/// Needed for a package of [nimvelloSharedPackages] that comes from Git. The
+/// packages in the repository refer to each other by path, which pub reads as
+/// "from exactly this commit", while the app asks for the branch. Pub calls
+/// that two different sources and gives up, also when both are the same commit.
+String addOverrideToPubspec(String content, String name, String source) {
+  final block = RegExp(
+    r'^dependency_overrides:[ \t]*(#.*)?$',
+    multiLine: true,
+  ).firstMatch(content);
+  if (block == null) {
+    final separator = content.endsWith('\n') ? '' : '\n';
+    return '$content$separator\n'
+        '# Nimvello packages from Git that other Nimvello packages use too. '
+        "Pub can't\n"
+        '# tell that they are the same without this.\n'
+        'dependency_overrides:\n${_pubspecEntry(name, source)}\n';
+  }
+  final next = RegExp(r'^[^\s#]', multiLine: true)
+      .allMatches(content, block.end)
+      .firstOrNull;
+  final body = content.substring(block.end, next?.start ?? content.length);
+  if (RegExp('^\\s+${RegExp.escape(name)}\\s*:', multiLine: true)
+      .hasMatch(body)) {
+    return content;
+  }
+  return content.replaceRange(
+    block.end,
+    block.end,
+    '\n${_pubspecEntry(name, source)}',
   );
 }
 

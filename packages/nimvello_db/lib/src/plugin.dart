@@ -6,6 +6,7 @@ import 'migration/migration.dart';
 import 'query/sql_identifier.dart';
 import 'query/table.dart';
 import 'database.dart';
+import 'driver/db_factory.dart';
 import 'location.dart';
 import 'schema.dart';
 import 'sql_database.dart';
@@ -110,6 +111,11 @@ class NimvelloDbPlugin extends NimvelloPlugin {
          executor: executor,
          onLogout: onLogout,
        );
+
+  /// A database in memory with the tables of [schema], for `testBoot`. Not on
+  /// Web.
+  NimvelloDbPlugin.inMemory(DbSchema schema)
+    : this.fromSchema(schema, executor: inMemoryNimvelloDbExecutor());
 
   @override
   String get name => 'nimvello_db';
