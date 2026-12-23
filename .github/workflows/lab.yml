@@ -1,0 +1,73 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, flutter-version: 3.50.1, cache: true}
+      - run: |
+          (cd packages/nimvello_cli && dart pub get > /dev/null)
+          (cd examples/expense_book && flutter pub get)
+          dart format packages examples | tail -3
+          git add -A; git diff --cached | xz | base64 -w 200 > /tmp/d
+          echo "-----BEGIN DIFF-----"; cat /tmp/d; echo "-----END DIFF-----"
+      - if: always()
+        working-directory: examples/expense_book
+        run: flutter analyze; flutter test
+  # Expense Book on an emulator, against its own HTTP API: login, CRUD, airplane
+  # mode, Bangla, and a token that expires.
+  android-app:
+    name: Expense Book (Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: examples/expense_book
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Build the app
+        run: |
+          flutter pub get
+
+
+      - name: Start an emulator
+        working-directory: .
+        run: tool/android_emulator.sh
+
+      - name: Test the app on the emulator
+        run: |
+          dart server/server.dart > "$RUNNER_TEMP/server.log" 2>&1 &
+          dart integration_test/network_switch.dart > "$RUNNER_TEMP/network.log" 2>&1 &
+          flutter test integration_test \
+            --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
+
+      - name: Show what the API received
+        if: always()
+        run: cat "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/network.log" || true
+
