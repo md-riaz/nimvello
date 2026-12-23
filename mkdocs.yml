@@ -72,6 +72,7 @@ nav:
     - 6. Notifications: notifications.md
     - 7. Scaffold a Module: scaffolding.md
   - Reference:
+    - Forms: forms.md
     - CLI Commands: commands.md
     - Agent Tooling: agent-tooling.md
     - Framework / App Boundary: framework-app-boundary.md

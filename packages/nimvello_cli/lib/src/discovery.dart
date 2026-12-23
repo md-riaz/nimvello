@@ -151,6 +151,7 @@ const nimvelloDocsTopics = <NimvelloDocsTopic>[
   ),
   NimvelloDocsTopic('auth', 'Auth and logout safety', 'docs/auth.md'),
   NimvelloDocsTopic('api-client', 'API client', 'docs/api-client.md'),
+  NimvelloDocsTopic('forms', 'Forms and validation', 'docs/forms.md'),
   NimvelloDocsTopic('permissions', 'Permissions', 'docs/permissions.md'),
   NimvelloDocsTopic('notifications', 'Notifications', 'docs/notifications.md'),
   NimvelloDocsTopic('scaffolding', 'Generated modules', 'docs/scaffolding.md'),

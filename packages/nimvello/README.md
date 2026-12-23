@@ -31,7 +31,7 @@ attachments with sensible defaults — but every default is overridable.
 - **Storage** — `StorageService` wrapping `SharedPreferences` and
   `FlutterSecureStorage` with typed JSON helpers and generic `setSecure` /
   `getSecure` / `removeSecure` key-value storage
-- **Validation** — `NimvelloValidator` rule set for forms
+- **Forms** — `NimvelloFormController` and Laravel-style rules (`'required|email'`), with server errors under their fields
 - **Responsive** — breakpoint helpers and layout utilities
 
 ---
