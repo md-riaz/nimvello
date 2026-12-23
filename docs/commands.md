@@ -19,7 +19,7 @@ Run the same command again to update it. Then use `nimvello` from the generated 
 | `nimvello list` | List available commands. |
 | `nimvello make:migration <name>` | Generate a database migration. |
 | `nimvello make:repository <name>` | Generate a data repository. |
-| `nimvello make:module <name> [--crud] [--form] [--full \| --offline]` | Generate a module: factory, routes, model, repository, controller, and pages. --full adds a service and a data source. --offline keeps the records on the device and sends the changes later. |
+| `nimvello make:module <name> [<field>:<type>...] [--crud] [--form] [--full \| --offline]` | Generate a module: factory, routes, model, repository, controller, and pages, for fields such as amount:number. --full adds a service and a data source. --offline keeps the records on the device and sends the changes later. |
 | `nimvello make:auth` | Add login and logout: the login page, its route, and a guard that sends guests there. |
 | `nimvello make:theme [--preset <aurora\|meadow\|neutral\|corporate>] [--font <family>] [--force]` | Generate an app theme from a nimvello_flutter_ui preset. |
 | `nimvello make:lang <locale>` | Add a language: copy lang/en.json and add the locale to the app config. |

@@ -11,7 +11,7 @@
 ```bash
 nimvello new expense_book
 nimvello make:auth
-nimvello make:module expenses --offline
+nimvello make:module expenses --offline name amount:number spent_on:date
 nimvello make:lang bn
 ```
 

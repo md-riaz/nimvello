@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'auth_starter.dart';
+import 'module_fields.dart';
 import 'offline_module.dart';
 import 'users_starter.dart';
 
@@ -866,6 +867,7 @@ void _makeModule(List<String> args) {
   final className = _pascal(name);
   final title = _title(name);
   final base = p.join('lib', 'app', 'modules', name);
+  final fields = _moduleFields(args, base);
   // An existing module keeps the layout it was made with.
   final small = File(p.join(base, '${name}_controller.dart')).existsSync();
   final hasOfflineRepository = _readIfExists(
@@ -905,7 +907,7 @@ void _makeModule(List<String> args) {
   final controllerFile = File(p.join(base, controllerPath));
   final translate = _translator(
     controllerFile,
-    moduleTexts(name, className, title),
+    fieldTexts(name, moduleTexts(name, className, title), fields),
   );
   final controllerSource = translate({
     '': full
@@ -969,7 +971,7 @@ void _makeModule(List<String> args) {
   final testImportBase = '$libImport/app/modules/$name';
 
   final indexTemplate = full ? _indexPage : _smallIndexPage;
-  final files = translate({
+  final sources = {
     if (full) ...{
       '${name}_module.dart': _moduleFactory(name, className),
       routesPath: routesSource,
@@ -1013,15 +1015,22 @@ void _makeModule(List<String> args) {
     indexPath: offline
         ? offlineIndexPage(name, className, title)
         : indexTemplate(name, className, title, crud, form),
+  };
+  final files = translate({
+    for (final MapEntry(:key, :value) in sources.entries)
+      key: withFields(value, fields),
   });
   final testBase = p.join('test', 'modules', name);
-  if (offline) _addOfflineTable(name);
+  if (offline) _addOfflineTable(name, fields);
   // The test of an offline module opens the database of that file.
   if (!offline || File(p.join('lib', 'database', 'schema.dart')).existsSync()) {
     _writeModuleFile(
       p.join(testBase, '${name}_controller_test.dart'),
       offline
-          ? offlineControllerTest(name, className, libImport)
+          ? withFields(
+              offlineControllerTest(name, className, libImport),
+              fields,
+            )
           : _controllerTest(name, className, testImportBase),
     );
   }
@@ -1075,6 +1084,27 @@ void _makeModule(List<String> args) {
   stdout.writeln('Created ${crud ? 'CRUD ' : ''}module: $name');
 }
 
+/// The fields among the arguments of `make:module`, or only `name`.
+List<ModuleField> _moduleFields(List<String> args, String base) {
+  final written = args.skip(1).where((arg) => !arg.startsWith('--'));
+  if (written.isEmpty) return const [ModuleField('name')];
+  if (args.contains('--full') ||
+      !(args.contains('--crud') || args.contains('--offline'))) {
+    _fail('Fields need --crud or --offline, without --full.');
+  }
+  if (Directory(base).existsSync()) {
+    _fail(
+      '$base already exists, and make:module does not change its files. Add '
+      'the fields by hand.',
+    );
+  }
+  try {
+    return parseFields(written, offline: args.contains('--offline'));
+  } on FormatException catch (error) {
+    _fail(error.message);
+  }
+}
+
 /// Installs the packages that an offline module uses, if the app lacks them.
 void _installForOffline() {
   final pubspec = File('pubspec.yaml');
@@ -1099,7 +1129,7 @@ void _installForOffline() {
 }
 
 /// Writes the migration that creates the table of the offline module [name].
-void _addOfflineTable(String name) {
+void _addOfflineTable(String name, List<ModuleField> fields) {
   final migration = 'create_$name';
   final file = File(
     p.join('lib', 'database', 'migrations', '${migration}_migration.dart'),
@@ -1111,7 +1141,8 @@ void _addOfflineTable(String name) {
     if (!schema.contains("'$name'")) {
       stdout.writeln(
         'Kept existing ${file.path}. It has to create the table $name with '
-        '`id TEXT PRIMARY KEY` and `name TEXT NOT NULL`. Add \'$name\' to '
+        'the columns id TEXT PRIMARY KEY, ${tableColumns(fields)}. '
+        'Add \'$name\' to '
         'clearOnLogout, so that the next user does not see the records.',
       );
     }
@@ -1129,7 +1160,7 @@ class ${_pascal(migration)}Migration extends DbMigration {
     await context.execute('''
       CREATE TABLE $name (
         id TEXT PRIMARY KEY,
-        name TEXT NOT NULL
+        ${tableColumns(fields)}
       )
     ''');
   }

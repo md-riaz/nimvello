@@ -99,7 +99,7 @@ NimvelloOfflinePlugin(
 ### Generate it
 
 ```bash
-nimvello make:module notes --offline
+nimvello make:module notes --offline title body:text:nullable
 ```
 
 This writes a module whose list, create, edit, and delete work without a connection, and the migration for its table. See [what it writes](../scaffolding.md#a-module-that-works-offline). The rest of this section explains the parts, for apps that write them by hand.

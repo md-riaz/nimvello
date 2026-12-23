@@ -1,0 +1,77 @@
+import 'package:expense_book/app/modules/notes/notes_module.dart';
+import 'package:expense_book/app/modules/notes/pages/notes_form_page.dart';
+import 'package:expense_book/app/modules/notes/pages/notes_index_page.dart';
+import 'package:expense_book/app/modules/notes/pages/notes_show_page.dart';
+import 'package:expense_book/database/schema.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+
+void main() {
+  setUp(() => Nimvello.testBoot(plugins: [
+        NimvelloDbPlugin.inMemory(appSchema),
+        NimvelloOfflinePlugin(source: ToggleConnectivitySource(online: false)),
+      ]));
+  tearDown(Nimvello.reset);
+
+  testWidgets('every type goes through the form, the table and the pages', (tester) async {
+    tester.view.physicalSize = const Size(1200, 3000);
+    addTearDown(tester.view.reset);
+    final c = NotesModule.controller();
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => TextButton(
+      onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => NotesFormPage(controller: c))),
+      child: const Text('open')))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    // Empty: the required fields say so, the nullable ones don't.
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    print('errors: ${find.textContaining('required').evaluate().map((e) => (e.widget as Text).data)}');
+    final fields = find.byType(TextFormField);
+    print('text fields: ${fields.evaluate().length}');
+    await tester.enterText(fields.at(0), 'Tea');
+    await tester.enterText(fields.at(1), '12');
+    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byIcon(Icons.calendar_today));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.byType(FilledButton));
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget);
+    final note = await tester.runAsync(() async => (await c.watch().first).single);
+    print(note!.toJson());
+    print(NimvelloOffline.queue.pending.single.data);
+    expect(note.title, 'Tea');
+    expect(note.pages, 12);
+    expect(note.price, isNull);
+    expect(note.done, isTrue);
+    expect(note.body, isNull);
+    expect(note.dueOn, isNotNull);
+    c.onClose();
+
+    final show = NotesModule.controller();
+    await tester.pumpWidget(MaterialApp(home: NotesShowPage(controller: show, id: note.id)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    print(find.byType(Text).evaluate().map((e) => (e.widget as Text).data).toList());
+    expect(find.text('12'), findsOneWidget);
+    show.onClose();
+
+    final index = NotesModule.controller();
+    await tester.pumpWidget(MaterialApp(home: NotesIndexPage(controller: index)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump(const Duration(seconds: 1));
+    print(find.byType(Text).evaluate().map((e) => (e.widget as Text).data).toList());
+    expect(find.text('Tea'), findsWidgets);
+    expect(find.byType(Checkbox), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    index.onClose();
+  });
+}

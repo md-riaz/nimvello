@@ -1,0 +1,64 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, flutter-version: 3.50.1, cache: true}
+      - run: |
+          (cd packages/nimvello_cli && dart pub get > /dev/null)
+          dart format packages examples | tail -3
+          tool/check_docs.sh --write || true
+          git diff | xz | base64 -w 200 > /tmp/d
+          echo "-----BEGIN DIFF-----"; cat /tmp/d; echo "-----END DIFF-----"
+          tool/check_docs.sh
+  cli:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [test/nimvello_cli_test.dart, test/clone_free_app_test.dart, test/auth_wiring_test.dart test/cli_source_test.dart test/discovery_test.dart test/mcp_server_test.dart]
+    defaults: {run: {working-directory: packages/nimvello_cli}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, flutter-version: 3.50.1, cache: true}
+      - run: dart pub get && dart analyze
+      - if: always()
+        run: dart test -r expanded ${{ matrix.tests }}
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, flutter-version: 3.50.1, cache: true}
+      - run: |
+          (cd packages/nimvello_cli && dart pub get > /dev/null)
+          cli() { echo; echo "### nimvello $*"; dart "$GITHUB_WORKSPACE/packages/nimvello_cli/bin/nimvello_cli.dart" "$@"; echo "### exit $?"; }
+          cp examples/expense_book/roundtrip_test.dart.txt /tmp/rt.dart
+          mkdir /tmp/x; cd examples; mv expense_book /tmp/x/old
+          cli new expense_book
+          cd expense_book
+          cli make:auth
+          cli make:module expenses --offline name amount:number spent_on:date
+          cli make:lang bn
+          cli make:module notes --offline title pages:integer price:number:nullable done:bool due_on:date body:text:nullable
+          cp /tmp/rt.dart test/roundtrip_test.dart
+          dart format lib test | tail -1
+          flutter analyze || true
+          flutter test || true
+          cd ..
+          tar cJf /tmp/app.txz --exclude=build --exclude=.dart_tool expense_book/lib expense_book/test expense_book/lang
+          echo "-----BEGIN APP-----"; base64 -w 200 /tmp/app.txz; echo "-----END APP-----"

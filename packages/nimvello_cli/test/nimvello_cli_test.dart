@@ -136,6 +136,7 @@ void main() {
     for (final file in [
       'nimvello_cli.dart',
       'auth_starter.dart',
+      'module_fields.dart',
       'offline_module.dart',
       'users_starter.dart',
     ]) {
@@ -565,6 +566,77 @@ void main() {
       read('lib/app/modules/old/pages/old_index_page.dart'),
       contains("const Text('Old')"),
     );
+  });
+
+  test('make:module writes the fields it is given', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_fields_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+    final app = '${temp.path}/app';
+    Future<ProcessResult> run(List<String> args) => Process.run(
+      Platform.resolvedExecutable,
+      [cli, ...args],
+      workingDirectory: Directory(app).existsSync() ? app : temp.path,
+    );
+    String read(String path) => File('$app/$path').readAsStringSync();
+
+    await run(['new', 'app', ..._appFilesOnly]);
+    final created = await run([
+      ...['make:module', 'posts', '--crud', 'title', 'price:number'],
+      ...['stock:integer', 'published_on:date', 'featured:bool'],
+      'note:text:nullable',
+    ]);
+    expect(created.exitCode, 0, reason: '${created.stderr}');
+
+    const posts = 'lib/app/modules/posts';
+    final model = read('$posts/posts_model.dart');
+    expect(model, isNot(contains('name')));
+    for (final line in [
+      'final String title;',
+      'final num price;',
+      'final int stock;',
+      'final DateTime? publishedOn;',
+      'final bool featured;',
+      'final String? note;',
+      'required this.featured,',
+      '    this.note,',
+      "'published_on': publishedOn?.toIso8601String()",
+    ]) {
+      expect(model, contains(line));
+    }
+    final form = read('$posts/pages/posts_form_page.dart');
+    expect(form, contains("controller.rules('title', 'required|max:255')"));
+    expect(form, contains("controller.rules('price', 'required|numeric')"));
+    expect(form, contains("controller.rules('note', 'max:255')"));
+    expect(form, contains('show DateFormField, SwitchFormField;'));
+    final index = read('$posts/pages/posts_index_page.dart');
+    expect(index, contains('rowLabel: (item) => item.title,'));
+    expect(index, contains("id: 'published_on'"));
+    expect(index, isNot(contains("id: 'featured'")));
+    final show = read('$posts/pages/posts_show_page.dart');
+    expect(show, isNot(contains('JsonEncoder')));
+    expect(show, contains("ListTile(title: Text('posts.note'.trans())"));
+    final texts = (jsonDecode(read('lang/en.json')) as Map)['posts'] as Map;
+    expect(texts, containsPair('title', 'Posts'));
+    expect(texts, containsPair('title_field', 'Title'));
+    expect(texts, containsPair('published_on', 'Published on'));
+
+    for (final (args, message) in [
+      (['tags', 'color:rgb', '--crud'], 'text, number, integer, date, bool'),
+      (['tags', 'createdOn:date', '--crud'], 'in snake_case'),
+      (['tags', 'class', '--crud'], "can't be called class"),
+      (['tags', 'name', 'name', '--crud'], 'there twice'),
+      (['tags', 'done:bool:nullable', '--crud'], 'false when empty'),
+      (['tags', 'name'], 'Fields need --crud or --offline'),
+      (['tags', 'name', '--crud', '--full'], 'without --full'),
+      (['posts', 'size:number', '--crud'], 'already exists'),
+    ]) {
+      final failed = await run(['make:module', ...args]);
+      expect(failed.exitCode, 64, reason: '$args');
+      expect(failed.stderr, contains(message));
+    }
+    expect(Directory('$app/lib/app/modules/tags').existsSync(), isFalse);
+    expect(read('$posts/posts_model.dart'), model);
   });
 
   test('make:lang copies en.json and adds the locale to the config', () async {
