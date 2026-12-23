@@ -50,9 +50,13 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
     final connectivity = await ConnectivityService(source).init();
     context.put<ConnectivityService>(connectivity);
 
+    final session = context.isRegistered<AuthService>()
+        ? context.find<AuthService>()
+        : null;
     final queue = await OfflineRequestQueue(
       storage: context.find<StorageService>(),
       api: context.find<ApiHttpClient>(),
+      auth: session,
     ).load();
     context.put<OfflineRequestQueue>(queue);
 
@@ -73,8 +77,25 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
     connectivity.onOnline(() => queue.flush());
 
     context.onBeforeLogout(() async {
+      // Nobody chose to leave when the session expired. The writes wait for the
+      // same user, unless nothing tells who that is.
+      if (session != null && session.sessionExpired && session.userId != null) {
+        return;
+      }
       await queue.clear();
     });
+
+    if (session != null) {
+      Future<void> signedIn() async {
+        await queue.dropOtherUsers();
+        if (connectivity.isOnline.value) await queue.flush();
+      }
+
+      if (session.check) await queue.dropOtherUsers();
+      ever(session.state, (state) {
+        if (state == SessionState.authenticated) unawaited(signedIn());
+      });
+    }
 
     // Replay anything persisted from a previous session immediately if
     // we're already online, rather than waiting for a connectivity cycle.

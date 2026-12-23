@@ -59,11 +59,23 @@ final pendingCount = NimvelloOffline.queue.pending.length;
 await NimvelloOffline.queue.flush(); // force a replay attempt
 ```
 
-Queued writes persist across app restarts (backed by `StorageService`), and are cleared automatically on logout. A token that [expires](../auth.md#when-the-token-expires) is a logout too, so writes that weren't sent by then are lost.
+Queued writes persist across app restarts (backed by `StorageService`), and are cleared when the user logs out.
+
+### When the token expires
+
+Nobody chose to log out when a [token expires](../auth.md#when-the-token-expires), so the queued writes stay on the device, also when the app restarts. What happens next depends on who signs in:
+
+- **The same user:** the writes are sent, in order.
+- **Another user:** the writes of the first user are dropped and never sent.
+- **Nobody:** they wait, and `flush()` leaves them alone.
+
+Each write remembers `AuthService.userId`, which is `id` or `uuid` in the user's `toJson()`. If your user model has neither, set `AuthConfig(userIdExtractor: ...)`. Without an id, nothing tells two users apart, so the writes are cleared when the token expires.
+
+A write that gets a 401 again after the next login is discarded, so it can't end every new session. Tables in `NimvelloDbPlugin(clearOnLogout: ...)` are cleared on an expired token too: their rows are gone from the device until you load them again, but the queued writes are still sent.
 
 ## How replay works
 
-`OfflineRequestQueue.flush()` replays queued requests strictly in order, through the same `NimvelloApiService` used everywhere else in the app (so auth headers and interceptors still apply). It never throws, and it never reorders. A transient failure — no connectivity, a 5xx server error, or a `408`/`429` response — halts the flush immediately and leaves that item and everything behind it queued for the next reconnect. A permanent `4xx` response (any other client error — the request can never succeed as-is, a "poison pill") is discarded, and the flush continues with the next item.
+`OfflineRequestQueue.flush()` replays queued requests strictly in order, through the same `NimvelloApiService` used everywhere else in the app (so auth headers and interceptors still apply). It never throws, and it never reorders. A transient failure — no connectivity, a 5xx server error, or a `408`/`429` response — halts the flush immediately and leaves that item and everything behind it queued for the next reconnect. A permanent `4xx` response (any other client error except a [401 that ends the session](#when-the-token-expires) — the request can never succeed as-is, a "poison pill") is discarded, and the flush continues with the next item.
 
 ## Offline-first: reactive local store + write sync
 

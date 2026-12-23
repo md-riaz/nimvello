@@ -117,7 +117,7 @@ These don't end a session:
 
 Several requests that fail together end the session once, and `run()` doesn't report them. Their `ApiException.sessionEnded` is `true`.
 
-The logout hooks run too. With `nimvello_offline`, writes that weren't sent yet are lost, as in every logout.
+The logout hooks run too. `nimvello_offline` keeps the writes that weren't sent yet: they are sent when the same user signs in again, and dropped when somebody else does. It compares `AuthService.userId`, which is `id` or `uuid` in the user's `toJson()`. For another key, set `AuthConfig(userIdExtractor: ...)`.
 
 If your API answers 401 for other reasons, set `AuthConfig(endSessionOnUnauthorized: false)`.
 

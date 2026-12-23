@@ -112,6 +112,23 @@ void main() {
     expect(auth.sessionExpired, isFalse);
   });
 
+  test('a user is identified by id, uuid, or what the app names', () async {
+    final (_, auth, _) = await _signedIn();
+    expect(auth.userId, '1');
+    auth.currentUser.value = const AuthUser(id: 0, name: 'No id');
+    expect(auth.userId, isNull);
+    auth.currentUser.value = _PhoneUser();
+    expect(auth.userId, 'u-1');
+    await auth.logout();
+    expect(auth.userId, isNull);
+
+    final (_, byPhone, _) = await _signedIn(
+      config: AuthConfig(userIdExtractor: (user) => user.toJson()['phone']),
+    );
+    byPhone.currentUser.value = _PhoneUser();
+    expect(byPhone.userId, '+100');
+  });
+
   test('an app can keep the session on a 401', () async {
     final (api, _, _) = await _signedIn(
       config: const AuthConfig(endSessionOnUnauthorized: false),
@@ -158,6 +175,20 @@ Future<(ApiHttpClient, AuthService, _CountingLogout)> _signedIn({
   auth.attachLogoutCoordinator(logout);
   await auth.login({'email': 'first'});
   return (api, auth, logout);
+}
+
+class _PhoneUser implements Authenticatable {
+  @override
+  List<String> get roles => const [];
+
+  @override
+  List<String> get permissions => const [];
+
+  @override
+  List<String> get features => const [];
+
+  @override
+  Map<String, dynamic> toJson() => {'uuid': 'u-1', 'phone': '+100'};
 }
 
 /// Ends the session like the coordinator of `nimvello`, without pages.

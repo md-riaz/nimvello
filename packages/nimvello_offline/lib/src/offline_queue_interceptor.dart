@@ -35,6 +35,15 @@ class OfflineQueueInterceptor extends ApiInterceptor {
     this.shouldQueue,
   });
 
+  static const _userKey = '_nimvello_offline_user';
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    // The session can end before the request fails or is retried.
+    options.extra.putIfAbsent(_userKey, () => queue.auth?.userId);
+    handler.next(options);
+  }
+
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     final isConnectionFailure =
@@ -68,6 +77,7 @@ class OfflineQueueInterceptor extends ApiInterceptor {
             path: err.requestOptions.path,
             data: rawData,
             createdAt: DateTime.now(),
+            userId: err.requestOptions.extra[_userKey] as String?,
           );
           // Fire-and-forget: persisting the queue must not delay error
           // propagation to the caller.

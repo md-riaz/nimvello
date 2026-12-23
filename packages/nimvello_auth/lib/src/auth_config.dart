@@ -57,6 +57,14 @@ class AuthConfig {
   /// be able to round-trip whatever [Authenticatable.toJson] returns.
   final Authenticatable Function(Map<String, dynamic>)? userParser;
 
+  /// Returns what identifies a user, for example a UUID or a phone number.
+  /// Things that are kept for a user after their session ended, such as unsent
+  /// writes, are only used again when this returns the same value.
+  ///
+  /// Defaults to `id`, then `uuid`, in [Authenticatable.toJson]. Set it when
+  /// your model has neither.
+  final Object? Function(Authenticatable user)? userIdExtractor;
+
   /// Controls how [PermissionService.can] resolves a permission string.
   ///
   /// By default, `can(p)` returns true when `p` appears in
@@ -105,6 +113,7 @@ class AuthConfig {
     this.userExtractor,
     this.meUserExtractor,
     this.userParser,
+    this.userIdExtractor,
     this.permissionResolver,
     this.tokenStorageKey = 'velora.auth.token',
   });
