@@ -70,7 +70,7 @@ Writes `lib/app/modules/users/` containing:
 users/
   users_module.dart          ← UsersModule wires repository → controller; UsersRoutes holds the paths
   users_model.dart
-  users_repository.dart      ← extends ApiRepository<UsersModel>, calls Nimvello.api
+  users_repository.dart      ← extends ApiRepository<UsersModel, int>, calls Nimvello.api
   users_controller.dart      ← extends NimvelloFormController
   pages/
     users_index_page.dart
@@ -86,10 +86,10 @@ There is no `bindings/` directory and no `Bindings` subclass: `${ClassName}Modul
 
 ### The repository
 
-`ApiRepository` has `index`, `show`, `store`, `update`, and `destroy` for a Laravel resource route. It accepts records with or without a `data` envelope. The generated repository only names the endpoint and the model:
+`ApiRepository` has `index`, `show`, `store`, `update`, and `destroy` for a REST resource. It accepts records with or without a `data` envelope. The generated repository only names the endpoint and the model:
 
 ```dart
-class UsersRepository extends ApiRepository<UsersModel> {
+class UsersRepository extends ApiRepository<UsersModel, int> {
   const UsersRepository() : super('/users', UsersModel.fromJson);
 }
 ```
@@ -106,7 +106,19 @@ Future<UsersModel> suspend(int id) async {
 }
 ```
 
-IDs are integers. For UUIDs, or an API with another shape, implement `Repository<UsersModel, String>` yourself.
+#### UUIDs and other text ids
+
+The generated module uses `int` ids. When your API has text ids, change these after generating:
+
+1. In the repository, `ApiRepository<UsersModel, String>`.
+2. In the model, `final String? id;`, read with `json['id']?.toString()`.
+3. In the controller, the route helpers, and the pages, `String id` for `int id`.
+4. In `app_router.dart`, take the id from the path:
+
+    ```dart
+    (['', 'users', final id], _) => page(/* as generated */),
+    (['', 'users', final id, 'edit'], _) => page(/* as generated */),
+    ```
 
 ### All layers with `--full`
 

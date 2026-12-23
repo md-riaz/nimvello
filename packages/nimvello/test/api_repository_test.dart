@@ -15,7 +15,7 @@ class Post {
   final String? name;
 }
 
-class PostsRepository extends ApiRepository<Post> {
+class PostsRepository extends ApiRepository<Post, int> {
   const PostsRepository() : super('/posts', Post.fromJson);
 
   Future<Post> publish(int id) async {
@@ -110,6 +110,18 @@ void main() {
     ]);
     expect(backend.requests[1].$3, {'name': 'new'});
     expect(backend.requests[2].$3, {'name': 'changed'});
+  });
+
+  test('ids can be text', () async {
+    backend.reply = {'id': null, 'name': 'Seven'};
+    const id = '01hq-7f';
+    const byText = ApiRepository<Post, String>('/posts', Post.fromJson);
+    await byText.show(id);
+    await byText.update(id, {'name': 'changed'});
+    await byText.destroy(id);
+    expect(backend.requests.map((request) => request.$2).toSet(), {
+      '/posts/$id',
+    });
   });
 
   test('destroy deletes the record and accepts an empty reply', () async {
