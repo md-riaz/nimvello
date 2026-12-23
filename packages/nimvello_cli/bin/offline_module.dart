@@ -160,11 +160,7 @@ class _${className}IndexPageState extends State<${className}IndexPage> {
 ''';
 
 /// [libImport] is the import path of the app's `lib/`.
-String offlineControllerTest(
-  String name,
-  String className,
-  String libImport,
-) =>
+String offlineControllerTest(String name, String className, String libImport) =>
     '''import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_db/nimvello_db.dart';

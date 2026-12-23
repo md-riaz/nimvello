@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nimvello/nimvello.dart';
+import 'package:nimvello/nimvello.dart' hide Response;
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 

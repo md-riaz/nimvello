@@ -31,8 +31,10 @@ $_clearOnLogout
 /// when it doesn't open the empty one that `nimvello install` wired.
 String? useAppSchema(String main) {
   if (emptyDbPlugin.allMatches(main).length != 1) return null;
-  final import = RegExp(r"^import '(?!package:|dart:)", multiLine: true)
-      .firstMatch(main);
+  final import = RegExp(
+    r"^import '(?!package:|dart:)",
+    multiLine: true,
+  ).firstMatch(main);
   if (import == null) return null;
   final newline = main.contains('\r\n') ? '\r\n' : '\n';
   return main

@@ -1065,108 +1065,112 @@ void main() {
     expect(nimvelloSharedPackages, shared);
   });
 
-  test('make:module --offline writes the table and has the app open it', () async {
-    final temp = Directory.systemTemp.createTempSync('nimvello_offline_');
-    addTearDown(() => temp.deleteSync(recursive: true));
-    final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
-    Future<String> run(List<String> args, {int exitCode = 0}) async {
-      final directory = Directory('${temp.path}/app');
-      final result = await Process.run(
-        Platform.resolvedExecutable,
-        [cli, ...args],
-        workingDirectory: directory.existsSync() ? directory.path : temp.path,
-      );
-      expect(result.exitCode, exitCode, reason: '${result.stderr}');
-      return '${result.stdout}${result.stderr}';
-    }
+  test(
+    'make:module --offline writes the table and has the app open it',
+    () async {
+      final temp = Directory.systemTemp.createTempSync('nimvello_offline_');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+      Future<String> run(List<String> args, {int exitCode = 0}) async {
+        final directory = Directory('${temp.path}/app');
+        final result = await Process.run(
+          Platform.resolvedExecutable,
+          [cli, ...args],
+          workingDirectory: directory.existsSync() ? directory.path : temp.path,
+        );
+        expect(result.exitCode, exitCode, reason: '${result.stderr}');
+        return '${result.stdout}${result.stderr}';
+      }
 
-    String read(String path) => File('${temp.path}/app/$path')
-        .readAsStringSync();
-    await run(['new', 'app', ..._appFilesOnly]);
-    for (final package in ['nimvello_db', 'nimvello_offline']) {
-      await run(['install', package, '--no-pub-get']);
-    }
-    await run(['make:module', 'online', '--crud']);
+      String read(String path) =>
+          File('${temp.path}/app/$path').readAsStringSync();
+      await run(['new', 'app', ..._appFilesOnly]);
+      for (final package in ['nimvello_db', 'nimvello_offline']) {
+        await run(['install', package, '--no-pub-get']);
+      }
+      await run(['make:module', 'online', '--crud']);
 
-    final made = await run(['make:module', 'notes', '--offline']);
-    expect(made, contains('Registered /notes'));
-    expect(made, contains('Added CreateNotesMigration to'));
-    expect(
-      read('lib/main.dart'),
-      allOf(
-        contains("import 'database/schema.dart';"),
-        contains('NimvelloDbPlugin.fromSchema(appSchema)'),
-        isNot(contains('DbLocation')),
-      ),
-    );
-    expect(
-      read('lib/database/migrations/create_notes_migration.dart'),
-      allOf(contains('CREATE TABLE notes'), contains('version => 2;')),
-    );
-    expect(
-      read('lib/app/modules/notes/notes_repository.dart'),
-      contains('extends OfflineFirstRepository<NotesModel, String>'),
-    );
-    expect(
-      read('lib/app/routes/app_router.dart'),
-      contains("(['', 'notes', final id, 'edit'], _)"),
-    );
-    for (final file in [
-      'notes_controller.dart',
-      'notes_module.dart',
-      'pages/notes_form_page.dart',
-      'pages/notes_show_page.dart',
-    ]) {
+      final made = await run(['make:module', 'notes', '--offline']);
+      expect(made, contains('Registered /notes'));
+      expect(made, contains('Added CreateNotesMigration to'));
       expect(
-        read('lib/app/modules/notes/$file'),
-        allOf(contains('String id'), isNot(contains('int id'))),
-        reason: file,
+        read('lib/main.dart'),
+        allOf(
+          contains("import 'database/schema.dart';"),
+          contains('NimvelloDbPlugin.fromSchema(appSchema)'),
+          isNot(contains('DbLocation')),
+        ),
       );
-    }
+      expect(
+        read('lib/database/migrations/create_notes_migration.dart'),
+        allOf(contains('CREATE TABLE notes'), contains('version => 2;')),
+      );
+      expect(
+        read('lib/app/modules/notes/notes_repository.dart'),
+        contains('extends OfflineFirstRepository<NotesModel, String>'),
+      );
+      expect(
+        read('lib/app/routes/app_router.dart'),
+        contains("(['', 'notes', final id, 'edit'], _)"),
+      );
+      for (final file in [
+        'notes_controller.dart',
+        'notes_module.dart',
+        'pages/notes_form_page.dart',
+        'pages/notes_show_page.dart',
+      ]) {
+        expect(
+          read('lib/app/modules/notes/$file'),
+          allOf(contains('String id'), isNot(contains('int id'))),
+          reason: file,
+        );
+      }
 
-    // The next ones follow.
-    await run(['make:module', 'tags', '--offline']);
-    await run(['make:migration', 'add_body_to_notes']);
-    expect(
-      read('lib/database/migrations/add_body_to_notes_migration.dart'),
-      contains('version => 4;'),
-    );
-    final schema = read('lib/database/schema.dart');
-    expect(
-      schema,
-      stringContainsInOrder([
-        'CreateNotesMigration(),',
-        'CreateTagsMigration(),',
-        'AddBodyToNotesMigration(),',
-        "'notes',",
-        "'tags',",
-      ]),
-    );
+      // The next ones follow.
+      await run(['make:module', 'tags', '--offline']);
+      await run(['make:migration', 'add_body_to_notes']);
+      expect(
+        read('lib/database/migrations/add_body_to_notes_migration.dart'),
+        contains('version => 4;'),
+      );
+      final schema = read('lib/database/schema.dart');
+      expect(
+        schema,
+        stringContainsInOrder([
+          'CreateNotesMigration(),',
+          'CreateTagsMigration(),',
+          'AddBodyToNotesMigration(),',
+          "'notes',",
+          "'tags',",
+        ]),
+      );
 
-    // Again, also without the flag, changes nothing.
-    for (final args in [
-      ['make:module', 'notes', '--offline'],
-      ['make:module', 'notes', '--crud'],
-    ]) {
-      expect(await run(args), isNot(contains('Kept existing')));
-      expect(read('lib/database/schema.dart'), schema);
-    }
-    expect(
-      await run(['make:module', 'online', '--offline'], exitCode: 64),
-      contains('without --offline'),
-    );
-    expect(
-      await run(['make:module', 'x', '--offline', '--full'], exitCode: 64),
-      contains('not both'),
-    );
-  }, timeout: const Timeout(Duration(minutes: 2)));
+      // Again, also without the flag, changes nothing.
+      for (final args in [
+        ['make:module', 'notes', '--offline'],
+        ['make:module', 'notes', '--crud'],
+      ]) {
+        expect(await run(args), isNot(contains('Kept existing')));
+        expect(read('lib/database/schema.dart'), schema);
+      }
+      expect(
+        await run(['make:module', 'online', '--offline'], exitCode: 64),
+        contains('without --offline'),
+      );
+      expect(
+        await run(['make:module', 'x', '--offline', '--full'], exitCode: 64),
+        contains('not both'),
+      );
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
   test('a migration for a database that the app wired itself', () async {
     final app = Directory.systemTemp.createTempSync('nimvello_own_db_');
     addTearDown(() => app.deleteSync(recursive: true));
-    File('${app.path}/pubspec.yaml').writeAsStringSync(
-      'name: demo\ndependencies:\n  nimvello_db: ^0.0.1\n',
-    );
+    File(
+      '${app.path}/pubspec.yaml',
+    ).writeAsStringSync('name: demo\ndependencies:\n  nimvello_db: ^0.0.1\n');
     const main =
         'void main() => Nimvello.boot(plugins: [NimvelloDbPlugin('
         'version: 3, migrations: [A(), B()])]);\n';

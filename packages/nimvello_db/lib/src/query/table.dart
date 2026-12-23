@@ -163,11 +163,9 @@ class DbTable<T, ID> {
         for (final row in old) {
           final id = row[primaryKey];
           if (byId.containsKey('$id') || keep.contains('$id')) continue;
-          batch.customStatement(
-            'DELETE FROM $table WHERE $primaryKey = ?',
-            [id],
-            updates,
-          );
+          batch.customStatement('DELETE FROM $table WHERE $primaryKey = ?', [
+            id,
+          ], updates);
         }
         for (final MapEntry(key: id, value: row) in byId.entries) {
           if (keep.contains(id)) continue;

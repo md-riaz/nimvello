@@ -700,12 +700,15 @@ String addOverrideToPubspec(String content, String name, String source) {
         '# tell that they are the same without this.\n'
         'dependency_overrides:\n${_pubspecEntry(name, source)}\n';
   }
-  final next = RegExp(r'^[^\s#]', multiLine: true)
-      .allMatches(content, block.end)
-      .firstOrNull;
+  final next = RegExp(
+    r'^[^\s#]',
+    multiLine: true,
+  ).allMatches(content, block.end).firstOrNull;
   final body = content.substring(block.end, next?.start ?? content.length);
-  if (RegExp('^\\s+${RegExp.escape(name)}\\s*:', multiLine: true)
-      .hasMatch(body)) {
+  if (RegExp(
+    '^\\s+${RegExp.escape(name)}\\s*:',
+    multiLine: true,
+  ).hasMatch(body)) {
     return content;
   }
   return content.replaceRange(

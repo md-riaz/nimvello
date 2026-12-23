@@ -983,7 +983,9 @@ void _makeModule(List<String> args) {
       },
     } else ...{
       routesPath: routesSource,
-      '${name}_model.dart': offline ? offlineModel(className) : _model(className),
+      '${name}_model.dart': offline
+          ? offlineModel(className)
+          : _model(className),
       '${name}_repository.dart': offline
           ? offlineRepository(name, className)
           : _smallRepository(name, className),
@@ -2937,9 +2939,7 @@ String _smallController(
   String name,
   String className, {
   bool offline = false,
-}) => _withIds(
-  offline,
-  '''import 'package:nimvello/nimvello.dart';
+}) => _withIds(offline, '''import 'package:nimvello/nimvello.dart';
 
 import '${name}_model.dart';
 import '${name}_repository.dart';
@@ -2987,8 +2987,7 @@ ${offline ? '''
     return error.value.isEmpty;
   }
 }
-''',
-);
+''');
 
 /// Points the imports of a `--full` page at the files of a small module.
 String _smallImports(String name, String page) {
