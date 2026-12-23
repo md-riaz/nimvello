@@ -2252,17 +2252,15 @@ Future<void> main() async {
     addTearDown(() => app.deleteSync(recursive: true));
     const content =
         'name: demo\ndependencies:\n  nimvello: $nimvelloPackageConstraint\n';
-    final pubspec = File('${app.path}/pubspec.yaml')..writeAsStringSync(content);
-    Future<ProcessResult> install(String name) => Process.run(
-      Platform.resolvedExecutable,
-      [
-        '${Directory.current.path}/bin/nimvello_cli.dart',
-        'install',
-        name,
-        '--no-pub-get',
-      ],
-      workingDirectory: app.path,
-    );
+    final pubspec = File('${app.path}/pubspec.yaml')
+      ..writeAsStringSync(content);
+    Future<ProcessResult> install(String name) =>
+        Process.run(Platform.resolvedExecutable, [
+          '${Directory.current.path}/bin/nimvello_cli.dart',
+          'install',
+          name,
+          '--no-pub-get',
+        ], workingDirectory: app.path);
 
     final refused = await install('nimvello_env');
     expect(refused.exitCode, isNot(0));
