@@ -84,6 +84,29 @@ name and index route while preserving existing entries.
 
 There is no `bindings/` directory and no `Bindings` subclass: `${ClassName}Module` is a plain class with a static `controller()` factory method that constructs the repository and the controller by hand with constructor injection — the same pattern `nimvello new` uses for its generated modules.
 
+### Fields
+
+Without fields, a module has a `name`. Pass the fields of your records after the name of the module, and the CLI writes them into every file:
+
+```sh
+nimvello make:module expenses --crud name amount:number spent_on:date note:text:nullable
+```
+
+| Type | In the model | In the form |
+|---|---|---|
+| `text` (default) | `String` | a text field, up to 255 characters |
+| `number` | `num` | a text field that takes a number |
+| `integer` | `int` | a text field that takes a whole number |
+| `date` | `DateTime?` | a date picker |
+| `bool` | `bool` | a switch |
+
+- Write the names as your API does, in snake_case. The model has `spentOn` for `spent_on`, and dates are sent as `2026-12-23`.
+- A field is required in the form unless it ends in `:nullable`.
+- The first field names the record in the list and on the details page. The list shows the first four fields, the other pages show all of them.
+- The labels are in `lang/`, if the app has `lang/en.json`: `expenses.spent_on` is "Spent on". A label that would take the place of another text of the module gets a key like `posts.title_field`.
+
+Fields are for a new module with `--crud` or `--offline`. The files are yours afterwards, and the CLI doesn't change them, so add a later field by hand: in the model, the form, the list, and the details page. An offline module also needs [a new migration](#a-module-that-works-offline).
+
 ### The repository
 
 `ApiRepository` has `index`, `show`, `store`, `update`, and `destroy` for a REST resource. It accepts records with or without a `data` envelope. The generated repository only names the endpoint and the model:
@@ -151,7 +174,7 @@ A module keeps the layout it was made with. Running `make:module` again on a mod
 ### A module that works offline
 
 ```sh
-nimvello make:module notes --offline
+nimvello make:module notes --offline title body:text:nullable
 ```
 
 This writes the same seven files as `--crud`, for records that live in the [local database](packages/db.md) first. The list opens without a connection, and what the user creates, edits, or deletes meanwhile is sent when the connection is back.
@@ -161,7 +184,7 @@ This writes the same seven files as `--crud`, for records that live in the [loca
 - The repository extends [`OfflineFirstRepository`](packages/offline.md#offline-first-reactive-local-store--write-sync). The index page listens to the table, and `pull()` syncs with the server when the page opens and on a refresh.
 - Ids are UUIDs that the app makes, so your API has to accept the `id` it receives in `POST /notes`.
 
-To add a field, add it to the migration, the model, and the form. The model's `fromJson` reads the table as well as the server's answer; see [what to keep in mind](packages/offline.md#write-it-by-hand). Once the app has run with the table, use a new migration (`nimvello make:migration add_body_to_notes`) instead of changing the first one.
+To add a field later, add it to the model and the pages, and add its column with a new migration (`nimvello make:migration add_color_to_notes`). While the app hasn't run with the table yet, you can change the first migration instead. The model's `fromJson` reads the table as well as the server's answer; see [what to keep in mind](packages/offline.md#write-it-by-hand).
 
 ### Routes and pages
 
@@ -246,6 +269,7 @@ When `nimvello` uses a path or Git dependency, the installed package uses the sa
 | `nimvello_cli make:lang <locale>` | Add a language from `lang/en.json` |
 | `nimvello_cli make:module <name> --crud` | Generate a full CRUD module |
 | `nimvello_cli make:module <name> --offline` | Generate a CRUD module that works without a connection |
+| `nimvello_cli make:module <name> <field>:<type>... --crud` | Generate the module with these [fields](#fields) |
 | `nimvello_cli make:module <name> --form` | Add a form page to a module without `--crud` |
 | `nimvello_cli make:module <name> --crud --full` | Generate the module with a service and a data source as well |
 | `nimvello_cli make:notifications` | Generate notification center module |

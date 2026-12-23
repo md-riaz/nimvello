@@ -7,13 +7,13 @@ A small, complete app that `nimvello` generated for the most part: login, a list
 ```sh
 nimvello new expense_book
 nimvello make:auth
-nimvello make:module expenses --offline
+nimvello make:module expenses --offline name amount:number spent_on:date
 nimvello make:lang bn
 ```
 
 By hand after that:
 
-- the fields `amount` and `spent_on`: in the migration, the model, the form, the list and the details page
+- in the form, today as the first value of `spent_on`, and no negative `amount`
 - the dashboard with the total and the number of changes that wait
 - the Bangla texts in `lang/bn.json`, and some better English ones
 - `onRejected` in `lib/main.dart`, which tells the user about a change that the server refused

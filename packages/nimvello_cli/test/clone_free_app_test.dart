@@ -99,6 +99,7 @@ void main() {
         'nimvello_cli',
         'make:module',
         'posts',
+        ...['title', 'price:number', 'published_on:date', 'note:text:nullable'],
         '--crud',
       ], directory: app);
       await run('dart', [
@@ -115,6 +116,8 @@ void main() {
         'nimvello_cli',
         'make:module',
         'notes',
+        ...['title', 'pages:integer', 'price:number:nullable', 'done:bool'],
+        ...['due_on:date', 'body:text:nullable'],
         '--offline',
       ], directory: app);
       for (final file in ['sqlite3.wasm', 'drift_worker.dart.js']) {
