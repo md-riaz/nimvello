@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_http/nimvello_http.dart';
@@ -17,9 +18,17 @@ class OfflineRequestQueue {
   final ApiHttpClient api;
   final AuthService? auth;
 
+  /// Called when the server refuses a queued write for good, for example with a
+  /// 422. The write is dropped, so tell the user.
+  final void Function(OfflineRequest request, ApiException error)? onRejected;
+
   final RxList<OfflineRequest> pending = <OfflineRequest>[].obs;
 
-  bool _isFlushing = false;
+  /// Goes up with every write, so that `OfflineFirstRepository.pull` can tell
+  /// whether one was made while the server answered.
+  int writeCount = 0;
+
+  Future<void>? _flushing;
 
   /// Whether the server accepted the token just before this flush.
   bool _tokenIsFresh = false;
@@ -31,9 +40,14 @@ class OfflineRequestQueue {
   /// [OfflineQueueInterceptor] skips enqueuing new failures, since those
   /// failures are replays whose errors would otherwise grow the queue
   /// without bound.
-  bool get isFlushing => _isFlushing;
+  bool get isFlushing => _flushing != null;
 
-  OfflineRequestQueue({required this.storage, required this.api, this.auth});
+  OfflineRequestQueue({
+    required this.storage,
+    required this.api,
+    this.auth,
+    this.onRejected,
+  });
 
   /// The [OfflineRequest.userId] of a write that is made now.
   String? get currentOwner {
@@ -72,6 +86,7 @@ class OfflineRequestQueue {
     final owner = request.userId ?? currentOwner;
     // Its session is over, and nothing tells whose it was.
     if (owner == '' && !(auth?.check ?? false)) return;
+    writeCount++;
     pending.add(request.by(owner));
     await _persist();
   }
@@ -133,11 +148,14 @@ class OfflineRequestQueue {
   /// so the request is discarded: keeping it would end every new session.
   /// Writes of another user are left alone.
   ///
-  /// Reentrancy-safe — a concurrent call (e.g. two rapid reconnect events) is a
-  /// no-op. Never throws — a failed replay just leaves the queue as-is.
-  Future<void> flush() async {
-    if (_isFlushing) return;
-    _isFlushing = true;
+  /// A call while the queue is being replayed (e.g. two rapid reconnect events)
+  /// waits for that replay. Never throws — a failed replay just leaves the queue
+  /// as-is.
+  Future<void> flush() => _flushing ??= _flush();
+
+  Future<void> _flush() async {
+    // [flush] sets [_flushing] before the first request is sent.
+    await null;
     OfflineRequest? retried;
     try {
       while (true) {
@@ -149,7 +167,10 @@ class OfflineRequestQueue {
           final statusCode = e is ApiException ? e.statusCode : null;
           if (statusCode == 401 && auth != null) {
             if ((e as ApiException).sessionEnded) {
-              if (_tokenIsFresh) await _remove(request);
+              if (_tokenIsFresh) {
+                await _remove(request);
+                _reject(request, e);
+              }
               return;
             }
             if (auth!.config.endSessionOnUnauthorized) {
@@ -169,6 +190,7 @@ class OfflineRequestQueue {
               statusCode != 429) {
             // Permanent client error: discard and keep going.
             await _remove(request);
+            _reject(request, e as ApiException);
             continue;
           }
           // Still offline, server error, or a transient client error
@@ -179,9 +201,18 @@ class OfflineRequestQueue {
         await _remove(request);
       }
     } finally {
-      _isFlushing = false;
+      _flushing = null;
       _tokenIsFresh = false;
     }
+  }
+
+  void _reject(OfflineRequest request, ApiException error) {
+    final onRejected = this.onRejected;
+    if (onRejected != null) return onRejected(request, error);
+    debugPrint(
+      'nimvello_offline dropped ${request.method} ${request.path}, because the '
+      'server refused it: $error. Pass onRejected to tell the user.',
+    );
   }
 
   /// Drops the writes of other users and sends those of the signed-in one,

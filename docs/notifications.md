@@ -12,6 +12,8 @@ Run this from your app root to generate the complete notifications module:
 dart run nimvello_cli make:notifications
 ```
 
+An app from `nimvello new` starts with notifications off. This command, `install:push`, and installing `nimvello_fcm` or `nimvello_local_notifications` turn them on in `lib/main.dart`. If you add an adapter by hand, remove `notifications: NotificationConfig(enabled: false)` yourself.
+
 This writes `lib/app/modules/notifications/` with:
 
 - `NotificationService` — a plain, injected class owning push token registration and the notification list + unread count as `ValueNotifier`s (bind an app-bar badge with `ValueListenableBuilder`)

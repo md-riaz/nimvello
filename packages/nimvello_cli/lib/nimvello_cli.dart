@@ -3,6 +3,7 @@ import 'package:yaml/yaml.dart';
 
 export 'src/auth_wiring.dart';
 export 'src/cli_source.dart';
+export 'src/database_wiring.dart';
 export 'src/discovery.dart';
 export 'src/mcp_server.dart';
 export 'src/source_scan.dart';
@@ -88,9 +89,10 @@ const nimvelloCommands = <NimvelloCommand>[
   NimvelloCommand('make:repository', '<name>', 'Generate a data repository.'),
   NimvelloCommand(
     'make:module',
-    '<name> [--crud] [--form] [--full]',
+    '<name> [--crud] [--form] [--full | --offline]',
     'Generate a module: factory, routes, model, repository, controller, and '
-        'pages. --full adds a service and a data source.',
+        'pages. --full adds a service and a data source. --offline keeps the '
+        'records on the device and sends the changes later.',
   ),
   NimvelloCommand(
     'make:auth',
@@ -236,6 +238,16 @@ class NimvelloPackageInstall {
   bool get wiresPlugin => importLine != null && pluginExpr != null;
 }
 
+/// The installable packages that other Nimvello packages depend on. See
+/// [addOverrideToPubspec].
+const nimvelloSharedPackages = {
+  'nimvello_core',
+  'nimvello_http',
+  'nimvello_auth',
+  'nimvello_media',
+  'nimvello_db',
+};
+
 /// Catalog of packages installable via `nimvello install <package>`.
 const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
   'nimvello_core': NimvelloPackageInstall(
@@ -286,9 +298,7 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     notes: [
       'Added nimvello_offline and wired NimvelloOfflinePlugin() into Nimvello.boot().',
       'Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.',
-      'nimvello_offline now bundles nimvello_db as its reactive local store engine (no separate pub dependency needed) and offers an offline-first repository: OfflineFirstRepository.',
-      'For offline-first reads, also boot NimvelloDbPlugin() and define a table, then build `NimvelloOffline.offlineFirst(table: NimvelloDb.table<Model, ID>(...), endpoint: \'todos\')` and bind its watchAll()/watchQuery(...)/watchFind(id) streams to your UI.',
-      'Since nimvello_offline now brings in nimvello_db: WEB needs drift\'s sqlite3.wasm + drift_worker.dart.js assets, NATIVE needs nothing (sqlite3 3.x build hook) -- see docs/packages/db.md\'s Cross-platform section.',
+      'For a list that works without a connection, run `nimvello make:module notes --offline`. It also installs nimvello_db.',
     ],
   ),
   'nimvello_db': NimvelloPackageInstall(
@@ -302,12 +312,11 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     notes: [
       'Added nimvello_db and wired NimvelloDbPlugin(...) into Nimvello.boot().',
       'With location: DbLocation.applicationSupport the database file goes in the app\'s private data directory. Without a location it goes in Documents, where databases of existing apps are.',
-      'Configure it: pass databaseName, version, and a migrations list to NimvelloDbPlugin(...) — the wired call opens an empty database named app.db at version 1.',
-      'Define a table with a DbMigration and query it via NimvelloDb.table<Model, int>(...) or a DbRepository.',
+      'Add a table with `nimvello make:migration create_notes`, or with `nimvello make:module notes --offline`. Read it via NimvelloDb.table<Model, int>(...) or a DbRepository.',
       'To clear user-scoped data on logout (shared devices), pass clearOnLogout: [...tables] to NimvelloDbPlugin.',
       'Reactive reads: table.watchAll()/watchQuery(...)/watchFind(id) return Streams that re-emit on every write -- bind them to Obx/StreamBuilder for live-updating UI.',
       'NATIVE (iOS/Android/macOS/Windows/Linux): nothing to set up -- nimvello_db depends on sqlite3 3.x, whose build hook bundles native SQLite into your build automatically (no sqlite3_flutter_libs needed -- that package is now end-of-life).',
-      'WEB: drift needs two static assets alongside your app -- sqlite3.wasm and drift_worker.dart.js. See docs/packages/db.md\'s Cross-platform section for where to get them and where to put them.',
+      'WEB: an app with a web/ directory gets sqlite3.wasm and drift_worker.dart.js there. Your server must send sqlite3.wasm as application/wasm.',
     ],
   ),
   'nimvello_env': NimvelloPackageInstall(
@@ -447,6 +456,17 @@ String? addLocaleToConfig(String main, String locale) {
   final end = lists.single.start + text.lastIndexOf(RegExp('[\'"]')) + 1;
   return main.replaceRange(end, end, ", '$locale'");
 }
+
+/// Removes the lines with which `nimvello new` turns notifications off, so that
+/// a new app doesn't ask its API for `/notifications`.
+String enableNotifications(String main) => main.replaceFirst(
+  RegExp(
+    r'^ *// `nimvello make:notifications` and .*\r?\n'
+    r' *notifications: NotificationConfig\(enabled: false\),\r?\n',
+    multiLine: true,
+  ),
+  '',
+);
 
 /// Lets a release build reach the API: Flutter's Android template asks for
 /// network access in debug and profile builds only.
@@ -645,7 +665,8 @@ String addDependencyToPubspec(String content, String name, String constraint) {
   final block = pubspecDependenciesBlock(content);
   if (block == null) {
     final separator = content.endsWith('\n') ? '' : '\n';
-    return '$content$separator\ndependencies:\n  $name: $constraint\n';
+    return '$content$separator\ndependencies:\n'
+        '${_pubspecEntry(name, constraint)}\n';
   }
 
   // YAML permits any consistent (non-zero) indentation for block-mapping
@@ -660,7 +681,48 @@ String addDependencyToPubspec(String content, String name, String constraint) {
   return content.replaceRange(
     block.start,
     block.start,
-    '\n  $name: $constraint',
+    '\n${_pubspecEntry(name, constraint)}',
+  );
+}
+
+/// A path or Git [source] starts on the next line, a version on this one.
+String _pubspecEntry(String name, String source) =>
+    '  $name:${source.startsWith('\n') ? '' : ' '}$source';
+
+/// Adds `name: source` under `dependency_overrides:` in a `pubspec.yaml`.
+///
+/// Needed for a package of [nimvelloSharedPackages] that comes from Git. The
+/// packages in the repository refer to each other by path, which pub reads as
+/// "from exactly this commit", while the app asks for the branch. Pub calls
+/// that two different sources and gives up, also when both are the same commit.
+String addOverrideToPubspec(String content, String name, String source) {
+  final block = RegExp(
+    r'^dependency_overrides:[ \t]*(#.*)?$',
+    multiLine: true,
+  ).firstMatch(content);
+  if (block == null) {
+    final separator = content.endsWith('\n') ? '' : '\n';
+    return '$content$separator\n'
+        '# Nimvello packages from Git that other Nimvello packages use too. '
+        "Pub can't\n"
+        '# tell that they are the same without this.\n'
+        'dependency_overrides:\n${_pubspecEntry(name, source)}\n';
+  }
+  final next = RegExp(
+    r'^[^\s#]',
+    multiLine: true,
+  ).allMatches(content, block.end).firstOrNull;
+  final body = content.substring(block.end, next?.start ?? content.length);
+  if (RegExp(
+    '^\\s+${RegExp.escape(name)}\\s*:',
+    multiLine: true,
+  ).hasMatch(body)) {
+    return content;
+  }
+  return content.replaceRange(
+    block.end,
+    block.end,
+    '\n${_pubspecEntry(name, source)}',
   );
 }
 
@@ -883,7 +945,11 @@ PluginWireResult wirePluginIntoBoot(
     if (imports.isEmpty) {
       content = '$importLine\n$content';
     } else {
-      final lastImportEnd = imports.last.end;
+      // With the other packages, before the app's own files.
+      final packages = imports.where((match) {
+        return match.group(0)!.contains(RegExp('[\'"]package:'));
+      });
+      final lastImportEnd = (packages.lastOrNull ?? imports.last).end;
       content = content.replaceRange(
         lastImportEnd,
         lastImportEnd,

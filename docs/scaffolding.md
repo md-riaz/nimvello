@@ -148,6 +148,21 @@ users/
 
 A module keeps the layout it was made with. Running `make:module` again on a module that has a `controllers/` or `services/` directory works as if you passed `--full`, so modules from an earlier CLI version stay as they are. `--full` on a small module stops with an error.
 
+### A module that works offline
+
+```sh
+nimvello make:module notes --offline
+```
+
+This writes the same seven files as `--crud`, for records that live in the [local database](packages/db.md) first. The list opens without a connection, and what the user creates, edits, or deletes meanwhile is sent when the connection is back.
+
+- It installs `nimvello_db` and `nimvello_offline` if the app lacks them, and has the app say when the server refuses a change that was sent later.
+- `lib/database/migrations/create_notes_migration.dart` makes the table, and `lib/database/schema.dart` lists it. A logout empties the table.
+- The repository extends [`OfflineFirstRepository`](packages/offline.md#offline-first-reactive-local-store--write-sync). The index page listens to the table, and `pull()` syncs with the server when the page opens and on a refresh.
+- Ids are UUIDs that the app makes, so your API has to accept the `id` it receives in `POST /notes`.
+
+To add a field, add it to the migration, the model, and the form. The model's `fromJson` reads the table as well as the server's answer; see [what to keep in mind](packages/offline.md#write-it-by-hand). Once the app has run with the table, use a new migration (`nimvello make:migration add_body_to_notes`) instead of changing the first one.
+
 ### Routes and pages
 
 In a fresh `nimvello new` app, open **Users** from the dashboard's navigation or start the app at `/users`. The CLI registers the CRUD routes and the Users destination at the marked insertion points in `lib/app/routes/app_router.dart`. The app owns its `AdaptiveShell`, which draws bottom navigation on phones and a rail on wider screens. The index uses `ResponsiveDataTable` with named routes for its row and toolbar actions. The create and edit routes open the same form page; with an `id` it loads and updates that record. The server's validation messages appear under their fields (see [Forms](forms.md)). The edit route loads the record identified by the URL, so a direct link works without visiting the index first.
@@ -215,11 +230,11 @@ dart run nimvello_cli install nimvello_offline
 
 Adds the package to `pubspec.yaml`, wires its plugin into `Nimvello.boot(plugins: [...])` in `lib/main.dart`, and runs `pub get` — the Laravel-style "install and it's wired for you" step. Pass `--no-wire` to skip editing `main.dart` or `--no-pub-get` to skip fetching dependencies.
 
-When `nimvello` uses a path or Git dependency, the installed package uses the same source and a sibling package path; hosted dependencies use the catalog's version constraint.
+When `nimvello` uses a path or Git dependency, the installed package uses the same source and a sibling package path; hosted dependencies use the catalog's version constraint. A package from Git that other Nimvello packages use too, such as `nimvello_db`, also goes under `dependency_overrides`. Pub can't see otherwise that both are the same.
 
 ## Scaffold database files
 
-`nimvello make:migration create_users` writes `lib/database/migrations/create_users_migration.dart`. Set its version to a unique schema version and add the SQL changes. `nimvello make:repository users` writes `lib/app/data/users_repository.dart` for app-specific data access. Existing files are not overwritten.
+`nimvello make:migration create_users` writes `lib/database/migrations/create_users_migration.dart` with the next version and adds it to `lib/database/schema.dart`. Write the SQL changes in it. If your app sets up its database another way, the command prints what to add. `nimvello make:repository users` writes `lib/app/data/users_repository.dart` for app-specific data access. Existing files are not overwritten.
 
 ## All CLI commands
 
@@ -230,6 +245,7 @@ When `nimvello` uses a path or Git dependency, the installed package uses the sa
 | `nimvello_cli make:theme [--preset <preset>] [--font <family>] [--force]` | Generate light and dark themes from a preset |
 | `nimvello_cli make:lang <locale>` | Add a language from `lang/en.json` |
 | `nimvello_cli make:module <name> --crud` | Generate a full CRUD module |
+| `nimvello_cli make:module <name> --offline` | Generate a CRUD module that works without a connection |
 | `nimvello_cli make:module <name> --form` | Add a form page to a module without `--crud` |
 | `nimvello_cli make:module <name> --crud --full` | Generate the module with a service and a data source as well |
 | `nimvello_cli make:notifications` | Generate notification center module |

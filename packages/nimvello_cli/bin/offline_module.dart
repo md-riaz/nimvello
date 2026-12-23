@@ -1,0 +1,192 @@
+/// The files of `make:module <name> --offline` that differ from those of an
+/// online module.
+library;
+
+String offlineModel(String className) =>
+    '''class ${className}Model {
+  final String id;
+  final String name;
+
+  const ${className}Model({required this.id, required this.name});
+
+  factory ${className}Model.fromJson(Map<String, dynamic> json) {
+    return ${className}Model(
+      id: json['id'].toString(),
+      name: json['name']?.toString() ?? '',
+    );
+  }
+
+  /// The columns of the table, and what the server receives.
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'name': name,
+    };
+  }
+}
+''';
+
+String offlineRepository(String name, String className) =>
+    '''import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+
+import '${name}_model.dart';
+
+/// Reads and writes the records on this device, and sends the writes to the
+/// server when there is a connection.
+class ${className}Repository extends OfflineFirstRepository<${className}Model, String> {
+  ${className}Repository()
+    : super(
+        table: NimvelloDb.table(
+          table: '$name',
+          fromMap: ${className}Model.fromJson,
+          toMap: (item) => item.toJson(),
+        ),
+        endpoint: '/$name',
+      );
+}
+''';
+
+String offlineIndexPage(String name, String className, String title) =>
+    '''import 'package:material_ui/material_ui.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
+    show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
+
+import '../${name}_controller.dart';
+import '../${name}_model.dart';
+import '../${name}_module.dart';
+
+class ${className}IndexPage extends StatefulWidget {
+  final ${className}Controller controller;
+
+  const ${className}IndexPage({required this.controller, super.key});
+
+  @override
+  State<${className}IndexPage> createState() => _${className}IndexPageState();
+}
+
+class _${className}IndexPageState extends State<${className}IndexPage> {
+  late final Stream<List<${className}Model>> _items;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = widget.controller.watch();
+    widget.controller.pull();
+  }
+
+  void _refresh() {
+    if (!widget.controller.loading.value) widget.controller.pull();
+  }
+
+  void _open(String route) => Navigator.of(context).pushNamed<void>(route);
+
+  Future<void> _delete(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this record?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed == true) await widget.controller.destroy(id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tableTheme = theme.extension<DesignTokens>() == null
+        ? theme.copyWith(extensions: [
+            ...theme.extensions.values,
+            theme.brightness == Brightness.dark ? DesignTokens.dark : DesignTokens.light,
+          ])
+        : theme;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('$title'),
+        actions: <Widget>[
+          IconButton(tooltip: 'Refresh', onPressed: _refresh, icon: const Icon(Icons.refresh)),
+          IconButton(
+            tooltip: 'Create',
+            onPressed: () => _open(${className}Routes.create),
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
+      body: StreamBuilder<List<${className}Model>>(
+        stream: _items,
+        builder: (context, snapshot) {
+          final table = ResponsiveDataTable<${className}Model>(
+            rows: snapshot.data ?? const [],
+            columns: [
+              ResponsiveDataColumn(
+                id: 'name',
+                label: 'Name',
+                cell: (item) => Text(item.name.isEmpty ? 'Untitled' : item.name),
+              ),
+            ],
+            loading: !snapshot.hasData,
+            empty: const Text('No records found.'),
+            rowLabel: (item) => item.name,
+            onRowTap: (item) => _open(${className}Routes.show(item.id)),
+            rowActions: (item) => Wrap(
+              spacing: 4,
+              children: <Widget>[
+                IconButton(
+                  tooltip: 'Edit',
+                  onPressed: () => _open(${className}Routes.edit(item.id)),
+                  icon: const Icon(Icons.edit),
+                ),
+                IconButton(
+                  tooltip: 'Delete',
+                  onPressed: () => _delete(item.id),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ],
+            ),
+          );
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Theme(data: tableTheme, child: table),
+          );
+        },
+      ),
+    );
+  }
+}
+''';
+
+/// [libImport] is the import path of the app's `lib/`.
+String offlineControllerTest(String name, String className, String libImport) =>
+    '''import 'package:flutter_test/flutter_test.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+import '$libImport/app/modules/$name/${name}_module.dart';
+import '$libImport/database/schema.dart';
+
+void main() {
+  setUp(
+    () => Nimvello.testBoot(
+      plugins: [
+        NimvelloDbPlugin.inMemory(appSchema),
+        NimvelloOfflinePlugin(source: ToggleConnectivitySource(online: false)),
+      ],
+    ),
+  );
+  tearDown(Nimvello.reset);
+
+  test('a record made offline is in the list and waits for the server', () async {
+    final controller = ${className}Module.controller();
+
+    await controller.create({'name': 'First'});
+
+    expect((await controller.watch().first).single.name, 'First');
+    expect(NimvelloOffline.queue.pending.single.path, '/$name');
+    controller.onClose();
+  });
+}
+''';

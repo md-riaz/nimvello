@@ -34,11 +34,19 @@ Or let the CLI do it:
 nimvello install nimvello_db
 ```
 
-This adds the dependency, adds the import, and wires `NimvelloDbPlugin(location: DbLocation.applicationSupport)` into your `Nimvello.boot(plugins: [...])` call.
+This adds the dependency, adds the import, and wires `NimvelloDbPlugin(location: DbLocation.applicationSupport)` into your `Nimvello.boot(plugins: [...])` call. If the app has a `web/` directory, it also gets the two files that the database needs there.
+
+Then make a table:
+
+```bash
+nimvello make:migration create_todos
+```
+
+The first migration also writes `lib/database/schema.dart` with a `DbSchema` named `appSchema`, and makes `lib/main.dart` open it. Later ones are added to it with the next free version. Version 1 is the empty database from before the first migration, so migrations start at 2.
 
 **Native platforms (iOS/Android/macOS/Windows/Linux):** nothing manual to do. `nimvello_db` depends on [`sqlite3`](https://pub.dev/packages/sqlite3) 3.x, whose build hook bundles a native SQLite build for each of those platforms automatically -- no separate plugin needed (drift's older `sqlite3_flutter_libs` companion package is now end-of-life and obsolete as of `sqlite3` 3.x; see [Cross-platform](#cross-platform) below). There is no equivalent of the old sqflite native setup step.
 
-**Web only:** drift needs two static assets served alongside your app — see [Cross-platform](#cross-platform) below for exactly what they are and where they go. There's no `dart run ...:setup` command for this (that was the old sqflite-based setup); the assets are copied by hand (or by your web build pipeline) into your `web/` directory. This is the *only* manual platform step `nimvello_db` requires.
+**Web only:** drift needs two static assets served alongside your app — see [Cross-platform](#cross-platform) below for exactly what they are and where they go. `nimvello install nimvello_db` copies them into `web/`. After `flutter pub upgrade` moves drift to a new version, delete the two files and run the command again.
 
 ## Boot
 
@@ -159,7 +167,7 @@ class Todo {
   factory Todo.fromMap(Map<String, dynamic> row) => Todo(
     id: row['id'] as int?,
     title: row['title'] as String,
-    done: row['done'] == 1,
+    done: row['done'] == 1 || row['done'] == true, // SQLite or JSON
   );
 
   Map<String, dynamic> toMap() => {
@@ -185,7 +193,7 @@ await todos.delete(created.id!);
 
 For finer-grained filtering than `where`'s single equality check, drop down to `todos.query()`, which returns a `QueryBuilder` supporting `whereOp` (comparison operators like `>`, `LIKE`, `IS NOT`), `orderBy`, `limit`, and `offset`.
 
-Use `await todos.deleteWhere('done', 1)` to delete matching rows or `await todos.deleteAll()` to empty the table. Both return the number of rows deleted and refresh watchers on that table when rows are removed. Pass `null` to `deleteWhere` to match SQL `NULL`.
+Use `await todos.deleteWhere('done', 1)` to delete matching rows or `await todos.deleteAll()` to empty the table. Both return the number of rows deleted and refresh watchers on that table when rows are removed. Pass `null` to `deleteWhere` to match SQL `NULL`. `await todos.replaceAll(rows)` makes the table hold exactly these rows, as one change for the watchers.
 
 Wrap the table in a `DbRepository` to use it anywhere a `Repository<T, ID>` is expected (`index`/`show`/`store`/`update`/`destroy`):
 
@@ -336,7 +344,7 @@ NimvelloDbPlugin(
 `AppDatabase` opens its connection through a drift `QueryExecutor`, resolved by a conditional-import seam so the same `NimvelloDbPlugin`/`NimvelloDb`/`DbTable` API works everywhere:
 
 - **Native** (iOS/Android/macOS/Windows/Linux): a drift `NativeDatabase` running in a background isolate, backed by `package:sqlite3`. For a real app, there's no manual native setup step at all: on a real device or desktop build, the native SQLite library it opens is bundled automatically by `package:sqlite3` 3.x's own build hook -- no companion plugin required, and no `hooks.user_defines` config needed in your app's `pubspec.yaml`. (Older drift setups depended on a separate `sqlite3_flutter_libs` package for this; that package is now discontinued -- its pub.dev listing marks it end-of-life as of its `0.6.0+eol` release, which says outright "update to version 3.x of `package:sqlite3` instead" -- and starting with drift 2.32.0 / `sqlite3` 3.x, native bundling needs no extra dependency at all, so `nimvello_db` doesn't depend on it.) If you want a fully offline/deterministic build instead of letting the hook download a prebuilt binary -- which is what this repo does for its own packages/examples -- vendor the SQLite amalgamation and point the hook at it with `hooks.user_defines.sqlite3: {source: source, path: <path>/sqlite3.c}`; see [Testing without a device](#testing-without-a-device) and `third_party/sqlite3/README.md` for the details of that setup. That pin only ever applies when the package declaring it is the root package being built/tested -- `hooks.user_defines` is read from the *root* package's `pubspec.yaml`, never a dependency's, so it's invisible to apps that merely depend on `nimvello_db`.
-- **Web**: a drift `WasmDatabase`, opened via `WasmDatabase.open(...)`, which probes the browser for the best available persistence backend (OPFS when available, falling back to IndexedDB) and runs the database in a Web Worker. This needs two static assets in your app's `web/` directory:
+- **Web**: a drift `WasmDatabase`, opened via `WasmDatabase.open(...)`, which probes the browser for the best available persistence backend (OPFS when available, falling back to IndexedDB) and runs the database in a Web Worker. This needs two static assets in your app's `web/` directory. `nimvello install nimvello_db` copies them from the drift package that the app uses; by hand:
   - **`sqlite3.wasm`** — the compiled SQLite WebAssembly module, published as an asset of the `sqlite3` package. Copy it from `.dart_tool/pub/deps/... /sqlite3-<version>/example/web/sqlite3.wasm` (or the version drift's own example ships), or fetch the matching release asset directly — see the [drift Web docs](https://drift.simonbinder.eu/web/) for the current recommended source. **Deployment note:** your web server/hosting config must serve this file with the `Content-Type: application/wasm` header -- browsers refuse to `instantiateStreaming`/compile a `.wasm` module served with the wrong MIME type (e.g. a static-file server defaulting to `application/octet-stream`), which breaks the database at runtime even though the file itself is correct.
   - **`drift_worker.dart.js`** — the worker script that hosts the database. drift can generate this: `dart run drift_dev make-worker`. This is a one-time, optional dev-time step for apps that want the worker (not required by `nimvello_db`'s own tests, and not `build_runner` codegen for your app's *schema* -- there is none) — see the same drift Web docs page for the exact command and output location.
 
@@ -344,7 +352,13 @@ No code changes are needed between platforms — only these two files an app has
 
 ## Testing without a device
 
-Inject drift's own in-memory `NativeDatabase` to run entirely headless, without any platform channel:
+Pass `NimvelloDbPlugin.inMemory(appSchema)` to `testBoot` for an app's own tests:
+
+```dart
+setUp(() => Nimvello.testBoot(plugins: [NimvelloDbPlugin.inMemory(appSchema)]));
+```
+
+Or inject drift's own in-memory `NativeDatabase` to run entirely headless, without any platform channel:
 
 ```dart
 import 'package:drift/native.dart';

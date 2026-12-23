@@ -12,6 +12,7 @@ import 'connectivity_service.dart';
 import 'connectivity_source.dart';
 import 'offline_first_repository.dart';
 import 'offline_queue_interceptor.dart';
+import 'offline_request.dart';
 import 'offline_request_queue.dart';
 
 /// The first official Nimvello plugin: connectivity awareness plus an offline
@@ -36,10 +37,19 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
   /// Return `false` to skip queuing a given request.
   final bool Function(RequestOptions options)? shouldQueue;
 
+  /// Called when the server refuses a queued write for good, for example with a
+  /// 422. The write is dropped, so tell the user:
+  ///
+  /// ```dart
+  /// onRejected: (request, error) => Nimvello.feedback.error(error.message),
+  /// ```
+  final void Function(OfflineRequest request, ApiException error)? onRejected;
+
   NimvelloOfflinePlugin({
     ConnectivitySource? source,
     this.excludedPaths = const {},
     this.shouldQueue,
+    this.onRejected,
   }) : source = source ?? ConnectivityPlusSource();
 
   @override
@@ -57,6 +67,7 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
       storage: context.find<StorageService>(),
       api: context.find<ApiHttpClient>(),
       auth: session,
+      onRejected: onRejected,
     ).load();
     context.put<OfflineRequestQueue>(queue);
 
