@@ -10,8 +10,6 @@ class EditProfileController extends NimvelloFormController {
   late final TextEditingController nameController;
   late final TextEditingController emailController;
 
-  final loading = false.obs;
-
   @override
   void onInit() {
     super.onInit();

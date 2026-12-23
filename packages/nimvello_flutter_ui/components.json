@@ -130,6 +130,18 @@
           }
         },
         {
+          "name": "DateFormField",
+          "file": "src/components/form_fields.dart"
+        },
+        {
+          "name": "CheckboxFormField",
+          "file": "src/components/form_fields.dart"
+        },
+        {
+          "name": "SwitchFormField",
+          "file": "src/components/form_fields.dart"
+        },
+        {
           "name": "ExpansionSection",
           "file": "src/components/expansion_section.dart",
           "guidance": {

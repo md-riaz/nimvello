@@ -42,7 +42,7 @@ An app where nobody has chosen yet starts with the first language of the device 
 
 ## Validation messages
 
-The default messages of `Nimvello.validator` are English. Translate them with these keys:
+The default messages of the [form rules](forms.md#rules) are English. Translate each one with the name of its rule:
 
 ```json title="lang/bn.json"
 {
@@ -55,6 +55,8 @@ The default messages of `Nimvello.validator` are English. Translate them with th
   }
 }
 ```
+
+`min`, `max` and `between` have a second text for numbers. Because a dot separates levels, write it as a whole key next to the group: `"validation.min.numeric": "কমপক্ষে :min দিন।"`. `NimvelloValidator.messages` lists every key with its English text.
 
 Texts that come from your API are in the language the API answers in.
 

@@ -37,6 +37,13 @@ class PostsBackend implements HttpClientAdapter {
         }
       case ('GET', '/posts/7'):
         result = record(7);
+      case ('POST', '/posts') when (options.data as Map)['name'] == 'Taken':
+        return _json(422, {
+          'message': 'The given data was invalid.',
+          'errors': {
+            'name': ['The name has already been taken.'],
+          },
+        });
       case ('POST', '/posts'):
         names[8] = (options.data as Map)['name'] as String;
         result = record(8);
@@ -49,14 +56,16 @@ class PostsBackend implements HttpClientAdapter {
       default:
         throw StateError('Unexpected request $request');
     }
-    return ResponseBody.fromString(
-      jsonEncode({'data': result}),
-      200,
-      headers: {
-        Headers.contentTypeHeader: ['application/json'],
-      },
-    );
+    return _json(200, {'data': result});
   }
+
+  ResponseBody _json(int status, Object? body) => ResponseBody.fromString(
+    jsonEncode(body),
+    status,
+    headers: {
+      Headers.contentTypeHeader: ['application/json'],
+    },
+  );
 
   @override
   void close({bool force = false}) {}
@@ -173,11 +182,23 @@ void main() {
       ModalRoute.of(tester.element(find.text('Create Posts')))!.settings.name,
       PostsRoutes.create,
     );
+    await tester.enterText(find.byType(TextFormField), 'Taken');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create Posts'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TextFormField),
+        matching: find.text('The name has already been taken.'),
+      ),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextFormField), 'New post');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('New post'), findsOneWidget);
     expect(api.requests.skip(requestsBeforeCreate), [
+      ('POST', '/posts'),
       ('POST', '/posts'),
       ('GET', '/posts'),
     ]);

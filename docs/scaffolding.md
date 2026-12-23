@@ -78,7 +78,7 @@ users/
   services/
     users_service.dart                 ← plain class, not GetxService
   controllers/
-    users_controller.dart              ← extends NimvelloController
+    users_controller.dart              ← extends NimvelloFormController
   pages/
     users_index_page.dart
     users_show_page.dart               ← --crud only
@@ -92,7 +92,7 @@ name and index route while preserving existing entries.
 
 There is no `bindings/` directory and no `Bindings` subclass: `${ClassName}Module` is a plain class with a static `controller()` factory method that constructs the data source, repository, service, and controller by hand with constructor injection — the same pattern `nimvello new` uses for its generated modules. `data/` is flat (no `sources/`/`repositories/` split) and there is no generated mock data source; swap implementations by changing what `${ClassName}Module.controller()` constructs. Services are plain classes, not `GetxService`.
 
-In a fresh `nimvello new` app, open **Users** from the dashboard's navigation or start the app at `/users`. The CLI registers the CRUD routes and the Users destination at the marked insertion points in `lib/app/routes/app_router.dart`. The app owns its `AdaptiveShell`, which draws bottom navigation on phones and a rail on wider screens. The index uses `ResponsiveDataTable` with named routes for its row and toolbar actions. The create and edit pages use Material forms. The edit route loads the record identified by the URL, so a direct link works without visiting the index first.
+In a fresh `nimvello new` app, open **Users** from the dashboard's navigation or start the app at `/users`. The CLI registers the CRUD routes and the Users destination at the marked insertion points in `lib/app/routes/app_router.dart`. The app owns its `AdaptiveShell`, which draws bottom navigation on phones and a rail on wider screens. The index uses `ResponsiveDataTable` with named routes for its row and toolbar actions. The create and edit pages use Material forms and show the server's validation messages under their fields (see [Forms](forms.md)). The edit route loads the record identified by the URL, so a direct link works without visiting the index first.
 
 The index enables **Create** once its current request finishes. Returning from a CRUD route refreshes the list.
 
@@ -111,7 +111,7 @@ Add `--form` to generate a validation example accessible from the index's **Open
 
 For a customized or older index, the CLI preserves the file and prints manual wiring steps. For example, in `lib/app/modules/users/pages/users_index_page.dart`, import `users_form_page.dart` and add an **Open form** button to `AppBar.actions`. In the button's `onPressed`, call `Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UsersFormPage()))`.
 
-If a module already has a customized controller and is missing CRUD pages, generate a reference scaffold under a different name and adapt the pages to that controller. If an older controller declares a resource `update` method, rename that method and its callers to `updateRecord` to avoid overriding GetX's controller method.
+If a module already has a customized controller, or one from an older CLI version, and is missing CRUD pages, generate a reference scaffold under a different name and adapt the pages to that controller. If an older controller declares a resource `update` method, rename that method and its callers to `updateRecord` to avoid overriding GetX's controller method.
 
 When generating a missing CRUD index, the CLI upgrades an exact copy of the generated non-CRUD route helper. If the route helper is customized, the CLI preserves it and skips scaffolding. Generate a reference CRUD module under a different name, adapt its index to your route helpers, and register the routes manually. The generated index expects `create` as a static string and `show(int id)` and `edit(int id)` as static methods returning strings.
 

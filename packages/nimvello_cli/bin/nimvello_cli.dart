@@ -2515,7 +2515,7 @@ String _controller(String name, String className) =>
 import '../models/{{name}}_model.dart';
 import '../services/{{name}}_service.dart';
 
-class {{className}}Controller extends NimvelloController {
+class {{className}}Controller extends NimvelloFormController {
   final {{className}}Service service;
 
   {{className}}Controller(this.service);
@@ -2940,7 +2940,6 @@ class {{className}}CreatePage extends StatefulWidget {
 }
 
 class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
-  final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
 
   @override
@@ -2950,7 +2949,7 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
   }
 
   Future<void> _save() async {
-    if (widget.controller.loading.value || !(_formKey.currentState?.validate() ?? false)) return;
+    if (widget.controller.loading.value || !widget.controller.validateForm()) return;
     final created = await widget.controller.create(<String, dynamic>{
       'name': _nameController.text.trim(),
     });
@@ -2969,14 +2968,14 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Create {{title}}')),
       body: Form(
-        key: _formKey,
+        key: widget.controller.formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(labelText: 'Name'),
-              validator: (value) => value == null || value.trim().isEmpty ? 'Name is required' : null,
+              validator: widget.controller.rules('name', 'required'),
             ),
             const SizedBox(height: 16),
             Obx(() => FilledButton(
@@ -3013,7 +3012,6 @@ class {{className}}EditPage extends StatefulWidget {
 }
 
 class _{{className}}EditPageState extends State<{{className}}EditPage> {
-  final _formKey = GlobalKey<FormState>();
   late final Future<{{className}}Model?> _item;
   String? _name;
 
@@ -3024,9 +3022,8 @@ class _{{className}}EditPageState extends State<{{className}}EditPage> {
   }
 
   Future<void> _save({{className}}Model item) async {
-    final form = _formKey.currentState;
-    if (form == null || widget.controller.loading.value || !form.validate()) return;
-    form.save();
+    if (widget.controller.loading.value || !widget.controller.validateForm()) return;
+    widget.controller.formKey.currentState?.save();
     final updated = await widget.controller.updateRecord(widget.id, <String, dynamic>{
       ...item.toJson(),
       'name': _name,
@@ -3056,14 +3053,14 @@ class _{{className}}EditPageState extends State<{{className}}EditPage> {
             return Center(child: Text(widget.controller.errorMessage ?? 'Record not found.'));
           }
           return Form(
-            key: _formKey,
+            key: widget.controller.formKey,
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: <Widget>[
                 TextFormField(
                   initialValue: item.name,
                   decoration: const InputDecoration(labelText: 'Name'),
-                  validator: (value) => value == null || value.trim().isEmpty ? 'Name is required' : null,
+                  validator: widget.controller.rules('name', 'required'),
                   onSaved: (value) => _name = value?.trim(),
                 ),
                 const SizedBox(height: 16),

@@ -33,7 +33,7 @@ attachments with sensible defaults — but every default is overridable.
   `getSecure` / `removeSecure` key-value storage
 - **Localization** — `lang/<locale>.json` texts, `'key'.trans()`, and
   `Nimvello.setLocale()` with the choice remembered
-- **Validation** — `NimvelloValidator` rule set for forms
+- **Forms** — `NimvelloFormController` and Laravel-style rules (`'required|email'`), with server errors under their fields
 - **Responsive** — breakpoint helpers and layout utilities
 
 ---

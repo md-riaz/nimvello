@@ -14,7 +14,7 @@ import 'package:nimvello/nimvello.dart';
 
 import '../../../routes/app_routes.dart';
 
-class LoginController extends NimvelloController {
+class LoginController extends NimvelloFormController {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
@@ -66,8 +66,6 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _formKey = GlobalKey<FormState>();
-
   @override
   void dispose() {
     widget.controller.closeTextFields();
@@ -76,9 +74,7 @@ class _LoginPageState extends State<LoginPage> {
 
   void _submit() {
     if (widget.controller.loading.value) return;
-    if (_formKey.currentState?.validate() ?? false) {
-      widget.controller.login(context);
-    }
+    if (widget.controller.validateForm()) widget.controller.login(context);
   }
 
   @override
@@ -96,7 +92,7 @@ class _LoginPageState extends State<LoginPage> {
                 padding: const EdgeInsets.all(24),
                 child: AutofillGroup(
                   child: Form(
-                    key: _formKey,
+                    key: widget.controller.formKey,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -113,7 +109,7 @@ class _LoginPageState extends State<LoginPage> {
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.email],
-                          validator: (value) => value == null || value.trim().isEmpty ? 'Email is required' : null,
+                          validator: widget.controller.rules('email', 'required|email'),
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
@@ -122,7 +118,7 @@ class _LoginPageState extends State<LoginPage> {
                           obscureText: true,
                           autofillHints: const [AutofillHints.password],
                           onFieldSubmitted: (_) => _submit(),
-                          validator: (value) => value == null || value.isEmpty ? 'Password is required' : null,
+                          validator: widget.controller.rules('password', 'required'),
                         ),
                         const SizedBox(height: 24),
                         Obx(

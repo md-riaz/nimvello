@@ -16,6 +16,7 @@ Guides for Nimvello. The published site navigation is defined in `mkdocs.yml`.
 
 **Reference**
 
+- [Forms](forms.md): validation rules, and server errors under their fields.
 - [Commands](commands.md): CLI commands and installable packages (generated from the CLI registries).
 - [Framework / App Boundary](framework-app-boundary.md): what belongs in the framework and what belongs in an app.
 - [Plugins](plugins.md): the `NimvelloPlugin` contract and how packages wire in.
