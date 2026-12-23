@@ -1,0 +1,39 @@
+{
+  "dashboard": {
+    "title": "Dashboard",
+    "total": "Total spent",
+    "waiting": ":count changes wait for a connection",
+    "synced": "Everything is saved on the server",
+    "language": "বাংলা"
+  },
+  "auth": {
+    "sign_in": "Sign in",
+    "welcome": "Welcome back",
+    "expired": "Your session has ended. Sign in again to continue.",
+    "email": "Email",
+    "password": "Password",
+    "log_out": "Log out"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "create": "Create",
+    "edit": "Edit",
+    "delete": "Delete",
+    "refresh": "Refresh",
+    "confirm_delete": "Delete this record?",
+    "not_found": "Not found"
+  },
+  "expenses": {
+    "title": "Expenses",
+    "create": "Add an expense",
+    "edit": "Edit the expense",
+    "created": "Expense added",
+    "updated": "Expense updated",
+    "deleted": "Expense deleted",
+    "empty": "No expenses yet",
+    "name": "What for",
+    "amount": "Amount",
+    "spent_on": "Date"
+  }
+}
