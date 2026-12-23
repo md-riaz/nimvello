@@ -587,70 +587,70 @@ packages:
       path: "../../packages/nimvello"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   nimvello_auth:
     dependency: transitive
     description:
       path: "../../packages/nimvello_auth"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   nimvello_core:
     dependency: transitive
     description:
       path: "../../packages/nimvello_core"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   nimvello_db:
     dependency: "direct main"
     description:
       path: "../../packages/nimvello_db"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   nimvello_flutter_ui:
     dependency: "direct main"
     description:
       path: "../../packages/nimvello_flutter_ui"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   nimvello_http:
     dependency: transitive
     description:
       path: "../../packages/nimvello_http"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   nimvello_media:
     dependency: transitive
     description:
       path: "../../packages/nimvello_media"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   nimvello_notifications:
     dependency: transitive
     description:
       path: "../../packages/nimvello_notifications"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   nimvello_offline:
     dependency: "direct main"
     description:
       path: "../../packages/nimvello_offline"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   nimvello_storage:
     dependency: transitive
     description:
       path: "../../packages/nimvello_storage"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   nm:
     dependency: transitive
     description:

@@ -1,6 +1,6 @@
 name: nimvello_local_notifications
 description: "On-device local notifications for Nimvello apps (flutter_local_notifications adapter)."
-version: 0.0.1
+version: 0.1.0
 publish_to: none
 
 environment:

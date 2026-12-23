@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
+
+The first release on pub.dev, with 11 packages. All packages in this repository now share one version.
 
 ### Breaking
 
@@ -21,6 +23,9 @@
 - Dependency lines moved to new majors: `file_picker` 13, `flutter_secure_storage` 11, `connectivity_plus` 7, `firebase_core` 5, `firebase_messaging` 17, `flutter_local_notifications` 23, `flutter_timezone` 5, `timezone` 0.11. Apps that use these plugins directly must move to the same lines.
 
 ### Changed
+
+- `nimvello install` refuses a package that is not on pub.dev yet in an app from pub.dev. Apps that take Nimvello from Git can still install every package. See [Install a plugin package](docs/scaffolding.md#install-a-plugin-package).
+- `NimvelloPackageInstall.constraint` is removed; every package has `nimvelloPackageConstraint`.
 
 - `nimvello make:module` takes the fields of the records: `make:module expenses --offline name amount:number spent_on:date note:text:nullable` writes them into the model, the form, the list, the details page, the `lang/` files, and for an offline module the migration and the test. Without fields the output is the same as before. See [Fields](docs/scaffolding.md#fields).
 

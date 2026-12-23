@@ -97,9 +97,9 @@ Run `dart run nimvello_cli mcp` from the app directory, or pass `--project <path
   "data": {},
   "meta": {
     "answeredBy": {
-      "cli": "0.0.1",
+      "cli": "0.1.0",
       "project": true,
-      "packages": {"nimvello_flutter_ui": "0.0.1"}
+      "packages": {"nimvello_flutter_ui": "0.1.0"}
     }
   }
 }
@@ -114,7 +114,7 @@ A failure exits with code 64 and, under `--json`, prints:
 ```json
 {
   "apiVersion": 1,
-  "error": "No component named NimvelloDatTable in nimvello_flutter_ui 0.0.1",
+  "error": "No component named NimvelloDatTable in nimvello_flutter_ui 0.1.0",
   "code": "ERR_UNKNOWN_COMPONENT",
   "suggestions": [{"name": "NimvelloDataTable", "reason": "similar name"}]
 }

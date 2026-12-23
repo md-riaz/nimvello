@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'nimvello_desktop'
-  s.version          = '0.0.1'
+  s.version          = '0.1.0'
   s.summary          = 'Desktop lifecycle for Nimvello apps on macOS.'
   s.description      = <<-DESC
   macOS plugin support for nimvello_desktop single-instance activation, reopen events, and dock visibility.

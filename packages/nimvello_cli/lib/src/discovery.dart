@@ -688,7 +688,7 @@ Map<String, Object?> nimvelloManifest({NimvelloUiCatalog? catalog}) => {
     for (final pkg in nimvelloPackageCatalog.values)
       {
         'name': pkg.name,
-        'constraint': pkg.constraint,
+        'constraint': nimvelloPackageConstraint,
         'summary': pkg.summary,
         'autoWired': pkg.wiresPlugin,
         'docs': pkg.docs,

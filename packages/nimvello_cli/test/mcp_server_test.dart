@@ -31,8 +31,8 @@ void main() {
     File(p.join(projectDir, 'pubspec.yaml')).writeAsStringSync('''
 name: mcp_test_app
 dependencies:
-  nimvello: ^0.0.1
-  nimvello_flutter_ui: ^0.0.1
+  nimvello: ^0.1.0
+  nimvello_flutter_ui: ^0.1.0
 ''');
     File(p.join(projectDir, 'lib', 'main.dart'))
       ..createSync(recursive: true)

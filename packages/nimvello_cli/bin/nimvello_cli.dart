@@ -1260,7 +1260,7 @@ void _ensureCrudUiDependency(File file, String source, YamlMap? doc) {
       final constraint = _siblingConstraint(
         source,
         name,
-        nimvelloPackageCatalog[name]!.constraint,
+        nimvelloPackageConstraint,
       );
       final updated = addDependencyToPubspec(source, name, constraint);
       if (_parseModulePubspec(updated)?['dependencies'] case {name: _}) {
@@ -1880,15 +1880,24 @@ void _install(List<String> args, {bool notes = true}) {
   }
 
   final pubspec = pubspecFile.readAsStringSync();
-  final source = _siblingConstraint(pubspec, package.name, package.constraint);
+  final source = _siblingConstraint(
+    pubspec,
+    package.name,
+    nimvelloPackageConstraint,
+  );
+  if (source == nimvelloPackageConstraint &&
+      nimvelloUnpublishedPackages.contains(name)) {
+    _fail(
+      '$name is not on pub.dev yet. It can only be installed in an app that '
+      'takes Nimvello from Git.',
+    );
+  }
   var updatedPubspec = addDependencyToPubspec(pubspec, package.name, source);
   if (source.contains('git:') && nimvelloSharedPackages.contains(name)) {
     updatedPubspec = addOverrideToPubspec(updatedPubspec, package.name, source);
   }
   pubspecFile.writeAsStringSync(updatedPubspec);
-  stdout.writeln(
-    'Added ${package.name}: ${package.constraint} to pubspec.yaml.',
-  );
+  stdout.writeln('Added ${package.name} to pubspec.yaml.');
 
   if (name == 'nimvello_fcm' || name == 'nimvello_local_notifications') {
     _enableNotifications();
@@ -2344,10 +2353,10 @@ String _pubspec(String name, String root) {
   final packagesPath = nimvelloPath == null
       ? null
       : p.posix.dirname(nimvelloPath);
-  String dependency(String package, String constraint) => git != null
+  String dependency(String package) => git != null
       ? git.dependency(package)
       : packagesPath == null
-      ? '  $package: $constraint'
+      ? '  $package: $nimvelloPackageConstraint'
       : '  $package:\n    path: ${p.posix.join(packagesPath, package)}';
   return '''name: $name
 description: Nimvello generated app.
@@ -2361,15 +2370,15 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-${dependency('nimvello', '^$nimvelloCliVersion')}
-${dependency('nimvello_flutter_ui', nimvelloPackageCatalog['nimvello_flutter_ui']!.constraint)}
+${dependency('nimvello')}
+${dependency('nimvello_flutter_ui')}
   material_ui: ^1.11.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-${dependency('nimvello_cli', '^$nimvelloCliVersion')}
+${dependency('nimvello_cli')}
 
 flutter:
   uses-material-design: true
