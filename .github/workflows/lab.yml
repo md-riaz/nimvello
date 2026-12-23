@@ -1,0 +1,41 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, flutter-version: 3.50.1, cache: true}
+      - run: |
+          (cd packages/nimvello_cli && dart pub get > /dev/null)
+          dart format packages examples | tail -3
+          tool/check_docs.sh --write || true
+          git diff | xz | base64 -w 200 > /tmp/d
+          echo "-----BEGIN DIFF-----"; cat /tmp/d; echo "-----END DIFF-----"
+          tool/check_docs.sh
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [nimvello, nimvello_db, nimvello_offline, nimvello_cli]
+    defaults: {run: {working-directory: "packages/${{ matrix.package }}"}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, flutter-version: 3.50.1, cache: true}
+      - run: |
+          if [ ${{ matrix.package }} = nimvello_cli ]; then dart pub get; dart analyze; else flutter pub get; flutter analyze --no-fatal-infos; fi
+      - if: always()
+        run: |
+          if [ ${{ matrix.package }} = nimvello_cli ]; then dart test -r expanded; else flutter test -r expanded; fi
