@@ -24,6 +24,9 @@ class OfflineRequestQueue {
   /// Whether the server accepted the token just before this flush.
   bool _tokenIsFresh = false;
 
+  /// The user whose session expired last.
+  String? _expiredUserId;
+
   /// Whether [flush] is currently replaying the queue. While `true`, the
   /// [OfflineQueueInterceptor] skips enqueuing new failures, since those
   /// failures are replays whose errors would otherwise grow the queue
@@ -35,8 +38,10 @@ class OfflineRequestQueue {
   /// The [OfflineRequest.userId] of a write that is made now.
   String? get currentOwner {
     final auth = this.auth;
-    if (auth == null || auth.currentUser.value == null) return null;
-    return auth.userId ?? '';
+    if (auth == null) return null;
+    if (auth.currentUser.value != null) return auth.userId ?? '';
+    // Pages of the expired session can still save something while they close.
+    return auth.sessionExpired ? _expiredUserId ?? '' : null;
   }
 
   /// Restores any previously persisted queue. Returns `this` for fluent
@@ -74,10 +79,12 @@ class OfflineRequestQueue {
   }
 
   /// Keeps the writes of the signed-in user, whose session is about to end,
-  /// for their next login. Clears them when nothing tells who that is.
+  /// for their next login. Drops those that nothing tells the user of.
   Future<void> keepForNextLogin() async {
-    final userId = auth?.userId;
-    if (userId == null) return clear();
+    final userId = _expiredUserId = auth?.userId;
+    if (userId == null) {
+      pending.removeWhere((request) => request.userId == '');
+    }
     for (var i = 0; i < pending.length; i++) {
       if (pending[i].userId == '') pending[i] = pending[i].by(userId);
     }
@@ -90,18 +97,24 @@ class OfflineRequestQueue {
     final userId = auth?.userId;
     if (userId == null) return;
     bool isOther(OfflineRequest request) =>
-        !const [null, ''].contains(request.userId) && request.userId != userId;
+        _isKept(request) && request.userId != userId;
     if (!pending.any(isOther)) return;
     pending.removeWhere(isOther);
     await _persist();
   }
+
+  /// Whether it is known which user made [request].
+  bool _isKept(OfflineRequest request) =>
+      request.userId != null && request.userId != '';
 
   /// Whether the current session may send [request].
   bool _maySend(OfflineRequest request) {
     final auth = this.auth;
     if (auth == null || request.userId == null) return true;
     if (!auth.check) return false;
-    return request.userId == '' || request.userId == auth.userId;
+    if (_isKept(request)) return request.userId == auth.userId;
+    // Until the user is known, older kept writes could be theirs and go first.
+    return auth.userId != null || !pending.any(_isKept);
   }
 
   /// Replays queued requests in order via the matching `api.<method>` call.

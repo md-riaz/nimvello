@@ -188,7 +188,7 @@ class _PhoneUser implements Authenticatable {
   List<String> get features => const [];
 
   @override
-  Map<String, dynamic> toJson() => {'uuid': 'u-1', 'phone': '+100'};
+  Map<String, dynamic> toJson() => {'id': 0, 'uuid': 'u-1', 'phone': '+100'};
 }
 
 /// Ends the session like the coordinator of `nimvello`, without pages.

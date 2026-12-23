@@ -638,6 +638,59 @@ void main() {
       expect(server.writes.single.$1, 1);
     });
 
+    test('are kept when the app changes the user meanwhile', () async {
+      await writeOffline();
+      server.writeStatus = 500;
+      source.setOnline(true);
+      await pumpEventQueue();
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      server.validToken = null;
+      Nimvello.auth.currentUser.value = const AuthUser(id: 1, name: 'New');
+      await pumpEventQueue();
+      await NimvelloOffline.queue.flush();
+      await pumpEventQueue();
+      expect(Nimvello.auth.check, isFalse);
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+    });
+
+    test('include what a closing page still saves', () async {
+      await writeOffline();
+      await reconnectWithExpiredToken();
+      await NimvelloOffline.queue.enqueue(
+        OfflineRequest(
+          id: 'late',
+          method: 'POST',
+          path: '/notes',
+          data: {'title': 'Late'},
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      );
+      await NimvelloOffline.queue.flush();
+      expect(NimvelloOffline.queue.pending.last.userId, '1');
+
+      await signIn(2);
+      expect(NimvelloOffline.queue.pending, isEmpty);
+      expect(server.writes, isEmpty);
+    });
+
+    test('outlive a session that ends before the id is known', () async {
+      await writeOffline();
+      await reconnectWithExpiredToken();
+      server.loginHasId = false;
+      await signIn(1);
+      server.validToken = null;
+      await expectLater(Nimvello.auth.me(), throwsA(isA<ApiException>()));
+      await pumpEventQueue();
+      expect(Nimvello.auth.check, isFalse);
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      await signIn(1);
+      await Nimvello.auth.me();
+      await pumpEventQueue();
+      expect(server.writes.single.$1, 1);
+    });
+
     test('wait until the id of the user is known', () async {
       server.loginHasId = false;
       await writeOffline();

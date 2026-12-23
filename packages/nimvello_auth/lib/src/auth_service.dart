@@ -52,15 +52,13 @@ class AuthService extends GetxService {
   String? get userId {
     final user = currentUser.value;
     if (user == null) return null;
-    final Object? id;
-    if (config.userIdExtractor case final extract?) {
-      id = extract(user);
-    } else {
-      final json = user.toJson();
-      id = json['id'] ?? json['uuid'];
+    final extract = config.userIdExtractor;
+    final json = extract == null ? user.toJson() : const <String, dynamic>{};
+    for (final id in [extract?.call(user), json['id'], json['uuid']]) {
+      // AuthUser has the id 0 when the server sent none.
+      if (id != null && id != 0 && id != '') return id.toString();
     }
-    // AuthUser has the id 0 when the server sent none.
-    return id == null || id == 0 || id == '' ? null : id.toString();
+    return null;
   }
 
   bool get check => state.value == SessionState.authenticated;

@@ -84,9 +84,13 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
     });
 
     if (session != null) {
-      // The user can also change later, when `me()` loads their id.
+      // A login, or `me()` when it loads the id that the login didn't have. An
+      // app that changes `currentUser` itself says nothing about the token.
+      var owner = queue.currentOwner;
       everAll([session.state, session.currentUser], (_) {
-        if (!session.check) return;
+        if (session.currentUser.value == null) owner = null;
+        if (!session.check || queue.currentOwner == owner) return;
+        owner = queue.currentOwner;
         unawaited(
           connectivity.isOnline.value
               ? queue.flushAfterLogin()
