@@ -298,9 +298,7 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     notes: [
       'Added nimvello_offline and wired NimvelloOfflinePlugin() into Nimvello.boot().',
       'Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.',
-      'nimvello_offline now bundles nimvello_db as its reactive local store engine (no separate pub dependency needed) and offers an offline-first repository: OfflineFirstRepository.',
-      'For offline-first reads, also boot NimvelloDbPlugin() and define a table, then build `NimvelloOffline.offlineFirst(table: NimvelloDb.table<Model, ID>(...), endpoint: \'todos\')` and bind its watchAll()/watchQuery(...)/watchFind(id) streams to your UI.',
-      'Since nimvello_offline now brings in nimvello_db: WEB needs drift\'s sqlite3.wasm + drift_worker.dart.js assets, NATIVE needs nothing (sqlite3 3.x build hook) -- see docs/packages/db.md\'s Cross-platform section.',
+      'For a list that works without a connection, run `nimvello make:module notes --offline`. It also installs nimvello_db.',
     ],
   ),
   'nimvello_db': NimvelloPackageInstall(
@@ -314,12 +312,11 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     notes: [
       'Added nimvello_db and wired NimvelloDbPlugin(...) into Nimvello.boot().',
       'With location: DbLocation.applicationSupport the database file goes in the app\'s private data directory. Without a location it goes in Documents, where databases of existing apps are.',
-      'Configure it: pass databaseName, version, and a migrations list to NimvelloDbPlugin(...) — the wired call opens an empty database named app.db at version 1.',
-      'Define a table with a DbMigration and query it via NimvelloDb.table<Model, int>(...) or a DbRepository.',
+      'Add a table with `nimvello make:migration create_notes`, or with `nimvello make:module notes --offline`. Read it via NimvelloDb.table<Model, int>(...) or a DbRepository.',
       'To clear user-scoped data on logout (shared devices), pass clearOnLogout: [...tables] to NimvelloDbPlugin.',
       'Reactive reads: table.watchAll()/watchQuery(...)/watchFind(id) return Streams that re-emit on every write -- bind them to Obx/StreamBuilder for live-updating UI.',
       'NATIVE (iOS/Android/macOS/Windows/Linux): nothing to set up -- nimvello_db depends on sqlite3 3.x, whose build hook bundles native SQLite into your build automatically (no sqlite3_flutter_libs needed -- that package is now end-of-life).',
-      'WEB: drift needs two static assets alongside your app -- sqlite3.wasm and drift_worker.dart.js. See docs/packages/db.md\'s Cross-platform section for where to get them and where to put them.',
+      'WEB: an app with a web/ directory gets sqlite3.wasm and drift_worker.dart.js there. Your server must send sqlite3.wasm as application/wasm.',
     ],
   ),
   'nimvello_env': NimvelloPackageInstall(

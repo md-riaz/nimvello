@@ -128,7 +128,7 @@ Nimvello.api.addInterceptor(MockChatServerInterceptor());
 
 It short-circuits any `POST` to a path containing `messages`: after a short delay (so the `'pending'` state is visible in the UI), it writes `status: 'sent'` back into the local `messages` table and resolves the request — instead of ever reaching the network. Every third outgoing message, it also simulates the other side of the conversation replying, inserting an incoming message straight into `nimvello_db`.
 
-This is deliberately a simplification worth calling out: **`nimvello_offline`'s outbox only delivers a write — it never pulls anything back down.** In a real app, the server would receive the queued request and your own sync mechanism (a poll, a websocket) would write the acknowledged/updated row back into `nimvello_db`, exactly as this interceptor does by hand. Reconciling server responses into the local store is the app's job, not the plugin's — see `OfflineFirstRepository`'s dartdoc and the [offline-first section](packages/offline.md#offline-first-reactive-local-store--write-sync) of these docs.
+This is deliberately a simplification worth calling out: **`nimvello_offline`'s outbox only delivers a write; the answer isn't written back.** In a real app, the server would receive the queued request, and `OfflineFirstRepository.pull()` or a websocket would write the updated row back into `nimvello_db`, as this interceptor does by hand. See the [offline-first section](packages/offline.md#offline-first-reactive-local-store--write-sync) of these docs.
 
 ### PWA
 
