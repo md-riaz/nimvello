@@ -1,3 +1,7 @@
+import '../localization/localization.dart';
+
+/// Rules for form fields. An app translates a default message by its key, for
+/// example `validation.required`.
 class NimvelloValidator {
   const NimvelloValidator();
 
@@ -93,13 +97,8 @@ class NimvelloValidator {
     };
   }
 
-  static String _message(String key, [Map<String, Object> values = const {}]) {
-    var text = messages[key]!;
-    for (final MapEntry(key: name, :value) in values.entries) {
-      text = text.replaceAll(':$name', '$value');
-    }
-    return text;
-  }
+  static String _message(String key, [Map<String, Object> values = const {}]) =>
+      translate('validation.$key', params: values, fallback: messages[key]);
 
   String? required(String? value, {String? message}) {
     return value == null || value.trim().isEmpty

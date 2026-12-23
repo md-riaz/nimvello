@@ -11,6 +11,7 @@ Guides for Nimvello. The published site navigation is defined in `mkdocs.yml`.
 - [API Client](api-client.md): `Nimvello.api`, responses, errors, and mock data sources.
 - [Permissions](permissions.md): frontend helpers with backend enforcement.
 - [Notifications](notifications.md): notification architecture, adapters, and mock/noop mode.
+- [Localization](localization.md): `lang/` files, `.trans()`, and switching the language.
 - [Scaffolding](scaffolding.md): generated app, module, auth, and notification files.
 
 **Reference**

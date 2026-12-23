@@ -33,6 +33,7 @@ Pick by coupling: (1) direct always-happens consequence → call it explicitly f
 - Boot once in `main()` before `runApp`: `await Nimvello.boot(config: NimvelloConfig(appName: ..., apiBaseUrl: ...))`. There is no framework-level mock mode — write a mock data source and select it in the module factory.
 - Create an app with `nimvello new <name>` and add login, its route, a guard for every other route, and logout with `nimvello make:auth`. Routes for guests go above `_ when !Nimvello.auth.check` in `AppRouter`. A 401 to a user-scoped request ends the session and opens the login route with `SessionExpired` arguments; don't handle it per controller. In tests, `Nimvello.actingAs(user)` after `Nimvello.testBoot()` signs a user in.
 - Generate a full CRUD module with `dart run nimvello_cli make:module <name> --crud` (service, repository, data source, controller, pages, module factory). Other generators: `make:notifications`, `install:push --fcm|--local`, `make:pwa`, plus `nimvello install <package>` for plugins.
+- User-facing texts go in `lang/en.json` and are read with `'posts.created'.trans({'name': name})` (`:name` placeholders). `nimvello make:lang bn` adds a language, `Nimvello.setLocale('bn')` switches to it. In tests, `Nimvello.testBoot(locales: ['en'])` loads the texts.
 - Feature flags are registered once in `main()`, not in controllers.
 
 ## Framework vs app boundary
@@ -57,6 +58,7 @@ Reference:
 - [CLI Commands](https://md-riaz.github.io/nimvello/docs/commands/): every `nimvello_cli` generator and flag.
 - [Framework / App Boundary](https://md-riaz.github.io/nimvello/docs/framework-app-boundary/): what belongs in the framework vs the app, with gray-zone verdicts.
 - [Plugins](https://md-riaz.github.io/nimvello/docs/plugins/): the `NimvelloPlugin` model and how packages splice into `Nimvello.boot()`.
+- [Localization](https://md-riaz.github.io/nimvello/docs/localization/): `lang/<locale>.json` files, `'key'.trans({...})`, `Nimvello.setLocale()`, and `make:lang`.
 - [Web & PWA](https://md-riaz.github.io/nimvello/docs/pwa/): installable, offline-capable web builds.
 
 Official packages:

@@ -6,7 +6,7 @@
 |---|---|---|
 | `.ai/project-context.md` | `nimvello new` | Entry points: `lib/main.dart`, `lib/app/routes`, `lib/app/modules`. |
 | `.ai/architecture.md` | `nimvello new` | The `Page -> Controller -> Service -> Repository -> RemoteDataSource -> Nimvello.api` flow and what each layer may do. |
-| `.ai/conventions.md` | `nimvello new` | Module directory layout and file naming. |
+| `.ai/conventions.md` | `nimvello new` | Module directory layout, file naming, and where texts live. |
 | `.ai/api-contract.md` | `nimvello new` | Optional Sanctum auth and RESTful CRUD endpoint shapes. |
 | `.ai/module-map.json` | `nimvello new` | Modules and their routes, including the sample `/users` route with `--with-users`. |
 | `.ai/agent-rules.md` | `nimvello new` | Rules an assistant must follow when editing the app. |

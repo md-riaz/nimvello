@@ -44,6 +44,8 @@
 
 - The login route receives a `SessionExpired` with the page that was open when a token expired, and the login page from `make:auth` continues there. A page that was opened with arguments isn't kept, so the app continues on its start route. `ApiException.sessionEnded` marks requests whose session is over; `run()` no longer reports them. `AuthService.sessionExpired` tells an expired session from a logout, and `ApiHttpClient.onUnauthorized` receives a rejected token.
 
+- Apps can be translated. Texts are in `lang/<locale>.json`, `NimvelloConfig(locales: ['en', 'bn'])` loads them, `'posts.created'.trans({'name': 'Ada'})` reads them, and `Nimvello.setLocale('bn')` switches the language and remembers it. The validator's default messages can be translated too. New apps start with `lang/en.json`, and `nimvello make:lang bn` adds a language. Apps without `locales` work as before. See [Localization](docs/localization.md).
+
 - `Nimvello.actingAs(user)` signs a user in for tests, after `Nimvello.testBoot()`.
 
 - `nimvello_realtime` adds an injected recovery client with ordered history delivery, bounded stable-ID deduplication, lifecycle fencing, and checkpoints after accepted history events; the existing connection remains the sole transport/retry owner.

@@ -31,6 +31,8 @@ attachments with sensible defaults — but every default is overridable.
 - **Storage** — `StorageService` wrapping `SharedPreferences` and
   `FlutterSecureStorage` with typed JSON helpers and generic `setSecure` /
   `getSecure` / `removeSecure` key-value storage
+- **Localization** — `lang/<locale>.json` texts, `'key'.trans()`, and
+  `Nimvello.setLocale()` with the choice remembered
 - **Forms** — `NimvelloFormController` and Laravel-style rules (`'required|email'`), with server errors under their fields
 - **Responsive** — breakpoint helpers and layout utilities
 
@@ -85,7 +87,7 @@ custom model.
 
 For tests, `await Nimvello.testBoot()` resets the service locator and uses
 in-memory storage, no-op feedback and disabled notifications by default. Pass
-`config`, `storage`, `feedback` or `plugins` to customize it, and call
+`config`, `locales`, `storage`, `feedback` or `plugins` to customize it, and call
 `await Nimvello.reset()` during teardown. `Nimvello.actingAs(user)` signs a user
 in without a request. Controllers expose `errorMessage` as
 null when their reactive `error` is empty.

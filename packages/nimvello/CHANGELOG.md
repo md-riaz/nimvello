@@ -2,6 +2,8 @@
 
 - **Breaking:** requires Flutter >=3.47.0 / Dart >=3.13.0.
 - **Breaking:** `file_picker` ^13.3.3, `flutter_secure_storage` ^11.2.0.
+- Texts from `lang/<locale>.json`: `NimvelloConfig.locales`, `'key'.trans()`, `Nimvello.setLocale()`, `Nimvello.locale`, `Nimvello.supportedLocales`, and `Nimvello.testBoot(locales:)`.
+- The default messages of `NimvelloValidator` can be translated with keys such as `validation.required`. The `message` of `required`, `email`, and `confirmed` is now nullable.
 - Removed the unused `equatable` and `intl` dependencies.
 - `MediaService.pickMultiImage` awaits inside its `try`, so file-size read failures honour `rethrowErrors`.
 

@@ -95,6 +95,12 @@ AppRoutes.users when !Nimvello.auth.check => page(LoginPage()),
     expect(add(wired), isNull);
     expect(add(page.replaceFirst('Users', 'People')), isNull);
     expect(signInForStartTest('void main() {}'), isNull);
+    expect(
+      signInForStartTest(
+        "  setUp(() async => Nimvello.testBoot(locales: ['en']));\n",
+      ),
+      contains("    await Nimvello.testBoot(locales: ['en']);\n"),
+    );
   });
 
   test('the start route is read from the app widget', () {
