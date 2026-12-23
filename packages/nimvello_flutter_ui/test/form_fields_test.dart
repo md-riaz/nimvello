@@ -5,7 +5,11 @@ void main() {
   final form = GlobalKey<FormState>();
 
   Future<void> show(WidgetTester tester, Widget field) => tester.pumpWidget(
-    MaterialApp(home: Scaffold(body: Form(key: form, child: field))),
+    MaterialApp(
+      home: Scaffold(
+        body: Form(key: form, child: field),
+      ),
+    ),
   );
 
   group('DateFormField', () {
