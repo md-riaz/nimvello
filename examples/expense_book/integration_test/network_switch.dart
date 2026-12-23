@@ -10,8 +10,8 @@ Future<void> main() async {
   await for (final request in server) {
     final seconds = int.parse(request.uri.queryParameters['seconds'] ?? '30');
     await request.response.close();
-    // The answer has to arrive first.
-    await Future<void>.delayed(const Duration(seconds: 1));
+    // Leaves the test time for its last requests.
+    await Future<void>.delayed(const Duration(seconds: 5));
     await _airplaneMode(true);
     Timer(Duration(seconds: seconds), () => _airplaneMode(false));
   }
