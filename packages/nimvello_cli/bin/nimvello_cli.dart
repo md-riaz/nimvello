@@ -2805,7 +2805,8 @@ String _smallIndexPage(
   if (!form) return page;
   final model = "import '../${name}_model.dart';\n";
   const build = '  @override\n  Widget build(';
-  final create = '''
+  final create =
+      '''
   Future<void> _create() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
