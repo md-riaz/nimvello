@@ -197,18 +197,12 @@ String nimvelloHelpText() {
 /// add to a generated app: its pub dependency, its optional `Nimvello.boot`
 /// plugin wiring, and human-readable post-install notes.
 ///
-/// Most official packages (`nimvello_offline`, `nimvello_db`, `nimvello_env`) ship a
-/// [NimvelloPlugin] and are spliced into the `plugins: [...]` list passed to
-/// `Nimvello.boot(...)` — for those, [importLine] and [pluginExpr] are both
-/// set, and [wiresPlugin] is `true`.
+/// Most official packages ship a [NimvelloPlugin] and are spliced into the
+/// `plugins: [...]` list passed to `Nimvello.boot(...)` — for those,
+/// [importLine] and [pluginExpr] are both set, and [wiresPlugin] is `true`.
 ///
-/// Some packages instead ship an adapter class passed to a *named* `boot()`
-/// argument (e.g. `pushAdapter:`/`localAdapter:`), not the `plugins:` list —
-/// `wirePluginIntoBoot` only knows how to splice into that list, so it can
-/// never auto-wire these safely, and some (like `nimvello_fcm`) also require
-/// manual native/platform setup that a CLI can't perform anyway. For those,
-/// [importLine] and [pluginExpr] are both `null`, [wiresPlugin] is `false`,
-/// and [notes] carries the manual wiring instructions instead.
+/// The others are used without a plugin. For those, [pluginExpr] is `null`,
+/// [wiresPlugin] is `false`, and [notes] says how to use the package.
 class NimvelloPackageInstall {
   final String name;
   final String constraint;
@@ -220,7 +214,7 @@ class NimvelloPackageInstall {
   final String summary;
 
   /// How the package is wired, used in generated docs (e.g.
-  /// `plugins: [NimvelloDbPlugin()]`, `pushAdapter:`, `theme:`).
+  /// `plugins: [NimvelloDbPlugin()]`, `theme:`).
   final String wiring;
 
   /// Repo-relative path of the package's documentation page.
@@ -238,8 +232,7 @@ class NimvelloPackageInstall {
   });
 
   /// Whether this package can be auto-wired into `Nimvello.boot(plugins:
-  /// [...])` by [wirePluginIntoBoot]. `false` for packages that wire via a
-  /// named boot argument instead (e.g. `pushAdapter:`/`localAdapter:`).
+  /// [...])` by [wirePluginIntoBoot].
   bool get wiresPlugin => importLine != null && pluginExpr != null;
 }
 
@@ -336,30 +329,29 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
   'nimvello_fcm': NimvelloPackageInstall(
     name: 'nimvello_fcm',
     summary: 'Firebase Cloud Messaging push adapter.',
-    wiring: '`pushAdapter: FcmAdapter()` (manual)',
+    wiring: '`plugins: [FcmAdapter()]` (automatic), then set up Firebase',
     docs: 'docs/packages/fcm.md',
     constraint: '^0.0.1',
-    importLine: null,
-    pluginExpr: null,
+    importLine: "import 'package:nimvello_fcm/nimvello_fcm.dart';",
+    pluginExpr: 'FcmAdapter()',
     notes: [
-      'Added nimvello_fcm to pubspec.yaml. This package wires via a named Nimvello.boot() argument, not plugins: [...], so nothing was auto-wired — finish these steps by hand:',
-      '1. Also add firebase_core and firebase_messaging to pubspec.yaml, then run `flutterfire configure` to generate platform config (google-services.json for Android, GoogleService-Info.plist for iOS) and firebase_options.dart.',
-      "2. In main(), call `await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` BEFORE `Nimvello.boot(...)` — FcmAdapter does not initialize Firebase itself, and constructing it before Firebase.initializeApp() has run will fail.",
-      "3. Import `package:nimvello_fcm/nimvello_fcm.dart` and pass `pushAdapter: FcmAdapter()` to `Nimvello.boot(...)` (a top-level boot argument, not nested under notifications).",
+      'Added nimvello_fcm and wired FcmAdapter() into Nimvello.boot().',
+      'The app runs as it is, but gets no push messages until Firebase is set up:',
+      '1. Run `flutter pub add firebase_core`, then `flutterfire configure` to generate platform config (google-services.json for Android, GoogleService-Info.plist for iOS) and firebase_options.dart.',
+      "2. In main(), call `await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` BEFORE `Nimvello.boot(...)`.",
       'Set `notifications: NotificationConfig(provider: PushProvider.fcm)` on NimvelloConfig (PushProvider.fcm is already the default).',
     ],
   ),
   'nimvello_local_notifications': NimvelloPackageInstall(
     name: 'nimvello_local_notifications',
     summary: 'On-device local notifications adapter.',
-    wiring: '`localAdapter: LocalNotificationsAdapter()` (manual)',
+    wiring: '`plugins: [LocalNotificationsAdapter()]` (automatic)',
     docs: 'docs/packages/local-notifications.md',
     constraint: '^0.0.1',
-    importLine: null,
-    pluginExpr: null,
+    importLine: "import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';",
+    pluginExpr: 'LocalNotificationsAdapter()',
     notes: [
-      'Added nimvello_local_notifications to pubspec.yaml. This package wires via a named Nimvello.boot() argument, not plugins: [...], so nothing was auto-wired — finish these steps by hand:',
-      "1. Import `package:nimvello_local_notifications/nimvello_local_notifications.dart` and pass `localAdapter: LocalNotificationsAdapter()` to `Nimvello.boot(...)` (a top-level boot argument, not nested under notifications).",
+      'Added nimvello_local_notifications and wired LocalNotificationsAdapter() into Nimvello.boot().',
       'ANDROID: add the notification permission and icon your channel needs; notification channels themselves are created automatically by the adapter on init() — no manual channel setup required.',
       'iOS/macOS: request permission is handled by NimvelloNotify — no extra Info.plist entries are required for basic local notifications.',
     ],
@@ -590,12 +582,18 @@ List<String> doctorPackageWarnings(
       RegExp(
         '\\b${RegExp.escape(type)}(?:\\.[a-zA-Z_][a-zA-Z0-9_]*)?(?:\\s*<[^;()]*>)?\\s*\\(',
       ).hasMatch(libMask);
+  final mask = libMask ?? _maskNonCode(mainContent);
+  final call = _findNimvelloBootCall(mask);
+  final body = call == null ? '' : mask.substring(call.argsStart, call.argsEnd);
   for (final package in nimvelloPackageCatalog.values) {
+    // The notification adapters may also be named arguments.
     if (package.wiresPlugin &&
         installed(package.name) &&
-        !bootWiresPlugin(mainContent, package.pluginExpr!) &&
+        !_constructsPlugin(body, package.pluginExpr!) &&
         !constructed(package.pluginExpr!.split('(').first) &&
         !(package.name == 'nimvello_db' && constructed('AppDatabase')) &&
+        !(package.name == 'nimvello_local_notifications' &&
+            constructed('FlutterLocalNotificationsNativeAdapter')) &&
         !(package.name == 'nimvello_offline' &&
             (constructed('OfflineFirstRepository') ||
                 constructed('ToggleConnectivitySource') ||
@@ -605,33 +603,11 @@ List<String> doctorPackageWarnings(
       );
     }
   }
-  final mask = libMask ?? _maskNonCode(mainContent);
-  final call = _findNimvelloBootCall(mask);
-  final body = call == null ? '' : mask.substring(call.argsStart, call.argsEnd);
   if (installed('nimvello_fcm') &&
       !RegExp(r'\bFirebase\.initializeApp\s*\(').hasMatch(mask)) {
     warnings.add(
       'nimvello_fcm requires Firebase.initializeApp() before Nimvello.boot().',
     );
-  }
-  for (final adapter in {
-    'nimvello_fcm': ('pushAdapter', 'FcmAdapter'),
-    'nimvello_local_notifications': (
-      'localAdapter',
-      'LocalNotificationsAdapter',
-    ),
-  }.entries) {
-    final (argument, type) = adapter.value;
-    if (installed(adapter.key) &&
-        !RegExp('\\b$argument\\s*:\\s*(?:const\\s+)?$type\\s*\\(')
-            .hasMatch(body) &&
-        !constructed(type) &&
-        !(adapter.key == 'nimvello_local_notifications' &&
-            constructed('FlutterLocalNotificationsNativeAdapter'))) {
-      warnings.add(
-        '${adapter.key} is declared but $argument: $type(...) is not wired into Nimvello.boot().',
-      );
-    }
   }
   if (installed('nimvello_desktop') &&
       !RegExp(r'\bDesktopCoordinator\s*\(').hasMatch(mask) &&

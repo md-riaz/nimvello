@@ -7,6 +7,7 @@
 - Removed the unused `equatable` and `intl` dependencies.
 - Added `ApiRepository<T, ID>`, a repository for a REST resource that needs only an endpoint and a `fromJson`.
 - `MediaService.pickMultiImage` awaits inside its `try`, so file-size read failures honour `rethrowErrors`.
+- `Nimvello.boot()` uses a plugin that implements `PushAdapter` or `LocalNotificationAdapter` as the app's adapter.
 
 ## 0.0.1
 

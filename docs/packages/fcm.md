@@ -1,48 +1,36 @@
 # nimvello_fcm
 
-**What you'll do:** Install `nimvello_fcm`, complete the Firebase platform setup it can't do for you, wire `FcmAdapter` into `Nimvello.boot`, and use `Nimvello.notify` to request permission, read the device token, and react to incoming push messages.
+**What you'll do:** Install `nimvello_fcm`, complete the Firebase setup, and use `Nimvello.notify` to request permission, read the device token, and react to incoming push messages.
 
 ---
 
 ## What it does
 
-`nimvello_fcm` is a real [`PushAdapter`](../notifications.md) backed by `firebase_messaging`. Unlike `nimvello_offline`/`nimvello_db`, it does **not** ship a `NimvelloPlugin` — it ships a single adapter class, `FcmAdapter`, that you pass to a *named* `Nimvello.boot(...)` argument:
+`nimvello_fcm` is a real [`PushAdapter`](../notifications.md) backed by `firebase_messaging`. It is a [plugin](../plugins.md):
 
 ```dart
 await Nimvello.boot(
   config: myConfig,
-  pushAdapter: FcmAdapter(),
+  plugins: [FcmAdapter()],
 );
 ```
 
-`pushAdapter:` is a top-level `Nimvello.boot()` argument (not nested under `notifications:`) — that's how the framework threads any push provider into the shared `NotificationService`/`NimvelloNotify` without the core package ever depending on Firebase.
+`Nimvello.boot()` hands it to `NotificationService`, so the core package never depends on Firebase. An app that passes `pushAdapter: FcmAdapter()` works as before.
 
 The package is intentionally small:
 
-- **`FcmAdapter`** — implements `PushAdapter`: `requestPermission()`, `getToken()`, `deleteToken()`, and the `onMessage`/`onMessageOpenedApp` streams, all backed by Firebase Messaging.
+- **`FcmAdapter`** — the plugin, a `PushAdapter`: `requestPermission()`, `getToken()`, `deleteToken()`, and the `onMessage`/`onMessageOpenedApp` streams, all backed by Firebase Messaging.
 - **`FcmClient`** (and its real implementation `FirebaseMessagingClient`) — the injectable seam between the adapter and `firebase_messaging`'s static, platform-channel-backed API. Tests inject a fake `FcmClient`; apps get the real one by default.
 - **`pushMessageFromRemoteMessage`** — a pure function mapping a `firebase_messaging` `RemoteMessage` to Nimvello's transport-agnostic `PushMessage`.
 
 ## Install
 
-!!! warning "Platform setup is required — it cannot be skipped"
-    `nimvello_fcm` needs real Firebase project configuration and a `Firebase.initializeApp()` call before it can be constructed. `nimvello install nimvello_fcm` adds the pub dependency and prints these steps, but it cannot perform Firebase's platform setup or edit `main()` for you — there's no `plugins: [...]` list for this package to be spliced into (see [Plugins →](../plugins.md) for why `pushAdapter:` can't be auto-wired the way `NimvelloOfflinePlugin()`/`NimvelloDbPlugin()` are).
-
-```yaml
-dependencies:
-  nimvello_fcm:
-    path: packages/nimvello_fcm # or the pub.dev version once published
-  firebase_core: ^5.1.0
-  firebase_messaging: ^17.0.1
-```
-
-Or let the CLI add the dependency and print the full checklist:
-
 ```bash
 nimvello install nimvello_fcm
+flutter pub add firebase_core
 ```
 
-Then, by hand:
+The first command adds the dependency and puts `FcmAdapter()` into `plugins: [...]`. The app runs right away, but gets no push messages until Firebase is set up:
 
 1. **Configure Firebase for your app.** Run `flutterfire configure` — it generates `firebase_options.dart` and drops the native config files your platforms need (`google-services.json` for Android, `GoogleService-Info.plist` for iOS).
 2. **Initialize Firebase before `Nimvello.boot()`.** `FcmAdapter` does not call `Firebase.initializeApp()` itself — the app must do it first:
@@ -66,7 +54,7 @@ Then, by hand:
           apiBaseUrl: 'https://api.example.com/api',
           notifications: NotificationConfig(provider: PushProvider.fcm),
         ),
-        pushAdapter: FcmAdapter(),
+        plugins: [FcmAdapter()],
       );
 
       runApp(const MyApp());
@@ -75,7 +63,7 @@ Then, by hand:
 
 3. **Set `provider: PushProvider.fcm`** on `NotificationConfig` (this is already the default, but make it explicit alongside a real adapter).
 
-Constructing `FcmAdapter()` before `Firebase.initializeApp()` has resolved will fail — the ordering above is not optional.
+Without `Firebase.initializeApp()`, or on a platform that Firebase Messaging doesn't support, push does not start. The debug console says why, and the rest of the app works.
 
 ## Usage
 
@@ -127,4 +115,4 @@ test('adapter reports fcm as its provider', () {
 
 ---
 
-**See also:** [Notifications →](../notifications.md) for `NotificationService`/`Nimvello.notify`, [Plugins →](../plugins.md) for why this package wires via `pushAdapter:` instead of `plugins: [...]`, and [nimvello_local_notifications →](local-notifications.md) for the matching local-notification adapter.
+**See also:** [Notifications →](../notifications.md) for `NotificationService`/`Nimvello.notify`, [Plugins →](../plugins.md) for writing your own adapter, and [nimvello_local_notifications →](local-notifications.md) for the matching local-notification adapter.

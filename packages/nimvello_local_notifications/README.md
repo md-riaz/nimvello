@@ -2,7 +2,7 @@
 
 On-device local notifications for Nimvello apps: a `LocalNotificationAdapter` over `flutter_local_notifications`.
 
-Wired by hand as `Nimvello.boot(localAdapter: LocalNotificationsAdapter())`. `nimvello install nimvello_local_notifications` adds the dependency and prints the steps.
+`nimvello install nimvello_local_notifications` adds the dependency and wires `Nimvello.boot(plugins: [LocalNotificationsAdapter()])`.
 
 Requires Flutter >=3.47.0 / Dart >=3.13.0. Not published to pub.dev yet; use a git or path dependency.
 

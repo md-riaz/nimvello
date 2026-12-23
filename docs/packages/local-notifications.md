@@ -1,21 +1,21 @@
 # nimvello_local_notifications
 
-**What you'll do:** Install `nimvello_local_notifications`, wire `LocalNotificationsAdapter` into `Nimvello.boot`, and show/schedule/cancel on-device notifications through `Nimvello.notify` — on Android and iOS/macOS, and in tests without a device.
+**What you'll do:** Install `nimvello_local_notifications`, and show/schedule/cancel on-device notifications through `Nimvello.notify` — on Android and iOS/macOS, and in tests without a device.
 
 ---
 
 ## What it does
 
-`nimvello_local_notifications` is a real [`LocalNotificationAdapter`](../notifications.md) backed by `flutter_local_notifications`. Like `nimvello_fcm`, it does **not** ship a `NimvelloPlugin` — it ships a single adapter class, `LocalNotificationsAdapter`, passed to a *named* `Nimvello.boot(...)` argument:
+`nimvello_local_notifications` is a real [`LocalNotificationAdapter`](../notifications.md) backed by `flutter_local_notifications`. It is a [plugin](../plugins.md):
 
 ```dart
 await Nimvello.boot(
   config: myConfig,
-  localAdapter: LocalNotificationsAdapter(),
+  plugins: [LocalNotificationsAdapter()],
 );
 ```
 
-`localAdapter:` is a top-level `Nimvello.boot()` argument (not nested under `notifications:`), the same shape as `pushAdapter:` — it's how any local-notification backend gets threaded into the shared `NotificationService`/`NimvelloNotify` without the core package depending on `flutter_local_notifications`. Omit it and `Nimvello.boot()` falls back to `InMemoryLocalNotificationAdapter`, which only records calls in memory and shows nothing on-screen — fine for early development, not for a real app.
+`Nimvello.boot()` hands it to `NotificationService`. An app that passes `localAdapter: LocalNotificationsAdapter()` works as before. Without an adapter, `Nimvello.boot()` falls back to `InMemoryLocalNotificationAdapter`, which only records calls in memory and shows nothing on-screen — fine for early development, not for a real app.
 
 The package is intentionally small:
 
@@ -24,29 +24,11 @@ The package is intentionally small:
 
 ## Install
 
-```yaml
-dependencies:
-  nimvello_local_notifications:
-    path: packages/nimvello_local_notifications # or the pub.dev version once published
-```
-
-Or let the CLI add the dependency and print the setup checklist:
-
 ```bash
 nimvello install nimvello_local_notifications
 ```
 
-This adds the dependency only — there's no `plugins: [...]` list for the CLI to splice `LocalNotificationsAdapter()` into (see [Plugins →](../plugins.md)), so wire it into `main()` by hand:
-
-```dart
-import 'package:nimvello/nimvello.dart';
-import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
-
-await Nimvello.boot(
-  config: myConfig,
-  localAdapter: LocalNotificationsAdapter(),
-);
-```
+This adds the dependency and puts `LocalNotificationsAdapter()` into `plugins: [...]`.
 
 ### Android
 
@@ -87,11 +69,13 @@ Scheduling the same `id` again reuses the underlying platform notification (over
 `FlutterLocalNotificationsClient` schedules with `AndroidScheduleMode.inexactAllowWhileIdle` by default -- it needs no special permission and never throws a `SecurityException` on Android 12+/14+. If you need exact-time delivery, pass `androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle` explicitly when constructing the client, and make sure your app declares/requests the `SCHEDULE_EXACT_ALARM` permission (Android 12+ requires declaring it; Android 14+ also requires the user to grant it via Settings). Most reminder-style notifications are fine a few seconds/minutes off and should stick with the (safe) default:
 
 ```dart
-localAdapter: LocalNotificationsAdapter(
-  client: FlutterLocalNotificationsClient(
-    androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle, // only if you truly need exact timing
+plugins: [
+  LocalNotificationsAdapter(
+    client: FlutterLocalNotificationsClient(
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle, // only if you truly need exact timing
+    ),
   ),
-),
+],
 ```
 
 ## Testing without a device
@@ -218,4 +202,4 @@ fake.simulateActivation(NimvelloNotificationActivation(id: 'test'));
 
 ---
 
-**See also:** [Notifications →](../notifications.md) for `NotificationService`/`Nimvello.notify`, [Plugins →](../plugins.md) for why this package wires via `localAdapter:` instead of `plugins: [...]`, [nimvello_fcm →](fcm.md) for the matching remote-push adapter, and [nimvello_desktop →](desktop.md) for forwarding activations to the desktop coordinator.
+**See also:** [Notifications →](../notifications.md) for `NotificationService`/`Nimvello.notify`, [Plugins →](../plugins.md) for writing your own adapter, [nimvello_fcm →](fcm.md) for the matching remote-push adapter, and [nimvello_desktop →](desktop.md) for forwarding activations to the desktop coordinator.

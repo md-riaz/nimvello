@@ -921,6 +921,59 @@ void main() {
     },
   );
 
+  test('boot uses the adapters among its plugins', () async {
+    SharedPreferences.setMockInitialValues({});
+    final local = _LocalAdapterPlugin();
+    final push = _PushAdapterPlugin();
+    Future<void> boot({PushAdapter? pushAdapter}) => Nimvello.boot(
+      config: const NimvelloConfig(
+        appName: 'Test',
+        apiBaseUrl: 'https://example.test',
+      ),
+      pushAdapter: pushAdapter,
+      plugins: [_FakePlugin(), local, push],
+    );
+
+    await boot();
+    expect(Nimvello.notify.localAdapter, same(local));
+    expect(Nimvello.notify.pushAdapter, same(push));
+    expect(Nimvello.plugins, hasLength(3));
+
+    await Nimvello.reset();
+    final named = NoopPushAdapter();
+    await boot(pushAdapter: named);
+    expect(Nimvello.notify.pushAdapter, same(named));
+  });
+
+  test('an adapter that fails to start does not stop the rest', () async {
+    final auth = await _authService();
+    final permission = PermissionService(auth: auth);
+    final service = NotificationService(
+      repository: InMemoryNotificationRepository([
+        AppNotification(
+          id: 'one',
+          type: 'users.created',
+          title: 'User created',
+          body: 'A user was created',
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      ]),
+      pushAdapter: _BrokenPushAdapter(),
+      localAdapter: InMemoryLocalNotificationAdapter(),
+      auth: auth,
+      feature: FeatureService(permissionCheck: permission.can),
+      permission: permission,
+      nav: NimvelloNav(),
+      config: const NotificationConfig(provider: PushProvider.none),
+    );
+
+    await service.initForUser();
+
+    expect(service.initialized.value, isTrue);
+    expect(service.notifications, hasLength(1));
+    expect(service.pushToken.value, isNull);
+  });
+
   test('storage insecure fallback persists token to prefs when opted in', () async {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService(
@@ -1091,6 +1144,28 @@ class _FakeLocalNotificationAdapter implements LocalNotificationAdapter {
   Future<void> cancelAll() async {
     cancelledIds.add('*all*');
   }
+}
+
+class _LocalAdapterPlugin extends _FakeLocalNotificationAdapter
+    implements NimvelloPlugin {
+  @override
+  String get name => 'local';
+
+  @override
+  Future<void> register(NimvelloContext context) async {}
+}
+
+class _PushAdapterPlugin extends NoopPushAdapter implements NimvelloPlugin {
+  @override
+  String get name => 'push';
+
+  @override
+  Future<void> register(NimvelloContext context) async {}
+}
+
+class _BrokenPushAdapter extends NoopPushAdapter {
+  @override
+  Future<void> init() async => throw StateError('No Firebase app');
 }
 
 class _FakeService {}
