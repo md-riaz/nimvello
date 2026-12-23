@@ -20,6 +20,8 @@ flutter run -d chrome
 
 Chrome opens the **Users** screen with Ada Lovelace and Grace Hopper. The app already starts at `/users`. The names come from sample data inside the app, so you can make your first change without setting up a server.
 
+To run it as a desktop app instead, create it with `--platforms=windows`, `macos`, or `linux`. See [Build a Nimvello app for desktop](packages/desktop.md#build-a-nimvello-app-for-desktop).
+
 ## Add an email under each name
 
 Open `lib/app/modules/users/users_module.dart`. Update the `User` class and the sample list:

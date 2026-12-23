@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
@@ -116,7 +117,7 @@ class FlutterLocalNotificationsClient
     const darwinSettings = DarwinInitializationSettings();
 
     WindowsInitializationSettings? windowsSettings;
-    if (Platform.isWindows) {
+    if (!kIsWeb && Platform.isWindows) {
       windowsSettings = WindowsInitializationSettings(
         appName: windowsAppName ?? 'Nimvello',
         appUserModelId: windowsAppUserModelId ?? '',
@@ -129,6 +130,7 @@ class FlutterLocalNotificationsClient
       android: androidSettings,
       iOS: darwinSettings,
       macOS: darwinSettings,
+      linux: const LinuxInitializationSettings(defaultActionName: 'Open'),
       windows: windowsSettings,
     );
 

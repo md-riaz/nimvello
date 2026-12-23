@@ -5,7 +5,7 @@ hide:
 
 # Nimvello
 
-Nimvello gives Flutter apps a starting point for routing, sign-in, API requests, and common screen states. It draws on Laravel's conventions and works with any JSON API.
+Nimvello gives Flutter apps a starting point for routing, sign-in, API requests, and common screen states. It draws on Laravel's conventions and works with any JSON API. The same code runs on Android, iOS, web, and [desktop](packages/desktop.md#build-a-nimvello-app-for-desktop).
 
 [Build your first app](first-app.md){ .md-button .md-button--primary }
 [Add to an existing app](getting-started.md){ .md-button }

@@ -65,7 +65,7 @@ Refreshed on Flutter 3.47.9 / Dart 3.13.7 with `flutter pub outdated` / `dart pu
 
 Apps that depend on these plugins directly must move to the same lines, and should re-read each plugin's platform setup notes for the new major version.
 
-No desktop packages (`window_manager`, `tray_manager`, `screen_retriever`, …) are dependencies yet; they arrive with the `nimvello_desktop` work and must use their nativeapi-backed releases, never the `legacy.dart` imports.
+`nimvello_desktop` uses the nativeapi-backed releases of `window_manager` and `tray_manager`. Never import their `legacy.dart` libraries.
 
 ### Analyzer plugin
 

@@ -4,7 +4,7 @@ Laravel-like productivity for Flutter apps.
 
 [Build your first Nimvello app](docs/first-app.md) with a users list that runs without a backend.
 
-Nimvello is a batteries-included Flutter DX framework for Android, iOS, and Web apps. It works with any JSON API — REST or otherwise — and handles bearer-token auth, storage, routing, permissions, notifications, and more so you can focus on building features.
+Nimvello is a batteries-included Flutter DX framework for Android, iOS, web, and desktop apps from one codebase. It works with any JSON API — REST or otherwise — and handles bearer-token auth, storage, routing, permissions, notifications, and more so you can focus on building features.
 
 ```sh
 dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
@@ -12,6 +12,8 @@ nimvello new blog
 cd blog
 flutter run
 ```
+
+A new app has Android, iOS, and web folders. For desktop, add `--platforms=android,ios,web,windows,macos,linux`. CI builds a new app on all three desktop systems; [what works on each](docs/packages/desktop.md#build-a-nimvello-app-for-desktop) differs.
 
 Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolchain.md).
 

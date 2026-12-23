@@ -368,6 +368,8 @@ void main() {
         final plugin = _LaunchDetailsPlugin();
         await FlutterLocalNotificationsClient(plugin: plugin).initialize();
         expect(plugin.launchDetailsCalls, 0);
+        // Without them the plugin throws on Linux.
+        expect(plugin.settings?.linux, isNotNull);
       },
     );
 
@@ -401,6 +403,7 @@ class _ScheduleCall {
 
 class _LaunchDetailsPlugin implements FlutterLocalNotificationsPlugin {
   int launchDetailsCalls = 0;
+  InitializationSettings? settings;
 
   @override
   Future<bool?> initialize({
@@ -408,7 +411,10 @@ class _LaunchDetailsPlugin implements FlutterLocalNotificationsPlugin {
     DidReceiveNotificationResponseCallback? onDidReceiveNotificationResponse,
     DidReceiveBackgroundNotificationResponseCallback?
     onDidReceiveBackgroundNotificationResponse,
-  }) async => true;
+  }) async {
+    this.settings = settings;
+    return true;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;

@@ -13,6 +13,54 @@ Any Nimvello app that ships a desktop build (Windows, macOS, Linux) and needs at
 - Global hotkeys (toggle/trigger and push-to-talk press/release)
 - Sleep / wake awareness
 
+## Build a Nimvello app for desktop
+
+An app doesn't need `nimvello_desktop` to run on desktop. It needs the platform folders:
+
+```sh
+nimvello new my_app --platforms=android,ios,web,windows,macos,linux   # a new app
+flutter create --platforms=windows,macos,linux .                      # an existing app
+```
+
+Without `--platforms`, `nimvello new` makes the Android, iOS, and web folders only.
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| CI builds an app from `nimvello new` | Yes | Yes | Yes |
+| CI starts a built app | Yes, `examples/desktop_readiness` | No | No |
+| Token storage | Works as is | Needs [Keychain access](#macos) | Needs `libsecret` and a keyring |
+| `nimvello_db`, `nimvello_offline` | Yes | Yes | Yes |
+| `nimvello_local_notifications` | Yes, with [your app's GUID](local-notifications.md#windows-support) | Yes | Shows, but can't schedule |
+| `nimvello_fcm` | No | Yes, not checked in CI | No |
+| `nimvello_desktop` | Yes | No global hotkeys, sleep events, or caption colors | Also no single instance |
+
+CI runs the Dart tests of most packages on Linux only, without a window.
+
+### macOS
+
+A macOS app runs in a sandbox, so it needs permission for each of these:
+
+- **Network:** `nimvello new` adds it. In an existing app, add `com.apple.security.network.client` to `macos/Runner/DebugProfile.entitlements` and `Release.entitlements`.
+- **Keychain:** without access, a login isn't remembered. In Xcode, choose your Apple team and add **Keychain Sharing** under **Signing & Capabilities**.
+- **Files the user picks:** `nimvello_media` needs `com.apple.security.files.user-selected.read-only` in the same two files.
+
+To work without an Apple team, store the token in the login keychain instead. Add `flutter_secure_storage` to your app and pass the storage at boot:
+
+```dart
+await Nimvello.boot(
+  config: config,
+  storage: await StorageService.initialize(
+    secureStorage: const FlutterSecureStorage(
+      mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+    ),
+  ),
+);
+```
+
+### Linux and Windows
+
+To build on Linux, install Flutter's Linux packages and `libsecret-1-dev`. Users need `libsecret-1-0` and a keyring such as GNOME Keyring. To build on Windows, install the **C++ ATL** component of Visual Studio.
+
 ## Architecture
 
 ```

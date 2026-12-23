@@ -94,6 +94,10 @@ flutter test
 
 `search`, `component`, `docs`, and `manifest` read from the packages the project has installed and accept `--json`. `make:agents` writes the managed section in `AGENTS.md`. See [Agent Tooling](agent-tooling.md) for the options, the JSON envelope, and the error codes.
 
+## Platforms
+
+`nimvello new` makes Android, iOS, and web folders. Pass `--platforms=android,ios,web,windows,macos,linux` to add desktop, and see [what works on each system](packages/desktop.md#build-a-nimvello-app-for-desktop).
+
 ## Language command
 
 `make:lang bn` copies `lang/en.json` to `lang/bn.json` and adds `'bn'` to `locales` in `lib/main.dart`. It keeps an existing file, and prints the line to add when it can't find the list. See [Localization](localization.md).

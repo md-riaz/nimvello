@@ -470,6 +470,21 @@ String addInternetPermission(String manifest) {
   );
 }
 
+/// Lets a macOS app reach the API: Flutter's macOS template runs the app in a
+/// sandbox without outgoing connections.
+String addNetworkEntitlement(String entitlements) {
+  const key = 'com.apple.security.network.client';
+  final open = entitlements.indexOf('<dict>');
+  if (open == -1 || entitlements.contains(key)) return entitlements;
+  final newline = entitlements.contains('\r\n') ? '\r\n' : '\n';
+  final end = open + '<dict>'.length;
+  return entitlements.replaceRange(
+    end,
+    end,
+    '$newline\t<key>$key</key>$newline\t<true/>',
+  );
+}
+
 /// The location of the top-level `dependencies:` block within a
 /// `pubspec.yaml` [content] string, as found by [pubspecDependenciesBlock]:
 /// [start] is the index (into [content]) of the first character of the

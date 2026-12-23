@@ -192,6 +192,10 @@ For Android device verification, have a background worker post a local notificat
 
 `FlutterLocalNotificationsClient` accepts `windowsAppName`, `windowsAppUserModelId`, `windowsGuid`, and `windowsIconPath` for Windows toast configuration. On Windows, text input values arrive in `NimvelloNotificationActivation.data` keyed by the action's input ID (not in `input`), matching `flutter_local_notifications_windows` behavior.
 
+### Linux support
+
+Notifications show on Linux, but the system has no scheduler, so `schedule` throws there. A tap that starts the app isn't reported.
+
 ### Compatibility
 
 `NativeNotificationsCompat` (deprecated) wraps `NimvelloNativeNotifications` into the old `LocalNotificationAdapter` interface for one deprecation cycle:

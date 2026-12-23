@@ -7,6 +7,7 @@
 - `make:auth` registers the login route, guards the other routes, and adds logout and tests. `--sanctum` is optional, existing files are kept, and the form has no sample credentials. After an expired session it says so and returns to the page that was open, unless that page was opened with arguments.
 - `make:module` writes fewer files: a CRUD module is a module file with its routes, a model, a repository, a controller, and index, show, and form pages. The service and data source, which only passed calls on, are left out. `--full` writes them as before, and modules made before keep their layout.
 - `new` writes `lang/en.json` with the texts of the dashboard, and `make:lang <locale>` adds a language.
+- `new` with `macos` in `--platforms` lets the app reach the network, which Flutter's macOS template doesn't.
 - `doctor` prints required and detected Flutter/Dart versions and warns when either is missing or below the baseline.
 
 ## 0.0.1
