@@ -262,10 +262,65 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # An app straight from `nimvello new` has to build on every desktop system.
+  new-desktop-app:
+    name: New app (${{ matrix.platform }})
+    needs: changes
+    if: >-
+      contains(fromJSON(needs.changes.outputs.packages), 'packages/nimvello_cli') ||
+      contains(fromJSON(needs.changes.outputs.packages), 'packages/nimvello')
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+          - platform: macos
+            os: macos-latest
+          - platform: windows
+            os: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Install what Flutter and secure storage need on Linux
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
+            libsecret-1-dev
+
+      - name: Create an app
+        run: |
+          (cd packages/nimvello_cli && dart pub get)
+          cd "$RUNNER_TEMP"
+          dart "$GITHUB_WORKSPACE/packages/nimvello_cli/bin/nimvello_cli.dart" \
+            new desktop_app --platforms=${{ matrix.platform }}
+
+      - name: Build the app
+        run: |
+          cd "$RUNNER_TEMP/desktop_app"
+          flutter build ${{ matrix.platform }} --debug
+
   # One stable check name for branch protection, whatever the matrix ran.
   analyze:
     name: Analyze & Test
-    needs: [changes, check, desktop-native, windows-startup]
+    needs:
+      [changes, check, desktop-native, windows-startup, new-desktop-app]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -275,10 +330,12 @@ jobs:
           CHECK: ${{ needs.check.result }}
           DESKTOP_NATIVE: ${{ needs.desktop-native.result }}
           WINDOWS_STARTUP: ${{ needs.windows-startup.result }}
+          NEW_DESKTOP_APP: ${{ needs.new-desktop-app.result }}
         run: |
-          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP"
+          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP new-desktop-app=$NEW_DESKTOP_APP"
           [ "$CHANGES" = "success" ] || exit 1
           # "skipped" means no package was affected.
           [ "$CHECK" = "success" ] || [ "$CHECK" = "skipped" ] || exit 1
           [ "$DESKTOP_NATIVE" = "success" ] || [ "$DESKTOP_NATIVE" = "skipped" ] || exit 1
           [ "$WINDOWS_STARTUP" = "success" ] || [ "$WINDOWS_STARTUP" = "skipped" ] || exit 1
+          [ "$NEW_DESKTOP_APP" = "success" ] || [ "$NEW_DESKTOP_APP" = "skipped" ] || exit 1

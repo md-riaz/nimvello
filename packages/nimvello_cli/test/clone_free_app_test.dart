@@ -68,7 +68,7 @@ void main() {
         'new',
         'blog',
         '--with-users',
-        '--platforms=android,web',
+        '--platforms=android,web,macos',
       ]);
 
       final app = '${temp.path}/blog';
@@ -86,6 +86,12 @@ void main() {
             .readAsStringSync(),
         contains('android.permission.INTERNET'),
       );
+      for (final build in ['DebugProfile', 'Release']) {
+        expect(
+          File('$app/macos/Runner/$build.entitlements').readAsStringSync(),
+          contains('com.apple.security.network.client'),
+        );
+      }
 
       await run('$cache/bin/nimvello', ['make:auth'], directory: app);
       await run('dart', [

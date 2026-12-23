@@ -638,6 +638,15 @@ Future<void> _new(List<String> args) async {
         addInternetPermission(manifest.readAsStringSync()),
       );
     }
+    for (final build in ['DebugProfile', 'Release']) {
+      final entitlements = File(
+        p.join(root.path, 'macos', 'Runner', '$build.entitlements'),
+      );
+      if (!entitlements.existsSync()) continue;
+      entitlements.writeAsStringSync(
+        addNetworkEntitlement(entitlements.readAsStringSync()),
+      );
+    }
   }
 
   _write(p.join(root.path, 'pubspec.yaml'), _pubspec(packageName, root.path));
@@ -740,6 +749,12 @@ void main() {
     'flutter run',
   ];
   stdout.writeln('\nNext:\n  ${steps.join('\n  ')}');
+  if (platforms?.split(',').contains('macos') ?? false) {
+    stdout.writeln(
+      '\nBefore you add a login on macOS, set up Keychain access: '
+      '`nimvello docs desktop`.',
+    );
+  }
 }
 
 /// Runs `flutter` in [directory], or returns `null` when it isn't on PATH.

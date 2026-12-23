@@ -47,6 +47,48 @@ void main() {
     );
   }, testOn: '!windows');
 
+  test('new lets a macOS app reach the network', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_macos_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final bin = Directory('${temp.path}/bin')..createSync();
+    final flutter = File('${bin.path}/flutter')
+      ..writeAsStringSync(
+        '#!/bin/sh\n'
+        'mkdir -p macos/Runner\n'
+        'for build in DebugProfile Release; do\n'
+        '  [ "\$1" = create ] && printf "<plist>\\n<dict>\\n</dict>\\n</plist>\\n"'
+        ' > macos/Runner/\$build.entitlements\n'
+        'done\n'
+        'exit 0\n',
+      );
+    await Process.run('chmod', ['+x', flutter.path]);
+    final result = await Process.run(
+      Platform.resolvedExecutable,
+      [
+        '${Directory.current.path}/bin/nimvello_cli.dart',
+        'new',
+        'app',
+        '--platforms=windows,macos,linux',
+      ],
+      workingDirectory: temp.path,
+      environment: {'PATH': '${bin.path}:${Platform.environment['PATH']}'},
+    );
+    expect(result.exitCode, 0, reason: result.stderr.toString());
+    expect(result.stdout, contains('nimvello docs desktop'));
+    for (final build in ['DebugProfile', 'Release']) {
+      final entitlements = File(
+        '${temp.path}/app/macos/Runner/$build.entitlements',
+      ).readAsStringSync();
+      expect(
+        entitlements,
+        '<plist>\n<dict>\n'
+        '\t<key>com.apple.security.network.client</key>\n\t<true/>\n'
+        '</dict>\n</plist>\n',
+      );
+      expect(addNetworkEntitlement(entitlements), entitlements);
+    }
+  }, testOn: '!windows');
+
   test('new says what is left when Flutter is missing or fails', () async {
     final temp = Directory.systemTemp.createTempSync('nimvello_no_flutter_');
     addTearDown(() => temp.deleteSync(recursive: true));

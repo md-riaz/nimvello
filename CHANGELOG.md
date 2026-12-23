@@ -88,6 +88,8 @@
 
 ### Fixed
 
+- `nimvello_local_notifications` starts on Linux, where the plugin refused to without its settings, and no longer reads `dart:io`'s `Platform` on web. On web, that failure also kept push messages from starting. Linux and browsers can't schedule notifications.
+- `nimvello new --platforms=macos` gives the app network access. Flutter's macOS template runs it in a sandbox without. See [Build a Nimvello app for desktop](docs/packages/desktop.md#build-a-nimvello-app-for-desktop).
 - Logging out no longer hangs on a server that doesn't answer: the local session ends after 10 seconds. A login that starts meanwhile waits, so the running logout can't clear the new session.
 - `NimvelloMediaService.pickMultiImage` awaits inside its `try`, so a failure while reading a picked file's size honours `rethrowErrors` instead of escaping the handler.
 
