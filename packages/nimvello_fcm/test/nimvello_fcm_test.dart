@@ -48,6 +48,12 @@ void main() {
     });
   });
 
+  test('an app without Firebase can create the adapter', () async {
+    final adapter = FcmAdapter();
+    expect(adapter.name, 'nimvello_fcm');
+    await expectLater(adapter.init(), throwsA(anything));
+  });
+
   group('FcmAdapter', () {
     late _FakeFcmClient client;
     late FcmAdapter adapter;

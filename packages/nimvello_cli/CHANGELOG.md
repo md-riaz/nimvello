@@ -8,6 +8,7 @@
 - `make:module` writes fewer files: a CRUD module is a module file with its routes, a model, a repository, a controller, and index, show, and form pages. The service and data source, which only passed calls on, are left out. `--full` writes them as before, and modules made before keep their layout.
 - `new` writes `lang/en.json` with the texts of the dashboard, and `make:lang <locale>` adds a language.
 - `doctor` prints required and detected Flutter/Dart versions and warns when either is missing or below the baseline.
+- `install` wires `nimvello_fcm` and `nimvello_local_notifications` into `plugins: [...]`.
 
 ## 0.0.1
 

@@ -69,13 +69,12 @@ class NotificationService {
     if (!config.enabled || initialized.value) return;
     final disposals = _disposals;
 
-    await localAdapter.init();
-    await pushAdapter.init();
-    await requestPermission();
-
-    if (permissionGranted.value) {
-      await registerDeviceToken();
-    }
+    await _start('Local notifications', localAdapter.init);
+    await _start('Push notifications', () async {
+      await pushAdapter.init();
+      await requestPermission();
+      if (permissionGranted.value) await registerDeviceToken();
+    });
     if (disposals != _disposals) return;
 
     _listenToForegroundMessages();
@@ -83,6 +82,16 @@ class NotificationService {
 
     await fetch();
     if (disposals == _disposals) initialized.value = true;
+  }
+
+  /// Runs [start] and goes on without it when it fails: an adapter doesn't
+  /// support every platform, or isn't set up yet.
+  Future<void> _start(String what, Future<void> Function() start) async {
+    try {
+      await start();
+    } catch (error) {
+      debugPrint('$what did not start: $error');
+    }
   }
 
   Future<bool> requestPermission() async {
