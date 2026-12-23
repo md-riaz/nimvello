@@ -21,6 +21,7 @@ Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolch
 
 - `packages/nimvello` — runtime framework package.
 - `packages/nimvello_cli` — scaffolding CLI.
+- `examples/expense_book` — a generated app with login, offline expenses, English and Bangla, and its own API (see [Example apps](docs/examples.md)).
 - `examples/claude_clone` — hand-built reference example app.
 - `examples/nimvello_chat` — WhatsApp-style offline-first messaging demo built on `nimvello_db` + `nimvello_offline` (see [Example apps](docs/examples.md)).
 - `examples/nimvello_catalog` — network-first catalog/reader demo built on `nimvello_db`'s `NimvelloCachedRepository` (see [Example apps](docs/examples.md)).
