@@ -45,6 +45,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
           TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
           timeout 300 "$TOOLS/sdkmanager" emulator 'system-images;android-34;default;x86_64' < /dev/null | tr '\r' '\n' | grep -v '%' || true
           ls "$ANDROID_HOME/emulator" | head -3; ls "$ANDROID_HOME/system-images"
