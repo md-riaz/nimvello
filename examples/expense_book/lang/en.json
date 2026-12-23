@@ -14,9 +14,10 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "api_base_url": "API base URL",
-    "next_step": "Next step",
-    "next_step_hint": "Run nimvello make:module posts --crud to add a feature to the app navigation."
+    "total": "Total spent",
+    "waiting": ":count changes wait for a connection",
+    "synced": "Everything is saved on the server",
+    "language": "বাংলা"
   },
   "auth": {
     "sign_in": "Sign in",
@@ -28,13 +29,15 @@
     "log_out": "Log out"
   },
   "expenses": {
-    "created": "Expenses created",
-    "updated": "Expenses updated",
-    "deleted": "Expenses deleted",
     "title": "Expenses",
-    "create": "Create Expenses",
-    "edit": "Edit Expenses",
-    "details": "Expenses details",
-    "name": "Name"
+    "create": "Add an expense",
+    "edit": "Edit the expense",
+    "details": "Expense",
+    "created": "Expense added",
+    "updated": "Expense updated",
+    "deleted": "Expense deleted",
+    "name": "What for",
+    "amount": "Amount",
+    "spent_on": "Date"
   }
 }

@@ -3,9 +3,11 @@ import 'package:nimvello/nimvello.dart';
 import 'package:expense_book/app/modules/dashboard/pages/dashboard_page.dart';
 import 'package:expense_book/main.dart';
 
+import 'boot.dart';
+
 void main() {
   setUp(() async {
-    await Nimvello.testBoot(locales: ['en']);
+    await bootForTest();
     Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada Lovelace'));
   });
   tearDown(() async => Nimvello.reset());

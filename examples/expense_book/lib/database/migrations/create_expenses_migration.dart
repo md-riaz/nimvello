@@ -9,7 +9,9 @@ class CreateExpensesMigration extends DbMigration {
     await context.execute('''
       CREATE TABLE expenses (
         id TEXT PRIMARY KEY,
-        name TEXT NOT NULL
+        name TEXT NOT NULL,
+        amount REAL NOT NULL,
+        spent_on TEXT
       )
     ''');
   }

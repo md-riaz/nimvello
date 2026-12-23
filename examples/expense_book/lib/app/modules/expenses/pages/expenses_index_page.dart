@@ -94,6 +94,12 @@ class _ExpensesIndexPageState extends State<ExpensesIndexPage> {
                   item.name.isEmpty ? 'common.untitled'.trans() : item.name,
                 ),
               ),
+              ResponsiveDataColumn(
+                id: 'amount',
+                label: 'expenses.amount'.trans(),
+                numeric: true,
+                cell: (item) => Text('${item.amount}'),
+              ),
             ],
             loading: !snapshot.hasData,
             empty: Text('common.no_records'.trans()),

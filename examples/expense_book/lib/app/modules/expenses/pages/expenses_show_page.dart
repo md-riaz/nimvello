@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart' show NimvelloTrans;
 
@@ -56,8 +54,13 @@ class _ExpensesShowPageState extends State<ExpensesShowPage> {
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 16),
-              SelectableText(
-                const JsonEncoder.withIndent('  ').convert(item.toJson()),
+              ListTile(
+                title: Text('expenses.amount'.trans()),
+                trailing: Text('${item.amount}'),
+              ),
+              ListTile(
+                title: Text('expenses.spent_on'.trans()),
+                trailing: Text('${item.toJson()['spent_on']}'),
               ),
             ],
           );

@@ -5,8 +5,10 @@ import 'package:nimvello/nimvello.dart';
 import 'package:expense_book/app/modules/auth/pages/login_page.dart';
 import 'package:expense_book/main.dart';
 
+import '../../boot.dart';
+
 void main() {
-  setUp(() async => Nimvello.testBoot());
+  setUp(() async => bootForTest());
   tearDown(() async => Nimvello.reset());
 
   // The first page may still be loading, so this doesn't wait for a spinner.

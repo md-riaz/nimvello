@@ -1,19 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
-import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 import 'package:expense_book/app/modules/expenses/expenses_module.dart';
-import 'package:expense_book/database/schema.dart';
+
+import '../../boot.dart';
 
 void main() {
-  setUp(
-    () => Nimvello.testBoot(
-      plugins: [
-        NimvelloDbPlugin.inMemory(appSchema),
-        NimvelloOfflinePlugin(source: ToggleConnectivitySource(online: false)),
-      ],
-    ),
-  );
+  setUp(bootForTest);
   tearDown(Nimvello.reset);
 
   test(
@@ -21,9 +14,9 @@ void main() {
     () async {
       final controller = ExpensesModule.controller();
 
-      await controller.create({'name': 'First'});
+      await controller.create({'name': 'Tea', 'amount': 30});
 
-      expect((await controller.watch().first).single.name, 'First');
+      expect((await controller.watch().first).single.name, 'Tea');
       expect(NimvelloOffline.queue.pending.single.path, '/expenses');
       controller.onClose();
     },

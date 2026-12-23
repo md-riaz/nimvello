@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart' show NimvelloTrans, Obx;
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
+    show DateFormField;
 
 import '../expenses_controller.dart';
 import '../expenses_model.dart';
@@ -83,6 +85,35 @@ class _ExpensesFormPageState extends State<ExpensesFormPage> {
                   ),
                   validator: controller.rules('name', 'required|max:255'),
                   onSaved: (value) => _data['name'] = value?.trim(),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  initialValue: item?.amount.toString(),
+                  decoration: InputDecoration(
+                    labelText: 'expenses.amount'.trans(),
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  validator: controller.rules(
+                    'amount',
+                    'required|numeric|min:0',
+                  ),
+                  onSaved: (value) => _data['amount'] = num.parse(value!.trim()),
+                ),
+                const SizedBox(height: 16),
+                DateFormField(
+                  initialValue: item?.spentOn ?? DateTime.now(),
+                  decoration: InputDecoration(
+                    labelText: 'expenses.spent_on'.trans(),
+                  ),
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime(2100),
+                  validator: controller.rules('spent_on', 'required|date'),
+                  onSaved: (value) => _data['spent_on'] = value!
+                      .toIso8601String()
+                      .split('T')
+                      .first,
                 ),
                 const SizedBox(height: 16),
                 Obx(

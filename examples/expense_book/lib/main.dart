@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
-
-import 'database/schema.dart';
-import 'app/routes/app_router.dart';
-import 'app/routes/app_routes.dart';
-import 'resources/theme/app_theme.dart';
-
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
+
+import 'app/routes/app_router.dart';
+import 'app/routes/app_routes.dart';
+import 'database/schema.dart';
+import 'resources/theme/app_theme.dart';
 
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -23,7 +22,12 @@ Future<void> main() async {
       ),
       locales: ['en', 'bn'],
     ),
-    plugins: [NimvelloOfflinePlugin(), NimvelloDbPlugin.fromSchema(appSchema)],
+    plugins: [
+      NimvelloOfflinePlugin(
+        onRejected: (request, error) => Nimvello.feedback.error(error.message),
+      ),
+      NimvelloDbPlugin.fromSchema(appSchema),
+    ],
   );
   runApp(const ExpenseBookApp());
 }
