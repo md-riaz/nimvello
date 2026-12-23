@@ -1,6 +1,21 @@
 # Example apps
 
-**What you'll find here:** three full apps in `examples/`, built entirely on shipped Nimvello packages, that show what a real app looks like end to end rather than isolated snippets.
+**What you'll find here:** four full apps in `examples/`, built entirely on shipped Nimvello packages, that show what a real app looks like end to end rather than isolated snippets.
+
+---
+
+## expense_book — generated, with login, offline and two languages
+
+`examples/expense_book` is the one to start with. Four commands wrote most of it, and it talks to a real HTTP API that is included:
+
+```bash
+nimvello new expense_book
+nimvello make:auth
+nimvello make:module expenses --offline
+nimvello make:lang bn
+```
+
+Its [README](https://github.com/md-riaz/nimvello/tree/main/examples/expense_book) lists what was written by hand after that, and how to run it on an emulator or a phone. CI goes through the app on an Android emulator: login, create, edit, airplane mode, the sync afterwards, Bangla, and a token that expires while a change waits.
 
 ---
 

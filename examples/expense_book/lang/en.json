@@ -1,0 +1,43 @@
+{
+  "common": {
+    "route_not_found": "Route not found",
+    "create": "Create",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel",
+    "refresh": "Refresh",
+    "untitled": "Untitled",
+    "confirm_delete": "Delete this record?",
+    "no_records": "No records found.",
+    "record_not_found": "Record not found."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "total": "Total spent",
+    "waiting": ":count changes wait for a connection",
+    "synced": "Everything is saved on the server",
+    "language": "বাংলা"
+  },
+  "auth": {
+    "sign_in": "Sign in",
+    "welcome_back": "Welcome back",
+    "session_ended": "Your session has ended. Sign in again to continue.",
+    "email": "Email",
+    "password": "Password",
+    "login": "Login",
+    "log_out": "Log out"
+  },
+  "expenses": {
+    "title": "Expenses",
+    "create": "Add an expense",
+    "edit": "Edit the expense",
+    "details": "Expense",
+    "created": "Expense added",
+    "updated": "Expense updated",
+    "deleted": "Expense deleted",
+    "name": "What for",
+    "amount": "Amount",
+    "spent_on": "Date"
+  }
+}
