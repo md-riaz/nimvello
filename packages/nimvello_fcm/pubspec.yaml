@@ -1,6 +1,6 @@
 name: nimvello_fcm
 description: "Firebase Cloud Messaging push adapter for Nimvello apps."
-version: 0.0.1
+version: 0.1.0
 publish_to: none
 
 environment:

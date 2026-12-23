@@ -222,7 +222,7 @@ void main() {
 
     final migrationPubspec = File('${app.path}/pubspec.yaml');
     migrationPubspec.writeAsStringSync(
-      'name: demo\ndependencies:\n  nimvello: ^0.0.1\n',
+      'name: demo\ndependencies:\n  nimvello: ^0.1.0\n',
     );
     final missingDb = await run(['make:migration', 'create_users']);
     expect(missingDb.exitCode, 64);
@@ -232,7 +232,7 @@ void main() {
     );
 
     migrationPubspec.writeAsStringSync(
-      'name: demo\ndependencies:\n  nimvello: ^0.0.1\n  nimvello_db: ^0.1.0\n',
+      'name: demo\ndependencies:\n  nimvello: ^0.1.0\n  nimvello_db: ^0.1.0\n',
     );
     for (final command in ['make:migration', 'make:repository']) {
       expect((await run([command, 'create_users'])).exitCode, 0);
@@ -254,7 +254,7 @@ void main() {
     for (final source in [
       'path: ../packages/nimvello',
       'git:\n      url: https://example.com/repo.git\n      ref: main\n      path: packages/nimvello',
-      '^0.0.1',
+      '^0.1.0',
     ]) {
       pubspec.writeAsStringSync(
         'name: demo\ndependencies:\n  nimvello: ${source.startsWith('^') ? source : '\n    $source'}\n',
@@ -274,7 +274,7 @@ void main() {
               ? '../packages/nimvello_offline'
               : source.startsWith('git')
               ? 'packages/nimvello_offline'
-              : 'nimvello_offline: ^0.0.1',
+              : 'nimvello_offline: ^0.1.0',
         ),
       );
       if (source.startsWith('git')) {
@@ -1362,7 +1362,7 @@ void main() {
     addTearDown(() => app.deleteSync(recursive: true));
     File(
       '${app.path}/pubspec.yaml',
-    ).writeAsStringSync('name: demo\ndependencies:\n  nimvello_db: ^0.0.1\n');
+    ).writeAsStringSync('name: demo\ndependencies:\n  nimvello_db: ^0.1.0\n');
     const main =
         'void main() => Nimvello.boot(plugins: [NimvelloDbPlugin('
         'version: 3, migrations: [A(), B()])]);\n';
@@ -1388,7 +1388,7 @@ void main() {
 
   test('exposes CLI metadata', () {
     expect(nimvelloCliName, 'nimvello_cli');
-    expect(nimvelloCliVersion, '0.0.1');
+    expect(nimvelloCliVersion, '0.1.0');
   });
 
   test('notification commands write expected files', () async {
@@ -1520,9 +1520,9 @@ dependencies:
       final updated = addDependencyToPubspec(
         pubspec,
         'nimvello_offline',
-        '^0.0.1',
+        '^0.1.0',
       );
-      expect(updated, contains('dependencies:\n  nimvello_offline: ^0.0.1\n'));
+      expect(updated, contains('dependencies:\n  nimvello_offline: ^0.1.0\n'));
       final depsIndex = updated.indexOf('dependencies:');
       final nimvelloIndex = updated.indexOf('nimvello_offline:');
       final flutterIndex = updated.indexOf('flutter:');
@@ -1539,9 +1539,9 @@ dependencies:
       final once = addDependencyToPubspec(
         pubspec,
         'nimvello_offline',
-        '^0.0.1',
+        '^0.1.0',
       );
-      final twice = addDependencyToPubspec(once, 'nimvello_offline', '^0.0.1');
+      final twice = addDependencyToPubspec(once, 'nimvello_offline', '^0.1.0');
       expect(twice, once);
       expect('nimvello_offline:'.allMatches(twice).length, 1);
     });
@@ -1556,7 +1556,7 @@ dependencies:
       final updated = addDependencyToPubspec(
         pubspec,
         'nimvello_offline',
-        '^0.0.1',
+        '^0.1.0',
       );
       expect(updated, pubspec);
     });
@@ -1566,9 +1566,9 @@ dependencies:
       final updated = addDependencyToPubspec(
         pubspec,
         'nimvello_offline',
-        '^0.0.1',
+        '^0.1.0',
       );
-      expect(updated, contains('dependencies:\n  nimvello_offline: ^0.0.1'));
+      expect(updated, contains('dependencies:\n  nimvello_offline: ^0.1.0'));
     });
 
     test('leaves an existing 4-space-indented dependency unchanged '
@@ -1582,7 +1582,7 @@ dependencies:
       final updated = addDependencyToPubspec(
         pubspec,
         'nimvello_offline',
-        '^0.0.1',
+        '^0.1.0',
       );
       expect(updated, pubspec);
       expect('nimvello_offline:'.allMatches(updated).length, 1);
@@ -1596,14 +1596,14 @@ dependencies:
     sdk: flutter
 
 dev_dependencies:
-  nimvello_offline: ^0.0.1
+  nimvello_offline: ^0.1.0
   flutter_test:
     sdk: flutter
 ''';
       final updated = addDependencyToPubspec(
         pubspec,
         'nimvello_offline',
-        '^0.0.1',
+        '^0.1.0',
       );
       // Added to dependencies: (not skipped just because it's present
       // under dev_dependencies:), so it now appears twice.
@@ -2096,7 +2096,9 @@ dependencies:
       'Firebase steps', () async {
     final app = Directory.systemTemp.createTempSync('nimvello_cli_adapters_');
     addTearDown(() => app.deleteSync(recursive: true));
-    File('${app.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
+    File('${app.path}/pubspec.yaml').writeAsStringSync(
+      'name: demo\ndependencies:\n  nimvello:\n    path: ../nimvello\n',
+    );
     final mainFile = File('${app.path}/lib/main.dart')
       ..createSync(recursive: true)
       ..writeAsStringSync('''
@@ -2205,8 +2207,8 @@ Future<void> main() async {
       final app = Directory('${temp.path}/app')..createSync();
       File('${app.path}/pubspec.yaml').writeAsStringSync('''name: demo
 dependencies:
-  flutter:
-    sdk: flutter
+  nimvello:
+    path: ../nimvello
 ''');
       Directory('${app.path}/lib').createSync();
       File('${app.path}/lib/main.dart').writeAsStringSync('''
@@ -2224,7 +2226,7 @@ Future<void> main() async {
 
       final pubspecContent = File('${app.path}/pubspec.yaml')
           .readAsStringSync();
-      expect(pubspecContent, contains('nimvello_env: ^0.0.1'));
+      expect(pubspecContent, contains('path: ../nimvello_env'));
 
       final mainContent = File('${app.path}/lib/main.dart').readAsStringSync();
       expect(mainContent, contains('NimvelloEnvPlugin()'));
@@ -2235,10 +2237,7 @@ Future<void> main() async {
       expect(mainContent, contains('plugins: [NimvelloEnvPlugin()]'));
 
       final stdoutText = install.stdout.toString();
-      expect(
-        stdoutText,
-        contains('Added nimvello_env: ^0.0.1 to pubspec.yaml'),
-      );
+      expect(stdoutText, contains('Added nimvello_env to pubspec.yaml'));
       expect(
         stdoutText,
         contains('Wired NimvelloEnvPlugin() into Nimvello.boot()'),
@@ -2247,6 +2246,35 @@ Future<void> main() async {
       expect(stdoutText, contains('NIMVELLO_ENV'));
     },
   );
+
+  test('install refuses a package that is not on pub.dev yet', () async {
+    final app = Directory.systemTemp.createTempSync('nimvello_unpublished_');
+    addTearDown(() => app.deleteSync(recursive: true));
+    const content =
+        'name: demo\ndependencies:\n  nimvello: $nimvelloPackageConstraint\n';
+    final pubspec = File('${app.path}/pubspec.yaml')..writeAsStringSync(content);
+    Future<ProcessResult> install(String name) => Process.run(
+      Platform.resolvedExecutable,
+      [
+        '${Directory.current.path}/bin/nimvello_cli.dart',
+        'install',
+        name,
+        '--no-pub-get',
+      ],
+      workingDirectory: app.path,
+    );
+
+    final refused = await install('nimvello_env');
+    expect(refused.exitCode, isNot(0));
+    expect(refused.stderr, contains('nimvello_env is not on pub.dev yet'));
+    expect(pubspec.readAsStringSync(), content);
+
+    expect((await install('nimvello_db')).exitCode, 0);
+    expect(
+      pubspec.readAsStringSync(),
+      contains('nimvello_db: $nimvelloPackageConstraint'),
+    );
+  });
 
   test('install --no-wire adds the dependency but leaves main.dart untouched '
       'and does not print the false wiring claim', () async {
@@ -2458,12 +2486,12 @@ Future<void> main() async {
     test('scans split wiring and still reports missing packages', () {
       const pubspec = '''
 dependencies:
-  nimvello_db: ^0.0.1
-  nimvello_offline: ^0.0.1
-  nimvello_env: ^0.0.1
-  nimvello_desktop: ^0.0.1
-  nimvello_local_notifications: ^0.0.1
-  nimvello_fcm: ^0.0.1
+  nimvello_db: ^0.1.0
+  nimvello_offline: ^0.1.0
+  nimvello_env: ^0.1.0
+  nimvello_desktop: ^0.1.0
+  nimvello_local_notifications: ^0.1.0
+  nimvello_fcm: ^0.1.0
 ''';
       const main = 'void main() => startApp();';
       final warnings = doctorPackageWarnings(
@@ -2499,15 +2527,15 @@ void startApp() {
       () {
         final warnings = doctorPackageWarnings('''
 dependencies:
-  nimvello: ^0.0.1
-  nimvello_notifications: ^0.0.1
-  nimvello_offline: ^0.0.1
+  nimvello: ^0.1.0
+  nimvello_notifications: ^0.1.0
+  nimvello_offline: ^0.1.0
   nimvello_db: ^2.0.0
 ''');
         expect(warnings.join('\n'), contains('no concrete adapter'));
         expect(warnings.join('\n'), contains('nimvello_db constraint'));
         expect(
-          doctorPackageWarnings('dependencies:\n  nimvello_offline: ^0.0.1\n')
+          doctorPackageWarnings('dependencies:\n  nimvello_offline: ^0.1.0\n')
               .join('\n'),
           contains('transitively'),
         );
@@ -2518,10 +2546,10 @@ dependencies:
       final warnings = doctorPackageWarnings(
         '''
 dependencies:
-  nimvello_env: ^0.0.1
-  nimvello_fcm: ^0.0.1
-  nimvello_local_notifications: ^0.0.1
-  nimvello_desktop: ^0.0.1
+  nimvello_env: ^0.1.0
+  nimvello_fcm: ^0.1.0
+  nimvello_local_notifications: ^0.1.0
+  nimvello_desktop: ^0.1.0
 ''',
         mainContent: '''
 // DesktopCoordinator()
@@ -2540,14 +2568,14 @@ void main() => Nimvello.boot(plugins: [/* NimvelloEnvPlugin() */]);
       final warnings = doctorPackageWarnings(
         '''
 dependencies:
-  nimvello: ^0.0.1
-  nimvello_notifications: ^0.0.1
-  nimvello_env: ^0.0.1
-  nimvello_db: ^0.0.1
-  nimvello_offline: ^0.0.1
-  nimvello_fcm: ^0.0.1
-  nimvello_local_notifications: ^0.0.1
-  nimvello_desktop: ^0.0.1
+  nimvello: ^0.1.0
+  nimvello_notifications: ^0.1.0
+  nimvello_env: ^0.1.0
+  nimvello_db: ^0.1.0
+  nimvello_offline: ^0.1.0
+  nimvello_fcm: ^0.1.0
+  nimvello_local_notifications: ^0.1.0
+  nimvello_desktop: ^0.1.0
 ''',
         mainContent: '''
 void main() {
@@ -2589,8 +2617,8 @@ void main() {
         File('${app.path}/pubspec.yaml').writeAsStringSync('''
 name: demo
 dependencies:
-  nimvello: ^0.0.1
-  nimvello_fcm: ^0.0.1
+  nimvello: ^0.1.0
+  nimvello_fcm: ^0.1.0
 ''');
         Directory('${app.path}/lib').createSync();
         Directory('${app.path}/android').createSync();
@@ -2619,7 +2647,7 @@ dependencies:
 dependencies:
   flutter:
     sdk: flutter
-  nimvello: ^0.0.1
+  nimvello: ^0.1.0
 ''');
         Directory('${app.path}/lib').createSync();
         File('${app.path}/lib/main.dart').writeAsStringSync('''
@@ -2655,7 +2683,7 @@ Future<void> main() async {
       final app = Directory('${temp.path}/app')..createSync();
       File('${app.path}/pubspec.yaml').writeAsStringSync('''name: demo
 dependencies:
-  nimvello: ^0.0.1
+  nimvello: ^0.1.0
 ''');
       Directory('${app.path}/lib').createSync();
       File('${app.path}/lib/main.dart').writeAsStringSync('''
@@ -2769,8 +2797,8 @@ dependencies:
 dependencies:
   flutter:
     sdk: flutter
-  nimvello: ^0.0.1
-  nimvello_offline: ^0.0.1
+  nimvello: ^0.1.0
+  nimvello_offline: ^0.1.0
 ''');
         Directory('${app.path}/lib').createSync();
         File('${app.path}/lib/main.dart').writeAsStringSync('''
@@ -2802,8 +2830,8 @@ Future<void> main() async {
 dependencies:
   flutter:
     sdk: flutter
-  nimvello: ^0.0.1
-  nimvello_offline: ^0.0.1
+  nimvello: ^0.1.0
+  nimvello_offline: ^0.1.0
 ''');
       Directory('${app.path}/lib').createSync();
       File('${app.path}/lib/main.dart').writeAsStringSync('''
@@ -2834,7 +2862,7 @@ Future<void> main() async {
 dependencies: # runtime deps
   flutter:
     sdk: flutter
-  nimvello: ^0.0.1
+  nimvello: ^0.1.0
 ''');
       Directory('${app.path}/lib').createSync();
       File('${app.path}/lib/main.dart').writeAsStringSync('''

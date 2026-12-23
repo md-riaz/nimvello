@@ -1,6 +1,6 @@
 name: nimvello_http
 description: Dio HTTP client, response decoding, interceptors, and mock API.
-version: 0.0.1
+version: 0.1.0
 publish_to: none
 
 environment:

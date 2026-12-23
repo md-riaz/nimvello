@@ -253,7 +253,7 @@ dart run nimvello_cli install nimvello_offline
 
 Adds the package to `pubspec.yaml`, wires its plugin into `Nimvello.boot(plugins: [...])` in `lib/main.dart`, and runs `pub get` — the Laravel-style "install and it's wired for you" step. Pass `--no-wire` to skip editing `main.dart` or `--no-pub-get` to skip fetching dependencies.
 
-When `nimvello` uses a path or Git dependency, the installed package uses the same source and a sibling package path; hosted dependencies use the catalog's version constraint. A package from Git that other Nimvello packages use too, such as `nimvello_db`, also goes under `dependency_overrides`. Pub can't see otherwise that both are the same.
+When `nimvello` uses a path or Git dependency, the installed package uses the same source and a sibling package path; an app from pub.dev gets the version of the CLI. These packages are not on pub.dev yet, so they need an app that takes Nimvello from Git: `nimvello_app_updates`, `nimvello_desktop`, `nimvello_env`, `nimvello_fcm`, `nimvello_lints`, `nimvello_local_notifications`, and `nimvello_realtime`. A package from Git that other Nimvello packages use too, such as `nimvello_db`, also goes under `dependency_overrides`. Pub can't see otherwise that both are the same.
 
 ## Scaffold database files
 

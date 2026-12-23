@@ -1,6 +1,6 @@
 name: nimvello_realtime
 description: Vendor-neutral cursor polling and live connection runtime for Nimvello apps.
-version: 0.0.1
+version: 0.1.0
 publish_to: none
 environment:
   sdk: ^3.13.0

@@ -1,6 +1,6 @@
 name: nimvello_app_updates
 description: Optional Google Play and Microsoft Store updates for Flutter apps.
-version: 0.0.1
+version: 0.1.0
 publish_to: none
 
 environment:

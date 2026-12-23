@@ -20,7 +20,7 @@ packages:
       resolved-ref: "0123456789abcdef0123456789abcdef01234567"
       url: "$url"
     source: $source
-    version: "0.0.1"
+    version: "0.1.0"
 ''';
 
 void main() {

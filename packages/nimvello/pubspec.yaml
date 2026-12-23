@@ -1,6 +1,6 @@
 name: nimvello
-description: Laravel-like productivity for Flutter apps.
-version: 0.0.1
+description: Flutter app framework with login, API client, routing, storage, forms, localization, and notifications, for any JSON API.
+version: 0.1.0
 publish_to: none
 homepage:
 

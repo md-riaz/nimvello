@@ -1,6 +1,6 @@
 name: nimvello_cli
-description: Nimvello scaffolding command-line tool.
-version: 0.0.1
+description: Command-line tool that creates Nimvello Flutter apps and generates login, CRUD, offline, and translated modules.
+version: 0.1.0
 
 executables:
   nimvello: nimvello_cli

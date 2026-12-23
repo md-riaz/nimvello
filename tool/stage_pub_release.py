@@ -14,6 +14,7 @@ SITE = "https://md-riaz.github.io/nimvello/"
 PACKAGE_FILES = {"README.md", "CHANGELOG.md", "LICENSE", "components.json"}
 PACKAGE_DIRS = {"lib", "bin", "example", "android", "ios", "linux", "macos", "web", "windows"}
 SIBLING = re.compile(r"^  (nimvello\w*):\n    path: \.\./(nimvello\w*)\n", re.M)
+CLI_SOURCE = ROOT / "packages/nimvello_cli/lib/nimvello_cli.dart"
 RELATIVE_LINK = re.compile(r"(\]\()((?:\.\./)+[^)]+)(\))")
 
 
@@ -29,6 +30,16 @@ def field(manifest, key):
     if match is None:
         raise ValueError(f"Missing {key} in {manifest.splitlines()[0]}")
     return match[1]
+
+
+def release_info():
+    """The shared version and the packages that stay off pub.dev, from the CLI."""
+    source = CLI_SOURCE.read_text(encoding="utf-8")
+    version = re.search(r"nimvelloCliVersion = '([^']+)'", source)
+    held_back = re.search(r"nimvelloUnpublishedPackages = \{([^}]*)\}", source)
+    if version is None or held_back is None:
+        raise ValueError(f"No version or unpublished packages in {CLI_SOURCE}")
+    return version[1], set(re.findall(r"'(\w+)'", held_back[1]))
 
 
 def staged_manifest(source, versions):
@@ -77,15 +88,25 @@ def stage(output):
     if not manifests:
         raise ValueError("No tracked package manifests")
     versions = {name: field(manifest, "version") for name, manifest in manifests.items()}
+    release, held_back = release_info()
+    for name, version in versions.items():
+        if version != release:
+            raise ValueError(f"{name}: version {version}, but the CLI has {release}")
+    if unknown := held_back - set(manifests):
+        raise ValueError(f"Unknown unpublished packages: {sorted(unknown)}")
     staged = {}
     graph = TopologicalSorter()
     for name, manifest in sorted(manifests.items()):
         if field(manifest, "name") != name:
             raise ValueError(f"{name}: package and directory names differ")
+        if name in held_back:
+            continue
         staged[name], dependencies = staged_manifest(manifest, versions)
+        if blocked := dependencies & held_back:
+            raise ValueError(f"{name}: needs unpublished {sorted(blocked)}")
         graph.add(name, *sorted(dependencies))
     # The CLI generates hosted apps and installs the official packages.
-    graph.add("nimvello_cli", *sorted(set(manifests) - {"nimvello_cli"}))
+    graph.add("nimvello_cli", *sorted(set(staged) - {"nimvello_cli"}))
     order = tuple(graph.static_order())
 
     output.mkdir(parents=True)

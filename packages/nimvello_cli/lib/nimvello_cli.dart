@@ -11,7 +11,25 @@ export 'src/source_scan.dart';
 export 'src/templates.dart';
 
 const nimvelloCliName = 'nimvello_cli';
-const nimvelloCliVersion = '0.0.1';
+
+/// The version of the CLI and of every other Nimvello package. All packages
+/// share one version; `tool/stage_pub_release.py` checks their pubspecs.
+const nimvelloCliVersion = '0.1.0';
+
+/// The constraint for a Nimvello package from pub.dev.
+const nimvelloPackageConstraint = '^$nimvelloCliVersion';
+
+/// Packages that are not on pub.dev yet. `nimvello install` refuses them in an
+/// app from pub.dev, and `tool/stage_pub_release.py` leaves them out.
+const nimvelloUnpublishedPackages = {
+  'nimvello_app_updates',
+  'nimvello_desktop',
+  'nimvello_env',
+  'nimvello_fcm',
+  'nimvello_lints',
+  'nimvello_local_notifications',
+  'nimvello_realtime',
+};
 
 /// Minimum Dart SDK every Nimvello package and generated app requires.
 const nimvelloMinDartVersion = '3.13.0';
@@ -208,7 +226,6 @@ String nimvelloHelpText() {
 /// [wiresPlugin] is `false`, and [notes] says how to use the package.
 class NimvelloPackageInstall {
   final String name;
-  final String constraint;
   final String? importLine;
   final String? pluginExpr;
   final List<String> notes;
@@ -225,7 +242,6 @@ class NimvelloPackageInstall {
 
   const NimvelloPackageInstall({
     required this.name,
-    required this.constraint,
     required this.importLine,
     required this.pluginExpr,
     required this.notes,
@@ -256,7 +272,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: 'Shared plugin and logout lifecycle contracts.',
     wiring: 'Re-exported by the Nimvello umbrella',
     docs: 'docs/packages/core.md',
-    constraint: '^0.0.1',
     importLine: null,
     pluginExpr: null,
     notes: ['The Nimvello umbrella already includes nimvello_core.'],
@@ -266,7 +281,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: 'Cursor polling, raw WebSockets, and missed-event recovery.',
     wiring: 'Explicit host construction and lifecycle hooks',
     docs: 'docs/packages/realtime.md',
-    constraint: '^0.0.1',
     importLine: "import 'package:nimvello_realtime/nimvello_realtime.dart';",
     pluginExpr: null,
     notes: [
@@ -280,7 +294,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: 'Authentication service, user/session types, and auth settings.',
     wiring: 'Composed by Nimvello.boot() (automatic)',
     docs: 'docs/packages/auth.md',
-    constraint: '^0.0.1',
     importLine: "import 'package:nimvello_auth/nimvello_auth.dart';",
     pluginExpr: null,
     notes: [
@@ -293,7 +306,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: 'Offline-first data layer: connectivity, write outbox, optimistic repository over nimvello_db.',
     wiring: '`plugins: [NimvelloOfflinePlugin()]` (automatic)',
     docs: 'docs/packages/offline.md',
-    constraint: '^0.0.1',
     importLine: "import 'package:nimvello_offline/nimvello_offline.dart';",
     pluginExpr: 'NimvelloOfflinePlugin()',
     notes: [
@@ -307,7 +319,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: 'Reactive local database on drift (native and web WASM SQLite).',
     wiring: '`plugins: [NimvelloDbPlugin(...)]` (automatic)',
     docs: 'docs/packages/db.md',
-    constraint: '^0.0.1',
     importLine: "import 'package:nimvello_db/nimvello_db.dart';",
     pluginExpr: 'NimvelloDbPlugin(location: DbLocation.applicationSupport)',
     notes: [
@@ -325,7 +336,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: '`.env` config and dev/staging/prod flavors.',
     wiring: '`plugins: [NimvelloEnvPlugin()]` (automatic)',
     docs: 'docs/packages/env.md',
-    constraint: '^0.0.1',
     importLine: "import 'package:nimvello_env/nimvello_env.dart';",
     pluginExpr: 'NimvelloEnvPlugin()',
     notes: [
@@ -341,7 +351,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: 'Firebase Cloud Messaging push adapter.',
     wiring: '`plugins: [FcmAdapter()]` (automatic), then set up Firebase',
     docs: 'docs/packages/fcm.md',
-    constraint: '^0.0.1',
     importLine: "import 'package:nimvello_fcm/nimvello_fcm.dart';",
     pluginExpr: 'FcmAdapter()',
     notes: [
@@ -357,7 +366,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: 'On-device local notifications adapter.',
     wiring: '`plugins: [LocalNotificationsAdapter()]` (automatic)',
     docs: 'docs/packages/local-notifications.md',
-    constraint: '^0.0.1',
     importLine: "import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';",
     pluginExpr: 'LocalNotificationsAdapter()',
     notes: [
@@ -371,7 +379,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: 'Desktop lifecycle: close-to-tray, single instance, protocol activation, auto-start, suspend/resume.',
     wiring: 'Manual — construct `DesktopCoordinator` in `main()`',
     docs: 'docs/packages/desktop.md',
-    constraint: '^0.0.1',
     importLine: null,
     pluginExpr: null,
     notes: [
@@ -388,7 +395,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: 'Typed Dio requests, API errors, interceptors, and mock APIs.',
     wiring: 'Manual — construct `ApiHttpClient`',
     docs: 'docs/packages/http.md',
-    constraint: '^0.0.1',
     importLine: null,
     pluginExpr: null,
     notes: [
@@ -403,7 +409,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
         'File and image picking, reactive attachments, and upload contracts.',
     wiring: 'Manual — construct `MediaService` and provide an upload adapter',
     docs: 'docs/packages/media.md',
-    constraint: '^0.0.1',
     importLine: null,
     pluginExpr: null,
     notes: [
@@ -417,7 +422,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: 'Official-store update checks and installation for Android and Windows.',
     wiring: 'Manual — construct `NimvelloAppUpdates.official()`',
     docs: 'docs/packages/app-updates.md',
-    constraint: '^0.0.1',
     importLine: null,
     pluginExpr: null,
     notes: [
@@ -431,7 +435,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     summary: 'Material theme presets, tokens, and composite components.',
     wiring: '`theme: ThemePreset.aurora.light()` on your app (manual)',
     docs: 'docs/packages/ui.md',
-    constraint: '^0.0.1',
     importLine: null,
     pluginExpr: null,
     notes: [
@@ -595,9 +598,9 @@ List<String> doctorPackageWarnings(
         if (constraint is! String) continue;
         try {
           if (!VersionConstraint.parse(constraint)
-              .allowsAny(VersionConstraint.parse('^0.0.1'))) {
+              .allowsAny(VersionConstraint.parse(nimvelloPackageConstraint))) {
             warnings.add(
-              '$name constraint $constraint is incompatible with this CLI release (expected ^0.0.1).',
+              '$name constraint $constraint is incompatible with this CLI release (expected $nimvelloPackageConstraint).',
             );
           }
         } on FormatException {

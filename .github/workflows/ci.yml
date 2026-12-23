@@ -316,6 +316,60 @@ jobs:
           cd "$RUNNER_TEMP/desktop_app"
           flutter build ${{ matrix.platform }} --debug
 
+  # What pub.dev would get, served from a local copy of pub.dev: a dry run of
+  # every package, then an app from the released CLI.
+  release:
+    name: pub.dev release
+    needs: changes
+    if: needs.changes.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      RELEASE: ${{ github.workspace }}/../release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+
+      - name: Stage the packages and serve them
+        run: |
+          python3 tool/stage_pub_release.py "$RELEASE"
+          nohup python3 tool/serve_release.py "$RELEASE" > "$RUNNER_TEMP/serve.log" 2>&1 &
+          echo "PUB_HOSTED_URL=http://localhost:8090" >> "$GITHUB_ENV"
+
+      - name: Dry run of every package
+        run: |
+          failed=0
+          while IFS=$'\t' read -r package command; do
+            echo "::group::$package"
+            (cd "$RELEASE/$package" && $command --dry-run < /dev/null) || {
+              failed=1
+              echo "::error::The dry run of $package failed"
+            }
+            echo "::endgroup::"
+          done < "$RELEASE/publish-order.txt"
+          exit $failed
+
+      - name: Create and test an app with the released CLI
+        run: |
+          dart pub global activate nimvello_cli
+          export PATH="$PATH:${PUB_CACHE:-$HOME/.pub-cache}/bin"
+          cd "$RUNNER_TEMP"
+          nimvello new release_app
+          cd release_app
+          nimvello make:auth
+          nimvello install nimvello_db
+          nimvello install nimvello_offline
+          nimvello make:module expenses --offline name amount:number
+          flutter analyze
+          flutter test
+
   # Expense Book on an emulator, against its own HTTP API: login, CRUD, airplane
   # mode, Bangla, and a token that expires.
   android-app:
@@ -369,7 +423,7 @@ jobs:
   analyze:
     name: Analyze & Test
     needs:
-      [changes, check, desktop-native, windows-startup, new-desktop-app, android-app]
+      [changes, check, desktop-native, windows-startup, new-desktop-app, release, android-app]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -380,13 +434,15 @@ jobs:
           DESKTOP_NATIVE: ${{ needs.desktop-native.result }}
           WINDOWS_STARTUP: ${{ needs.windows-startup.result }}
           NEW_DESKTOP_APP: ${{ needs.new-desktop-app.result }}
+          RELEASE: ${{ needs.release.result }}
           ANDROID_APP: ${{ needs.android-app.result }}
         run: |
-          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP new-desktop-app=$NEW_DESKTOP_APP android-app=$ANDROID_APP"
+          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP new-desktop-app=$NEW_DESKTOP_APP release=$RELEASE android-app=$ANDROID_APP"
           [ "$CHANGES" = "success" ] || exit 1
           # "skipped" means no package was affected.
           [ "$CHECK" = "success" ] || [ "$CHECK" = "skipped" ] || exit 1
           [ "$DESKTOP_NATIVE" = "success" ] || [ "$DESKTOP_NATIVE" = "skipped" ] || exit 1
           [ "$WINDOWS_STARTUP" = "success" ] || [ "$WINDOWS_STARTUP" = "skipped" ] || exit 1
           [ "$NEW_DESKTOP_APP" = "success" ] || [ "$NEW_DESKTOP_APP" = "skipped" ] || exit 1
+          [ "$RELEASE" = "success" ] || [ "$RELEASE" = "skipped" ] || exit 1
           [ "$ANDROID_APP" = "success" ] || [ "$ANDROID_APP" = "skipped" ] || exit 1

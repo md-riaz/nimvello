@@ -310,14 +310,14 @@ packages:
       path: "../nimvello_http"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   nimvello_storage:
     dependency: "direct main"
     description:
       path: "../nimvello_storage"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   objective_c:
     dependency: transitive
     description:

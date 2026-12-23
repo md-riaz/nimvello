@@ -1,14 +1,11 @@
-## Unreleased
+## 0.1.0
 
-- **Breaking:** requires Flutter >=3.47.0 / Dart >=3.13.0.
-- **Breaking:** `file_picker` ^13.3.3, `flutter_secure_storage` ^11.2.0.
-- Texts from `lang/<locale>.json`: `NimvelloConfig.locales`, `'key'.trans()`, `Nimvello.setLocale()`, `Nimvello.locale`, `Nimvello.supportedLocales`, and `Nimvello.testBoot(locales:)`.
-- The default messages of `NimvelloValidator` can be translated with keys such as `validation.required`. The `message` of `required`, `email`, and `confirmed` is now nullable.
-- Removed the unused `equatable` and `intl` dependencies.
-- Added `ApiRepository<T, ID>`, a repository for a REST resource that needs only an endpoint and a `fromJson`.
-- `MediaService.pickMultiImage` awaits inside its `try`, so file-size read failures honour `rethrowErrors`.
-- `Nimvello.boot()` uses a plugin that implements `PushAdapter` or `LocalNotificationAdapter` as the app's adapter.
+First release on pub.dev.
 
-## 0.0.1
-
-- Initial release of the Nimvello runtime for Flutter with app bootstrap, sessions, HTTP, storage, permissions, and notifications.
+- App bootstrap with `Nimvello.boot()`, plugins, and boot timing.
+- Bearer-token login, sessions, permissions, and logout, with an automatic return to the login page when a token expires.
+- `ApiRepository<T, ID>` and an API client for any JSON API, with mock APIs for development.
+- Forms with Laravel-style rules that show the server's 422 messages under their fields.
+- Texts from `lang/<locale>.json` and a language switch at runtime.
+- Routing, secure and local storage, media, notifications, and feature flags.
+- Requires Flutter >=3.47.0 / Dart >=3.13.0.
