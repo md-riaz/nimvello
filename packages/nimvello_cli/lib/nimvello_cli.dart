@@ -90,9 +90,9 @@ const nimvelloCommands = <NimvelloCommand>[
   NimvelloCommand('make:repository', '<name>', 'Generate a data repository.'),
   NimvelloCommand(
     'make:module',
-    '<name> [--crud] [--form] [--full | --offline]',
+    '<name> [<field>:<type>...] [--crud] [--form] [--full | --offline]',
     'Generate a module: factory, routes, model, repository, controller, and '
-        'pages. --full adds a service and a data source. --offline keeps the '
+        'pages, for fields such as amount:number. --full adds a service and a data source. --offline keeps the '
         'records on the device and sends the changes later.',
   ),
   NimvelloCommand(

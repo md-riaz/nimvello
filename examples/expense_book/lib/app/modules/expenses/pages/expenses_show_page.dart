@@ -56,11 +56,13 @@ class _ExpensesShowPageState extends State<ExpensesShowPage> {
               const SizedBox(height: 16),
               ListTile(
                 title: Text('expenses.amount'.trans()),
-                trailing: Text('${item.amount}'),
+                subtitle: Text('${item.amount}'),
               ),
               ListTile(
                 title: Text('expenses.spent_on'.trans()),
-                trailing: Text('${item.toJson()['spent_on']}'),
+                subtitle: Text(
+                  item.spentOn?.toIso8601String().split('T').first ?? '',
+                ),
               ),
             ],
           );

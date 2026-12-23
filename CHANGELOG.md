@@ -22,6 +22,8 @@
 
 ### Changed
 
+- `nimvello make:module` takes the fields of the records: `make:module expenses --offline name amount:number spent_on:date note:text:nullable` writes them into the model, the form, the list, the details page, the `lang/` files, and for an offline module the migration and the test. Without fields the output is the same as before. See [Fields](docs/scaffolding.md#fields).
+
 - In an app with `lang/en.json`, the pages of `nimvello make:auth` and `make:module` read their texts from `lang/` instead of having them in plain English, so a second language needs no change in the pages. Existing modules stay as they are. See [Texts of generated pages](docs/localization.md#texts-of-generated-pages).
 
 - `nimvello_desktop` now has a native Windows plugin. Flutter adds it to `windows/flutter/generated_plugins.cmake` and `generated_plugin_registrant.cc` on the next build; commit those files.

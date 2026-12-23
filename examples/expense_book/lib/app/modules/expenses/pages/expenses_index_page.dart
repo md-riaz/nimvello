@@ -100,6 +100,13 @@ class _ExpensesIndexPageState extends State<ExpensesIndexPage> {
                 numeric: true,
                 cell: (item) => Text('${item.amount}'),
               ),
+              ResponsiveDataColumn(
+                id: 'spent_on',
+                label: 'expenses.spent_on'.trans(),
+                cell: (item) => Text(
+                  item.spentOn?.toIso8601String().split('T').first ?? '',
+                ),
+              ),
             ],
             loading: !snapshot.hasData,
             empty: Text('common.no_records'.trans()),
