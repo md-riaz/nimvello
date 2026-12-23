@@ -1,0 +1,32 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, flutter-version: 3.50.1, cache: true}
+      - run: |
+          (cd packages/nimvello_cli && dart pub get > /dev/null)
+          cli() { echo; echo "### nimvello $*"; dart "$GITHUB_WORKSPACE/packages/nimvello_cli/bin/nimvello_cli.dart" "$@"; echo "### exit $?"; }
+          cd examples
+          cli new expense_book
+          cd expense_book
+          cli make:auth
+          cli make:module expenses --offline
+          cli make:lang bn
+          dart format lib test | tail -1
+          flutter analyze || true
+          flutter test || true
+          cd ..
+          tar cJf /tmp/app.txz --exclude=build --exclude=.dart_tool expense_book
+          echo "-----BEGIN APP-----"; base64 -w 200 /tmp/app.txz; echo "-----END APP-----"
