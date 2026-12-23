@@ -42,6 +42,8 @@ Future<void> main(List<String> arguments) async {
         _makeAuth(arguments.skip(1).toList());
       case 'make:theme':
         _makeTheme(arguments.skip(1).toList());
+      case 'make:lang':
+        _makeLang(arguments.skip(1).toList());
       case 'make:notifications':
         _makeNotifications(arguments.skip(1).toList());
       case 'make:pwa':
@@ -253,6 +255,41 @@ class AppTheme {
 }
 ''');
   stdout.writeln('Created $path');
+}
+
+void _makeLang(List<String> arguments) {
+  final args = _Args(arguments)..parse();
+  final locale = args.positional.firstOrNull ?? '';
+  if (!RegExp(r'^[a-z]{2,3}(_[A-Z]{2})?$').hasMatch(locale)) {
+    _fail('Give a language such as bn or pt_BR.');
+  }
+  final source = File(p.join('lang', 'en.json'));
+  if (!source.existsSync()) {
+    _fail(
+      'There is no lang/en.json here. Set up an existing app as '
+      'docs/localization.md says, then run this again.',
+    );
+  }
+  final target = p.join('lang', '$locale.json');
+  if (File(target).existsSync()) {
+    stdout.writeln('Kept existing $target.');
+  } else {
+    source.copySync(target);
+    stdout.writeln('Created $target. Translate its texts.');
+  }
+
+  final mainFile = File(p.join('lib', 'main.dart'));
+  final main = _readIfExists(mainFile);
+  final updated = addLocaleToConfig(main, locale);
+  if (updated == null) {
+    stdout.writeln(
+      "Add '$locale' to `locales` in the NimvelloConfig of your app, for "
+      "example `locales: ['en', '$locale'],`.",
+    );
+  } else if (updated != main) {
+    mainFile.writeAsStringSync(updated);
+    stdout.writeln("Added '$locale' to `locales` in ${mainFile.path}.");
+  }
 }
 
 void _search(_Args args) {
@@ -662,6 +699,7 @@ Future<void> _new(List<String> args) async {
       usersStarter,
     );
   }
+  _write(p.join(root.path, 'lang', 'en.json'), _english);
   _writeAi(root.path, title, withUsers);
   _write(
     p.join(root.path, 'test', 'widget_test.dart'),
@@ -670,7 +708,7 @@ import 'package:nimvello/nimvello.dart';
 ${withUsers ? '' : "import 'package:$packageName/app/modules/dashboard/pages/dashboard_page.dart';\n"}import 'package:$packageName/main.dart';
 
 void main() {
-  setUp(() async => Nimvello.testBoot());
+  setUp(() async => Nimvello.testBoot(locales: ['en']));
   tearDown(() async => Nimvello.reset());
   testWidgets('app starts', (tester) async {
     await tester.pumpWidget(const ${_pascal(packageName)}App());
@@ -1934,6 +1972,8 @@ CRUD module layout:
 
 `make:module --full` puts the files in `models/`, `data/`, `services/`, and `controllers/` instead, with a service, a data source, and separate `create` and `edit` pages.
 
+Texts for the user are in `lang/<locale>.json`. Read them with `'posts.created'.trans({'name': name})`, and add a language with `nimvello make:lang <locale>`.
+
 Do not import transitive packages directly from app code unless they are declared in `pubspec.yaml`.
 ''');
   _write(p.join(dir, 'api-contract.md'), '''# API Contract
@@ -2027,6 +2067,8 @@ ${dependency('nimvello_cli', '^$nimvelloCliVersion')}
 
 flutter:
   uses-material-design: true
+  assets:
+    - lang/
 ''';
 }
 
@@ -2057,6 +2099,7 @@ Future<void> main() async {
         'API_BASE_URL',
         defaultValue: 'https://api.example.com/api',
       ),
+      locales: ['en'],
     ),
   );
   runApp(const {{appClass}}());
@@ -2112,6 +2155,9 @@ class {{appClass}} extends StatelessWidget {
       navigatorObservers: [GetObserver()],
       title: '{{title}}',
       debugShowCheckedModeBanner: false,
+      locale: Nimvello.locale,
+      supportedLocales: Nimvello.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       initialRoute: initialRoute,
@@ -2272,8 +2318,18 @@ class DashboardController extends NimvelloController {
 }
 ''';
 
+const _english = '''{
+  "dashboard": {
+    "api_base_url": "API base URL",
+    "next_step": "Next step",
+    "next_step_hint": "Run nimvello make:module posts --crud to add a feature to the app navigation."
+  }
+}
+''';
+
 String _dashboardPage(String title) =>
     r'''import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../controllers/dashboard_controller.dart';
 
@@ -2294,15 +2350,15 @@ class DashboardPage extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.cloud),
-              title: const Text('API base URL'),
+              title: Text('dashboard.api_base_url'.trans()),
               subtitle: Text(controller.apiBaseUrl),
             ),
           ),
-          const Card(
+          Card(
             child: ListTile(
-              leading: Icon(Icons.extension),
-              title: Text('Next step'),
-              subtitle: Text('Run nimvello make:module posts --crud to add a feature to the app navigation.'),
+              leading: const Icon(Icons.extension),
+              title: Text('dashboard.next_step'.trans()),
+              subtitle: Text('dashboard.next_step_hint'.trans()),
             ),
           ),
         ],
@@ -2516,7 +2572,7 @@ String _controller(String name, String className) =>
 import '../models/{{name}}_model.dart';
 import '../services/{{name}}_service.dart';
 
-class {{className}}Controller extends NimvelloController {
+class {{className}}Controller extends NimvelloFormController {
   final {{className}}Service service;
 
   {{className}}Controller(this.service);
@@ -3144,7 +3200,6 @@ class {{className}}CreatePage extends StatefulWidget {
 }
 
 class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
-  final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
 
   @override
@@ -3154,7 +3209,7 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
   }
 
   Future<void> _save() async {
-    if (widget.controller.loading.value || !(_formKey.currentState?.validate() ?? false)) return;
+    if (widget.controller.loading.value || !widget.controller.validateForm()) return;
     final created = await widget.controller.create(<String, dynamic>{
       'name': _nameController.text.trim(),
     });
@@ -3173,14 +3228,14 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Create {{title}}')),
       body: Form(
-        key: _formKey,
+        key: widget.controller.formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(labelText: 'Name'),
-              validator: (value) => value == null || value.trim().isEmpty ? 'Name is required' : null,
+              validator: widget.controller.rules('name', 'required'),
             ),
             const SizedBox(height: 16),
             Obx(() => FilledButton(
@@ -3217,7 +3272,6 @@ class {{className}}EditPage extends StatefulWidget {
 }
 
 class _{{className}}EditPageState extends State<{{className}}EditPage> {
-  final _formKey = GlobalKey<FormState>();
   late final Future<{{className}}Model?> _item;
   String? _name;
 
@@ -3228,9 +3282,8 @@ class _{{className}}EditPageState extends State<{{className}}EditPage> {
   }
 
   Future<void> _save({{className}}Model item) async {
-    final form = _formKey.currentState;
-    if (form == null || widget.controller.loading.value || !form.validate()) return;
-    form.save();
+    if (widget.controller.loading.value || !widget.controller.validateForm()) return;
+    widget.controller.formKey.currentState?.save();
     final updated = await widget.controller.updateRecord(widget.id, <String, dynamic>{
       ...item.toJson(),
       'name': _name,
@@ -3260,14 +3313,14 @@ class _{{className}}EditPageState extends State<{{className}}EditPage> {
             return Center(child: Text(widget.controller.errorMessage ?? 'Record not found.'));
           }
           return Form(
-            key: _formKey,
+            key: widget.controller.formKey,
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: <Widget>[
                 TextFormField(
                   initialValue: item.name,
                   decoration: const InputDecoration(labelText: 'Name'),
-                  validator: (value) => value == null || value.trim().isEmpty ? 'Name is required' : null,
+                  validator: widget.controller.rules('name', 'required'),
                   onSaved: (value) => _name = value?.trim(),
                 ),
                 const SizedBox(height: 16),

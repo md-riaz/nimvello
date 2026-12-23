@@ -104,6 +104,11 @@ const nimvelloCommands = <NimvelloCommand>[
     'Generate an app theme from a nimvello_flutter_ui preset.',
   ),
   NimvelloCommand(
+    'make:lang',
+    '<locale>',
+    'Add a language: copy lang/en.json and add the locale to the app config.',
+  ),
+  NimvelloCommand(
     'make:notifications',
     '',
     'Generate the in-app notification center module.',
@@ -435,6 +440,21 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     ],
   ),
 };
+
+/// Adds [locale] to the `locales: [...]` list in [main], the source of
+/// `main.dart`. Returns it unchanged when the locale is there, and `null`
+/// when there isn't one such list with plain strings.
+String? addLocaleToConfig(String main, String locale) {
+  final list = RegExp(
+    r'''\blocales:\s*(?:const\s*)?\[\s*(?:['"]\w+['"]\s*,?\s*)+\]''',
+  );
+  final lists = list.allMatches(main);
+  if (lists.length != 1) return null;
+  final text = lists.single.group(0)!;
+  if (RegExp('[\'"]$locale[\'"]').hasMatch(text)) return main;
+  final end = lists.single.start + text.lastIndexOf(RegExp('[\'"]')) + 1;
+  return main.replaceRange(end, end, ", '$locale'");
+}
 
 /// Lets a release build reach the API: Flutter's Android template asks for
 /// network access in debug and profile builds only.

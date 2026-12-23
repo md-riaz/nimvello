@@ -76,7 +76,7 @@ class UsersController extends NimvelloController {
 }
 ```
 
-`ApiException.validationErrors` is a `Map<String, List<String>>` — the same shape as Laravel's validation response — so you can display field-level messages directly.
+`ApiException.errors` is a `Map<String, List<String>>`, the same shape as in Laravel's validation response. In a `NimvelloFormController`, `run()` shows these messages under the form's fields. See [Forms](forms.md).
 
 ## REST resources
 

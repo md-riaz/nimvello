@@ -29,12 +29,13 @@ These categories live in `packages/nimvello/lib/src/` and are re-exported throug
 | **Auth** | `AuthService`, `Authenticatable`, `AuthUser`, `SessionState` | `Authenticatable` is the contract apps implement; `AuthUser` is the default model; the service manages tokens/session, not profile fields |
 | **Routing** | `NimvelloNav`, `NimvelloRouteGuard`, `NimvelloAuthGuard` | Navigation primitives and guards are domain-agnostic plumbing |
 | **Storage** | `StorageService` | Key-value persistence abstraction — apps choose what to store, not how |
+| **Localization** | `Nimvello.setLocale()`, `NimvelloTrans` | Loads and switches `lang/` files; the texts and languages belong to the app |
 | **Pagination** | `PaginatedData<T>`, `CursorPage<T,C>`, `NimvelloPaginatedController`, `NimvelloCursorController` | Generic data-loading contracts; zero knowledge of what `T` is |
 | **Feature flags** | `FeatureService`, `NimvelloFeature` | Infrastructure for toggling capabilities; apps register and read flags, framework does not know their names |
 | **Permissions** | `PermissionService` | Evaluates app-defined permission and role strings. See [Permissions](permissions.md). |
 | **Notifications** | `NimvelloNotify`, `PushAdapter`, `NotificationEvent` | Infrastructure for delivery channels; payload content is app-defined |
 | **Media / uploads** | `MediaService`, `MediaAttachment`, `AttachmentsMixin`, `UploadAdapter` | File-picking and upload normalization; apps plug in their own backend adapter |
-| **Controller bases** | `NimvelloController`, `NimvelloFormController` | Standardize `loading`/`error`/`run()` patterns; no domain methods |
+| **Controller bases** | `NimvelloController`, `NimvelloFormController` | Standardize `loading`/`error`/`run()` and form validation; no domain methods |
 
 **Framework rule:** If adding a method or field to a framework class requires knowing the name of any route, model, or endpoint specific to one app, the code does not belong in the framework.
 

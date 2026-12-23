@@ -14,6 +14,7 @@
 - Removed `NimvelloApp`, `ThemeService`, core `NimvelloTheme`, `Nimvello.toast`, `Nimvello.dialog`, `Nimvello.loader`, `NimvelloToast`, `NimvelloDialog`, `NimvelloLoader`, `Can`, `Responsive`, `NimvelloResponsive`, `NimvelloResponsiveContext`, `NimvelloEmptyState`, `NimvelloErrorView`, `NimvelloFormField`, `NimvelloLoadingButton`, `NimvelloLoadingOutlinedButton`, `NimvelloAttachmentChip`, `NimvelloAttachmentStrip`, and `NimvelloAttachmentPickerSheet`.
 - Removed UI `NimvelloButton`, `NimvelloButtonVariant`, `NimvelloButtonSize`, `NimvelloTextField`, `NimvelloCard`, `NimvelloCheckbox`, `NimvelloSwitch`, `NimvelloRadioGroup`, `NimvelloRadioOption`, `NimvelloSelect`, `NimvelloSelectOption`, `NimvelloChip`, `NimvelloBadge`, `NimvelloBadgeStyle`, `NimvelloAvatar`, `NimvelloDivider`, `NimvelloTooltip`, `NimvelloDialog`, `NimvelloBottomSheet`, `NimvelloToast`, `NimvelloNavRail`, `NimvelloNavBar`, `NimvelloTabs`, `NimvelloStepper`, `NimvelloStep`, `NimvelloStepState`, `NimvelloProgress`, `NimvelloListTile`, `NimvelloScaffold`, `NimvelloSectionHeader`, `NimvelloPagination`, `NimvelloWizard`, `NimvelloMasterDetailShell`, and `NimvelloStatusStrip`.
 - Renamed `NimvelloThemePreset` to `ThemePreset`, `NimvelloTokens` to `DesignTokens`, `NimvelloStatus` to `StatusTone`, `NimvelloStatusColors` to `StatusColors`, `NimvelloAdaptiveShell` to `AdaptiveShell`, `NimvelloShellBreakpoint` to `ShellBreakpoint`, `NimvelloNavDestination` to `ShellDestination`, `NimvelloDataTable` to `ResponsiveDataTable`, `NimvelloDataColumn` to `ResponsiveDataColumn`, `NimvelloSortState` to `TableSortState`, `NimvelloSkeleton` to `Skeleton`, UI `NimvelloEmptyState` to `EmptyState`, and `NimvelloAlert` to `InlineAlert`. Removed `buildNimvelloTheme`, UI `NimvelloTheme`, `nimvelloTextTheme`, `NimvelloTokensContext`, `context.nimvelloTokens`, and `NimvelloStatusResolver`.
+- `NimvelloFormController` now extends `NimvelloController`, so it has `loading`, `error` and `run()`, plus `formKey`, `rules()` and `validateForm()`. Remove your own `loading` or `error` from a form controller, and rename other members with these names.
 - `nimvello new` runs `flutter create` for Android, iOS, and web, then `flutter pub get`, so the app is ready to run. Scripts that only want the app files pass `--no-platforms --no-pub-get`.
 - A 401 answer to a user-scoped request now ends the session and opens the login route. Apps whose API answers 401 for other reasons set `AuthConfig(endSessionOnUnauthorized: false)`, or send those requests with `userScoped: false`. See [When the token expires](docs/auth.md#when-the-token-expires).
 - **Toolchain baseline raised to Flutter 3.47.0 / Dart 3.13.0** for every package, example, and generated app (`sdk: ^3.13.0`, `flutter: '>=3.47.0'`). Older SDKs are unsupported; there is no compatibility path. See `docs/toolchain.md`.
@@ -32,6 +33,10 @@
 
 ### Added
 
+- Forms: `controller.rules('email', 'required|email|max:255')` validates a form field with Laravel-style rules, `validateForm()` checks the form, and `run()` shows the messages of a 422 answer under their fields. `NimvelloValidator.rules()` gives the same validator without a controller. The login form from `make:auth` and the create and edit pages from `make:module --crud` use it. See [Forms](docs/forms.md).
+
+- `nimvello_flutter_ui` adds `DateFormField`, `CheckboxFormField` and `SwitchFormField`, which show their error like a `TextFormField`. See [Form fields](docs/packages/ui.md#form-fields).
+
 - A new app needs no checkout of this repository. `nimvello new` takes the packages from the Git repository that the CLI was activated from. See [Build your first app](docs/first-app.md).
 
 - `ApiRepository<T>` lists, shows, stores, updates, and deletes the records of a REST resource. A repository needs only an endpoint and a `fromJson`. See [REST resources](docs/api-client.md#rest-resources).
@@ -41,6 +46,8 @@
 - `nimvello_offline` keeps unsent writes when a token expires. They are sent when the same user signs in again, also after a restart, and dropped when somebody else does. `AuthConfig.userIdExtractor` names the user when the model has no `id` or `uuid`. See [When the token expires](docs/packages/offline.md#when-the-token-expires).
 
 - The login route receives a `SessionExpired` with the page that was open when a token expired, and the login page from `make:auth` continues there. A page that was opened with arguments isn't kept, so the app continues on its start route. `ApiException.sessionEnded` marks requests whose session is over; `run()` no longer reports them. `AuthService.sessionExpired` tells an expired session from a logout, and `ApiHttpClient.onUnauthorized` receives a rejected token.
+
+- Apps can be translated. Texts are in `lang/<locale>.json`, `NimvelloConfig(locales: ['en', 'bn'])` loads them, `'posts.created'.trans({'name': 'Ada'})` reads them, and `Nimvello.setLocale('bn')` switches the language and remembers it. The validator's default messages can be translated too. New apps start with `lang/en.json`, and `nimvello make:lang bn` adds a language. Apps without `locales` work as before. See [Localization](docs/localization.md).
 
 - `Nimvello.actingAs(user)` signs a user in for tests, after `Nimvello.testBoot()`.
 
@@ -70,6 +77,7 @@
 
 ### Docs
 
+- The API client guide named a field `ApiException.validationErrors`; it is `errors`.
 - `docs/adr/0001-package-graph.md`: inventory of `packages/nimvello` and the proposed package graph for splitting it. Proposal only; no code moved.
 
 - Documentation synced with shipped code: `nimvello_flutter_ui` Layers 4–6, all six installable packages, CLI commands, the `.ai/` files, and package READMEs. `nimvello.md` is marked historical.

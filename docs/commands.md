@@ -22,6 +22,7 @@ Run the same command again to update it. Then use `nimvello` from the generated 
 | `nimvello make:module <name> [--crud] [--form] [--full]` | Generate a module: factory, routes, model, repository, controller, and pages. --full adds a service and a data source. |
 | `nimvello make:auth` | Add login and logout: the login page, its route, and a guard that sends guests there. |
 | `nimvello make:theme [--preset <aurora\|meadow\|neutral\|corporate>] [--font <family>] [--force]` | Generate an app theme from a nimvello_flutter_ui preset. |
+| `nimvello make:lang <locale>` | Add a language: copy lang/en.json and add the locale to the app config. |
 | `nimvello make:notifications` | Generate the in-app notification center module. |
 | `nimvello make:pwa` | Write a production web manifest and an offline service worker. |
 | `nimvello install:push --fcm \| --local` | Write FCM or local-notification setup placeholders and reminders. |
@@ -92,6 +93,10 @@ flutter test
 ## Lookup commands
 
 `search`, `component`, `docs`, and `manifest` read from the packages the project has installed and accept `--json`. `make:agents` writes the managed section in `AGENTS.md`. See [Agent Tooling](agent-tooling.md) for the options, the JSON envelope, and the error codes.
+
+## Language command
+
+`make:lang bn` copies `lang/en.json` to `lang/bn.json` and adds `'bn'` to `locales` in `lib/main.dart`. It keeps an existing file, and prints the line to add when it can't find the list. See [Localization](localization.md).
 
 ## Notification commands
 

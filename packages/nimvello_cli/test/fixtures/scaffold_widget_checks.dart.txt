@@ -113,6 +113,18 @@ void main() {
     expect(Get.key.currentState!.canPop(), isFalse);
   });
 
+  testWidgets('texts come from lang/ in the chosen language', (tester) async {
+    await Nimvello.testBoot(locales: ['en', 'bn']);
+    await tester.pumpWidget(const SampleApp(initialRoute: '/dashboard'));
+    expect(find.text('API base URL'), findsOneWidget);
+
+    await Nimvello.setLocale('bn');
+    await tester.pump();
+    expect(find.text('এপিআই ঠিকানা'), findsOneWidget);
+    expect(find.text('API base URL'), findsNothing);
+    expect(find.text('Next step'), findsOneWidget);
+  });
+
   // The default module and one made with --full look and behave the same.
   for (final (title, full, show, createRoute) in [
     ('Posts', false, PostsRoutes.show(7), PostsRoutes.create),

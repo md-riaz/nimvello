@@ -123,14 +123,14 @@ String? addLogoutButton(
 /// Signs a user in for the generated start-up test in [test], because a guest
 /// now starts on the login page. Returns `null` when its set-up was changed.
 String? signInForStartTest(String test) => _edit(test, (source) {
-  const setUp = '  setUp(() async => Nimvello.testBoot());\n';
-  if (!_once(source, setUp)) return null;
-  return source.replaceFirst(setUp, '''
+  final setUp = RegExp(r'  setUp\(\(\) async => (Nimvello\.testBoot\(.*\))\);');
+  final match = setUp.firstMatch(source);
+  if (match == null) return null;
+  return source.replaceRange(match.start, match.end, '''
   setUp(() async {
-    await Nimvello.testBoot();
+    await ${match.group(1)};
     Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada Lovelace'));
-  });
-''');
+  });''');
 });
 
 bool _once(String source, String text) =>

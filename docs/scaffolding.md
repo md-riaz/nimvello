@@ -13,7 +13,7 @@ dart pub global activate --source git https://github.com/md-riaz/nimvello.git --
 nimvello new my_app
 ```
 
-The first line installs the CLI and is needed once. `nimvello new` runs `flutter create` for Android, iOS, and web, writes the app, and fetches its packages. It also gives Android release builds network access, which Flutter's template grants to debug builds only. Pass `--platforms=android,windows` to choose others. Pass `--no-platforms --no-pub-get` to write the app files only, which needs no Flutter. The app includes a constructor-injected dashboard, a theme file, `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `nimvello_flutter_ui` for the app's adaptive navigation and `nimvello_cli` as a dev dependency.
+The first line installs the CLI and is needed once. `nimvello new` runs `flutter create` for Android, iOS, and web, writes the app, and fetches its packages. It also gives Android release builds network access, which Flutter's template grants to debug builds only. Pass `--platforms=android,windows` to choose others. Pass `--no-platforms --no-pub-get` to write the app files only, which needs no Flutter. The app includes a constructor-injected dashboard, a theme file, the texts of the dashboard in `lang/en.json` (see [Localization](localization.md)), `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `nimvello_flutter_ui` for the app's adaptive navigation and `nimvello_cli` as a dev dependency.
 
 In `main()`, initialize Flutter before loading any configuration that needs platform bindings. Await `Nimvello.boot()`, then do any app-specific setup that needs Nimvello (such as registering feature flags or restoring app state). Resolve the startup route after its dependencies are ready, and pass it as `initialRoute` to the app widget in `runApp`. The default is `/dashboard` and the route starts directly after bootstrap. The app's `material_ui` `MaterialApp` uses `Get.key` so that `Nimvello.nav` and the generated `AppRouter.onGenerateRoute` use the same navigator.
 
@@ -124,7 +124,7 @@ users/
   services/
     users_service.dart                 ← plain class, not GetxService
   controllers/
-    users_controller.dart
+    users_controller.dart              ← extends NimvelloFormController
   pages/
     users_index_page.dart
     users_show_page.dart               ← --crud only
@@ -138,7 +138,7 @@ A module keeps the layout it was made with. Running `make:module` again on a mod
 
 ### Routes and pages
 
-In a fresh `nimvello new` app, open **Users** from the dashboard's navigation or start the app at `/users`. The CLI registers the CRUD routes and the Users destination at the marked insertion points in `lib/app/routes/app_router.dart`. The app owns its `AdaptiveShell`, which draws bottom navigation on phones and a rail on wider screens. The index uses `ResponsiveDataTable` with named routes for its row and toolbar actions. The create and edit routes open the same form page; with an `id` it loads and updates that record. A field that Laravel rejects with a 422 shows the server's message. The edit route loads the record identified by the URL, so a direct link works without visiting the index first.
+In a fresh `nimvello new` app, open **Users** from the dashboard's navigation or start the app at `/users`. The CLI registers the CRUD routes and the Users destination at the marked insertion points in `lib/app/routes/app_router.dart`. The app owns its `AdaptiveShell`, which draws bottom navigation on phones and a rail on wider screens. The index uses `ResponsiveDataTable` with named routes for its row and toolbar actions. The create and edit routes open the same form page; with an `id` it loads and updates that record. The server's validation messages appear under their fields (see [Forms](forms.md)). The edit route loads the record identified by the URL, so a direct link works without visiting the index first.
 
 The index enables **Create** once its current request finishes. Returning from a CRUD route refreshes the list.
 
@@ -157,7 +157,7 @@ Without `--crud`, add `--form` to get the form page and a **Create** button on t
 
 To add `--form` to an existing module, rerun the generator with the flags the module was made with. The CLI adds the button to an existing index if its contents exactly match the current template generated without `--form`. For a customized or older index, the CLI preserves the file and prints the lines to add.
 
-If a module already has a customized controller and is missing CRUD pages, generate a reference scaffold under a different name and adapt the pages to that controller. If an older controller declares a resource `update` method, rename that method and its callers to `updateRecord` to avoid overriding GetX's controller method.
+If a module already has a customized controller, or one from an older CLI version, and is missing CRUD pages, generate a reference scaffold under a different name and adapt the pages to that controller. If an older controller declares a resource `update` method, rename that method and its callers to `updateRecord` to avoid overriding GetX's controller method.
 
 When generating a missing CRUD index, the CLI upgrades an exact copy of the generated non-CRUD route helper: `users_module.dart`, or `users_routes.dart` in a `--full` module. If the route helper is customized, the CLI preserves it and skips scaffolding. Generate a reference CRUD module under a different name, adapt its index to your route helpers, and register the routes manually. The generated index expects `create` as a static string and `show(int id)` and `edit(int id)` as static methods returning strings.
 
@@ -216,6 +216,7 @@ When `nimvello` uses a path or Git dependency, the installed package uses the sa
 | `nimvello_cli new <name>` | Create an app that is ready to run |
 | `nimvello_cli make:auth` | Add login, its route and guard, and logout |
 | `nimvello_cli make:theme [--preset <preset>] [--font <family>] [--force]` | Generate light and dark themes from a preset |
+| `nimvello_cli make:lang <locale>` | Add a language from `lang/en.json` |
 | `nimvello_cli make:module <name> --crud` | Generate a full CRUD module |
 | `nimvello_cli make:module <name> --form` | Add a form page to a module without `--crud` |
 | `nimvello_cli make:module <name> --crud --full` | Generate the module with a service and a data source as well |
