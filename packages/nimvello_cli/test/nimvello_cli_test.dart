@@ -1151,9 +1151,9 @@ void main() {
         expect(
           read('lib/app/modules/notes/$file'),
           allOf(
-          contains(RegExp(r'String\?? id')),
-          isNot(contains(RegExp(r'int\?? id'))),
-        ),
+            contains(RegExp(r'String\?? id')),
+            isNot(contains(RegExp(r'int\?? id'))),
+          ),
           reason: file,
         );
       }
