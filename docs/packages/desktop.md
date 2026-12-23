@@ -2,6 +2,8 @@
 
 Desktop lifecycle for Nimvello apps — close-to-tray, single instance, protocol activation, auto-start, global hotkeys, and suspend/resume as one event stream.
 
+It is not on pub.dev yet, so it needs an app that [takes Nimvello from Git](../scaffolding.md#start-a-new-app).
+
 ## When to use
 
 Any Nimvello app that ships a desktop build (Windows, macOS, Linux) and needs at least one of:

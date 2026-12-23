@@ -4,13 +4,7 @@
 
 ## Install
 
-The package is unpublished. If your app uses a path or git source for `nimvello`, `nimvello install nimvello_realtime` derives the sibling `nimvello_realtime` source from that same checkout. With hosted `nimvello`, skip the unavailable hosted lookup first:
-
-```sh
-nimvello install --no-pub-get nimvello_realtime
-```
-
-Then replace the generated version entry in `pubspec.yaml` with a Git source and resolve it:
+The package is not on pub.dev yet. In an app that takes Nimvello from Git or from a path, `nimvello install nimvello_realtime` adds it from the same source. In an app from pub.dev, add it to the dependencies in `pubspec.yaml` yourself:
 
 ```yaml
 nimvello_realtime:

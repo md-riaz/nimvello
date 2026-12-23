@@ -58,7 +58,7 @@ Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolch
 | `nimvello_flutter_ui` | Material theme presets, tokens, and composite components. | `theme: ThemePreset.aurora.light()` on your app (manual) | [ui](docs/packages/ui.md) |
 <!-- /generated:installable-packages -->
 
-Not on pub.dev yet: `nimvello_app_updates`, `nimvello_desktop`, `nimvello_env`, `nimvello_fcm`, `nimvello_local_notifications`, and `nimvello_realtime`. They work in an app that [takes Nimvello from Git](docs/scaffolding.md#start-a-new-app).
+Not on pub.dev yet: `nimvello_app_updates`, `nimvello_desktop`, `nimvello_env`, `nimvello_fcm`, `nimvello_local_notifications`, and `nimvello_realtime`. See [how to use them](docs/scaffolding.md#install-a-plugin-package).
 
 ## Architecture rule
 

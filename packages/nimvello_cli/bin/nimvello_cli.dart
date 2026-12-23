@@ -1888,8 +1888,8 @@ void _install(List<String> args, {bool notes = true}) {
   if (source == nimvelloPackageConstraint &&
       nimvelloUnpublishedPackages.contains(name)) {
     _fail(
-      '$name is not on pub.dev yet. It can only be installed in an app that '
-      'takes Nimvello from Git.',
+      '$name is not on pub.dev yet, so `nimvello install` adds it only to an '
+      'app that takes Nimvello from Git.',
     );
   }
   var updatedPubspec = addDependencyToPubspec(pubspec, package.name, source);

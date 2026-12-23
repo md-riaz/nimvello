@@ -16,10 +16,12 @@ It also ships a small, dependency-free `.env` parser supporting comments, `expor
 
 ## Install
 
+It is not on pub.dev yet, so this needs an app that [takes Nimvello from Git](../scaffolding.md#start-a-new-app).
+
 ```yaml
 dependencies:
   nimvello_env:
-    path: packages/nimvello_env # or the pub.dev version once published
+    path: packages/nimvello_env
 ```
 
 Or let the CLI do it:
