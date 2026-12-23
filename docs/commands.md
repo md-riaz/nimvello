@@ -19,7 +19,7 @@ Run the same command again to update it. Then use `nimvello` from the generated 
 | `nimvello list` | List available commands. |
 | `nimvello make:migration <name>` | Generate a database migration. |
 | `nimvello make:repository <name>` | Generate a data repository. |
-| `nimvello make:module <name> [--crud] [--form]` | Generate a module: factory, routes, model, data source, repository, service, controller, and pages. |
+| `nimvello make:module <name> [--crud] [--form] [--full]` | Generate a module: factory, routes, model, repository, controller, and pages. --full adds a service and a data source. |
 | `nimvello make:auth` | Add login and logout: the login page, its route, and a guard that sends guests there. |
 | `nimvello make:theme [--preset <aurora\|meadow\|neutral\|corporate>] [--font <family>] [--force]` | Generate an app theme from a nimvello_flutter_ui preset. |
 | `nimvello make:notifications` | Generate the in-app notification center module. |

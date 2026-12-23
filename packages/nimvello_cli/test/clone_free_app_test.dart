@@ -95,6 +95,14 @@ void main() {
         'posts',
         '--crud',
       ], directory: app);
+      await run('dart', [
+        'run',
+        'nimvello_cli',
+        'make:module',
+        'articles',
+        '--crud',
+        '--full',
+      ], directory: app);
       await run('flutter', ['analyze'], directory: app);
       await run('flutter', ['test'], directory: app);
       await run('flutter', ['build', 'web'], directory: app);

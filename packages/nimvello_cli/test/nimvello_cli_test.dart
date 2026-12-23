@@ -374,11 +374,16 @@ void main() {
     final crud = await makeModule('posts', ['--crud']);
     expect(crud.exitCode, 0, reason: crud.stderr.toString());
     expect(crud.stdout, contains('Registered /posts'));
-    final upgraded = await makeModule('posts', ['--crud', '--form']);
-    expect(upgraded.exitCode, 0, reason: upgraded.stderr.toString());
     final form = await makeModule('labels', ['--form']);
     expect(form.exitCode, 0, reason: form.stderr.toString());
     expect(form.stdout, isNot(contains('Registered /labels')));
+    final full = await makeModule('articles', ['--crud', '--full']);
+    expect(full.exitCode, 0, reason: full.stderr.toString());
+    expect(full.stdout, contains('Registered /articles'));
+    final upgraded = await makeModule('articles', ['--crud', '--form']);
+    expect(upgraded.exitCode, 0, reason: upgraded.stderr.toString());
+    final fullForm = await makeModule('tags', ['--form', '--full']);
+    expect(fullForm.exitCode, 0, reason: fullForm.stderr.toString());
     File('test/fixtures/scaffold_widget_checks.dart.txt')
         .copySync('$app/test/scaffold_widget_checks_test.dart');
     final result = await flutter(['test', '--no-pub']);
@@ -530,10 +535,10 @@ void main() {
       contains('SecondFeatureModule.controller()'),
     );
     for (final flags in [
-      <String>['--form'],
-      <String>['--crud', '--form'],
+      <String>['--full', '--form'],
+      <String>['--full', '--crud', '--form'],
     ]) {
-      final name = flags.length == 1 ? 'simple_form' : 'crud_form';
+      final name = flags.length == 2 ? 'simple_form' : 'crud_form';
       result = await run(['make:module', name, ...flags]);
       expect(result.exitCode, 0, reason: result.stderr.toString());
       final base = '${app.path}/lib/app/modules/$name';
@@ -558,6 +563,124 @@ void main() {
     }
   });
 
+  test('make:module writes few files and --full writes every layer', () async {
+    final app = Directory.systemTemp.createTempSync('nimvello_module_layout_');
+    addTearDown(() => app.deleteSync(recursive: true));
+    final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+    Future<ProcessResult> run(String name, [List<String> flags = const []]) =>
+        Process.run(Platform.resolvedExecutable, [
+          cli,
+          'make:module',
+          name,
+          ...flags,
+        ], workingDirectory: app.path);
+    Map<String, String> files(String name) {
+      final base = Directory('${app.path}/lib/app/modules/$name');
+      final contents = <String, String>{};
+      for (final file in base.listSync(recursive: true).whereType<File>()) {
+        final path = file.path.substring(base.path.length + 1);
+        contents[path.replaceAll('\\', '/')] = file.readAsStringSync();
+      }
+      return contents;
+    }
+
+    for (final (name, flags, expected) in [
+      (
+        'posts',
+        ['--crud'],
+        {
+          'posts_module.dart',
+          'posts_model.dart',
+          'posts_repository.dart',
+          'posts_controller.dart',
+          'pages/posts_index_page.dart',
+          'pages/posts_show_page.dart',
+          'pages/posts_form_page.dart',
+        },
+      ),
+      (
+        'tags',
+        <String>[],
+        {
+          'tags_module.dart',
+          'tags_model.dart',
+          'tags_repository.dart',
+          'tags_controller.dart',
+          'pages/tags_index_page.dart',
+        },
+      ),
+      (
+        'articles',
+        ['--crud', '--full'],
+        {
+          'articles_module.dart',
+          'articles_routes.dart',
+          'models/articles_model.dart',
+          'data/articles_remote_data_source.dart',
+          'data/articles_repository.dart',
+          'services/articles_service.dart',
+          'controllers/articles_controller.dart',
+          'pages/articles_index_page.dart',
+          'pages/articles_show_page.dart',
+          'pages/articles_create_page.dart',
+          'pages/articles_edit_page.dart',
+        },
+      ),
+      (
+        'labels',
+        ['--full'],
+        {
+          'labels_module.dart',
+          'labels_routes.dart',
+          'models/labels_model.dart',
+          'data/labels_remote_data_source.dart',
+          'data/labels_repository.dart',
+          'services/labels_service.dart',
+          'controllers/labels_controller.dart',
+          'pages/labels_index_page.dart',
+        },
+      ),
+    ]) {
+      final created = await run(name, flags);
+      expect(created.exitCode, 0, reason: created.stderr.toString());
+      final written = files(name);
+      expect(written.keys.toSet(), expected);
+      expect(
+        File('${app.path}/test/modules/$name/${name}_controller_test.dart')
+            .existsSync(),
+        isTrue,
+      );
+
+      // A module keeps its layout, also without the flag it was made with.
+      final again = await run(name, [
+        for (final flag in flags)
+          if (flag != '--full') flag,
+      ]);
+      expect(again.exitCode, 0, reason: again.stderr.toString());
+      expect(again.stdout, isNot(contains('Kept existing')));
+      expect(files(name), written);
+    }
+
+    // A service added by hand does not turn a small module into a full one.
+    final module = '${app.path}/lib/app/modules/posts';
+    File('$module/services/posts_service.dart').createSync(recursive: true);
+    final posts = files('posts');
+    expect((await run('posts', ['--crud', '--form'])).exitCode, 0);
+    expect(files('posts'), posts);
+    final full = await run('posts', ['--crud', '--full']);
+    expect(full.exitCode, 64);
+    expect(full.stderr, contains('without --full'));
+    expect(files('posts'), posts);
+
+    // Without its index, a small module can still become a CRUD module.
+    File('${app.path}/lib/app/modules/tags/pages/tags_index_page.dart')
+        .deleteSync();
+    expect((await run('tags', ['--crud'])).stdout, contains('Updated'));
+    final tags = files('tags');
+    expect(tags['tags_module.dart'], contains('static const create'));
+    expect(tags['pages/tags_index_page.dart'], contains('TagsRoutes.create'));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test(
     'adding --form wires generated indexes and preserves custom indexes',
     () async {
@@ -576,8 +699,8 @@ void main() {
       }
 
       for (final (name, flags) in [
-        ('posts', ['--crud']),
-        ('labels', <String>[]),
+        ('posts', ['--crud', '--full']),
+        ('labels', ['--full']),
       ]) {
         final pages = '${app.path}/lib/app/modules/$name/pages';
         final index = File('$pages/${name}_index_page.dart');
@@ -597,7 +720,24 @@ void main() {
         expect(index.readAsStringSync(), wired);
       }
 
-      await generate('teams', ['--crud']);
+      // The form page of a small module saves with the index's controller.
+      final notes = File(
+        '${app.path}/lib/app/modules/notes/pages/notes_index_page.dart',
+      );
+      await generate('notes', []);
+      expect(notes.readAsStringSync(), isNot(contains('NotesFormPage')));
+      expect(await generate('notes', ['--form']), contains('Updated'));
+      final wired = notes.readAsStringSync();
+      expect(wired, contains("import 'notes_form_page.dart';"));
+      expect(wired, contains('onPressed: _create'));
+      notes.writeAsStringSync('// Customized index\n');
+      expect(
+        await generate('notes', ['--form']),
+        contains('NotesFormPage(controller: widget.controller)'),
+      );
+      expect(notes.readAsStringSync(), '// Customized index\n');
+
+      await generate('teams', ['--crud', '--full']);
       final pages = '${app.path}/lib/app/modules/teams/pages';
       final index = File('$pages/teams_index_page.dart');
       final custom = '${index.readAsStringSync()}// Customized index\n';
@@ -609,6 +749,7 @@ void main() {
       expect(output, contains('AppBar.actions'));
       expect(output, contains('const TeamsFormPage()'));
     },
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test(
@@ -676,6 +817,18 @@ void main() {
       expect(sibling.stdout, contains('Registered /teams'));
       expect(router.readAsStringSync(), contains('PostsRoutes.index:'));
       expect(router.readAsStringSync(), contains('TeamsRoutes.index:'));
+      expect(wired, contains('PostsFormPage(controller: controller, id: id)'));
+      expect(wired, isNot(contains('posts_routes.dart')));
+
+      final full = await run(app, ['make:module', 'tags', '--crud', '--full']);
+      expect(full.stdout, contains('Registered /tags'));
+      final withFull = router.readAsStringSync();
+      expect(withFull, contains("import '../modules/tags/tags_routes.dart';"));
+      expect(withFull, contains('TagsCreatePage(controller: controller)'));
+      expect(withFull, contains('TagsEditPage(controller: controller, id: id'));
+      final repeatedFull = await run(app, ['make:module', 'tags', '--crud']);
+      expect(repeatedFull.stdout, contains('already registered'));
+      expect(router.readAsStringSync(), withFull);
 
       final beforeConflict = router.readAsStringSync();
       final conflict = await run(app, ['make:module', 'manual', '--crud']);
@@ -707,7 +860,7 @@ void main() {
         workingDirectory: app.path,
       );
 
-      expect((await run(['make:module', 'posts'])).exitCode, 0);
+      expect((await run(['make:module', 'posts', '--full'])).exitCode, 0);
       final pubspec = File('${app.path}/pubspec.yaml');
       pubspec.writeAsStringSync(
         'name: sample\ndependencies:\n  nimvello:\n    path: ../packages/nimvello\n',

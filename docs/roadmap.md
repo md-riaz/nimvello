@@ -7,7 +7,7 @@
 - Reference Flutter app (`examples/claude_clone`).
 - Laravel Sanctum auth defaults.
 - API, storage, navigation, feedback, permission, form, and error helpers.
-- Constructor-injected controller/service/repository layer.
+- Constructor-injected controllers and repositories, with `ApiRepository` for REST resources. Services and data sources are optional layers.
 
 ## Shipped
 

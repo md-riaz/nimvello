@@ -1,6 +1,6 @@
 # 7 — Scaffold a Module
 
-**What you'll do:** Use the Nimvello CLI to generate a complete CRUD module — service, repository, data source, controller, and pages — then understand what was generated and how to extend it.
+**What you'll do:** Use the Nimvello CLI to generate a complete CRUD module — model, repository, controller, and pages — then understand what was generated and how to extend it.
 
 ---
 
@@ -68,6 +68,52 @@ Writes `lib/app/modules/users/` containing:
 
 ```
 users/
+  users_module.dart          ← UsersModule wires repository → controller; UsersRoutes holds the paths
+  users_model.dart
+  users_repository.dart      ← extends ApiRepository<UsersModel>, calls Nimvello.api
+  users_controller.dart      ← extends NimvelloFormController
+  pages/
+    users_index_page.dart
+    users_show_page.dart     ← --crud only
+    users_form_page.dart     ← --crud only; creates and edits
+```
+
+It also writes `test/modules/users/users_controller_test.dart` with a starter
+controller test. If `.ai/module-map.json` exists, the CLI adds the module's
+name and index route while preserving existing entries.
+
+There is no `bindings/` directory and no `Bindings` subclass: `${ClassName}Module` is a plain class with a static `controller()` factory method that constructs the repository and the controller by hand with constructor injection — the same pattern `nimvello new` uses for its generated modules.
+
+### The repository
+
+`ApiRepository` has `index`, `show`, `store`, `update`, and `destroy` for a Laravel resource route. It accepts records with or without a `data` envelope. The generated repository only names the endpoint and the model:
+
+```dart
+class UsersRepository extends ApiRepository<UsersModel> {
+  const UsersRepository() : super('/users', UsersModel.fromJson);
+}
+```
+
+Override a method where your API differs, or add one. `parse` reads a record from a reply:
+
+```dart
+Future<UsersModel> suspend(int id) async {
+  final response = await Nimvello.api.post<UsersModel>(
+    '$endpoint/$id/suspend',
+    parser: parse,
+  );
+  return response.data!;
+}
+```
+
+IDs are integers. For UUIDs, or an API with another shape, implement `Repository<UsersModel, String>` yourself.
+
+### All layers with `--full`
+
+`make:module users --crud --full` also writes a service and a remote data source, and separate create and edit pages:
+
+```
+users/
   users_module.dart                    ← factory: wires dataSource → repository → service → controller
   users_routes.dart                    ← route name constants for this module
   models/
@@ -78,7 +124,7 @@ users/
   services/
     users_service.dart                 ← plain class, not GetxService
   controllers/
-    users_controller.dart              ← extends NimvelloController
+    users_controller.dart
   pages/
     users_index_page.dart
     users_show_page.dart               ← --crud only
@@ -86,13 +132,13 @@ users/
     users_edit_page.dart               ← --crud only
 ```
 
-It also writes `test/modules/users/users_controller_test.dart` with a starter
-controller test. If `.ai/module-map.json` exists, the CLI adds the module's
-name and index route while preserving existing entries.
+[Architecture](architecture.md#when-to-add-a-service-or-a-data-source) says when those layers are worth having. You can also add one of them to a small module by hand.
 
-There is no `bindings/` directory and no `Bindings` subclass: `${ClassName}Module` is a plain class with a static `controller()` factory method that constructs the data source, repository, service, and controller by hand with constructor injection — the same pattern `nimvello new` uses for its generated modules. `data/` is flat (no `sources/`/`repositories/` split) and there is no generated mock data source; swap implementations by changing what `${ClassName}Module.controller()` constructs. Services are plain classes, not `GetxService`.
+A module keeps the layout it was made with. Running `make:module` again on a module that has a `controllers/` or `services/` directory works as if you passed `--full`, so modules from an earlier CLI version stay as they are. `--full` on a small module stops with an error.
 
-In a fresh `nimvello new` app, open **Users** from the dashboard's navigation or start the app at `/users`. The CLI registers the CRUD routes and the Users destination at the marked insertion points in `lib/app/routes/app_router.dart`. The app owns its `AdaptiveShell`, which draws bottom navigation on phones and a rail on wider screens. The index uses `ResponsiveDataTable` with named routes for its row and toolbar actions. The create and edit pages use Material forms. The edit route loads the record identified by the URL, so a direct link works without visiting the index first.
+### Routes and pages
+
+In a fresh `nimvello new` app, open **Users** from the dashboard's navigation or start the app at `/users`. The CLI registers the CRUD routes and the Users destination at the marked insertion points in `lib/app/routes/app_router.dart`. The app owns its `AdaptiveShell`, which draws bottom navigation on phones and a rail on wider screens. The index uses `ResponsiveDataTable` with named routes for its row and toolbar actions. The create and edit routes open the same form page; with an `id` it loads and updates that record. A field that Laravel rejects with a 422 shows the server's message. The edit route loads the record identified by the URL, so a direct link works without visiting the index first.
 
 The index enables **Create** once its current request finishes. Returning from a CRUD route refreshes the list.
 
@@ -105,19 +151,19 @@ The index enables **Create** once its current request finishes. Returning from a
 
 `AppRouter.page` creates and starts one controller from `UsersModule.controller` for each mounted route. It retains that instance while the route is covered and closes it when Flutter disposes the route. Record routes expect the decimal spelling produced by `UsersRoutes.show` and `UsersRoutes.edit`. Unrecognized paths and invalid IDs reach the app's unknown-route page. See [Architecture](architecture.md#wiring-plain-constructor-injection-the-default).
 
-The pages call the resource endpoint through the generated data source. Set the app's API base URL and adapt the endpoint, fields, and response parsing to your backend. Run `flutter pub get` after the CLI adds `nimvello_flutter_ui` to an existing app's pubspec. The CLI uses the same sibling path or Git source as `nimvello`, or the package catalog's hosted constraint. `nimvello_flutter_ui` remains a separate dependency for apps that use its widgets.
+The pages call the resource endpoint through the generated repository. Set the app's API base URL and adapt the endpoint and fields to your backend. Run `flutter pub get` after the CLI adds `nimvello_flutter_ui` to an existing app's pubspec. The CLI uses the same sibling path or Git source as `nimvello`, or the package catalog's hosted constraint. `nimvello_flutter_ui` remains a separate dependency for apps that use its widgets.
 
-Add `--form` to generate a validation example accessible from the index's **Open form** action. To add it to an existing module, rerun the generator with `--form` and keep `--crud` if the module was generated with it. The CLI adds the action to an existing index if its contents exactly match the current template generated without `--form`.
+Without `--crud`, add `--form` to get the form page and a **Create** button on the index that opens it. A `--crud` module already has the form page, so `--form` changes nothing there. In a `--full` module, `--form` adds a separate validation example with its own controller, opened by the index's **Open form** action.
 
-For a customized or older index, the CLI preserves the file and prints manual wiring steps. For example, in `lib/app/modules/users/pages/users_index_page.dart`, import `users_form_page.dart` and add an **Open form** button to `AppBar.actions`. In the button's `onPressed`, call `Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UsersFormPage()))`.
+To add `--form` to an existing module, rerun the generator with the flags the module was made with. The CLI adds the button to an existing index if its contents exactly match the current template generated without `--form`. For a customized or older index, the CLI preserves the file and prints the lines to add.
 
 If a module already has a customized controller and is missing CRUD pages, generate a reference scaffold under a different name and adapt the pages to that controller. If an older controller declares a resource `update` method, rename that method and its callers to `updateRecord` to avoid overriding GetX's controller method.
 
-When generating a missing CRUD index, the CLI upgrades an exact copy of the generated non-CRUD route helper. If the route helper is customized, the CLI preserves it and skips scaffolding. Generate a reference CRUD module under a different name, adapt its index to your route helpers, and register the routes manually. The generated index expects `create` as a static string and `show(int id)` and `edit(int id)` as static methods returning strings.
+When generating a missing CRUD index, the CLI upgrades an exact copy of the generated non-CRUD route helper: `users_module.dart`, or `users_routes.dart` in a `--full` module. If the route helper is customized, the CLI preserves it and skips scaffolding. Generate a reference CRUD module under a different name, adapt its index to your route helpers, and register the routes manually. The generated index expects `create` as a static string and `show(int id)` and `edit(int id)` as static methods returning strings.
 
 ### Wire a custom or older router
 
-When the router lacks the generated insertion points, a route conflicts, or the generator retains a customized module, the CLI prints the paths to register manually. Import the module factory, route helpers, and pages. Keep existing route cases first and use the generated `AppRouter.page` helper for controller ownership. For example, call this from the existing router before its unknown-route fallback:
+When the router lacks the generated insertion points, a route conflicts, or the generator retains a customized module, the CLI prints the paths to register manually. Import the module and its pages. Keep existing route cases first and use the generated `AppRouter.page` helper for controller ownership. For example, call this from the existing router before its unknown-route fallback:
 
 ```dart
 Route<dynamic>? usersRoute(RouteSettings settings) {
@@ -129,9 +175,9 @@ Route<dynamic>? usersRoute(RouteSettings settings) {
   final id = parsedId?.toString() == record ? parsedId : null;
   final page = switch ((segments, id)) {
     (['', 'users'], _) => (UsersController c) => UsersIndexPage(controller: c),
-    (['', 'users', 'create'], _) => (UsersController c) => UsersCreatePage(controller: c),
+    (['', 'users', 'create'], _) => (UsersController c) => UsersFormPage(controller: c),
     (['', 'users', _], final int id) => (UsersController c) => UsersShowPage(controller: c, id: id),
-    (['', 'users', _, 'edit'], final int id) => (UsersController c) => UsersEditPage(controller: c, id: id),
+    (['', 'users', _, 'edit'], final int id) => (UsersController c) => UsersFormPage(controller: c, id: id),
     _ => null,
   };
   if (page == null) return null;
@@ -139,7 +185,7 @@ Route<dynamic>? usersRoute(RouteSettings settings) {
 }
 ```
 
-Import `UsersController` for this example and add `UsersRoutes.index` to your app's navigation. If your app uses another router, use its route lifecycle to own controllers created by the same factory. When the CLI cannot edit your pubspec safely, add `nimvello_flutter_ui` to `dependencies` and fetch it before running the generated pages. Without `--crud`, `make:module` generates an index that you can register with the same `AppRouter.page` helper.
+A `--full` module has `UsersCreatePage` and `UsersEditPage` in place of `UsersFormPage`. Import `UsersController` for this example and add `UsersRoutes.index` to your app's navigation. If your app uses another router, use its route lifecycle to own controllers created by the same factory. When the CLI cannot edit your pubspec safely, add `nimvello_flutter_ui` to `dependencies` and fetch it before running the generated pages. Without `--crud`, `make:module` generates an index that you can register with the same `AppRouter.page` helper.
 
 ## Run a health check
 
@@ -171,7 +217,8 @@ When `nimvello` uses a path or Git dependency, the installed package uses the sa
 | `nimvello_cli make:auth` | Add login, its route and guard, and logout |
 | `nimvello_cli make:theme [--preset <preset>] [--font <family>] [--force]` | Generate light and dark themes from a preset |
 | `nimvello_cli make:module <name> --crud` | Generate a full CRUD module |
-| `nimvello_cli make:module <name> --form` | Add a form page, validation controller, and controller test; can be combined with `--crud` |
+| `nimvello_cli make:module <name> --form` | Add a form page to a module without `--crud` |
+| `nimvello_cli make:module <name> --crud --full` | Generate the module with a service and a data source as well |
 | `nimvello_cli make:notifications` | Generate notification center module |
 | `nimvello_cli install:push --fcm` | Add FCM push setup files |
 | `nimvello_cli install:push --local` | Add local notifications setup files |
@@ -189,9 +236,9 @@ Your app now has everything in place:
 | Step | What you built |
 |---|---|
 | **1 — Boot** | `Nimvello.boot()` initializes all core services |
-| **2 — Architecture** | Controller/service/repository/data-source stack wired by plain constructor injection |
+| **2 — Architecture** | Controller and repository wired by plain constructor injection |
 | **3 — Auth** | Laravel Sanctum login, session state, safe logout |
-| **4 — API Client** | Typed requests through repositories and data sources |
+| **4 — API Client** | Typed requests through repositories |
 | **5 — Permissions** | UI gating by server-assigned roles |
 | **6 — Notifications** | FCM push + in-app notification center |
 | **7 — Scaffolding** | Generated modules following all conventions |

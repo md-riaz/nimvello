@@ -51,18 +51,20 @@ Future<void> main() async {
 ## Build UI without a backend
 
 `NimvelloConfig` has no `useMock` switch — Nimvello doesn't have a framework-level mock
-mode. Instead, write a mock data source and choose it yourself in your module's
+mode. Instead, write a mock repository and choose it yourself in your module's
 factory. This is an app-level convention, not something the framework does for you.
 
 Given a generated `users` module (see [7 — Scaffold a Module](scaffolding.md)),
-add a mock implementation of the same data-source interface using
+extend its repository and override the methods your screen needs, using
 [`MockApi`](https://github.com/md-riaz/nimvello/blob/main/packages/nimvello/lib/src/http/mock_api_service.dart)
 to fake network latency and responses:
 
 ```dart
 import 'package:nimvello/nimvello.dart';
 
-class MockUsersDataSource implements RemoteDataSource<UsersModel, int> {
+class MockUsersRepository extends UsersRepository {
+  const MockUsersRepository();
+
   @override
   Future<List<UsersModel>> index() {
     return MockApi.ok(
@@ -75,25 +77,10 @@ class MockUsersDataSource implements RemoteDataSource<UsersModel, int> {
           .toList(),
     );
   }
-
-  @override
-  Future<UsersModel> show(int id) =>
-      MockApi.fail(message: 'Not implemented in mock mode');
-
-  @override
-  Future<UsersModel> store(Map<String, dynamic> data) =>
-      MockApi.fail(message: 'Not implemented in mock mode');
-
-  @override
-  Future<UsersModel> update(int id, Map<String, dynamic> data) =>
-      MockApi.fail(message: 'Not implemented in mock mode');
-
-  @override
-  Future<void> destroy(int id) async {}
 }
 ```
 
-Then pick which data source your module factory wires up behind a compile-time
+Then pick which repository your module factory wires up behind a compile-time
 flag, the same way `nimvello make:module` wires the real one by constructor
 injection:
 
@@ -103,18 +90,15 @@ const bool useMock = bool.fromEnvironment('USE_MOCK');
 class UsersModule {
   const UsersModule._();
 
-  static UsersController controller() {
-    final dataSource = useMock ? MockUsersDataSource() : UsersRemoteDataSource();
-    final repository = UsersRepository(dataSource);
-    final service = UsersService(repository);
-    return UsersController(service);
-  }
+  static UsersController controller() => UsersController(
+    useMock ? const MockUsersRepository() : const UsersRepository(),
+  );
 }
 ```
 
 Run with `flutter run --dart-define=USE_MOCK=true` to build against fixture data
-with no backend running — no config field to flip, just a data source your app
-chooses. `MockApi.ok(data, delayMs: 120)` and `MockApi.fail(message: '...')`
+with no backend running — no config field to flip, just a repository your app
+chooses. Methods you don't override still call the API. `MockApi.ok(data, delayMs: 120)` and `MockApi.fail(message: '...')`
 simulate success and error responses with realistic latency.
 
 ## Available facades

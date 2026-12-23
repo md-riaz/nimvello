@@ -1,6 +1,6 @@
 # 2 — Architecture
 
-**What you'll learn:** How a Nimvello feature is actually wired together — controller, service, repository, data source — why the framework's default for assembling a feature is plain constructor injection, and how that sits alongside the GetX you already know.
+**What you'll learn:** How a Nimvello feature is actually wired together — controller, repository, and the layers you can add — why the framework's default for assembling a feature is plain constructor injection, and how that sits alongside the GetX you already know.
 
 ---
 
@@ -32,17 +32,22 @@ Every Nimvello feature follows the same vertical slice, from a user action down 
 View
   ↓  user events, navigation
 Controller (extends NimvelloController / NimvelloFormController / NimvelloPaginatedController)
-  ↓  owns screen-local Rx state (loading, error, items, ...); delegates business logic
-Service (plain Dart class — NOT GetxService)
-  ↓  business logic / orchestration, injected by constructor
-Repository (implements Repository<T, ID>)
-  ↓  data-access contract
-RemoteDataSource (implements RemoteDataSource<T, ID>)
-  ↓  knows where data actually comes from
+  ↓  owns screen-local Rx state (loading, error, items, ...)
+Repository (extends ApiRepository<T>, or implements Repository<T, ID>)
+  ↓  data access, injected by constructor
 Nimvello.api / Nimvello.storage
 ```
 
-The convention: **each layer talks to the layer directly below it.** A view goes through a controller rather than calling a repository; a controller goes through a service rather than calling `Nimvello.api` directly (`examples/claude_clone`'s `HomeController` is a deliberate, documented exception — see below). Keeping the seams in one direction is what makes a feature easy to read, test, and swap pieces of.
+The convention: **each layer talks to the layer directly below it.** A view goes through a controller rather than calling a repository; a controller goes through a repository rather than calling `Nimvello.api` directly. Keeping the seams in one direction is what makes a feature easy to read, test, and swap pieces of.
+
+### When to add a service or a data source
+
+Two more layers are available, and a feature needs neither at first. Add one when it has work to do, not to pass calls on:
+
+- **A service** (a plain Dart class, not a `GetxService`) goes between controller and repository. Add it for a business rule that uses several repositories, or that several controllers share.
+- **A data source** (implements `RemoteDataSource<T, ID>`) goes below the repository. Add it when the repository chooses between sources, such as the API and a local cache.
+
+`make:module --full` writes both. In a small module, add the class, take it in the constructor of the class above it, and construct it in the module factory. The pages stay the same.
 
 ## Nimvello and GetX
 
@@ -63,31 +68,26 @@ To assemble a module, Nimvello's default is a hand-written factory rather than `
 class UsersModule {
   const UsersModule._();
 
-  static UsersController controller() {
-    final dataSource = UsersRemoteDataSource();
-    final repository = UsersRepository(dataSource);
-    final service = UsersService(repository);
-    return UsersController(service);
-  }
+  static UsersController controller() =>
+      UsersController(const UsersRepository());
 }
 ```
 
 A page receives its controller from the module factory (`UsersModule.controller()`) as a constructor argument. In the default app scaffold, `AppRouter.page` calls that factory once per mounted route and invokes the controller's GetX lifecycle. When Flutter disposes the route, the controller's `onClose()` runs, including cleanup such as canceling subscriptions registered via `listenStream`. See [Scaffolding](scaffolding.md#scaffold-a-crud-module) for the route wiring.
 
-Services in this pattern are **plain Dart classes — not `GetxService`** — that hold business logic and delegate to a repository. A service is not an app-wide singleton by default, but it *is* where shared/business data belongs: if two screens need the same data, share a repository/data-source instance (or a plain service wrapping it) across the module factories that need it. Controllers stay screen-local — they hold their own UI state and delegate everything else, never the other way around. App **business/module** services stay plain classes; the one place app code legitimately reaches for a `GetxService` is genuinely app-wide *session* state (current org, current user, ...), the same tier the framework's own `AuthService`/`LogoutCoordinator` occupy — see [Where shared state lives](#where-shared-state-lives).
+Services, when a feature has them, are **plain Dart classes — not `GetxService`** — that hold business logic and delegate to a repository. A service is not an app-wide singleton by default, but it *is* where shared/business data belongs: if two screens need the same data, share a repository/data-source instance (or a plain service wrapping it) across the module factories that need it. Controllers stay screen-local — they hold their own UI state and delegate everything else, never the other way around. App **business/module** services stay plain classes; the one place app code legitimately reaches for a `GetxService` is genuinely app-wide *session* state (current org, current user, ...), the same tier the framework's own `AuthService`/`LogoutCoordinator` occupy — see [Where shared state lives](#where-shared-state-lives).
 
 ## Controllers own their own Rx state
 
 `NimvelloController` gives every controller `loading` (`RxBool`) and `error` (`RxString`), plus a `run()` helper that wraps async work with loading/error bookkeeping and optional success/error reporting through FeedbackPresenter:
 
 ```dart
-class UsersController extends NimvelloController {
-  final UsersService service;
-  UsersController(this.service);
+class UsersController extends NimvelloFormController {
+  final UsersRepository repository;
+  UsersController(this.repository);
 
   Future<List<UsersModel>> load() async {
-    final result = await run<List<UsersModel>>(service.index);
-    return result ?? <UsersModel>[];
+    return await run(repository.index) ?? [];
   }
 }
 ```
@@ -288,68 +288,37 @@ Two rules keep reactions safe:
 This is what `dart run nimvello_cli make:module users --crud` actually produces (see [Scaffolding](scaffolding.md) for the full file tree):
 
 ```dart
-// 1. Remote data source — the only layer that calls Nimvello.api
-class UsersRemoteDataSource implements RemoteDataSource<UsersModel, int> {
-  final String endpoint;
-  const UsersRemoteDataSource({this.endpoint = '/users'});
-
-  @override
-  Future<List<UsersModel>> index() async {
-    final response = await Nimvello.api.get<List<UsersModel>>(
-      endpoint,
-      parser: (value) => /* ... */ [],
-    );
-    return response.data ?? <UsersModel>[];
-  }
-  // show / store / update / destroy follow the same shape.
+// 1. Repository — the only layer that calls Nimvello.api.
+// ApiRepository has index / show / store / update / destroy.
+class UsersRepository extends ApiRepository<UsersModel> {
+  const UsersRepository() : super('/users', UsersModel.fromJson);
 }
 
-// 2. Repository — implements the shared Repository contract
-class UsersRepository implements Repository<UsersModel, int> {
-  final UsersRemoteDataSource remoteDataSource;
-  const UsersRepository(this.remoteDataSource);
-
-  @override
-  Future<List<UsersModel>> index() => remoteDataSource.index();
-  // show / store / update / destroy delegate the same way.
-}
-
-// 3. Service — plain class, delegates to the repository
-class UsersService {
+// 2. Controller — owns loading/error, delegates to the repository
+class UsersController extends NimvelloFormController {
   final UsersRepository repository;
-  const UsersService(this.repository);
-
-  Future<List<UsersModel>> index() => repository.index();
-  // show / store / update / destroy delegate the same way.
-}
-
-// 4. Controller — owns loading/error, delegates to the service
-class UsersController extends NimvelloController {
-  final UsersService service;
-  UsersController(this.service);
+  UsersController(this.repository);
 
   Future<List<UsersModel>> load() async {
-    final result = await run<List<UsersModel>>(service.index);
-    return result ?? <UsersModel>[];
+    return await run(repository.index) ?? [];
   }
+  // show / create / updateRecord / destroy call the repository the same way.
 }
 
-// 5. Module factory — the only place that wires the layers together
+// 3. Module factory — the only place that wires the layers together
 class UsersModule {
   const UsersModule._();
 
-  static UsersController controller() {
-    final dataSource = UsersRemoteDataSource();
-    final repository = UsersRepository(dataSource);
-    final service = UsersService(repository);
-    return UsersController(service);
-  }
+  static UsersController controller() =>
+      UsersController(const UsersRepository());
 }
 ```
 
+With `--full`, the factory wires the data source → repository → service → controller chain in the same way.
+
 ## Swapping data sources
 
-Because the repository and service depend on a constructor-supplied instance — not something resolved through a locator — you swap implementations by changing what `${ClassName}Module.controller()` constructs, with zero changes to the controller or service. `examples/claude_clone`'s `HomeController` uses exactly this: it accepts an optional data source in its constructor,
+Because each class gets the one below it through its constructor — not from a locator — you swap implementations by changing what `${ClassName}Module.controller()` constructs. A test can pass a subclass of the repository that returns fixed records. `examples/claude_clone`'s `HomeController` uses exactly this: it accepts an optional data source in its constructor,
 
 ```dart
 class HomeController extends NimvelloPaginatedController<ConversationModel> {
@@ -364,13 +333,13 @@ class HomeController extends NimvelloPaginatedController<ConversationModel> {
 }
 ```
 
-so a test, or a different environment, can pass a `RemoteConversationsDataSource` instead — with no repository/service layer in between at all for that screen.
+so a test, or a different environment, can pass a `RemoteConversationsDataSource` instead — with no repository in between at all for that screen.
 
 ## A richer hand-built example: `examples/claude_clone`
 
 The generated scaffold above is the minimal shape `make:module` produces. `examples/claude_clone` is a larger, hand-built app that follows the same DI philosophy but adapts it per screen — it's a richer reference, not the CLI's baseline:
 
-- `HomeController extends NimvelloPaginatedController<ConversationModel>` talks directly to a `ConversationsDataSource`, skipping a dedicated repository/service layer for that screen, and overrides `fetchPage` to get pagination for free.
+- `HomeController extends NimvelloPaginatedController<ConversationModel>` talks directly to a `ConversationsDataSource`, skipping a dedicated repository for that screen, and overrides `fetchPage` to get pagination for free.
 - Routing uses GetX's declarative `GetPage`/`AppPages` list. Each route's `binding: BindingsBuilder(...)` is *only* how that route constructs its page's controller — a routing convenience, not a dependency-injection strategy:
 
   ```dart
@@ -388,9 +357,9 @@ The recommended pattern, everywhere, is the module factory: `{ClassName}Module.c
 
 ## Key rules
 
-- **Controllers** must not call `Nimvello.api` directly — go through a service and repository, or (for a simple screen like `claude_clone`'s `HomeController`) directly through a data source.
+- **Controllers** must not call `Nimvello.api` directly — go through a repository, or (like `claude_clone`'s `HomeController`) through a data source.
 - **Services**, when used, must not call `Get.back()`, push routes, or show dialogs — those are controller/navigation concerns.
-- **Data sources** are the only layer that knows whether data comes from the network, local storage, or a mock/fake.
+- **Repositories** are the only layer that knows where data comes from. When a feature has data sources, that knowledge moves down to them.
 - **`NimvelloController.run()`** (and the `reload()`/`loadMore()` it powers on `NimvelloPaginatedController`/`NimvelloCursorController`) is the standard wrapper for async work — use it everywhere loading/error state is needed.
 - **Wiring is explicit and constructor-based**: a per-module factory (`{name}_module.dart`) constructs and injects dependencies by hand. This is the recommended DI pattern for app **modules** — preferred over a service locator or a `Bindings` subclass because the dependency graph stays explicit and compile-checked. (Genuinely app-wide *session* state is the one case registered as a singleton rather than constructor-wired — see [Where shared state lives](#where-shared-state-lives). And `claude_clone`'s per-route `BindingsBuilder` is a GetX routing convenience for constructing that route's controller — fine as routing, just keep it out of your app-wide dependency wiring.)
 

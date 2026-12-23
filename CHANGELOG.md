@@ -22,6 +22,7 @@
 ### Changed
 
 - `nimvello_desktop` now has a native Windows plugin. Flutter adds it to `windows/flutter/generated_plugins.cmake` and `generated_plugin_registrant.cc` on the next build; commit those files.
+- `nimvello make:module` writes fewer files. `make:module posts --crud` makes a module file with its routes, a model, a repository, a controller, and index, show, and form pages: 7 files and a test instead of 11 and a test. The form page creates and edits, and `--form` adds it to a module without `--crud`. The service and the data source, which only passed calls on, are left out; `--full` writes them as before. A module made by an earlier version keeps its layout when you run the command again. See [Scaffold a CRUD module](docs/scaffolding.md#scaffold-a-crud-module).
 - An unknown command now suggests the closest command name.
 - `nimvello doctor` prints the required and detected Flutter/Dart versions and warns when either is missing or below the baseline.
 - `nimvello new` generates apps with the baseline `environment` constraints.
@@ -32,6 +33,8 @@
 ### Added
 
 - A new app needs no checkout of this repository. `nimvello new` takes the packages from the Git repository that the CLI was activated from. See [Build your first app](docs/first-app.md).
+
+- `ApiRepository<T>` lists, shows, stores, updates, and deletes the records of a REST resource. A repository needs only an endpoint and a `fromJson`. See [REST resources](docs/api-client.md#rest-resources).
 
 - `nimvello make:auth` finishes the login of a generated app: it registers `/login`, shows it to guests in place of every other route, continues to that route afterwards, and adds a logout button and tests. It keeps existing files, and the form no longer starts with sample credentials. See [Scaffold auth](docs/scaffolding.md#scaffold-auth).
 

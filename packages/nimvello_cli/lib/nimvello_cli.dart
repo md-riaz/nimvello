@@ -88,9 +88,9 @@ const nimvelloCommands = <NimvelloCommand>[
   NimvelloCommand('make:repository', '<name>', 'Generate a data repository.'),
   NimvelloCommand(
     'make:module',
-    '<name> [--crud] [--form]',
-    'Generate a module: factory, routes, model, data source, repository, '
-        'service, controller, and pages.',
+    '<name> [--crud] [--form] [--full]',
+    'Generate a module: factory, routes, model, repository, controller, and '
+        'pages. --full adds a service and a data source.',
   ),
   NimvelloCommand(
     'make:auth',
