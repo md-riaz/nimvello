@@ -1,6 +1,6 @@
 # 6 — Notifications
 
-**What you'll do:** Scaffold a complete notification module with one command, wire FCM/APNs for remote push, and build an in-app notification center backed by your Laravel API.
+**What you'll do:** Scaffold a complete notification module with one command, wire FCM/APNs for remote push, and build an in-app notification center backed by your API.
 
 ---
 
@@ -34,10 +34,10 @@ NotificationRemoteDataSource
   ↓
 Nimvello.api
   ↓
-Laravel API
+Your API
 ```
 
-Laravel is the notification source of truth — FCM is transport only. The service owns `unreadCount`, the notification list, and push token registration. Never store any of these in a controller.
+Your backend is the notification source of truth — FCM is transport only. The service owns `unreadCount`, the notification list, and push token registration. Never store any of these in a controller.
 
 ## Add push support
 

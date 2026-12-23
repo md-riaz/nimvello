@@ -47,7 +47,7 @@ Form(
 
 ## Errors from the server
 
-When the server refuses the data with Laravel's 422 answer, `run()` puts each message under the field with the same name. The first argument of `rules()` is that name:
+When the server refuses the data and names the fields, as Laravel's 422 answer does, `run()` puts each message under the field with the same name. The first argument of `rules()` is that name:
 
 ```json
 {

@@ -26,7 +26,7 @@ flutter pub get
 
 ## Configure and boot
 
-Call `Nimvello.boot()` in `main()` before `runApp`. Pass a `NimvelloConfig` with your app name and Laravel API base URL:
+Call `Nimvello.boot()` in `main()` before `runApp`. Pass a `NimvelloConfig` with your app name and API base URL:
 
 ```dart title="lib/main.dart"
 import 'package:flutter/material.dart';
