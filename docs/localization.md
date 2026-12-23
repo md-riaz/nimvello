@@ -22,6 +22,19 @@ Text('posts.created'.trans({'name': post.author}))
 
 GetX's own `.tr` reads the same texts, but fills placeholders written as `@name`. Use `.trans()`.
 
+## Texts of generated pages
+
+In an app with `lang/en.json`, `make:auth` and `make:module` put the texts of their pages there, and the pages read them with `.trans()`:
+
+```json title="lang/en.json"
+{
+  "common": {"save": "Save", "cancel": "Cancel"},
+  "posts": {"title": "Posts", "create": "Create Posts", "name": "Name"}
+}
+```
+
+Every other file in `lang/` gets the same English texts, ready to translate. A text that is already there stays. A module that was made with plain texts keeps them when you run the command again.
+
 ## Add a language
 
 ```sh
@@ -108,5 +121,5 @@ await Nimvello.testBoot(locales: ['en']);
 
 - All languages are loaded at start.
 - There are no plural forms. Use two keys, such as `posts.one` and `posts.many`.
-- The login page, the module pages and the navigation labels that the CLI writes are in plain English. Replace a text with a key where you need it.
+- The sample screens of `nimvello new --with-users` and the pages of `make:notifications` are in plain English.
 - For the App Store to list the languages, add them to `CFBundleLocalizations` in `ios/Runner/Info.plist`.
