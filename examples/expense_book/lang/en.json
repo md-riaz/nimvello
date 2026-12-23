@@ -1,0 +1,40 @@
+{
+  "common": {
+    "route_not_found": "Route not found",
+    "create": "Create",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel",
+    "refresh": "Refresh",
+    "untitled": "Untitled",
+    "confirm_delete": "Delete this record?",
+    "no_records": "No records found.",
+    "record_not_found": "Record not found."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "api_base_url": "API base URL",
+    "next_step": "Next step",
+    "next_step_hint": "Run nimvello make:module posts --crud to add a feature to the app navigation."
+  },
+  "auth": {
+    "sign_in": "Sign in",
+    "welcome_back": "Welcome back",
+    "session_ended": "Your session has ended. Sign in again to continue.",
+    "email": "Email",
+    "password": "Password",
+    "login": "Login",
+    "log_out": "Log out"
+  },
+  "expenses": {
+    "created": "Expenses created",
+    "updated": "Expenses updated",
+    "deleted": "Expenses deleted",
+    "title": "Expenses",
+    "create": "Create Expenses",
+    "edit": "Edit Expenses",
+    "details": "Expenses details",
+    "name": "Name"
+  }
+}
