@@ -136,6 +136,7 @@ void main() {
     for (final file in [
       'nimvello_cli.dart',
       'auth_starter.dart',
+      'offline_module.dart',
       'users_starter.dart',
     ]) {
       File('bin/$file').copySync('${cli.path}/$file');
@@ -1121,7 +1122,10 @@ void main() {
       ]) {
         expect(
           read('lib/app/modules/notes/$file'),
-          allOf(contains('String id'), isNot(contains('int id'))),
+          allOf(
+          contains(RegExp(r'String\?? id')),
+          isNot(contains(RegExp(r'int\?? id'))),
+        ),
           reason: file,
         );
       }
@@ -1854,6 +1858,7 @@ dependencies:
       '$packageRoot/bin/nimvello_cli.dart',
       'install',
       'nimvello_realtime',
+      '--no-pub-get',
     ], workingDirectory: app.path);
     expect(result.exitCode, 0, reason: result.stderr.toString());
     final yaml = loadYaml(pubspec.readAsStringSync()) as YamlMap;
