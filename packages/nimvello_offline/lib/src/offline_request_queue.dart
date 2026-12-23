@@ -21,6 +21,9 @@ class OfflineRequestQueue {
 
   bool _isFlushing = false;
 
+  /// Whether the server accepted the token just before this flush.
+  bool _tokenIsFresh = false;
+
   /// Whether [flush] is currently replaying the queue. While `true`, the
   /// [OfflineQueueInterceptor] skips enqueuing new failures, since those
   /// failures are replays whose errors would otherwise grow the queue
@@ -29,37 +32,39 @@ class OfflineRequestQueue {
 
   OfflineRequestQueue({required this.storage, required this.api, this.auth});
 
+  /// The [OfflineRequest.userId] of a write that is made now.
+  String? get currentOwner {
+    final auth = this.auth;
+    if (auth == null || auth.currentUser.value == null) return null;
+    return auth.userId ?? '';
+  }
+
   /// Restores any previously persisted queue. Returns `this` for fluent
   /// chaining, mirroring `StorageService.init()`.
   Future<OfflineRequestQueue> load() async {
     final json = storage.getJson(_storageKey);
     final items = json?['items'];
-    if (items is List) {
-      pending.assignAll(
-        items
-            .whereType<Map>()
-            .map((item) {
-              final request = OfflineRequest.fromJson(
-                Map<String, dynamic>.from(item),
-              );
-              // Earlier versions didn't say whose write it is. They cleared the
-              // queue on logout, so it is the user of the restored session.
-              return item.containsKey('userId')
-                  ? request
-                  : request.copyWith(userId: auth?.userId);
-            })
-            .toList(),
-      );
+    if (items is! List) return this;
+    var assigned = false;
+    for (final item in items.whereType<Map>()) {
+      final request = OfflineRequest.fromJson(Map<String, dynamic>.from(item));
+      if (item.containsKey('userId')) {
+        pending.add(request);
+      } else {
+        // Earlier versions didn't say whose write it is. They cleared the queue
+        // on logout, so it is the user of the restored session.
+        pending.add(request.by(currentOwner));
+        assigned = true;
+      }
     }
+    if (assigned) await _persist();
     return this;
   }
 
   Future<void> enqueue(OfflineRequest request) async {
-    pending.add(
-      request.userId == null
-          ? request.copyWith(userId: auth?.userId)
-          : request,
-    );
+    // Its session is over, and nothing tells whose it was.
+    if (request.userId == '' && !(auth?.check ?? false)) return;
+    pending.add(request.userId == null ? request.by(currentOwner) : request);
     await _persist();
   }
 
@@ -68,12 +73,24 @@ class OfflineRequestQueue {
     await _persist();
   }
 
-  /// Drops the writes of every user but the one who is signed in. Writes that a
-  /// guest made stay.
+  /// Keeps the writes of the signed-in user, whose session is about to end,
+  /// for their next login. Clears them when nothing tells who that is.
+  Future<void> keepForNextLogin() async {
+    final userId = auth?.userId;
+    if (userId == null) return clear();
+    for (var i = 0; i < pending.length; i++) {
+      if (pending[i].userId == '') pending[i] = pending[i].by(userId);
+    }
+    await _persist();
+  }
+
+  /// Drops the writes of other users than the signed-in one. Does nothing until
+  /// that user's id is known. Writes that a guest made stay.
   Future<void> dropOtherUsers() async {
     final userId = auth?.userId;
+    if (userId == null) return;
     bool isOther(OfflineRequest request) =>
-        request.userId != null && request.userId != userId;
+        !const [null, ''].contains(request.userId) && request.userId != userId;
     if (!pending.any(isOther)) return;
     pending.removeWhere(isOther);
     await _persist();
@@ -83,7 +100,8 @@ class OfflineRequestQueue {
   bool _maySend(OfflineRequest request) {
     final auth = this.auth;
     if (auth == null || request.userId == null) return true;
-    return auth.check && auth.userId == request.userId;
+    if (!auth.check) return false;
+    return request.userId == '' || request.userId == auth.userId;
   }
 
   /// Replays queued requests in order via the matching `api.<method>` call.
@@ -95,15 +113,16 @@ class OfflineRequestQueue {
   /// queue forever.
   ///
   /// A `401` that ended the session also halts, and the request waits for the
-  /// same user to sign in. When it gets another one after that, it is
-  /// discarded: the server refuses this write, and keeping it would end every
-  /// new session. Writes of another user are left alone.
+  /// same user to sign in. Right after a login the token can't be the reason,
+  /// so the request is discarded: keeping it would end every new session.
+  /// Writes of another user are left alone.
   ///
   /// Reentrancy-safe — a concurrent call (e.g. two rapid reconnect events) is a
   /// no-op. Never throws — a failed replay just leaves the queue as-is.
   Future<void> flush() async {
     if (_isFlushing) return;
     _isFlushing = true;
+    OfflineRequest? retried;
     try {
       while (true) {
         final request = pending.where(_maySend).firstOrNull;
@@ -112,17 +131,28 @@ class OfflineRequestQueue {
           await _replay(request);
         } catch (e) {
           final statusCode = e is ApiException ? e.statusCode : null;
-          if (statusCode == 401 && await _heldForNextLogin(request, e)) return;
+          if (statusCode == 401 && auth != null) {
+            if ((e as ApiException).sessionEnded) {
+              if (_tokenIsFresh) await _remove(request);
+              return;
+            }
+            if (auth!.config.endSessionOnUnauthorized) {
+              // While the app boots, nothing can end the session yet.
+              if (api.onUnauthorized == null) return;
+              // The token was replaced meanwhile. Try once with the new one.
+              if (retried != request) {
+                retried = request;
+                continue;
+              }
+            }
+          }
           if (statusCode != null &&
               statusCode >= 400 &&
               statusCode < 500 &&
               statusCode != 408 &&
               statusCode != 429) {
-            // Permanent client error: discard and keep going. Removed by
-            // identity (not index) so a concurrent clear() during the
-            // await above can't cause a RangeError or drop the wrong item.
-            pending.remove(request);
-            await _persist();
+            // Permanent client error: discard and keep going.
+            await _remove(request);
             continue;
           }
           // Still offline, server error, or a transient client error
@@ -130,31 +160,31 @@ class OfflineRequestQueue {
           // the queue for the next reconnect.
           return;
         }
-        pending.remove(request);
-        await _persist();
+        await _remove(request);
       }
     } finally {
       _isFlushing = false;
+      _tokenIsFresh = false;
     }
   }
 
-  /// Whether [request] stays queued after a 401, because its session is over.
-  Future<bool> _heldForNextLogin(OfflineRequest request, Object error) async {
-    final auth = this.auth;
-    if (auth == null || request.userId == null) return false;
-    if (error is! ApiException || !error.sessionEnded) {
-      // While the app boots, nothing can end the session yet.
-      return auth.config.endSessionOnUnauthorized && api.onUnauthorized == null;
-    }
-    final index = pending.indexOf(request);
-    if (index == -1) return true;
-    if (request.rejected) {
-      pending.removeAt(index);
-    } else {
-      pending[index] = request.copyWith(rejected: true);
-    }
+  /// Drops the writes of other users and sends those of the signed-in one,
+  /// whose token the server just accepted.
+  Future<void> flushAfterLogin() async {
+    await dropOtherUsers();
+    _tokenIsFresh = true;
+    await flush();
+  }
+
+  /// Removes [request] by its id and time, not by index or instance:
+  /// [clear] and [keepForNextLogin] can run while it is sent.
+  Future<void> _remove(OfflineRequest request) async {
+    final index = pending.indexWhere(
+      (item) => item.id == request.id && item.createdAt == request.createdAt,
+    );
+    if (index == -1) return;
+    pending.removeAt(index);
     await _persist();
-    return true;
   }
 
   Future<void> _replay(OfflineRequest request) {

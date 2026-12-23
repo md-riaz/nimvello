@@ -77,23 +77,21 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
     connectivity.onOnline(() => queue.flush());
 
     context.onBeforeLogout(() async {
-      // Nobody chose to leave when the session expired. The writes wait for the
-      // same user, unless nothing tells who that is.
-      if (session != null && session.sessionExpired && session.userId != null) {
-        return;
-      }
-      await queue.clear();
+      // Nobody chose to leave when the session expired.
+      await (session?.sessionExpired ?? false
+          ? queue.keepForNextLogin()
+          : queue.clear());
     });
 
     if (session != null) {
-      Future<void> signedIn() async {
-        await queue.dropOtherUsers();
-        if (connectivity.isOnline.value) await queue.flush();
-      }
-
-      if (session.check) await queue.dropOtherUsers();
-      ever(session.state, (state) {
-        if (state == SessionState.authenticated) unawaited(signedIn());
+      // The user can also change later, when `me()` loads their id.
+      everAll([session.state, session.currentUser], (_) {
+        if (!session.check) return;
+        unawaited(
+          connectivity.isOnline.value
+              ? queue.flushAfterLogin()
+              : queue.dropOtherUsers(),
+        );
       });
     }
 

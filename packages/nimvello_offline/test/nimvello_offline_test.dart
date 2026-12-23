@@ -494,7 +494,10 @@ void main() {
       source = ToggleConnectivitySource(online: online);
       await Nimvello.testBoot(
         storage: storage,
-        plugins: [server, NimvelloOfflinePlugin(source: source)],
+        plugins: [
+          server,
+          NimvelloOfflinePlugin(source: source),
+        ],
       );
     }
 
@@ -605,7 +608,7 @@ void main() {
     });
 
     test('that the server always refuses end one more session', () async {
-      server.refusesWrites = true;
+      server.writeStatus = 401;
       await writeOffline();
       source.setOnline(true);
       await pumpEventQueue();
@@ -618,6 +621,50 @@ void main() {
 
       await signIn(1);
       expect(Nimvello.auth.check, isTrue);
+    });
+
+    test('survive a second expiry when the server was down between', () async {
+      await writeOffline();
+      await reconnectWithExpiredToken();
+      server.writeStatus = 500;
+      await signIn(1);
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      source.setOnline(false);
+      server.writeStatus = null;
+      await reconnectWithExpiredToken();
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+      await signIn(1);
+      expect(server.writes.single.$1, 1);
+    });
+
+    test('wait until the id of the user is known', () async {
+      server.loginHasId = false;
+      await writeOffline();
+      await Nimvello.auth.me();
+      await reconnectWithExpiredToken();
+      expect(NimvelloOffline.queue.pending.single.userId, '1');
+
+      await signIn(1);
+      expect(server.writes, isEmpty);
+      await Nimvello.auth.me();
+      await pumpEventQueue();
+      expect(server.writes.single.$1, 1);
+
+      source.setOnline(false);
+      server.reachable = false;
+      await expectLater(
+        Nimvello.api.post<Object?>('/notes', data: {'title': 'Tea'}),
+        throwsA(isA<ApiException>()),
+      );
+      await pumpEventQueue();
+      server.reachable = true;
+      await reconnectWithExpiredToken();
+      await signIn(2);
+      await Nimvello.auth.me();
+      await pumpEventQueue();
+      expect(NimvelloOffline.queue.pending, isEmpty);
+      expect(server.writes, hasLength(1));
     });
 
     test('are cleared when nothing identifies the user', () async {
@@ -642,6 +689,8 @@ void main() {
 
       await start(online: false);
       expect(NimvelloOffline.queue.pending.single.userId, '1');
+      final migrated = storage.getJson('velora.offline.queue')!;
+      expect((migrated['items'] as List).single, containsPair('userId', '1'));
     });
   });
 
@@ -771,8 +820,11 @@ void main() {
 class _Server extends NimvelloPlugin implements HttpClientAdapter {
   bool reachable = true;
 
-  /// Whether a write gets a 401 whatever its token is.
-  bool refusesWrites = false;
+  /// The answer to every write, whatever its token is.
+  int? writeStatus;
+
+  /// Whether the login answer names the user's id. `/auth/me` always does.
+  bool loginHasId = true;
   Object? validToken;
   int _logins = 0;
 
@@ -807,13 +859,26 @@ class _Server extends NimvelloPlugin implements HttpClientAdapter {
       _users['Bearer $token'] = id;
       validToken = 'Bearer $token';
       return _jsonResponse(200, {
-        'data': {'token': token, 'user': {'id': id, 'name': 'User $id'}},
+        'data': {
+          'token': token,
+          'user': {if (loginHasId) 'id': id, 'name': 'User $id'},
+        },
       });
     }
     final token = options.headers['Authorization'];
-    final isWrite = options.path == '/notes';
-    if (token != validToken || (isWrite && refusesWrites)) {
+    if (token == null || token != validToken) {
       return _jsonResponse(401, {'message': 'Unauthenticated.'});
+    }
+    if (options.path == '/auth/me') {
+      return _jsonResponse(200, {
+        'data': {
+          'user': {'id': _users[token], 'name': 'User ${_users[token]}'},
+        },
+      });
+    }
+    final isWrite = options.path == '/notes';
+    if (isWrite && writeStatus != null) {
+      return _jsonResponse(writeStatus!, {'message': 'No.'});
     }
     if (isWrite) writes.add((_users[token], data));
     return _jsonResponse(200, {'data': null});

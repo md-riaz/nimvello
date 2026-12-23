@@ -40,7 +40,7 @@ class OfflineQueueInterceptor extends ApiInterceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     // The session can end before the request fails or is retried.
-    options.extra.putIfAbsent(_userKey, () => queue.auth?.userId);
+    options.extra.putIfAbsent(_userKey, () => queue.currentOwner);
     handler.next(options);
   }
 
