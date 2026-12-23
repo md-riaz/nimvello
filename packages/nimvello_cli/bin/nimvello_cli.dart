@@ -2735,7 +2735,7 @@ String _smallRepository(String name, String className) =>
 
 import '${name}_model.dart';
 
-class ${className}Repository extends ApiRepository<${className}Model> {
+class ${className}Repository extends ApiRepository<${className}Model, int> {
   const ${className}Repository() : super('/$name', ${className}Model.fromJson);
 }
 ''';

@@ -1,12 +1,12 @@
 # 4 — API Client
 
-**What you'll do:** Call your Laravel endpoints through `Nimvello.api`, unwrap `ApiResponse<T>` generics, handle validation errors, and swap in mock data sources for testing.
+**What you'll do:** Call your API through `Nimvello.api`, unwrap `ApiResponse<T>` generics, handle validation errors, and swap in mock data sources for testing.
 
 ---
 
 ## The `Nimvello.api` facade
 
-`Nimvello.api` is a `GetxService` wrapping Dio. It applies your configured base URL, injects the stored bearer token on every request, and normalizes Laravel validation errors into `ApiException`.
+`Nimvello.api` is a `GetxService` wrapping Dio. It applies your configured base URL, injects the stored bearer token on every request, and turns error responses into `ApiException`.
 
 To use these HTTP primitives independently of `Nimvello.boot()`, construct a
 [`ApiHttpClient`](packages/http.md).
@@ -52,7 +52,7 @@ Every call returns `ApiResponse<T>`, not the data directly:
 final res = await Nimvello.api.get<User>('/users/1', parser: User.fromJson);
 
 res.data;       // T? — parsed response body
-res.message;    // String? — top-level "message" from Laravel response
+res.message;    // String? — top-level "message" of the response
 res.success;    // bool — true for HTTP 2xx
 res.statusCode; // int — raw HTTP status code
 ```
@@ -61,7 +61,7 @@ Always check `res.data` for null — a `204 No Content` response has a non-null 
 
 ## Error handling
 
-`Nimvello.api` normalizes Laravel's `422 Unprocessable Entity` shape into `ApiException`. Inside `NimvelloController.run()`, exceptions are caught automatically and written to `error.value`:
+`Nimvello.api` turns an error response into an `ApiException`. Inside `NimvelloController.run()`, exceptions are caught automatically and written to `error.value`:
 
 ```dart
 class UsersController extends NimvelloController {
@@ -76,14 +76,14 @@ class UsersController extends NimvelloController {
 }
 ```
 
-`ApiException.errors` is a `Map<String, List<String>>`, the same shape as in Laravel's validation response. In a `NimvelloFormController`, `run()` shows these messages under the form's fields. See [Forms](forms.md).
+`ApiException.errors` holds the messages by field, as a `Map<String, List<String>>`. They are read from `errors` in the response, the shape Laravel uses. When your backend uses other keys, name them once in [`NimvelloConfig.response`](#other-response-shapes). In a `NimvelloFormController`, `run()` shows these messages under the form's fields. See [Forms](forms.md).
 
 ## REST resources
 
-`ApiRepository` calls the five endpoints of a Laravel resource route, so a repository only names the endpoint and the model:
+`ApiRepository` calls the five usual endpoints of a REST resource, so a repository only names the endpoint, the model, and the type of its id:
 
 ```dart
-class UsersRepository extends ApiRepository<User> {
+class UsersRepository extends ApiRepository<User, int> {
   const UsersRepository() : super('/users', User.fromJson);
 }
 
@@ -91,7 +91,19 @@ final users = await const UsersRepository().index();        // GET /users
 final user = await const UsersRepository().show(7);         // GET /users/7
 ```
 
-`store(data)`, `update(id, data)`, and `destroy(id)` send `POST`, `PUT`, and `DELETE`. Override a method where the API differs, or add one. [`make:module`](scaffolding.md#the-repository) generates this class.
+`store(data)`, `update(id, data)`, and `destroy(id)` send `POST`, `PUT`, and `DELETE`. For UUIDs or slugs write `ApiRepository<User, String>`. Override a method where the API differs, or add one. [`make:module`](scaffolding.md#the-repository) generates this class.
+
+## Other response shapes
+
+By default the payload is in `data`, the message in `message`, and field errors in `errors`. Name the keys of your backend in the config:
+
+```dart
+NimvelloConfig(
+  appName: 'My App',
+  apiBaseUrl: 'https://api.example.com',
+  response: const ResponseConfig(dataKey: 'payload', messageKey: 'error'),
+)
+```
 
 ## The data source pattern
 

@@ -6,9 +6,9 @@
 
 ## How it works
 
-Nimvello's permission system is a **frontend convenience layer** — it hides or disables UI that the user doesn't have access to. Backend Laravel policies and middleware must still enforce every access rule. Frontend checks are never a security boundary.
+Nimvello's permission system is a **frontend convenience layer** — it hides or disables UI that the user doesn't have access to. Your backend must still enforce every access rule. Frontend checks are never a security boundary.
 
-`PermissionService` reads the current user's roles and permissions from `Nimvello.auth.user` after login. Your Laravel `/auth/me` endpoint returns the arrays; Nimvello reads whatever strings your API provides.
+`PermissionService` reads the current user's roles and permissions from `Nimvello.auth.user` after login. Your `/auth/me` endpoint returns the arrays; Nimvello reads whatever strings your API provides.
 
 ## Checking in code
 
@@ -56,14 +56,14 @@ Both widgets are reactive — they rebuild automatically if permissions change a
 
 ## Permission naming
 
-Permissions follow a `resource.action` convention that matches Laravel Gate ability names:
+Permissions follow a `resource.action` convention:
 
 ```
 users.view      users.create    users.edit      users.delete
 reports.export  billing.manage  settings.write
 ```
 
-You define the strings in Laravel and return them in the `/auth/me` response. There is no hardcoded permission list in the framework.
+You define the strings in your backend and return them in the `/auth/me` response. There is no hardcoded permission list in the framework.
 
 ## Seeding for local dev
 

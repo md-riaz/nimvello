@@ -16,7 +16,7 @@ See [Scaffold auth](scaffolding.md#scaffold-auth) for what it writes. The rest o
 
 ## Configure auth endpoints
 
-`AuthService` works with any bearer-token API. Override the defaults in `NimvelloConfig` if your Laravel routes differ:
+`AuthService` works with any bearer-token API. Override the defaults in `NimvelloConfig` if your API's routes differ:
 
 ```dart
 await Nimvello.boot(
@@ -32,7 +32,7 @@ await Nimvello.boot(
 );
 ```
 
-For a standard Laravel Sanctum setup the defaults work with no overrides.
+The defaults fit a standard Laravel Sanctum setup. Any API that answers the login with a token works; `tokenExtractor` and `userExtractor` read a response with other keys.
 
 ## Login
 

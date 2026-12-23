@@ -1,16 +1,17 @@
 import '../core/facade.dart';
 import 'repository.dart';
 
-/// A [Repository] for a REST resource, such as a Laravel `apiResource` route:
+/// A [Repository] for a REST resource:
 ///
 /// ```dart
-/// class PostsRepository extends ApiRepository<PostsModel> {
+/// class PostsRepository extends ApiRepository<PostsModel, int> {
 ///   const PostsRepository() : super('/posts', PostsModel.fromJson);
 /// }
 /// ```
 ///
-/// Override a method where the API differs, or add your own.
-class ApiRepository<T> implements Repository<T, int> {
+/// The second type is that of the record's id: `int`, or `String` for a UUID or a
+/// slug. Override a method where the API differs, or add your own.
+class ApiRepository<T, ID> implements Repository<T, ID> {
   /// The path of the resource, relative to the API base URL.
   final String endpoint;
 
@@ -32,7 +33,7 @@ class ApiRepository<T> implements Repository<T, int> {
   }
 
   @override
-  Future<T> show(int id) async {
+  Future<T> show(ID id) async {
     final response = await Nimvello.api.get<T>('$endpoint/$id', parser: parse);
     return response.data as T;
   }
@@ -48,7 +49,7 @@ class ApiRepository<T> implements Repository<T, int> {
   }
 
   @override
-  Future<T> update(int id, Map<String, dynamic> data) async {
+  Future<T> update(ID id, Map<String, dynamic> data) async {
     final response = await Nimvello.api.put<T>(
       '$endpoint/$id',
       data: data,
@@ -58,7 +59,7 @@ class ApiRepository<T> implements Repository<T, int> {
   }
 
   @override
-  Future<void> destroy(int id) async {
+  Future<void> destroy(ID id) async {
     await Nimvello.api.delete<Object?>('$endpoint/$id');
   }
 

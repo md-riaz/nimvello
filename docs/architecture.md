@@ -33,7 +33,7 @@ View
   ↓  user events, navigation
 Controller (extends NimvelloController / NimvelloFormController / NimvelloPaginatedController)
   ↓  owns screen-local Rx state (loading, error, items, ...)
-Repository (extends ApiRepository<T>, or implements Repository<T, ID>)
+Repository (extends ApiRepository<T, ID>, or implements Repository<T, ID>)
   ↓  data access, injected by constructor
 Nimvello.api / Nimvello.storage
 ```
@@ -290,7 +290,7 @@ This is what `dart run nimvello_cli make:module users --crud` actually produces 
 ```dart
 // 1. Repository — the only layer that calls Nimvello.api.
 // ApiRepository has index / show / store / update / destroy.
-class UsersRepository extends ApiRepository<UsersModel> {
+class UsersRepository extends ApiRepository<UsersModel, int> {
   const UsersRepository() : super('/users', UsersModel.fromJson);
 }
 

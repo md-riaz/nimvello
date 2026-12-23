@@ -39,7 +39,7 @@
 
 - A new app needs no checkout of this repository. `nimvello new` takes the packages from the Git repository that the CLI was activated from. See [Build your first app](docs/first-app.md).
 
-- `ApiRepository<T>` lists, shows, stores, updates, and deletes the records of a REST resource. A repository needs only an endpoint and a `fromJson`. See [REST resources](docs/api-client.md#rest-resources).
+- `ApiRepository<T, ID>` lists, shows, stores, updates, and deletes the records of a REST resource. A repository needs only an endpoint and a `fromJson`. See [REST resources](docs/api-client.md#rest-resources).
 
 - `nimvello make:auth` finishes the login of a generated app: it registers `/login`, shows it to guests in place of every other route, continues to that route afterwards, and adds a logout button and tests. It keeps existing files, and the form no longer starts with sample credentials. See [Scaffold auth](docs/scaffolding.md#scaffold-auth).
 

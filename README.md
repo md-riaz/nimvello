@@ -1,6 +1,6 @@
 # Nimvello
 
-Laravel-like productivity for Flutter apps.
+Rapid Flutter app development with less code, for any JSON API.
 
 [Build your first Nimvello app](docs/first-app.md) with a users list that runs without a backend.
 

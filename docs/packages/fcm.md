@@ -86,7 +86,7 @@ Once booted, drive everything through `Nimvello.notify` — never reach for `Fir
 // NotificationConfig.requestPermissionAfterLogin is true, the default).
 final granted = await Nimvello.notify.requestPermission();
 
-// Register the device token with your Laravel backend.
+// Register the device token with your backend.
 await Nimvello.notify.registerDeviceToken();
 
 // React to a message that arrived while the app was foregrounded, or that
