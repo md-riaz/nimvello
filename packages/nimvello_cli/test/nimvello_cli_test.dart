@@ -136,6 +136,7 @@ void main() {
     for (final file in [
       'nimvello_cli.dart',
       'auth_starter.dart',
+      'offline_module.dart',
       'users_starter.dart',
     ]) {
       File('bin/$file').copySync('${cli.path}/$file');
@@ -275,7 +276,30 @@ void main() {
               : 'nimvello_offline: ^0.0.1',
         ),
       );
-      if (source.startsWith('git')) expect(content, contains('"ref":"main"'));
+      if (source.startsWith('git')) {
+        expect(loadYaml(content)['dependencies']['nimvello_offline'], {
+          'git': {
+            'url': 'https://example.com/repo.git',
+            'ref': 'main',
+            'path': 'packages/nimvello_offline',
+          },
+        });
+        // Only a package that others depend on needs an override.
+        expect(content, isNot(contains('dependency_overrides')));
+        for (var i = 0; i < 2; i++) {
+          final db = await run([
+            'install',
+            'nimvello_db',
+            '--no-wire',
+            '--no-pub-get',
+          ]);
+          expect(db.exitCode, 0, reason: db.stderr.toString());
+        }
+        final yaml = loadYaml(pubspec.readAsStringSync()) as Map;
+        expect(yaml['dependency_overrides'], {
+          'nimvello_db': yaml['dependencies']['nimvello_db'],
+        });
+      }
     }
 
     final created = await run(['new', 'sample', ..._appFilesOnly]);
@@ -1026,6 +1050,192 @@ void main() {
     },
   );
 
+  test('a new app asks for no notifications until they are added', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_notify_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+    for (final (name, command) in [
+      ('center', ['make:notifications']),
+      ('push', ['install', 'nimvello_fcm', '--no-pub-get']),
+    ]) {
+      final created = await Process.run(Platform.resolvedExecutable, [
+        cli,
+        'new',
+        name,
+        ..._appFilesOnly,
+      ], workingDirectory: temp.path);
+      expect(created.exitCode, 0, reason: '${created.stderr}');
+      final main = File('${temp.path}/$name/lib/main.dart');
+      expect(main.readAsStringSync(), contains('(enabled: false)'));
+
+      final added = await Process.run(Platform.resolvedExecutable, [
+        cli,
+        ...command,
+      ], workingDirectory: '${temp.path}/$name');
+      expect(added.exitCode, 0, reason: '${added.stderr}');
+      expect(added.stdout, contains('Turned notifications on'));
+      expect(main.readAsStringSync(), isNot(contains('NotificationConfig')));
+    }
+  });
+
+  test('every package that others depend on gets an override', () {
+    final shared = <String>{};
+    for (final package in Directory('..').listSync().whereType<Directory>()) {
+      final pubspec = File('${package.path}/pubspec.yaml');
+      if (!pubspec.existsSync()) continue;
+      final dependencies = loadYaml(pubspec.readAsStringSync())['dependencies'];
+      if (dependencies is! Map) continue;
+      shared.addAll(
+        dependencies.keys.cast<String>().where(
+          nimvelloPackageCatalog.containsKey,
+        ),
+      );
+    }
+    expect(nimvelloSharedPackages, shared);
+  });
+
+  test(
+    'make:module --offline writes the table and has the app open it',
+    () async {
+      final temp = Directory.systemTemp.createTempSync('nimvello_offline_');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+      Future<String> run(List<String> args, {int exitCode = 0}) async {
+        final directory = Directory('${temp.path}/app');
+        final result = await Process.run(
+          Platform.resolvedExecutable,
+          [cli, ...args],
+          workingDirectory: directory.existsSync() ? directory.path : temp.path,
+        );
+        expect(result.exitCode, exitCode, reason: '${result.stderr}');
+        return '${result.stdout}${result.stderr}';
+      }
+
+      String read(String path) =>
+          File('${temp.path}/app/$path').readAsStringSync();
+      await run(['new', 'app', ..._appFilesOnly]);
+      for (final package in ['nimvello_db', 'nimvello_offline']) {
+        await run(['install', package, '--no-pub-get']);
+      }
+      await run(['make:module', 'online', '--crud']);
+
+      final made = await run(['make:module', 'notes', '--offline']);
+      expect(made, contains('Registered /notes'));
+      expect(made, contains('Added CreateNotesMigration to'));
+      expect(
+        read('lib/main.dart'),
+        allOf(
+          contains("import 'database/schema.dart';"),
+          contains('NimvelloDbPlugin.fromSchema(appSchema)'),
+          contains('onRejected: (request, error) => Nimvello.feedback.error('),
+          isNot(contains('DbLocation')),
+        ),
+      );
+      expect(
+        read('lib/database/migrations/create_notes_migration.dart'),
+        allOf(contains('CREATE TABLE notes'), contains('version => 2;')),
+      );
+      expect(
+        read('lib/app/modules/notes/notes_repository.dart'),
+        contains('extends OfflineFirstRepository<NotesModel, String>'),
+      );
+      expect(
+        read('lib/app/routes/app_router.dart'),
+        contains("(['', 'notes', final id, 'edit'], _)"),
+      );
+      for (final file in [
+        'notes_controller.dart',
+        'notes_module.dart',
+        'pages/notes_form_page.dart',
+        'pages/notes_show_page.dart',
+      ]) {
+        expect(
+          read('lib/app/modules/notes/$file'),
+          allOf(
+            contains(RegExp(r'String\?? id')),
+            isNot(contains(RegExp(r'int\?? id'))),
+          ),
+          reason: file,
+        );
+      }
+
+      // The next ones follow.
+      await run(['make:module', 'tags', '--offline']);
+      await run(['make:migration', 'add_body_to_notes']);
+      expect(
+        read('lib/database/migrations/add_body_to_notes_migration.dart'),
+        contains('version => 4;'),
+      );
+      final schema = read('lib/database/schema.dart');
+      expect(
+        schema,
+        stringContainsInOrder([
+          'CreateNotesMigration(),',
+          'CreateTagsMigration(),',
+          'AddBodyToNotesMigration(),',
+          "'notes',",
+          "'tags',",
+        ]),
+      );
+
+      // Again, also without the flag, changes nothing.
+      for (final args in [
+        ['make:module', 'notes', '--offline'],
+        ['make:module', 'notes', '--crud'],
+      ]) {
+        expect(await run(args), isNot(contains('Kept existing')));
+        expect(read('lib/database/schema.dart'), schema);
+      }
+      expect(
+        await run(['make:module', 'online', '--offline'], exitCode: 64),
+        contains('without --offline'),
+      );
+      expect(
+        await run(['make:module', 'order', '--offline'], exitCode: 64),
+        contains('a word of SQL'),
+      );
+      await run(['make:migration', 'create_todos']);
+      expect(
+        await run(['make:module', 'todos', '--offline']),
+        contains("Add 'todos' to clearOnLogout"),
+      );
+      expect(
+        await run(['make:module', 'x', '--offline', '--full'], exitCode: 64),
+        contains('not both'),
+      );
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test('a migration for a database that the app wired itself', () async {
+    final app = Directory.systemTemp.createTempSync('nimvello_own_db_');
+    addTearDown(() => app.deleteSync(recursive: true));
+    File(
+      '${app.path}/pubspec.yaml',
+    ).writeAsStringSync('name: demo\ndependencies:\n  nimvello_db: ^0.0.1\n');
+    const main =
+        'void main() => Nimvello.boot(plugins: [NimvelloDbPlugin('
+        'version: 3, migrations: [A(), B()])]);\n';
+    final mainFile = File('${app.path}/lib/main.dart')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(main);
+    File('${app.path}/lib/database/migrations/b_migration.dart')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('  int get version => 3;\n');
+
+    final result = await Process.run(Platform.resolvedExecutable, [
+      '${Directory.current.path}/bin/nimvello_cli.dart',
+      'make:migration',
+      'create_c',
+    ], workingDirectory: app.path);
+
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(result.stdout, contains('Add CreateCMigration() to the migrations'));
+    expect(result.stdout, contains('make that 4'));
+    expect(mainFile.readAsStringSync(), main);
+    expect(File('${app.path}/lib/database/schema.dart').existsSync(), isFalse);
+  });
+
   test('exposes CLI metadata', () {
     expect(nimvelloCliName, 'nimvello_cli');
     expect(nimvelloCliVersion, '0.0.1');
@@ -1686,6 +1896,7 @@ dependencies:
       '$packageRoot/bin/nimvello_cli.dart',
       'install',
       'nimvello_realtime',
+      '--no-pub-get',
     ], workingDirectory: app.path);
     expect(result.exitCode, 0, reason: result.stderr.toString());
     final yaml = loadYaml(pubspec.readAsStringSync()) as YamlMap;

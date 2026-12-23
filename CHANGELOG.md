@@ -31,7 +31,20 @@
 - CI on pull requests now analyzes and tests only affected packages, in parallel, instead of every package on every PR.
 - CI pins Flutter 3.47.9, rejects older toolchains, checks formatting, resolves every package from a clean checkout with enforced lockfiles, and now also tests `nimvello_cli` and `nimvello_lints`.
 
+### Fixed
+
+- `nimvello install nimvello_db` followed by `nimvello install nimvello_offline` left an app from Git that couldn't be resolved, so nothing ran. The CLI now also writes a `dependency_overrides` entry for a package that other Nimvello packages use too. In an app that has the problem, delete `nimvello_db` from the pubspec and install it again. The command now exits with 1 when `pub get` fails.
+- `nimvello make:migration` always wrote version 1. It now takes the next free version, starting at 2, and adds the migration to the app's database.
+
+- A new app no longer sends `GET /notifications` after every login. `nimvello new` leaves notifications off, and `nimvello make:notifications`, `install:push`, and the push packages turn them on.
+
 ### Added
+
+- `nimvello make:module notes --offline` writes a CRUD module that works without a connection: the table, a repository that saves on the device first, and pages that sync with the server. See [A module that works offline](docs/scaffolding.md#a-module-that-works-offline).
+
+- `OfflineFirstRepository.pull()` makes the local table match the server, and `store()` adds a UUID to a record without an id. `NimvelloOfflinePlugin(onRejected: ...)` receives a queued write that the server refuses. `OfflineRequestQueue.flush()` now waits for a replay that is already running. `DbTable.replaceAll()` and `NimvelloDbPlugin.inMemory()` are new too. See [nimvello_offline](docs/packages/offline.md).
+
+- `nimvello install nimvello_db` copies the two files that the database needs in a browser into `web/`.
 
 - Forms: `controller.rules('email', 'required|email|max:255')` validates a form field with Laravel-style rules, `validateForm()` checks the form, and `run()` shows the messages of a 422 answer under their fields. `NimvelloValidator.rules()` gives the same validator without a controller. The login form from `make:auth` and the create and edit pages from `make:module --crud` use it. See [Forms](docs/forms.md).
 

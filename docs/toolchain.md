@@ -4,8 +4,8 @@ Every Nimvello package, example, and generated app requires:
 
 | Tool | Minimum | CI pin |
 |---|---|---|
-| Flutter | 3.47.0 | 3.47.9 (stable) |
-| Dart | 3.13.0 | 3.13.7 (bundled with Flutter 3.47.9) |
+| Flutter | 3.47.0 | 3.50.1 (stable) |
+| Dart | 3.13.0 | 3.14.0 (bundled with Flutter 3.50.1) |
 
 ```yaml title="pubspec.yaml"
 environment:

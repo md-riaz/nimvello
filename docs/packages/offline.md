@@ -19,11 +19,13 @@ The two are wired together automatically: an `OfflineQueueInterceptor` on the sh
 
 ## Install
 
-```yaml
-dependencies:
-  nimvello_offline:
-    path: packages/nimvello_offline # or the pub.dev version once published
+```bash
+nimvello install nimvello_offline
 ```
+
+This adds the dependency and wires `NimvelloOfflinePlugin()` into `Nimvello.boot()`. Connectivity tracking starts at once, and any write that fails with a connection error is queued for replay.
+
+For a list that also opens and changes without a connection, run `nimvello make:module notes --offline` instead. It installs what it needs and writes the table, the pages, and the sync. See [Offline-first](#offline-first-reactive-local-store--write-sync).
 
 ## Boot
 
@@ -36,8 +38,6 @@ await Nimvello.boot(
   plugins: [NimvelloOfflinePlugin()],
 );
 ```
-
-That's it — connectivity tracking starts immediately, and any write that fails with a connection error is queued for replay.
 
 ## Using it
 
@@ -75,20 +75,41 @@ A write that gets a 401 right after a login is discarded, because the new token 
 
 ## How replay works
 
-`OfflineRequestQueue.flush()` replays queued requests strictly in order, through the same `NimvelloApiService` used everywhere else in the app (so auth headers and interceptors still apply). It never throws, and it never reorders the writes of one user. A write that waits for its user doesn't hold back what a guest writes. A transient failure — no connectivity, a 5xx server error, or a `408`/`429` response — halts the flush immediately and leaves that item and everything behind it queued for the next reconnect. A permanent `4xx` response (any other client error except a [401 that ends the session](#when-the-token-expires) — the request can never succeed as-is, a "poison pill") is discarded, and the flush continues with the next item.
+`OfflineRequestQueue.flush()` replays queued requests strictly in order, through the same `NimvelloApiService` used everywhere else in the app (so auth headers and interceptors still apply). It never throws, and it never reorders the writes of one user. A write that waits for its user doesn't hold back what a guest writes. A transient failure — no connectivity, a 5xx server error, or a `408`/`429` response — halts the flush immediately and leaves that item and everything behind it queued for the next reconnect. A call during a replay waits for it. A permanent `4xx` response (any other client error except a [401 that ends the session](#when-the-token-expires) — the request can never succeed as-is, a "poison pill") is discarded, and the flush continues with the next item.
+
+### Tell the user about a refused write
+
+The user saw "saved", but the server can still refuse the write later, for example with a 422. Say so with `onRejected`; without it, the only trace is a line in the debug console. `make:module --offline` wires this:
+
+```dart
+NimvelloOfflinePlugin(
+  onRejected: (request, error) => Nimvello.feedback.error(error.message),
+)
+```
 
 ## Offline-first: reactive local store + write sync
 
 `nimvello_offline` bundles [`nimvello_db`](db.md) as its reactive local store engine, and layers an **offline-first repository** on top: `OfflineFirstRepository<T, ID>`. This is the offline-first (Dexie-in-a-browser-style) pattern, as opposed to the read-through cache pattern `nimvello_db`'s `CachedRepository` implements on its own (see the contrast below).
 
 - **Reads are reactive and local-first.** The bound `DbTable` is the source of truth for every read — `watchAll()` / `watchQuery(...)` / `watchFind(id)` return Streams that emit immediately and re-emit on every local write, so UI bound to them updates instantly and works fully offline.
-- **Writes are optimistic-local, then synced.** `store` / `update` / `destroy` write to the local table *first* (so the UI updates immediately), then enqueue the write onto the same `OfflineRequestQueue` this package already ships, so it's delivered to the server over conventional Laravel resource routes rooted at an `endpoint` you supply: create → `POST {endpoint}`, update → `PUT {endpoint}/{id}`, delete → `DELETE {endpoint}/{id}`. If already online, a flush is kicked off immediately; otherwise it waits for the next reconnect, exactly like any other queued write.
+- **Writes are optimistic-local, then synced.** `store` / `update` / `destroy` write to the local table *first* (so the UI updates immediately), then enqueue the write onto the same `OfflineRequestQueue` this package already ships, so it's delivered to the server over the usual REST routes rooted at an `endpoint` you supply: create → `POST {endpoint}`, update → `PUT {endpoint}/{id}`, delete → `DELETE {endpoint}/{id}`. If already online, a flush is kicked off immediately; otherwise it waits for the next reconnect, exactly like any other queued write.
+
+- **`pull()` brings the server's records.** It sends the waiting writes, then makes the local table match `GET {endpoint}`.
+
+### Generate it
+
+```bash
+nimvello make:module notes --offline
+```
+
+This writes a module whose list, create, edit, and delete work without a connection, and the migration for its table. See [what it writes](../scaffolding.md#a-module-that-works-offline). The rest of this section explains the parts, for apps that write them by hand.
+
+### Write it by hand
 
 Building one requires both `NimvelloDbPlugin()` and `NimvelloOfflinePlugin()` to have booted, since it resolves a `DbTable` (from `nimvello_db`) alongside the `OfflineRequestQueue` / `ConnectivityService` this package registers:
 
 ```dart
 import 'package:flutter/material.dart';
-import 'package:uuid/uuid.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
@@ -119,17 +140,22 @@ StreamBuilder<List<TodoModel>>(
   },
 );
 
-// store() writes locally before any server round-trip, so you supply the id
-// yourself -- e.g. a UUID from the `uuid` package (add it to your pubspec).
-// There's no server-assigned id to wait for.
-final clientGeneratedId = const Uuid().v4();
-await todos.store({'id': clientGeneratedId, 'title': 'Buy milk'});
+// Saved here and shown at once, sent when there is a connection. store() adds
+// a UUID as the id.
+await todos.store({'title': 'Buy milk'});
+
+// When the list opens, and on a refresh.
+await todos.pull();
 ```
 
-Two things to keep in mind:
+Four things to keep in mind:
 
-- **IDs must be client-generated.** Because `store()` writes to the local table before the request even reaches the queue, an offline create has no server-assigned id to fall back on — include the primary key (e.g. a UUID) in the `data` map yourself.
-- **Server → local reconciliation is your app's job.** `OfflineFirstRepository` only pushes local writes outward; it never pulls fresh server data down. Poll an endpoint or open a websocket and write what comes back into the same `DbTable` (an upsert via `table.create`/`table.update`) — that write reactively flows through to every open `watchAll()` / `watchQuery(...)` / `watchFind(id)` stream, the same as any other local write.
+- **`fromMap` reads both the table and the server's JSON.** SQLite has no booleans, so read one as `row['done'] == 1 || row['done'] == true`, and write it as 1 or 0.
+- **The app makes the ids**, because the server can't give one to a record that is made offline. `store()` adds a UUID when the id type is `String`. Your API has to accept the `id` it receives. With another id type, put the id in the data yourself.
+- **`pull()` deletes local records that the server doesn't list.** `GET {endpoint}` therefore has to answer all records of the user, as a list or under `data`. If it answers in pages, override `fetch()` and collect them. A record with a write that still waits is left alone.
+- **The last write wins.** Two devices that edit the same record offline overwrite each other's fields.
+
+`pull()` does nothing while offline and throws when the request fails, so call it inside `run()`. For live updates, write what a websocket brings into the same `DbTable`; every open `watch*` stream shows it.
 
 Compare with `nimvello_db`'s `CachedRepository`: that one is **network-first**, read-through caching — reads always try the remote API first and fall back to the local cache only when offline. `OfflineFirstRepository` is the opposite — local-first for both reads and writes — so reach for it when the local store, not the server, should be what the UI renders.
 

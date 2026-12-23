@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'auth_starter.dart';
+import 'offline_module.dart';
 import 'users_starter.dart';
 
 Future<void> main(List<String> arguments) async {
@@ -795,6 +796,7 @@ void _makeDatabaseFile(List<String> args, {required bool migration}) {
       ? p.join('lib', 'database', 'migrations', '${name}_migration.dart')
       : p.join('lib', 'app', 'data', '${name}_repository.dart');
   if (File(path).existsSync()) _fail('File already exists: $path');
+  final version = migration ? _nextMigrationVersion() : 0;
   _write(
     path,
     migration
@@ -802,11 +804,11 @@ void _makeDatabaseFile(List<String> args, {required bool migration}) {
 
 class ${className}Migration extends DbMigration {
   @override
-  int get version => 1;
+  int get version => $version;
 
   @override
   Future<void> up(DbMigrationContext context) async {
-    // Add schema changes here and assign a unique version.
+    // await context.execute('ALTER TABLE posts ADD COLUMN body TEXT');
   }
 }
 '''
@@ -816,17 +818,74 @@ class ${className}Migration extends DbMigration {
 ''',
   );
   stdout.writeln('Created $path');
+  if (migration) _registerMigration(name, version);
+}
+
+int _nextMigrationVersion() {
+  final directory = Directory(p.join('lib', 'database', 'migrations'));
+  return nextMigrationVersion([
+    if (directory.existsSync())
+      for (final file in directory.listSync().whereType<File>())
+        if (file.path.endsWith('.dart')) file.readAsStringSync(),
+  ]);
+}
+
+/// Adds the migration [name] to `lib/database/schema.dart`, and [table] to the
+/// tables that a logout empties. The first migration also makes that file and
+/// has `lib/main.dart` open it.
+void _registerMigration(String name, int version, {String? table}) {
+  final schemaFile = File(p.join('lib', 'database', 'schema.dart'));
+  final mainFile = File(p.join('lib', 'main.dart'));
+  final className = '${_pascal(name)}Migration';
+  final exists = schemaFile.existsSync();
+  final main = exists ? null : useAppSchema(_readIfExists(mainFile));
+  final schema = exists || main != null
+      ? addMigrationToSchema(
+          exists ? schemaFile.readAsStringSync() : emptySchema,
+          file: '${name}_migration.dart',
+          className: className,
+          table: table,
+        )
+      : null;
+  if (schema == null) {
+    stdout.writeln(
+      'Add $className() to the migrations of your database. If you pass a '
+      'version to it, make that $version.'
+      '${table == null ? '' : " Add '$table' to clearOnLogout."}',
+    );
+    return;
+  }
+  _write(schemaFile.path, schema);
+  if (main != null) mainFile.writeAsStringSync(main);
+  stdout.writeln('Added $className to ${schemaFile.path}.');
 }
 
 void _makeModule(List<String> args) {
   if (args.isEmpty) _fail('Missing module name.');
   final name = _snake(args.first);
-  final crud = args.contains('--crud');
   final className = _pascal(name);
   final title = _title(name);
   final base = p.join('lib', 'app', 'modules', name);
   // An existing module keeps the layout it was made with.
   final small = File(p.join(base, '${name}_controller.dart')).existsSync();
+  final hasOfflineRepository = _readIfExists(
+    File(p.join(base, '${name}_repository.dart')),
+  ).contains('extends OfflineFirstRepository<');
+  final offline = args.contains('--offline') || hasOfflineRepository;
+  if (args.contains('--offline')) {
+    if (args.contains('--full')) _fail('Use --offline or --full, not both.');
+    if (sqlKeywords.contains(name)) {
+      _fail('$name is a word of SQL. Use the plural, or another name.');
+    }
+    if (Directory(base).existsSync() && !hasOfflineRepository) {
+      _fail(
+        'Module $name was made without --offline. Generate the offline module '
+        'under a different name.',
+      );
+    }
+    _installForOffline();
+  }
+  final crud = args.contains('--crud') || offline;
   if (small && args.contains('--full')) {
     _fail(
       'Module $name was made without --full. Add the layers it needs by hand, '
@@ -845,7 +904,7 @@ void _makeModule(List<String> args) {
       : '${name}_controller.dart';
   final controllerSource = full
       ? _controller(name, className)
-      : _smallController(name, className);
+      : _smallController(name, className, offline: offline);
   final controllerFile = File(p.join(base, controllerPath));
   final pages = full
       ? ['index', 'show', 'create', 'edit']
@@ -867,7 +926,9 @@ void _makeModule(List<String> args) {
     return;
   }
   final routesPath = full ? '${name}_routes.dart' : '${name}_module.dart';
-  final routesTemplate = full ? _moduleRoutes : _smallModule;
+  String routesTemplate(String name, String className, bool crud) => full
+      ? _moduleRoutes(name, className, crud)
+      : _smallModule(name, className, crud, offline: offline);
   final routesSource = routesTemplate(name, className, crud);
   final indexPath = p.join('pages', '${name}_index_page.dart');
   final routesFile = p.join(base, routesPath);
@@ -895,10 +956,11 @@ void _makeModule(List<String> args) {
   final pubspecSource = pubspec.existsSync() ? pubspec.readAsStringSync() : '';
   final pubspecDoc = _parseModulePubspec(pubspecSource);
   final appName = pubspecDoc?['name'];
-  final testImportBase =
+  final libImport =
       appName is String && RegExp(r'^[a-z_][a-z0-9_]*$').hasMatch(appName)
-      ? 'package:$appName/app/modules/$name'
-      : '../../../lib/app/modules/$name';
+      ? 'package:$appName'
+      : '../../../lib';
+  final testImportBase = '$libImport/app/modules/$name';
 
   final indexTemplate = full ? _indexPage : _smallIndexPage;
   final files = {
@@ -924,24 +986,39 @@ void _makeModule(List<String> args) {
       },
     } else ...{
       routesPath: routesSource,
-      '${name}_model.dart': _model(className),
-      '${name}_repository.dart': _smallRepository(name, className),
+      '${name}_model.dart': offline
+          ? offlineModel(className)
+          : _model(className),
+      '${name}_repository.dart': offline
+          ? offlineRepository(name, className)
+          : _smallRepository(name, className),
       controllerPath: controllerSource,
       if (crud || form)
-        'pages/${name}_form_page.dart': _smallFormPage(name, className, title),
+        'pages/${name}_form_page.dart': _withIds(
+          offline,
+          _smallFormPage(name, className, title),
+        ),
       if (crud)
-        'pages/${name}_show_page.dart': _smallImports(
-          name,
-          _showPage(name, className, title),
+        'pages/${name}_show_page.dart': _withIds(
+          offline,
+          _smallImports(name, _showPage(name, className, title)),
         ),
     },
-    indexPath: indexTemplate(name, className, title, crud, form),
+    indexPath: offline
+        ? offlineIndexPage(name, className, title)
+        : indexTemplate(name, className, title, crud, form),
   };
   final testBase = p.join('test', 'modules', name);
-  _writeModuleFile(
-    p.join(testBase, '${name}_controller_test.dart'),
-    _controllerTest(name, className, testImportBase),
-  );
+  if (offline) _addOfflineTable(name);
+  // The test of an offline module opens the database of that file.
+  if (!offline || File(p.join('lib', 'database', 'schema.dart')).existsSync()) {
+    _writeModuleFile(
+      p.join(testBase, '${name}_controller_test.dart'),
+      offline
+          ? offlineControllerTest(name, className, libImport)
+          : _controllerTest(name, className, testImportBase),
+    );
+  }
   if (form && full) {
     _writeModuleFile(
       p.join(testBase, '${name}_form_controller_test.dart'),
@@ -982,12 +1059,81 @@ void _makeModule(List<String> args) {
       className,
       title,
       full: full,
+      textIds: offline,
       retainedSource: retainedSource,
     );
   }
   _addToModuleMap(name, '/$name');
   stdout.writeln('Created ${crud ? 'CRUD ' : ''}module: $name');
 }
+
+/// Installs the packages that an offline module uses, if the app lacks them.
+void _installForOffline() {
+  final pubspec = File('pubspec.yaml');
+  if (!pubspec.existsSync()) {
+    _fail('Run this inside a Nimvello app (no pubspec.yaml found).');
+  }
+  final missing = [
+    for (final package in ['nimvello_db', 'nimvello_offline'])
+      if (!pubspecDeclaresDependency(pubspec.readAsStringSync(), package))
+        package,
+  ];
+  for (final package in missing) {
+    _install([
+      package,
+      if (package != missing.last) '--no-pub-get',
+    ], notes: false);
+  }
+  final mainFile = File(p.join('lib', 'main.dart'));
+  final main = _readIfExists(mainFile);
+  final updated = reportRejectedWrites(main);
+  if (updated != main) mainFile.writeAsStringSync(updated);
+}
+
+/// Writes the migration that creates the table of the offline module [name].
+void _addOfflineTable(String name) {
+  final migration = 'create_$name';
+  final file = File(
+    p.join('lib', 'database', 'migrations', '${migration}_migration.dart'),
+  );
+  if (file.existsSync()) {
+    final schema = _readIfExists(
+      File(p.join('lib', 'database', 'schema.dart')),
+    );
+    if (!schema.contains("'$name'")) {
+      stdout.writeln(
+        'Kept existing ${file.path}. It has to create the table $name with '
+        '`id TEXT PRIMARY KEY` and `name TEXT NOT NULL`. Add \'$name\' to '
+        'clearOnLogout, so that the next user does not see the records.',
+      );
+    }
+    return;
+  }
+  final version = _nextMigrationVersion();
+  _write(file.path, """import 'package:nimvello_db/nimvello_db.dart';
+
+class ${_pascal(migration)}Migration extends DbMigration {
+  @override
+  int get version => $version;
+
+  @override
+  Future<void> up(DbMigrationContext context) async {
+    await context.execute('''
+      CREATE TABLE $name (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL
+      )
+    ''');
+  }
+}
+""");
+  stdout.writeln('Created ${file.path}');
+  _registerMigration(migration, version, table: name);
+}
+
+/// The ids of an offline module are texts, because the app makes them.
+String _withIds(bool text, String source) =>
+    text ? source.replaceAll(RegExp(r'\bint(?=\??\s+id\b)'), 'String') : source;
 
 /// Records a module in the generated `.ai/module-map.json`, if there is one.
 void _addToModuleMap(String name, String route) {
@@ -1072,6 +1218,7 @@ void _wireCrudRoutes(
   String className,
   String title, {
   required bool full,
+  required bool textIds,
   required bool retainedSource,
 }) {
   final path = p.join('lib', 'app', 'routes', 'app_router.dart');
@@ -1085,8 +1232,12 @@ void _wireCrudRoutes(
   final indexRoute = '${className}Routes.index';
   final indexCase = "(['', '$name'], _)";
   final createCase = "(['', '$name', 'create'], _)";
-  final showCase = "(['', '$name', _], final int id)";
-  final editCase = "(['', '$name', _, 'edit'], final int id)";
+  final showCase = textIds
+      ? "(['', '$name', final id], _)"
+      : "(['', '$name', _], final int id)";
+  final editCase = textIds
+      ? "(['', '$name', final id, 'edit'], _)"
+      : "(['', '$name', _, 'edit'], final int id)";
   final pages = full
       ? ['index', 'create', 'show', 'edit']
       : ['index', 'form', 'show'];
@@ -1301,6 +1452,7 @@ String _readIfExists(File file) =>
     file.existsSync() ? file.readAsStringSync() : '';
 
 void _makeNotifications(List<String> args) {
+  _enableNotifications();
   if (args.isNotEmpty) _fail('make:notifications does not accept arguments.');
 
   final base = p.join('lib', 'app', 'modules', 'notifications');
@@ -1595,6 +1747,7 @@ void _installPush(List<String> args) {
   if (args.length != 1 || fcm == local) {
     _fail('Use exactly one push installer: install:push --fcm or --local.');
   }
+  _enableNotifications();
 
   _writeNotificationsAi();
   _writePushReminderDocs(includeFcm: fcm, includeLocal: local);
@@ -1622,7 +1775,7 @@ void _installPush(List<String> args) {
   stdout.writeln('Installed local notification placeholder.');
 }
 
-void _install(List<String> args) {
+void _install(List<String> args, {bool notes = true}) {
   final flags = <String>{'--no-pub-get', '--no-wire'};
   final positional = args.where((arg) => !flags.contains(arg)).toList();
   final noPubGet = args.contains('--no-pub-get');
@@ -1649,15 +1802,19 @@ void _install(List<String> args) {
   }
 
   final pubspec = pubspecFile.readAsStringSync();
-  final updatedPubspec = addDependencyToPubspec(
-    pubspec,
-    package.name,
-    _siblingConstraint(pubspec, package.name, package.constraint),
-  );
+  final source = _siblingConstraint(pubspec, package.name, package.constraint);
+  var updatedPubspec = addDependencyToPubspec(pubspec, package.name, source);
+  if (source.contains('git:') && nimvelloSharedPackages.contains(name)) {
+    updatedPubspec = addOverrideToPubspec(updatedPubspec, package.name, source);
+  }
   pubspecFile.writeAsStringSync(updatedPubspec);
   stdout.writeln(
     'Added ${package.name}: ${package.constraint} to pubspec.yaml.',
   );
+
+  if (name == 'nimvello_fcm' || name == 'nimvello_local_notifications') {
+    _enableNotifications();
+  }
 
   // Packages that only add a dependency (no plugins: [...] wiring — see
   // NimvelloPackageInstall.wiresPlugin) have nothing for wirePluginIntoBoot to
@@ -1726,13 +1883,18 @@ void _install(List<String> args) {
       }
     }
     if (!success) {
-      stdout.writeln(
-        'Warning: could not run `flutter pub get` or `dart pub get` '
-        'automatically. Run one of them manually to fetch ${package.name}.',
+      exitCode = 1;
+      stderr.writeln(
+        '${package.name} is in pubspec.yaml, but `flutter pub get` failed. '
+        'Run it again to fetch the package.',
       );
       if (lastError != null && lastError.trim().isNotEmpty) {
-        stdout.writeln(lastError.trim());
+        stderr.writeln(lastError.trim());
       }
+      return;
+    }
+    if (pubspecDeclaresDependency(updatedPubspec, 'nimvello_db')) {
+      _copyWebDatabaseFiles();
     }
   }
 
@@ -1745,13 +1907,49 @@ void _install(List<String> args) {
       '--no-wire was passed: the dependency was added but Nimvello.boot() '
       'was NOT updated. Add plugins: [${package.pluginExpr}] yourself.',
     );
-  } else {
+  } else if (notes) {
     // The first note of such a package says that it was wired.
     for (final note in package.notes.skip(alreadyWired ? 1 : 0)) {
       stdout.writeln(note);
     }
   }
   stdout.writeln('Installed ${package.name}.');
+}
+
+/// Turns the notifications of a new app on, which `nimvello new` leaves off.
+void _enableNotifications() {
+  final mainFile = File(p.join('lib', 'main.dart'));
+  final main = _readIfExists(mainFile);
+  final updated = enableNotifications(main);
+  if (updated == main) return;
+  mainFile.writeAsStringSync(updated);
+  stdout.writeln('Turned notifications on in ${mainFile.path}.');
+}
+
+/// Puts the two files that the database needs in a browser into `web/`. They
+/// come from the fetched drift package, so their versions match.
+void _copyWebDatabaseFiles() {
+  if (!Directory('web').existsSync()) return;
+  final config = File(p.join('.dart_tool', 'package_config.json'));
+  if (!config.existsSync()) return;
+  final packages =
+      (jsonDecode(config.readAsStringSync()) as Map)['packages'] as List;
+  for (final package in packages.cast<Map<dynamic, dynamic>>()) {
+    if (package['name'] != 'drift') continue;
+    final drift = config.absolute.uri
+        .resolve('${package['rootUri']}/')
+        .toFilePath();
+    for (final MapEntry(key: target, value: source) in {
+      'sqlite3.wasm': 'extension/devtools/build/sqlite3.wasm',
+      'drift_worker.dart.js': 'drift_worker.js',
+    }.entries) {
+      final from = File(p.join(drift, source));
+      final to = p.join('web', target);
+      if (File(to).existsSync() || !from.existsSync()) continue;
+      from.copySync(to);
+      stdout.writeln('Created $to.');
+    }
+  }
 }
 
 String _siblingConstraint(String pubspec, String name, String fallback) {
@@ -1761,33 +1959,48 @@ String _siblingConstraint(String pubspec, String name, String fallback) {
   if (source is! Map) return fallback;
   final path = source['path'];
   if (path is String) {
-    return jsonEncode({
+    return _yamlBlock({
       'path': p.posix.join(p.posix.dirname(path.replaceAll('\\', '/')), name),
     });
   }
   final git = source['git'];
   if (git is String) {
-    return jsonEncode({
+    return _yamlBlock({
       'git': {'url': git, 'path': name},
     });
   }
   if (git is Map && git['url'] is String) {
-    final sibling = <String, dynamic>{'url': git['url']};
-    if (git['ref'] != null) sibling['ref'] = git['ref'];
-    if (git['tag_pattern'] != null) sibling['tag_pattern'] = git['tag_pattern'];
     final originalPath = git['path'];
-    sibling['path'] = originalPath is String
-        ? p.posix.join(p.posix.dirname(originalPath), name)
-        : name;
-    final dep = <String, dynamic>{
+    return _yamlBlock({
       if (git['ref'] == null && source['version'] != null)
         'version': source['version'],
-      'git': sibling,
-    };
-    return jsonEncode(dep);
+      'git': {
+        'url': git['url'],
+        'ref': ?git['ref'],
+        'tag_pattern': ?git['tag_pattern'],
+        'path': originalPath is String
+            ? p.posix.join(p.posix.dirname(originalPath), name)
+            : name,
+      },
+    });
   }
   return fallback;
 }
+
+/// [map] as the YAML that follows a dependency's name in a pubspec.
+String _yamlBlock(Map<String, Object?> map, [int indent = 4]) => [
+  for (final MapEntry(:key, :value) in map.entries)
+    if (value is Map<String, Object?>)
+      '\n${' ' * indent}$key:${_yamlBlock(value, indent + 2)}'
+    else
+      '\n${' ' * indent}$key: ${_yamlText('$value')}',
+].join();
+
+/// Quotes [text] unless it is a plain URL, path or name.
+String _yamlText(String text) =>
+    RegExp(r'^(?!(true|false|null)$)[a-zA-Z.][\w./:@-]*[\w/]$').hasMatch(text)
+    ? text
+    : jsonEncode(text);
 
 void _doctor() {
   stdout.writeln('Nimvello doctor');
@@ -2115,6 +2328,8 @@ Future<void> main() async {
         defaultValue: 'https://api.example.com/api',
       ),
       locales: ['en'],
+      // `nimvello make:notifications` and the push packages turn this on.
+      notifications: NotificationConfig(enabled: false),
     ),
   );
   runApp(const {{appClass}}());
@@ -2732,7 +2947,12 @@ void main() {
 }
 ''';
 
-String _smallModule(String name, String className, bool crud) =>
+String _smallModule(
+  String name,
+  String className,
+  bool crud, {
+  bool offline = false,
+}) =>
     '''import '${name}_controller.dart';
 import '${name}_repository.dart';
 
@@ -2740,10 +2960,10 @@ class ${className}Module {
   const ${className}Module._();
 
   static ${className}Controller controller() =>
-      ${className}Controller(const ${className}Repository());
+      ${className}Controller(${offline ? '' : 'const '}${className}Repository());
 }
 
-${_moduleRoutes(name, className, crud)}''';
+${_withIds(offline, _moduleRoutes(name, className, crud))}''';
 
 String _smallRepository(String name, String className) =>
     '''import 'package:nimvello/nimvello.dart';
@@ -2755,8 +2975,11 @@ class ${className}Repository extends ApiRepository<${className}Model, int> {
 }
 ''';
 
-String _smallController(String name, String className) =>
-    '''import 'package:nimvello/nimvello.dart';
+String _smallController(
+  String name,
+  String className, {
+  bool offline = false,
+}) => _withIds(offline, '''import 'package:nimvello/nimvello.dart';
 
 import '${name}_model.dart';
 import '${name}_repository.dart';
@@ -2765,11 +2988,19 @@ class ${className}Controller extends NimvelloFormController {
   final ${className}Repository repository;
 
   ${className}Controller(this.repository);
+${offline ? '''
+
+  /// The records on this device, again after every change.
+  Stream<List<${className}Model>> watch() => repository.watchAll();
+
+  /// Sends the changes that wait, and brings the server's records.
+  Future<void> pull() => run(repository.pull);
+''' : '''
 
   Future<List<${className}Model>> load() async {
     return await run(repository.index) ?? [];
   }
-
+'''}
   Future<${className}Model?> show(int id) {
     return run(() => repository.show(id));
   }
@@ -2796,7 +3027,7 @@ class ${className}Controller extends NimvelloFormController {
     return error.value.isEmpty;
   }
 }
-''';
+''');
 
 /// Points the imports of a `--full` page at the files of a small module.
 String _smallImports(String name, String page) {
