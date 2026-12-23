@@ -16,7 +16,7 @@ const _host = 'http://10.0.2.2';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('one day with the app', timeout: const Timeout.none, (
+  testWidgets('one day with the app', timeout: Timeout.none, (
     tester,
   ) async {
     await app.main();

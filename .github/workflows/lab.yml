@@ -46,10 +46,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
           TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
-          "$TOOLS/sdkmanager" emulator 'system-images;android-34;default;x86_64' > /dev/null
+          timeout 300 "$TOOLS/sdkmanager" emulator 'system-images;android-34;default;x86_64' < /dev/null | tr '\r' '\n' | grep -v '%' || true
+          ls "$ANDROID_HOME/emulator" | head -3; ls "$ANDROID_HOME/system-images"
           echo no | "$TOOLS/avdmanager" create avd --name phone --package 'system-images;android-34;default;x86_64' --device pixel_6
+          command -v adb || export PATH="$PATH:$ANDROID_HOME/platform-tools"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          sleep 5; cat "$RUNNER_TEMP/emulator.log"
+          timeout 120 adb wait-for-device || { cat "$RUNNER_TEMP/emulator.log"; adb devices; exit 1; }
           for _ in $(seq 120); do
             [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
             sleep 2
