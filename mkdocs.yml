@@ -76,6 +76,7 @@ nav:
     - Agent Tooling: agent-tooling.md
     - Framework / App Boundary: framework-app-boundary.md
     - Next Major Migration: migration/v-next.md
+    - Localization: localization.md
     - Plugins: plugins.md
     - Web & PWA: pwa.md
   - Official Packages:

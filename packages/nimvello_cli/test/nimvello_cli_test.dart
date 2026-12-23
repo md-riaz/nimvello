@@ -243,7 +243,7 @@ void main() {
     expect(main, contains('navigatorKey: Get.key'));
     expect(
       File('${app.path}/sample/test/widget_test.dart').readAsStringSync(),
-      contains('Nimvello.testBoot()'),
+      contains("Nimvello.testBoot(locales: ['en'])"),
     );
     final authController = File(
       '${app.path}/sample/lib/app/modules/auth/controllers/login_controller.dart',
@@ -376,6 +376,18 @@ void main() {
     expect(crud.stdout, contains('Registered /posts'));
     final upgraded = await makeModule('posts', ['--crud', '--form']);
     expect(upgraded.exitCode, 0, reason: upgraded.stderr.toString());
+    // A second language, with one text translated.
+    final lang = await Process.run(Platform.resolvedExecutable, [
+      'run',
+      'nimvello_cli',
+      'make:lang',
+      'bn',
+    ], workingDirectory: app);
+    expect(lang.exitCode, 0, reason: lang.stderr.toString());
+    final bangla = File('$app/lang/bn.json');
+    bangla.writeAsStringSync(
+      bangla.readAsStringSync().replaceFirst('API base URL', 'এপিআই ঠিকানা'),
+    );
     final form = await makeModule('labels', ['--form']);
     expect(form.exitCode, 0, reason: form.stderr.toString());
     expect(form.stdout, isNot(contains('Registered /labels')));
@@ -406,6 +418,58 @@ void main() {
       reason: '${analyzeLogin.stdout}\n${analyzeLogin.stderr}',
     );
   }, timeout: const Timeout(Duration(minutes: 8)));
+
+  test('make:lang copies en.json and adds the locale to the config', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_lang_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+    final app = '${temp.path}/app';
+    Future<ProcessResult> run(List<String> args, String directory) =>
+        Process.run(Platform.resolvedExecutable, [
+          cli,
+          ...args,
+        ], workingDirectory: directory);
+
+    final created = await run(['new', 'app', ..._appFilesOnly], temp.path);
+    expect(created.exitCode, 0, reason: created.stderr.toString());
+    String read(String path) => File('$app/$path').readAsStringSync();
+    final pubspec = loadYaml(read('pubspec.yaml'));
+    expect(pubspec['flutter']['assets'], ['lang/']);
+    expect(read('lib/main.dart'), contains("locales: ['en'],"));
+    expect(read('lib/main.dart'), contains('locale: Nimvello.locale,'));
+
+    final bn = await run(['make:lang', 'bn'], app);
+    expect(bn.exitCode, 0, reason: bn.stderr.toString());
+    expect(read('lang/bn.json'), read('lang/en.json'));
+    expect(read('lib/main.dart'), contains("locales: ['en', 'bn'],"));
+
+    // A second run keeps the translation and the list.
+    File('$app/lang/bn.json').writeAsStringSync('{}');
+    final again = await run(['make:lang', 'bn'], app);
+    expect(again.stdout, contains('Kept existing'));
+    expect(read('lang/bn.json'), '{}');
+    expect(read('lib/main.dart'), contains("locales: ['en', 'bn'],"));
+
+    // A config of another shape gets the line to add.
+    File('$app/lib/main.dart').writeAsStringSync('locales: supported,');
+    final manual = await run(['make:lang', 'pt_BR'], app);
+    expect(manual.exitCode, 0, reason: manual.stderr.toString());
+    expect(manual.stdout, contains("locales: ['en', 'pt_BR'],"));
+    expect(read('lib/main.dart'), 'locales: supported,');
+
+    expect((await run(['make:lang', '../bn'], app)).exitCode, 64);
+    expect((await run(['make:lang', 'bn'], temp.path)).exitCode, 64);
+  });
+
+  test('a locale is added after the last one in any list of strings', () {
+    expect(
+      addLocaleToConfig('locales: const [\n  "en",\n  "bn",\n]', 'fr'),
+      'locales: const [\n  "en",\n  "bn", \'fr\',\n]',
+    );
+    for (final main in ['', 'locales: []', "locales: ['en', ...more]"]) {
+      expect(addLocaleToConfig(main, 'fr'), isNull);
+    }
+  });
 
   group('make:theme', () {
     late Directory app;

@@ -97,6 +97,18 @@ void main() {
     expect(Get.key.currentState!.canPop(), isFalse);
   });
 
+  testWidgets('texts come from lang/ in the chosen language', (tester) async {
+    await Nimvello.testBoot(locales: ['en', 'bn']);
+    await tester.pumpWidget(const SampleApp(initialRoute: '/dashboard'));
+    expect(find.text('API base URL'), findsOneWidget);
+
+    await Nimvello.setLocale('bn');
+    await tester.pump();
+    expect(find.text('এপিআই ঠিকানা'), findsOneWidget);
+    expect(find.text('API base URL'), findsNothing);
+    expect(find.text('Next step'), findsOneWidget);
+  });
+
   testWidgets('the app shell opens the CRUD index and its child routes', (
     tester,
   ) async {

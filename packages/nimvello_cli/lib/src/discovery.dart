@@ -153,6 +153,7 @@ const nimvelloDocsTopics = <NimvelloDocsTopic>[
   NimvelloDocsTopic('api-client', 'API client', 'docs/api-client.md'),
   NimvelloDocsTopic('permissions', 'Permissions', 'docs/permissions.md'),
   NimvelloDocsTopic('notifications', 'Notifications', 'docs/notifications.md'),
+  NimvelloDocsTopic('localization', 'Localization', 'docs/localization.md'),
   NimvelloDocsTopic('scaffolding', 'Generated modules', 'docs/scaffolding.md'),
   NimvelloDocsTopic(
     'plugins',

@@ -63,6 +63,7 @@ The registry keeps its existing `layers` / `components` / `name` / `file` struct
 | `api-client` | [API client](api-client.md) |
 | `permissions` | [Permissions](permissions.md) |
 | `notifications` | [Notifications](notifications.md) |
+| `localization` | [Localization](localization.md) |
 | `scaffolding` | [Generated modules](scaffolding.md) |
 | `plugins` | [Plugins and package authoring](plugins.md) |
 | `pwa` | [Web and PWA](pwa.md) |

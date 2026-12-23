@@ -42,6 +42,8 @@ Future<void> main(List<String> arguments) async {
         _makeAuth(arguments.skip(1).toList());
       case 'make:theme':
         _makeTheme(arguments.skip(1).toList());
+      case 'make:lang':
+        _makeLang(arguments.skip(1).toList());
       case 'make:notifications':
         _makeNotifications(arguments.skip(1).toList());
       case 'make:pwa':
@@ -253,6 +255,41 @@ class AppTheme {
 }
 ''');
   stdout.writeln('Created $path');
+}
+
+void _makeLang(List<String> arguments) {
+  final args = _Args(arguments)..parse();
+  final locale = args.positional.firstOrNull ?? '';
+  if (!RegExp(r'^[a-z]{2,3}(_[A-Z]{2})?$').hasMatch(locale)) {
+    _fail('Give a language such as bn or pt_BR.');
+  }
+  final source = File(p.join('lang', 'en.json'));
+  if (!source.existsSync()) {
+    _fail(
+      'There is no lang/en.json here. Set up an existing app as '
+      'docs/localization.md says, then run this again.',
+    );
+  }
+  final target = p.join('lang', '$locale.json');
+  if (File(target).existsSync()) {
+    stdout.writeln('Kept existing $target.');
+  } else {
+    source.copySync(target);
+    stdout.writeln('Created $target. Translate its texts.');
+  }
+
+  final mainFile = File(p.join('lib', 'main.dart'));
+  final main = _readIfExists(mainFile);
+  final updated = addLocaleToConfig(main, locale);
+  if (updated == null) {
+    stdout.writeln(
+      "Add '$locale' to `locales` in the NimvelloConfig of your app, for "
+      "example `locales: ['en', '$locale'],`.",
+    );
+  } else if (updated != main) {
+    mainFile.writeAsStringSync(updated);
+    stdout.writeln("Added '$locale' to `locales` in ${mainFile.path}.");
+  }
 }
 
 void _search(_Args args) {
@@ -662,6 +699,7 @@ Future<void> _new(List<String> args) async {
       usersStarter,
     );
   }
+  _write(p.join(root.path, 'lang', 'en.json'), _english);
   _writeAi(root.path, title, withUsers);
   _write(
     p.join(root.path, 'test', 'widget_test.dart'),
@@ -670,7 +708,7 @@ import 'package:nimvello/nimvello.dart';
 ${withUsers ? '' : "import 'package:$packageName/app/modules/dashboard/pages/dashboard_page.dart';\n"}import 'package:$packageName/main.dart';
 
 void main() {
-  setUp(() async => Nimvello.testBoot());
+  setUp(() async => Nimvello.testBoot(locales: ['en']));
   tearDown(() async => Nimvello.reset());
   testWidgets('app starts', (tester) async {
     await tester.pumpWidget(const ${_pascal(packageName)}App());
@@ -1877,6 +1915,8 @@ CRUD module layout:
 - `controllers/<module>_controller.dart` view controller.
 - `pages/<module>_index_page.dart`, plus `show/create/edit` pages for CRUD.
 
+Texts for the user are in `lang/<locale>.json`. Read them with `'posts.created'.trans({'name': name})`, and add a language with `nimvello make:lang <locale>`.
+
 Do not import transitive packages directly from app code unless they are declared in `pubspec.yaml`.
 ''');
   _write(p.join(dir, 'api-contract.md'), '''# API Contract
@@ -1970,6 +2010,8 @@ ${dependency('nimvello_cli', '^$nimvelloCliVersion')}
 
 flutter:
   uses-material-design: true
+  assets:
+    - lang/
 ''';
 }
 
@@ -2000,6 +2042,7 @@ Future<void> main() async {
         'API_BASE_URL',
         defaultValue: 'https://api.example.com/api',
       ),
+      locales: ['en'],
     ),
   );
   runApp(const {{appClass}}());
@@ -2055,6 +2098,9 @@ class {{appClass}} extends StatelessWidget {
       navigatorObservers: [GetObserver()],
       title: '{{title}}',
       debugShowCheckedModeBanner: false,
+      locale: Nimvello.locale,
+      supportedLocales: Nimvello.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       initialRoute: initialRoute,
@@ -2215,8 +2261,18 @@ class DashboardController extends NimvelloController {
 }
 ''';
 
+const _english = '''{
+  "dashboard": {
+    "api_base_url": "API base URL",
+    "next_step": "Next step",
+    "next_step_hint": "Run nimvello make:module posts --crud to add a feature to the app navigation."
+  }
+}
+''';
+
 String _dashboardPage(String title) =>
     r'''import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
 
 import '../controllers/dashboard_controller.dart';
 
@@ -2237,15 +2293,15 @@ class DashboardPage extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.cloud),
-              title: const Text('API base URL'),
+              title: Text('dashboard.api_base_url'.trans()),
               subtitle: Text(controller.apiBaseUrl),
             ),
           ),
-          const Card(
+          Card(
             child: ListTile(
-              leading: Icon(Icons.extension),
-              title: Text('Next step'),
-              subtitle: Text('Run nimvello make:module posts --crud to add a feature to the app navigation.'),
+              leading: const Icon(Icons.extension),
+              title: Text('dashboard.next_step'.trans()),
+              subtitle: Text('dashboard.next_step_hint'.trans()),
             ),
           ),
         ],

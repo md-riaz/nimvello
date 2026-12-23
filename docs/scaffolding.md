@@ -13,7 +13,7 @@ dart pub global activate --source git https://github.com/md-riaz/nimvello.git --
 nimvello new my_app
 ```
 
-The first line installs the CLI and is needed once. `nimvello new` runs `flutter create` for Android, iOS, and web, writes the app, and fetches its packages. It also gives Android release builds network access, which Flutter's template grants to debug builds only. Pass `--platforms=android,windows` to choose others. Pass `--no-platforms --no-pub-get` to write the app files only, which needs no Flutter. The app includes a constructor-injected dashboard, a theme file, `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `nimvello_flutter_ui` for the app's adaptive navigation and `nimvello_cli` as a dev dependency.
+The first line installs the CLI and is needed once. `nimvello new` runs `flutter create` for Android, iOS, and web, writes the app, and fetches its packages. It also gives Android release builds network access, which Flutter's template grants to debug builds only. Pass `--platforms=android,windows` to choose others. Pass `--no-platforms --no-pub-get` to write the app files only, which needs no Flutter. The app includes a constructor-injected dashboard, a theme file, the texts of the dashboard in `lang/en.json` (see [Localization](localization.md)), `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `nimvello_flutter_ui` for the app's adaptive navigation and `nimvello_cli` as a dev dependency.
 
 In `main()`, initialize Flutter before loading any configuration that needs platform bindings. Await `Nimvello.boot()`, then do any app-specific setup that needs Nimvello (such as registering feature flags or restoring app state). Resolve the startup route after its dependencies are ready, and pass it as `initialRoute` to the app widget in `runApp`. The default is `/dashboard` and the route starts directly after bootstrap. The app's `material_ui` `MaterialApp` uses `Get.key` so that `Nimvello.nav` and the generated `AppRouter.onGenerateRoute` use the same navigator.
 
@@ -170,6 +170,7 @@ When `nimvello` uses a path or Git dependency, the installed package uses the sa
 | `nimvello_cli new <name>` | Create an app that is ready to run |
 | `nimvello_cli make:auth` | Add login, its route and guard, and logout |
 | `nimvello_cli make:theme [--preset <preset>] [--font <family>] [--force]` | Generate light and dark themes from a preset |
+| `nimvello_cli make:lang <locale>` | Add a language from `lang/en.json` |
 | `nimvello_cli make:module <name> --crud` | Generate a full CRUD module |
 | `nimvello_cli make:module <name> --form` | Add a form page, validation controller, and controller test; can be combined with `--crud` |
 | `nimvello_cli make:notifications` | Generate notification center module |
