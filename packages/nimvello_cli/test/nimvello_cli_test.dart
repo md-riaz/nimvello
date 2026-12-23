@@ -490,6 +490,85 @@ void main() {
     );
   }, timeout: const Timeout(Duration(minutes: 8)));
 
+  test('generated texts go into every language file', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_texts_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+    final app = '${temp.path}/app';
+    Future<String> run(List<String> args) async {
+      final result = await Process.run(
+        Platform.resolvedExecutable,
+        [cli, ...args],
+        workingDirectory: Directory(app).existsSync() ? app : temp.path,
+      );
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      return '${result.stdout}';
+    }
+
+    String read(String path) => File('$app/$path').readAsStringSync();
+    Map<String, dynamic> lang(String locale) =>
+        jsonDecode(read('lang/$locale.json')) as Map<String, dynamic>;
+
+    await run(['new', 'app', ..._appFilesOnly]);
+    await run(['make:lang', 'bn']);
+    // The app has a text of its own already.
+    File('$app/lang/bn.json').writeAsStringSync(
+      jsonEncode({
+        ...lang('bn'),
+        'posts': {'title': 'লেখা'},
+      }),
+    );
+    await run(['make:auth']);
+    await run(['make:module', 'posts', '--crud']);
+    await run(['make:module', 'articles', '--crud', '--full']);
+
+    expect(lang('en')['posts'], containsPair('title', 'Posts'));
+    expect(lang('en')['auth'], containsPair('login', 'Login'));
+    expect(lang('en')['articles'], containsPair('create', 'Create Articles'));
+    expect(lang('bn')['posts'], {
+      ...lang('en')['posts'] as Map<String, dynamic>,
+      'title': 'লেখা',
+    });
+
+    // No English is left on a page.
+    final words = RegExp(r"'[A-Z][a-z][^'/]*'");
+    for (final file
+        in Directory('$app/lib/app').listSync(recursive: true)) {
+      if (file is! File) continue;
+      final texts = words
+          .allMatches(file.readAsStringSync())
+          .map((match) => match.group(0))
+          .where((text) => text != "'App'");
+      expect(texts, isEmpty, reason: file.path);
+    }
+    expect(
+      read('lib/app/modules/auth/widgets/logout_button.dart'),
+      contains('return IconButton('),
+    );
+    expect(
+      read('lib/app/routes/app_router.dart'),
+      contains("label: 'posts.title'.trans()"),
+    );
+
+    // A second run finds the same files, also the texts.
+    final texts = read('lang/bn.json');
+    expect(
+      await run(['make:module', 'posts', '--crud']),
+      isNot(contains('Kept existing')),
+    );
+    expect(read('lang/bn.json'), texts);
+
+    // A module from before stays in English.
+    File('$app/lib/app/modules/old/old_controller.dart')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('// Mine\n');
+    await run(['make:module', 'old']);
+    expect(
+      read('lib/app/modules/old/pages/old_index_page.dart'),
+      contains("const Text('Old')"),
+    );
+  });
+
   test('make:lang copies en.json and adds the locale to the config', () async {
     final temp = Directory.systemTemp.createTempSync('nimvello_lang_');
     addTearDown(() => temp.deleteSync(recursive: true));
@@ -918,8 +997,9 @@ void main() {
               'return switch (settings.name) {\n$customRoute',
             )
             .replaceFirst(
-              '  static const _destinations = {',
-              '  static const _destinations = {\n$customShell',
+              '  static Map<String, ShellDestination> get _destinations => {',
+              '  static Map<String, ShellDestination> get _destinations => {'
+                  '\n$customShell',
             ),
       );
       final entry = File('$app/lib/main.dart').readAsStringSync();

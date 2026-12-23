@@ -902,10 +902,16 @@ void _makeModule(List<String> args) {
   final controllerPath = full
       ? 'controllers/${name}_controller.dart'
       : '${name}_controller.dart';
-  final controllerSource = full
-      ? _controller(name, className)
-      : _smallController(name, className, offline: offline);
   final controllerFile = File(p.join(base, controllerPath));
+  final translate = _translator(
+    controllerFile,
+    moduleTexts(name, className, title),
+  );
+  final controllerSource = translate({
+    '': full
+        ? _controller(name, className)
+        : _smallController(name, className, offline: offline),
+  })['']!;
   final pages = full
       ? ['index', 'show', 'create', 'edit']
       : ['index', 'show', 'form'];
@@ -963,7 +969,7 @@ void _makeModule(List<String> args) {
   final testImportBase = '$libImport/app/modules/$name';
 
   final indexTemplate = full ? _indexPage : _smallIndexPage;
-  final files = {
+  final files = translate({
     if (full) ...{
       '${name}_module.dart': _moduleFactory(name, className),
       routesPath: routesSource,
@@ -1007,7 +1013,7 @@ void _makeModule(List<String> args) {
     indexPath: offline
         ? offlineIndexPage(name, className, title)
         : indexTemplate(name, className, title, crud, form),
-  };
+  });
   final testBase = p.join('test', 'modules', name);
   if (offline) _addOfflineTable(name);
   // The test of an offline module opens the database of that file.
@@ -1036,7 +1042,9 @@ void _makeModule(List<String> args) {
       path,
       entry.value,
       replaceExact: wireForm
-          ? indexTemplate(name, className, title, crud, false)
+          ? translate({
+              '': indexTemplate(name, className, title, crud, false),
+            })['']
           : null,
     )) {
       retainedSource = true;
@@ -1133,6 +1141,34 @@ class ${_pascal(migration)}Migration extends DbMigration {
 String _withIds(bool text, String source) =>
     text ? source.replaceAll(RegExp(r'\bint(?=\??\s+id\b)'), 'String') : source;
 
+/// Moves the [texts] of generated sources into `lang/`, in an app that has
+/// `lang/en.json`. Files that were made with plain texts keep them: [made] is
+/// one of those that a second run finds.
+Map<String, String> Function(Map<String, String> sources) _translator(
+  File made,
+  Map<String, String> texts,
+) {
+  final translated =
+      File(p.join('lang', 'en.json')).existsSync() &&
+      (!made.existsSync() || made.readAsStringSync().contains('.trans('));
+  if (!translated) return (sources) => sources;
+  return (sources) {
+    final used = usedTexts(sources.values, texts);
+    for (final file in Directory('lang').listSync().whereType<File>()) {
+      if (p.extension(file.path) != '.json') continue;
+      final lang = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      _write(
+        file.path,
+        '${const JsonEncoder.withIndent('  ').convert(addTexts(lang, used))}\n',
+      );
+    }
+    return {
+      for (final MapEntry(:key, :value) in sources.entries)
+        key: translateSource(value, used),
+    };
+  };
+}
+
 /// Records a module in the generated `.ai/module-map.json`, if there is one.
 void _addToModuleMap(String name, String route) {
   final file = File(p.join('.ai', 'module-map.json'));
@@ -1207,6 +1243,8 @@ void _ensureCrudUiDependency(File file, String source, YamlMap? doc) {
   );
 }
 
+const _destinationsGetter =
+    'static Map<String, ShellDestination> get _destinations => {';
 const _crudImportsMarker = '// nimvello:crud-imports';
 const _crudRoutesMarker = '      // nimvello:crud-routes';
 const _crudDestinationsMarker = '    // nimvello:crud-destinations';
@@ -1271,10 +1309,14 @@ void _wireCrudRoutes(
         create: ${className}Module.controller,
         builder: (controller) => $className${editPage}Page(controller: controller, id: id),
       ),''';
+  // The map of an app from an earlier version is const.
+  final translated =
+      source.contains(_destinationsGetter) &&
+      _readIfExists(File(p.join('lang', 'en.json'))).contains('"$name"');
   final destination =
       '''    $indexRoute: ShellDestination(
       icon: Icons.folder_outlined,
-      label: '$title',
+      label: ${translated ? "'$name.title'.trans()" : "'$title'"},
     ),''';
   if (source.contains(moduleImport) &&
       [indexCase, createCase, showCase, editCase].every(source.contains) &&
@@ -1298,7 +1340,8 @@ void _wireCrudRoutes(
       source.contains(moduleImport) ||
       source.contains('${className}Routes') ||
       !source.contains('return switch ((segments, id)) {') ||
-      !source.contains('static const _destinations = {') ||
+      !(source.contains(_destinationsGetter) ||
+          source.contains('static const _destinations = {')) ||
       !source.contains('static Widget _shell(String route, Widget body)') ||
       reservedPath.hasMatch(source) ||
       (appRoutes.existsSync() &&
@@ -1336,12 +1379,16 @@ void _makeAuth(List<String> arguments) {
 
   final base = p.join('lib', 'app', 'modules', 'auth');
   var kept = false;
-  for (final entry in {
+  final translate = _translator(
+    File(p.join(base, 'pages', 'login_page.dart')),
+    authTexts,
+  );
+  for (final entry in translate({
     'auth_module.dart': authModule,
     'controllers/login_controller.dart': loginController(startRoute),
     'pages/login_page.dart': loginPage,
     'widgets/logout_button.dart': logoutButton,
-  }.entries) {
+  }).entries) {
     if (!_writeModuleFile(p.join(base, entry.key), entry.value)) kept = true;
   }
   _addToModuleMap('auth', '/login');
@@ -2450,18 +2497,19 @@ ${withUsers ? usersRoute : ''}      _ => _crudRoute(settings) ?? MaterialPageRou
     };
   }
 
-  static const _destinations = {
-    AppRoutes.dashboard: ShellDestination(icon: Icons.dashboard_outlined, label: 'Dashboard'),
+  $_destinationsGetter
+    AppRoutes.dashboard: ShellDestination(icon: Icons.dashboard_outlined, label: 'dashboard.title'.trans()),
 ${withUsers ? usersDestination : ''}    // nimvello:crud-destinations
   };
 
   static Widget _shell(String route, Widget body) {
-    if (_destinations.length < 2) return body;
-    final routes = _destinations.keys.toList();
+    final destinations = _destinations;
+    if (destinations.length < 2) return body;
+    final routes = destinations.keys.toList();
     final selected = routes.indexOf(route);
     return Builder(
       builder: (context) => AdaptiveShell(
-        destinations: _destinations.values.toList(),
+        destinations: destinations.values.toList(),
         selectedIndex: selected,
         onDestinationSelected: (index) {
           if (index == selected) return;
@@ -2523,8 +2571,8 @@ class UnknownRoutePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Route not found')),
-      body: Center(child: Text('Unknown route: \${routeName ?? 'unknown'}')),
+      appBar: AppBar(title: Text('common.route_not_found'.trans())),
+      body: Center(child: Text(routeName ?? '')),
     );
   }
 }
@@ -2547,7 +2595,11 @@ class DashboardController extends NimvelloController {
 ''';
 
 const _english = '''{
+  "common": {
+    "route_not_found": "Route not found"
+  },
   "dashboard": {
+    "title": "Dashboard",
     "api_base_url": "API base URL",
     "next_step": "Next step",
     "next_step_hint": "Run nimvello make:module posts --crud to add a feature to the app navigation."
@@ -2569,7 +2621,7 @@ class DashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Dashboard')),
+      appBar: AppBar(title: Text('dashboard.title'.trans())),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: <Widget>[
