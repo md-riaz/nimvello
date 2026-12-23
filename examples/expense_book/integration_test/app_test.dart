@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:expense_book/app/modules/expenses/pages/expenses_index_page.dart';
 import 'package:expense_book/main.dart' as app;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -39,7 +40,7 @@ void main() {
     await tester.tapOn(find.byTooltip('Edit'));
     await tester.fill('Amount', '35');
     await tester.tapOn(find.text('Save'));
-    await tester.waitFor(find.text('35'));
+    await tester.waitFor(_inList('35'));
     await tester.waitUntil(() async => await _onServer() == 'Tea 35');
 
     // Offline: the app goes on, and sends the changes by itself later.
@@ -50,7 +51,7 @@ void main() {
     await tester.tapOn(find.byTooltip('Edit').first);
     await tester.fill('Amount', '40');
     await tester.tapOn(find.text('Save'));
-    await tester.waitFor(find.text('40'));
+    await tester.waitFor(_inList('40'));
     await tester.tapOn(find.text('Dashboard'));
     await tester.waitFor(find.text('2 changes wait for a connection'));
     await tester.waitUntil(() async => NimvelloOffline.isOnline);
@@ -98,6 +99,11 @@ void main() {
     expect(Nimvello.auth.check, isFalse);
   });
 }
+
+Finder _inList(String text) => find.descendant(
+  of: find.byType(ExpensesIndexPage),
+  matching: find.text(text),
+);
 
 /// The expenses that the server has, as `Tea 30, Bus 50`.
 Future<String> _onServer() async {
@@ -177,7 +183,7 @@ extension on WidgetTester {
   Future<void> signIn(String password) async {
     await fill('Email', 'ada@example.com');
     await fill('Password', password);
-    await tapOn(find.widgetWithText(FilledButton, 'Sign in'));
+    await tapOn(find.widgetWithText(FilledButton, 'Login'));
   }
 
   Future<void> addExpense(String name, String amount) async {

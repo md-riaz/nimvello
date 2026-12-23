@@ -10,7 +10,7 @@ class CreateExpensesMigration extends DbMigration {
       CREATE TABLE expenses (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
-        amount REAL NOT NULL,
+        amount NUMERIC NOT NULL,
         spent_on TEXT
       )
     ''');
