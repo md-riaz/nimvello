@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:get/get.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_media/nimvello_media.dart';
@@ -9,6 +10,7 @@ import '../config/config.dart';
 import '../features/feature_service.dart';
 import '../feedback/feedback_presenter.dart';
 import '../http/api_service.dart';
+import '../localization/localization.dart';
 import '../notifications/notification_remote_datasource.dart';
 import '../notifications/notification_repository.dart';
 import '../notifications/notification_service.dart';
@@ -80,6 +82,35 @@ class Nimvello {
 
   static Future<void> logout() => auth.logout();
 
+  static const _localeKey = 'nimvello.locale';
+  static final _locale = Rxn<Locale>();
+
+  /// The current locale, or null when [NimvelloConfig.locales] is empty.
+  /// Reactive, so an `Obx` may read it.
+  static Locale? get locale => _locale.value;
+
+  /// [NimvelloConfig.locales] for `MaterialApp.supportedLocales`. Without any
+  /// this is Flutter's own default.
+  static List<Locale> get supportedLocales => config.locales.isEmpty
+      ? const [Locale('en', 'US')]
+      : config.locales.map(toLocale).toList();
+
+  /// Switches the app to [locale], one of [NimvelloConfig.locales], and starts
+  /// with it from then on.
+  static Future<void> setLocale(String locale) async {
+    if (!config.locales.contains(locale)) {
+      throw ArgumentError.value(
+        locale,
+        'locale',
+        'Add it to NimvelloConfig.locales',
+      );
+    }
+    Get.locale = toLocale(locale);
+    _locale.value = Get.locale;
+    rebuildApp();
+    await storage.set(_localeKey, locale);
+  }
+
   // ---------------------------------------------------------------------------
   // Route guard shorthands — use directly in GetPage.middlewares:
   //
@@ -107,8 +138,12 @@ class Nimvello {
   // ---------------------------------------------------------------------------
 
   /// Boots isolated services for tests without platform storage channels.
+  ///
+  /// Pass the app's [locales] to test with its texts instead of their keys.
+  /// They are for a boot without a [config], which has its own.
   static Future<void> testBoot({
     NimvelloConfig? config,
+    List<String> locales = const [],
     StorageService? storage,
     FeedbackPresenter? feedback,
     List<NimvelloPlugin> plugins = const [],
@@ -119,10 +154,11 @@ class Nimvello {
     await boot(
       config:
           config ??
-          const NimvelloConfig(
+          NimvelloConfig(
             appName: 'Test',
             apiBaseUrl: 'http://localhost',
-            notifications: NotificationConfig(enabled: false),
+            notifications: const NotificationConfig(enabled: false),
+            locales: locales,
           ),
       feedback: feedback ?? const NoopFeedbackPresenter(),
       plugins: plugins,
@@ -154,6 +190,11 @@ class Nimvello {
     Get.reset();
     _plugins.clear();
     _bootReport = null;
+    if (locale == null) return;
+    _locale.value = null;
+    Get.locale = null;
+    Get.fallbackLocale = null;
+    Get.clearTranslations();
   }
 
   static Future<void> boot({
@@ -250,6 +291,15 @@ class Nimvello {
           await StorageService(tokenKey: config.auth.tokenStorageKey).init(),
     );
     Get.put<StorageService>(storage, permanent: true);
+
+    if (config.locales.isNotEmpty) {
+      await loadTranslations(config.locales);
+      Get.fallbackLocale = toLocale(config.locales.first);
+      Get.locale = toLocale(
+        pickLocale(config.locales, storage.get<String>(_localeKey)),
+      );
+      _locale.value = Get.locale;
+    }
 
     final api = NimvelloApiService(
       config: config,

@@ -18,6 +18,11 @@ class NimvelloConfig implements NimvelloCoreConfig {
   /// uses different envelope keys than the defaults.
   final ResponseConfig response;
 
+  /// The languages of the app, for example `['en', 'bn']`, each with its texts
+  /// in `lang/<locale>.json`. The first is the default and the fallback for
+  /// missing texts. Empty when the app isn't translated.
+  final List<String> locales;
+
   /// Typed config extensions. Retrieve with [extension<T>()].
   final List<NimvelloConfigExtension> extensions;
 
@@ -31,6 +36,7 @@ class NimvelloConfig implements NimvelloCoreConfig {
     this.auth = const AuthConfig(),
     this.notifications = const NotificationConfig(),
     this.response = const ResponseConfig(),
+    this.locales = const [],
     this.extensions = const [],
     this.errorFormatter,
   });
