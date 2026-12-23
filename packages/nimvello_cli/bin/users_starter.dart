@@ -9,7 +9,7 @@ const usersRoute = '''      AppRoutes.users => page(
 ''';
 
 const usersDestination =
-    "    AppRoutes.users: ShellDestination(icon: Icons.people_outline, label: 'Users'),\n";
+    "    AppRoutes.users: const ShellDestination(icon: Icons.people_outline, label: 'Users'),\n";
 
 const usersStarter = '''import 'dart:async';
 
