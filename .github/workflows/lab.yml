@@ -1,0 +1,41 @@
+# Temporary: runs the published setup steps for a new app. Not for main.
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  new-app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - name: Follow the docs
+        run: bash lab/new_app.sh
+      - name: Print the app
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/dev" || exit 0
+          tar cJf ../app.txz --exclude=build --exclude=.dart_tool .
+          ls -l ../app.txz
+          echo "-----BEGIN APP-----"; base64 -w 200 ../app.txz; echo "-----END APP-----"
+  emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - name: What the runner has
+        run: |
+          ls -l /dev/kvm || true
+          nproc; free -g | head -2
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME" "$ANDROID_HOME/licenses" "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list 2>/dev/null | grep -E 'emulator|system-images;android-3[4-6].*x86_64' || true
