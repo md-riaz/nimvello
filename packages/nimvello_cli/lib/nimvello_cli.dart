@@ -5,6 +5,7 @@ export 'src/auth_wiring.dart';
 export 'src/cli_source.dart';
 export 'src/database_wiring.dart';
 export 'src/discovery.dart';
+export 'src/generated_texts.dart';
 export 'src/mcp_server.dart';
 export 'src/source_scan.dart';
 export 'src/templates.dart';

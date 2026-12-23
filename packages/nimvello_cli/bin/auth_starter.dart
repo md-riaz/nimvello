@@ -149,11 +149,14 @@ class LogoutButton extends StatelessWidget {
   const LogoutButton({super.key});
 
   @override
-  Widget build(BuildContext context) => const IconButton(
-    tooltip: 'Log out',
-    icon: Icon(Icons.logout),
-    onPressed: Nimvello.logout,
-  );
+  Widget build(BuildContext context) {
+    const icon = Icon(Icons.logout);
+    return const IconButton(
+      tooltip: 'Log out',
+      icon: icon,
+      onPressed: Nimvello.logout,
+    );
+  }
 }
 ''';
 
