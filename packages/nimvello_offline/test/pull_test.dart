@@ -221,7 +221,10 @@ void main() {
     Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
     final slow = Completer<void>();
     server.answer = (request) async {
-      if (request.method == 'GET') return [<String, Object?>{'id': 'a'}];
+      if (request.method == 'GET')
+        return [
+          <String, Object?>{'id': 'a'},
+        ];
       await slow.future;
       return <String, Object?>{};
     };

@@ -40,7 +40,9 @@ class DashboardPage extends StatelessWidget {
             child: Obx(() {
               final waiting = controller.waiting;
               return ListTile(
-                leading: Icon(waiting == 0 ? Icons.cloud_done : Icons.cloud_off),
+                leading: Icon(
+                  waiting == 0 ? Icons.cloud_done : Icons.cloud_off,
+                ),
                 title: Text(
                   waiting == 0
                       ? 'dashboard.synced'.trans()

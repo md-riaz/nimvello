@@ -44,7 +44,10 @@ Future<void> _answer(HttpRequest request) async {
   request.response.headers
     ..set('Access-Control-Allow-Origin', '*')
     ..set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
-    ..set('Access-Control-Allow-Headers', 'Authorization, Accept, Content-Type');
+    ..set(
+      'Access-Control-Allow-Headers',
+      'Authorization, Accept, Content-Type',
+    );
   if (request.method == 'OPTIONS') return _json(request, 204, null);
 
   final text = await utf8.decodeStream(request);

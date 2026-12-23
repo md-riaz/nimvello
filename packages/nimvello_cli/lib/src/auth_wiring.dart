@@ -107,9 +107,7 @@ String? addLogoutButton(
     r"^import '[^']+';\n",
     multiLine: true,
   ).allMatches(source);
-  if (text == null ||
-      source.contains('LogoutButton') ||
-      imports.isEmpty) {
+  if (text == null || source.contains('LogoutButton') || imports.isEmpty) {
     return null;
   }
   final end = imports.last.end;

@@ -496,11 +496,10 @@ void main() {
     final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
     final app = '${temp.path}/app';
     Future<String> run(List<String> args) async {
-      final result = await Process.run(
-        Platform.resolvedExecutable,
-        [cli, ...args],
-        workingDirectory: Directory(app).existsSync() ? app : temp.path,
-      );
+      final result = await Process.run(Platform.resolvedExecutable, [
+        cli,
+        ...args,
+      ], workingDirectory: Directory(app).existsSync() ? app : temp.path);
       expect(result.exitCode, 0, reason: '${result.stderr}');
       return '${result.stdout}';
     }
@@ -532,8 +531,7 @@ void main() {
 
     // No English is left on a page.
     final words = RegExp(r"'[A-Z][a-z][^'/]*'");
-    for (final file
-        in Directory('$app/lib/app').listSync(recursive: true)) {
+    for (final file in Directory('$app/lib/app').listSync(recursive: true)) {
       if (file is! File) continue;
       final texts = words
           .allMatches(file.readAsStringSync())

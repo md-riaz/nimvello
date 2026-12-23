@@ -99,7 +99,8 @@ class _ExpensesFormPageState extends State<ExpensesFormPage> {
                     'amount',
                     'required|numeric|min:0',
                   ),
-                  onSaved: (value) => _data['amount'] = num.parse(value!.trim()),
+                  onSaved: (value) =>
+                      _data['amount'] = num.parse(value!.trim()),
                 ),
                 const SizedBox(height: 16),
                 DateFormField(

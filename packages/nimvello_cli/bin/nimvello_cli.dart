@@ -1105,7 +1105,9 @@ void _addOfflineTable(String name) {
     p.join('lib', 'database', 'migrations', '${migration}_migration.dart'),
   );
   if (file.existsSync()) {
-    final schema = _readIfExists(File(p.join('lib', 'database', 'schema.dart')));
+    final schema = _readIfExists(
+      File(p.join('lib', 'database', 'schema.dart')),
+    );
     if (!schema.contains("'$name'")) {
       stdout.writeln(
         'Kept existing ${file.path}. It has to create the table $name with '

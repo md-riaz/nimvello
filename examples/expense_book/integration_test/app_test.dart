@@ -16,9 +16,7 @@ const _host = 'http://10.0.2.2';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('one day with the app', timeout: Timeout.none, (
-    tester,
-  ) async {
+  testWidgets('one day with the app', timeout: Timeout.none, (tester) async {
     await app.main();
 
     // Login. The server's 422 shows under the field.
