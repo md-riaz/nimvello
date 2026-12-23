@@ -22,6 +22,8 @@
 
 ### Changed
 
+- In an app with `lang/en.json`, the pages of `nimvello make:auth` and `make:module` read their texts from `lang/` instead of having them in plain English, so a second language needs no change in the pages. Existing modules stay as they are. See [Texts of generated pages](docs/localization.md#texts-of-generated-pages).
+
 - `nimvello_desktop` now has a native Windows plugin. Flutter adds it to `windows/flutter/generated_plugins.cmake` and `generated_plugin_registrant.cc` on the next build; commit those files.
 - `nimvello make:module` writes fewer files. `make:module posts --crud` makes a module file with its routes, a model, a repository, a controller, and index, show, and form pages: 7 files and a test instead of 11 and a test. The form page creates and edits, and `--form` adds it to a module without `--crud`. The service and the data source, which only passed calls on, are left out; `--full` writes them as before. A module made by an earlier version keeps its layout when you run the command again. See [Scaffold a CRUD module](docs/scaffolding.md#scaffold-a-crud-module).
 - An unknown command now suggests the closest command name.

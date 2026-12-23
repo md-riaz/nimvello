@@ -98,14 +98,16 @@ String? addLogoutButton(
   required String title,
   required String importPath,
 }) => _edit(page, (source) {
-  final appBar = "AppBar(title: const Text('$title'))";
+  final text = [
+    "const Text('$title')",
+    "Text('${title.toLowerCase()}.title'.trans())",
+  ].where((text) => _once(source, 'AppBar(title: $text)')).firstOrNull;
+  final appBar = 'AppBar(title: $text)';
   final imports = RegExp(
     r"^import '[^']+';\n",
     multiLine: true,
   ).allMatches(source);
-  if (!_once(source, appBar) ||
-      source.contains('LogoutButton') ||
-      imports.isEmpty) {
+  if (text == null || source.contains('LogoutButton') || imports.isEmpty) {
     return null;
   }
   final end = imports.last.end;
@@ -115,7 +117,7 @@ String? addLogoutButton(
       .replaceRange(end, end, "${gap}import '$importPath';\n")
       .replaceFirst(
         appBar,
-        "AppBar(title: const Text('$title'), "
+        'AppBar(title: $text, '
         'actions: const [LogoutButton()])',
       );
 });

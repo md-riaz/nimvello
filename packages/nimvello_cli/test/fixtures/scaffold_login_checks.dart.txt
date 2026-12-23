@@ -64,7 +64,7 @@ void main() {
   late Backend backend;
 
   setUp(() async {
-    await Nimvello.testBoot(feedback: const MaterialFeedback());
+    await Nimvello.testBoot(locales: ['en'], feedback: const MaterialFeedback());
     backend = Backend();
     Nimvello.api.dio.httpClientAdapter = backend;
   });

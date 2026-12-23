@@ -102,14 +102,14 @@ class ProbeController extends NimvelloController {
 }
 
 void main() {
-  setUp(() => Nimvello.testBoot(feedback: const MaterialFeedback()));
+  setUp(() => Nimvello.testBoot(locales: ['en'], feedback: const MaterialFeedback()));
   tearDown(Nimvello.reset);
 
   testWidgets('the app accepts an initial route chosen after boot', (
     tester,
   ) async {
     await tester.pumpWidget(const SampleApp(initialRoute: '/custom/start'));
-    expect(find.text('Unknown route: /custom/start'), findsOneWidget);
+    expect(find.text('/custom/start'), findsOneWidget);
     expect(Get.key.currentState!.canPop(), isFalse);
   });
 
