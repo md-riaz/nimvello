@@ -316,11 +316,60 @@ jobs:
           cd "$RUNNER_TEMP/desktop_app"
           flutter build ${{ matrix.platform }} --debug
 
+  # Expense Book on an emulator, against its own HTTP API: login, CRUD, airplane
+  # mode, Bangla, and a token that expires.
+  android-app:
+    name: Expense Book (Android)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.packages), 'examples/expense_book')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: examples/expense_book
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Build the app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build apk --release
+
+      - name: Start an emulator
+        working-directory: .
+        run: tool/android_emulator.sh
+
+      - name: Test the app on the emulator
+        run: |
+          dart server/server.dart > "$RUNNER_TEMP/server.log" 2>&1 &
+          dart integration_test/network_switch.dart > "$RUNNER_TEMP/network.log" 2>&1 &
+          flutter test integration_test \
+            --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
+
+      - name: Show what the API received
+        if: always()
+        run: cat "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/network.log" || true
+
   # One stable check name for branch protection, whatever the matrix ran.
   analyze:
     name: Analyze & Test
     needs:
-      [changes, check, desktop-native, windows-startup, new-desktop-app]
+      [changes, check, desktop-native, windows-startup, new-desktop-app, android-app]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -331,11 +380,13 @@ jobs:
           DESKTOP_NATIVE: ${{ needs.desktop-native.result }}
           WINDOWS_STARTUP: ${{ needs.windows-startup.result }}
           NEW_DESKTOP_APP: ${{ needs.new-desktop-app.result }}
+          ANDROID_APP: ${{ needs.android-app.result }}
         run: |
-          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP new-desktop-app=$NEW_DESKTOP_APP"
+          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP new-desktop-app=$NEW_DESKTOP_APP android-app=$ANDROID_APP"
           [ "$CHANGES" = "success" ] || exit 1
           # "skipped" means no package was affected.
           [ "$CHECK" = "success" ] || [ "$CHECK" = "skipped" ] || exit 1
           [ "$DESKTOP_NATIVE" = "success" ] || [ "$DESKTOP_NATIVE" = "skipped" ] || exit 1
           [ "$WINDOWS_STARTUP" = "success" ] || [ "$WINDOWS_STARTUP" = "skipped" ] || exit 1
           [ "$NEW_DESKTOP_APP" = "success" ] || [ "$NEW_DESKTOP_APP" = "skipped" ] || exit 1
+          [ "$ANDROID_APP" = "success" ] || [ "$ANDROID_APP" = "skipped" ] || exit 1
