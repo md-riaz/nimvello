@@ -50,26 +50,29 @@ class OfflineRequestQueue {
     final json = storage.getJson(_storageKey);
     final items = json?['items'];
     if (items is! List) return this;
+    final requests = <OfflineRequest>[];
     var assigned = false;
     for (final item in items.whereType<Map>()) {
       final request = OfflineRequest.fromJson(Map<String, dynamic>.from(item));
       if (item.containsKey('userId')) {
-        pending.add(request);
+        requests.add(request);
       } else {
         // Earlier versions didn't say whose write it is. They cleared the queue
         // on logout, so it is the user of the restored session.
-        pending.add(request.by(currentOwner));
+        requests.add(request.by(currentOwner));
         assigned = true;
       }
     }
+    pending.assignAll(requests);
     if (assigned) await _persist();
     return this;
   }
 
   Future<void> enqueue(OfflineRequest request) async {
+    final owner = request.userId ?? currentOwner;
     // Its session is over, and nothing tells whose it was.
-    if (request.userId == '' && !(auth?.check ?? false)) return;
-    pending.add(request.userId == null ? request.by(currentOwner) : request);
+    if (owner == '' && !(auth?.check ?? false)) return;
+    pending.add(request.by(owner));
     await _persist();
   }
 

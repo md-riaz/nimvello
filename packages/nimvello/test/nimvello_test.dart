@@ -454,9 +454,19 @@ void main() {
     final setup = service.initForUser();
     await repository.asked.future;
     await service.disposeForUser();
-    repository.answer.complete([]);
+    repository.answer.complete([
+      AppNotification(
+        id: 'one',
+        type: 'users.created',
+        title: 'For the last user',
+        body: 'Private',
+        createdAt: DateTime(2026, 1, 1),
+      ),
+    ]);
     await setup;
     expect(service.initialized.value, isFalse);
+    expect(service.notifications, isEmpty);
+    expect(service.unreadCount.value, 0);
 
     await service.initForUser();
     expect(service.initialized.value, isTrue);

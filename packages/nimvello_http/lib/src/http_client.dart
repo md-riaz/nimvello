@@ -252,8 +252,11 @@ class ApiHttpClient extends GetxService {
     if (report == null || token is! String) return false;
     if (error.response?.statusCode != 401) return false;
     final api = Uri.parse(options.baseUrl);
-    final target = options.uri;
-    if (target.host != api.host || target.port != api.port) return false;
+    // A redirect can lead to another server, which refuses its own way.
+    final target = options.uri.resolveUri(error.response!.realUri);
+    for (final uri in [options.uri, target]) {
+      if (uri.host != api.host || uri.port != api.port) return false;
+    }
     return report(token);
   }
 

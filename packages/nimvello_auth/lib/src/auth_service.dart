@@ -73,6 +73,9 @@ class AuthService extends GetxService {
   bool get sessionExpired => _sessionExpired;
   bool _sessionExpired = false;
 
+  /// Counts the sessions, so a late answer can't end the wrong one.
+  int _sessions = 0;
+
   Future<AuthService> init() async {
     if (config.endSessionOnUnauthorized) api.onUnauthorized = _onUnauthorized;
     final token = await tokenStore.getToken();
@@ -102,6 +105,7 @@ class AuthService extends GetxService {
       }
     }
     state.value = SessionState.authenticating;
+    final Authenticatable user;
     try {
       final response = await api.post<Map<String, dynamic>>(
         config.loginEndpoint,
@@ -128,24 +132,33 @@ class AuthService extends GetxService {
       }
 
       final parse = config.userParser ?? AuthUser.fromJson;
-      final user = parse(rawUser);
+      user = parse(rawUser);
       await tokenStore.setToken(token);
       await storage.setJson(_userKey, user.toJson());
       currentUser.value = user;
       _sessionExpired = false;
+      _sessions++;
       state.value = SessionState.authenticated;
-      try {
-        await onLoginSuccess?.call(user);
-      } catch (_) {
-        // A post-login hook failure (features/notifications) must not fail login.
-      }
-      return user;
     } catch (_) {
       state.value = currentUser.value == null
           ? SessionState.guest
           : SessionState.authenticated;
       rethrow;
     }
+    try {
+      await onLoginSuccess?.call(user);
+    } catch (_) {
+      // A post-login hook failure (features/notifications) must not fail login.
+    }
+    if (_sessionExpired) {
+      // The server refused the new token in a request of the hook.
+      throw const ApiException(
+        message: 'The session ended right after the login.',
+        statusCode: 401,
+        sessionEnded: true,
+      );
+    }
+    return user;
   }
 
   Future<void> logout() => _runningLogout ?? _endSession(expired: false);
@@ -153,6 +166,7 @@ class AuthService extends GetxService {
   /// Ends the session whose [token] the server rejected.
   /// Completes with whether that session is over, before its teardown is done.
   Future<bool> _onUnauthorized(String token) async {
+    final session = _sessions;
     final String? current;
     try {
       current = await tokenStore.getToken();
@@ -163,7 +177,7 @@ class AuthService extends GetxService {
     if (_runningLogout != null) return true;
     if (!check) return _sessionExpired;
     // The token of an earlier session, or one that was refreshed since.
-    if (current != token) return false;
+    if (session != _sessions || current != token) return false;
     _endSession(expired: true).ignore();
     return true;
   }

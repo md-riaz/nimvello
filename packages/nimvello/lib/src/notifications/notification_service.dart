@@ -61,8 +61,8 @@ class NotificationService {
   /// network.
   static const _disposeTimeout = Duration(seconds: 5);
 
-  /// Counts the calls of [disposeForUser], so an [initForUser] that still runs
-  /// notices that its session ended.
+  /// Counts the calls of [disposeForUser]. Work that was started before one
+  /// must not bring anything of the last user back.
   int _disposals = 0;
 
   Future<void> initForUser() async {
@@ -91,15 +91,18 @@ class NotificationService {
       return false;
     }
 
-    permissionGranted.value = await pushAdapter.requestPermission();
-    return permissionGranted.value;
+    final disposals = _disposals;
+    final granted = await pushAdapter.requestPermission();
+    if (disposals == _disposals) permissionGranted.value = granted;
+    return granted;
   }
 
   Future<void> registerDeviceToken() async {
     if (!config.enabled) return;
 
+    final disposals = _disposals;
     final token = await pushAdapter.getToken();
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.isEmpty || disposals != _disposals) return;
 
     pushToken.value = token;
     try {
@@ -115,9 +118,11 @@ class NotificationService {
 
   Future<void> fetch() async {
     if (!config.enabled) return;
+    final disposals = _disposals;
 
     try {
       final result = await repository.index();
+      if (disposals != _disposals) return;
       notifications.assignAll(result);
     } catch (_) {
       // best-effort; local state still updates

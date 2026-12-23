@@ -98,6 +98,7 @@ void main() {
         storage: storage,
         api: api,
       ).load();
+      await reloaded.load();
       expect(reloaded.pending, hasLength(1));
       expect(reloaded.pending.single.path, '/notes');
       expect(reloaded.pending.single.data, {'title': 'Buy milk'});
@@ -723,6 +724,17 @@ void main() {
     test('are cleared when nothing identifies the user', () async {
       await writeOffline(user: null);
       await reconnectWithExpiredToken();
+      expect(NimvelloOffline.queue.pending, isEmpty);
+
+      // Neither does a write that a closing page still makes stay.
+      await NimvelloOffline.queue.enqueue(
+        OfflineRequest(
+          id: 'late',
+          method: 'POST',
+          path: '/notes',
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      );
       expect(NimvelloOffline.queue.pending, isEmpty);
     });
 

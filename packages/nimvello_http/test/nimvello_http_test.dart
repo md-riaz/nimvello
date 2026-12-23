@@ -116,6 +116,13 @@ void main() {
       await ignored(client.get<Object?>('/posts'));
     });
 
+    test('is not one that another server refused after a redirect', () async {
+      client.dio.httpClientAdapter = _RedirectAdapter();
+      final error = await failure(client.get<Object?>('/files/1'));
+      expect(error.statusCode, 401);
+      expect(reported, isEmpty);
+    });
+
     test('is left to an interceptor that refreshes it', () async {
       client.dio.interceptors.add(
         InterceptorsWrapper(
@@ -149,6 +156,22 @@ void main() {
     client.cancelUserScope();
     await expectation;
   });
+}
+
+/// Answers like a file server that the API redirected to.
+class _RedirectAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString('No.', 401)
+    ..redirects = [
+      RedirectRecord(302, 'GET', Uri.parse('https://files.invalid/1')),
+    ];
+
+  @override
+  void close({bool force = false}) {}
 }
 
 /// Answers with the given status, or never.

@@ -106,6 +106,42 @@ void main() {
     expect(await auth.token(), 'token-3');
   });
 
+  test('a slow token store cannot end the next session', () async {
+    final tokens = _MemoryTokenStore();
+    final (api, auth, _) = await _signedIn(tokenStore: tokens);
+    final slow = tokens.slowRead = Completer<String?>();
+    final ended = api.onUnauthorized!('token-1');
+    tokens.slowRead = null;
+    await auth.logout();
+    await auth.login({'email': 'second'});
+
+    slow.complete('token-1');
+    expect(await ended, isFalse);
+    expect(auth.check, isTrue);
+  });
+
+  test('a login fails when the server refuses its token at once', () async {
+    final api = _LoginApi();
+    final auth = await AuthService(
+      api: api,
+      storage: await InMemoryStorage().init(),
+      config: const AuthConfig(),
+      onLoginSuccess: (_) async {
+        await api.onUnauthorized!('token-1');
+      },
+    ).init();
+    auth.attachLogoutCoordinator(_CountingLogout(auth));
+    await expectLater(
+      auth.login({'email': 'first'}),
+      throwsA(
+        isA<ApiException>().having((e) => e.sessionEnded, 'ended', isTrue),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(auth.state.value, SessionState.guest);
+    expect(await auth.token(), isNull);
+  });
+
   test('a logout by the user is not an expired session', () async {
     final (_, auth, _) = await _signedIn();
     await auth.logout();
@@ -164,11 +200,13 @@ void main() {
 /// A client that only passes on what the server rejected.
 Future<(ApiHttpClient, AuthService, _CountingLogout)> _signedIn({
   AuthConfig config = const AuthConfig(),
+  TokenStore? tokenStore,
 }) async {
   final api = _LoginApi();
   final auth = await AuthService(
     api: api,
     storage: await InMemoryStorage().init(),
+    tokenStore: tokenStore,
     config: config,
   ).init();
   final logout = _CountingLogout(auth);
@@ -267,9 +305,10 @@ class _SlowLogout implements LogoutHandler {
 
 class _MemoryTokenStore implements TokenStore {
   String? value;
+  Completer<String?>? slowRead;
 
   @override
-  Future<String?> getToken() async => value;
+  Future<String?> getToken() => slowRead?.future ?? Future.value(value);
 
   @override
   Future<void> setToken(String token) async => value = token;

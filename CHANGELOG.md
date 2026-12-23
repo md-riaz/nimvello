@@ -37,7 +37,7 @@
 
 - `nimvello_offline` keeps unsent writes when a token expires. They are sent when the same user signs in again, also after a restart, and dropped when somebody else does. `AuthConfig.userIdExtractor` names the user when the model has no `id` or `uuid`. See [When the token expires](docs/packages/offline.md#when-the-token-expires).
 
-- The login route receives a `SessionExpired` with the page that was open when a token expired, and the login page from `make:auth` continues there. `ApiException.sessionEnded` marks requests whose session is over; `run()` no longer reports them. `AuthService.sessionExpired` tells an expired session from a logout, and `ApiHttpClient.onUnauthorized` receives a rejected token.
+- The login route receives a `SessionExpired` with the page that was open when a token expired, and the login page from `make:auth` continues there. A page that was opened with arguments isn't kept, so the app continues on its start route. `ApiException.sessionEnded` marks requests whose session is over; `run()` no longer reports them. `AuthService.sessionExpired` tells an expired session from a logout, and `ApiHttpClient.onUnauthorized` receives a rejected token.
 
 - `Nimvello.actingAs(user)` signs a user in for tests, after `Nimvello.testBoot()`.
 
