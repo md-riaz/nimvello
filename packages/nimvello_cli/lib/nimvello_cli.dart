@@ -348,8 +348,7 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     wiring: '`plugins: [LocalNotificationsAdapter()]` (automatic)',
     docs: 'docs/packages/local-notifications.md',
     constraint: '^0.0.1',
-    importLine:
-        "import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';",
+    importLine: "import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';",
     pluginExpr: 'LocalNotificationsAdapter()',
     notes: [
       'Added nimvello_local_notifications and wired LocalNotificationsAdapter() into Nimvello.boot().',
