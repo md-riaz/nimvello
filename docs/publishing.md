@@ -36,5 +36,3 @@ cd users_demo
 flutter pub get
 flutter test
 ```
-
-Update the public installation guide and landing-page command when the hosted packages are available.

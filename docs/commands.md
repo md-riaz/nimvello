@@ -1,9 +1,9 @@
 # Commands
 
-Install the CLI once, from Git while the packages aren't on pub.dev:
+Install the CLI once:
 
 ```sh
-dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
+dart pub global activate nimvello_cli
 ```
 
 Run the same command again to update it. Then use `nimvello` from the generated app directory. Every generated app also has the CLI as a dev dependency, so `dart run nimvello_cli` works there without a global install.

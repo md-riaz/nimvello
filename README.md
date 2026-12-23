@@ -7,7 +7,7 @@ Rapid Flutter app development with less code, for any JSON API.
 Nimvello is a batteries-included Flutter DX framework for Android, iOS, web, and desktop apps from one codebase. It works with any JSON API — REST or otherwise — and handles bearer-token auth, storage, routing, permissions, notifications, and more so you can focus on building features.
 
 ```sh
-dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
+dart pub global activate nimvello_cli
 nimvello new blog
 cd blog
 flutter run
@@ -57,6 +57,8 @@ Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolch
 | `nimvello_app_updates` | Official-store update checks and installation for Android and Windows. | Manual — construct `NimvelloAppUpdates.official()` | [app-updates](docs/packages/app-updates.md) |
 | `nimvello_flutter_ui` | Material theme presets, tokens, and composite components. | `theme: ThemePreset.aurora.light()` on your app (manual) | [ui](docs/packages/ui.md) |
 <!-- /generated:installable-packages -->
+
+Not on pub.dev yet: `nimvello_app_updates`, `nimvello_desktop`, `nimvello_env`, `nimvello_fcm`, `nimvello_local_notifications`, and `nimvello_realtime`. They work in an app that [takes Nimvello from Git](docs/scaffolding.md#start-a-new-app).
 
 ## Architecture rule
 

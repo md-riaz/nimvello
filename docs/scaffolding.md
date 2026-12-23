@@ -9,7 +9,7 @@
 Create a brand new Nimvello-powered Flutter app:
 
 ```sh
-dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
+dart pub global activate nimvello_cli
 nimvello new my_app
 ```
 
@@ -23,7 +23,15 @@ Use `nimvello list` or `nimvello --help` to list commands, and `nimvello new --h
 
 Pass `--with-users` to start on a registered `/users` route backed by sample data. The Users screen shares the app navigation with Dashboard and any CRUD features you add later. The list, controller, and data loader are in `lib/app/modules/users/users_module.dart`. Follow the [first app tutorial](first-app.md) to add an email field and connect your API.
 
-The new app takes the Nimvello packages from where the CLI came from: the Git repository it was activated from (and its `--git-ref`, if you gave one), the checkout it runs in, or pub.dev once the packages are published. `flutter pub upgrade` moves a Git app to the newest commit.
+The new app takes the Nimvello packages from where the CLI came from: pub.dev, the Git repository it was activated from (and its `--git-ref`, if you gave one), or the checkout it runs in.
+
+To use the packages that are not on pub.dev yet, or a change that isn't released, install the CLI from Git before you create the app:
+
+```sh
+dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
+```
+
+`flutter pub upgrade` moves such an app to the newest commit.
 
 ## Scaffold auth
 
