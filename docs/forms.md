@@ -4,15 +4,15 @@ A form needs three things: a controller that extends `NimvelloFormController`, a
 
 ```dart
 class ProfileController extends NimvelloFormController {
-  final ProfileService service;
+  final ProfileRepository repository;
   final email = TextEditingController();
 
-  ProfileController(this.service);
+  ProfileController(this.repository);
 
   Future<void> save() async {
     if (!validateForm()) return;
     await run(
-      () => service.update({'email': email.text.trim()}),
+      () => repository.save({'email': email.text.trim()}),
       successMessage: 'Saved',
     );
   }

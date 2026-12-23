@@ -11,7 +11,7 @@
 To use these HTTP primitives independently of `Nimvello.boot()`, construct a
 [`ApiHttpClient`](packages/http.md).
 
-Never call Dio directly from a controller or service — always go through a repository → data source → `Nimvello.api`.
+Never call Dio directly from a controller or service — always go through a repository.
 
 ## Making requests
 
@@ -78,9 +78,24 @@ class UsersController extends NimvelloController {
 
 `ApiException.errors` is a `Map<String, List<String>>`, the same shape as in Laravel's validation response. In a `NimvelloFormController`, `run()` shows these messages under the form's fields. See [Forms](forms.md).
 
+## REST resources
+
+`ApiRepository` calls the five endpoints of a Laravel resource route, so a repository only names the endpoint and the model:
+
+```dart
+class UsersRepository extends ApiRepository<User> {
+  const UsersRepository() : super('/users', User.fromJson);
+}
+
+final users = await const UsersRepository().index();        // GET /users
+final user = await const UsersRepository().show(7);         // GET /users/7
+```
+
+`store(data)`, `update(id, data)`, and `destroy(id)` send `POST`, `PUT`, and `DELETE`. Override a method where the API differs, or add one. [`make:module`](scaffolding.md#the-repository) generates this class.
+
 ## The data source pattern
 
-Data sources are the only layer that calls `Nimvello.api`. Define an abstract interface and bind implementations in your feature `Binding`:
+When a repository has to choose between sources, put the `Nimvello.api` calls in a data source. Define an abstract interface and choose the implementation in your module factory:
 
 ```dart
 // Contract — what controllers and services depend on
@@ -131,7 +146,7 @@ class MockUsersDataSource implements UsersDataSource {
 }
 ```
 
-Bind `MockUsersDataSource` during development, swap to `UsersRemoteDataSource` for production — your service and controller are never touched.
+Bind `MockUsersDataSource` during development, swap to `UsersRemoteDataSource` for production — your controller is never touched.
 
 ---
 

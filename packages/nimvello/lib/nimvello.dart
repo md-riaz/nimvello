@@ -9,6 +9,7 @@ export 'src/config/config.dart';
 export 'src/core/facade.dart';
 export 'src/core/lifecycle.dart';
 export 'src/core/plugin.dart';
+export 'src/data/api_repository.dart';
 export 'src/data/paginated_controller.dart';
 export 'src/data/repository.dart';
 export 'src/features/feature_service.dart';

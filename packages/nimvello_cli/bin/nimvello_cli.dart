@@ -807,18 +807,39 @@ void _makeModule(List<String> args) {
   if (args.isEmpty) _fail('Missing module name.');
   final name = _snake(args.first);
   final crud = args.contains('--crud');
-  final form = args.contains('--form');
   final className = _pascal(name);
   final title = _title(name);
   final base = p.join('lib', 'app', 'modules', name);
-  final controllerPath = 'controllers/${name}_controller.dart';
-  final controllerSource = _controller(name, className);
+  // An existing module keeps the layout it was made with.
+  final small = File(p.join(base, '${name}_controller.dart')).existsSync();
+  if (small && args.contains('--full')) {
+    _fail(
+      'Module $name was made without --full. Add the layers it needs by hand, '
+      'or generate a --full module under a different name.',
+    );
+  }
+  final full =
+      !small &&
+      (args.contains('--full') ||
+          Directory(p.join(base, 'controllers')).existsSync() ||
+          Directory(p.join(base, 'services')).existsSync());
+  // The small CRUD scaffold already has a form page.
+  final form = args.contains('--form') && (full || !crud);
+  final controllerPath = full
+      ? 'controllers/${name}_controller.dart'
+      : '${name}_controller.dart';
+  final controllerSource = full
+      ? _controller(name, className)
+      : _smallController(name, className);
   final controllerFile = File(p.join(base, controllerPath));
+  final pages = full
+      ? ['index', 'show', 'create', 'edit']
+      : ['index', 'show', 'form'];
   if (crud &&
       controllerFile.existsSync() &&
       controllerFile.readAsStringSync().replaceAll('\r\n', '\n') !=
           controllerSource &&
-      ['index', 'show', 'create', 'edit'].any(
+      pages.any(
         (page) =>
             !File(p.join(base, 'pages', '${name}_${page}_page.dart'))
                 .existsSync(),
@@ -830,8 +851,9 @@ void _makeModule(List<String> args) {
     );
     return;
   }
-  final routesPath = '${name}_routes.dart';
-  final routesSource = _moduleRoutes(name, className, crud);
+  final routesPath = full ? '${name}_routes.dart' : '${name}_module.dart';
+  final routesTemplate = full ? _moduleRoutes : _smallModule;
+  final routesSource = routesTemplate(name, className, crud);
   final indexPath = p.join('pages', '${name}_index_page.dart');
   final routesFile = p.join(base, routesPath);
   if (crud &&
@@ -842,7 +864,7 @@ void _makeModule(List<String> args) {
       !_writeModuleFile(
         routesFile,
         routesSource,
-        replaceExact: _moduleRoutes(name, className, false),
+        replaceExact: routesTemplate(name, className, false),
       )) {
     stdout.writeln(
       'Skipped CRUD scaffolding for $name because the CLI could not verify '
@@ -863,36 +885,57 @@ void _makeModule(List<String> args) {
       ? 'package:$appName/app/modules/$name'
       : '../../../lib/app/modules/$name';
 
+  final indexTemplate = full ? _indexPage : _smallIndexPage;
   final files = {
-    '${name}_module.dart': _moduleFactory(name, className),
-    routesPath: routesSource,
-    'models/${name}_model.dart': _model(className),
-    'data/${name}_remote_data_source.dart': _remoteDataSource(name, className),
-    'data/${name}_repository.dart': _repository(name, className),
-    'services/${name}_service.dart': _service(name, className),
-    controllerPath: controllerSource,
-    if (form) ...{
-      'controllers/${name}_form_controller.dart': _formController(className),
-      'pages/${name}_form_page.dart': _formPage(name, className, title),
+    if (full) ...{
+      '${name}_module.dart': _moduleFactory(name, className),
+      routesPath: routesSource,
+      'models/${name}_model.dart': _model(className),
+      'data/${name}_remote_data_source.dart': _remoteDataSource(
+        name,
+        className,
+      ),
+      'data/${name}_repository.dart': _repository(name, className),
+      'services/${name}_service.dart': _service(name, className),
+      controllerPath: controllerSource,
+      if (form) ...{
+        'controllers/${name}_form_controller.dart': _formController(className),
+        'pages/${name}_form_page.dart': _formPage(name, className, title),
+      },
+      if (crud) ...{
+        'pages/${name}_show_page.dart': _showPage(name, className, title),
+        'pages/${name}_create_page.dart': _createPage(name, className, title),
+        'pages/${name}_edit_page.dart': _editPage(name, className, title),
+      },
+    } else ...{
+      routesPath: routesSource,
+      '${name}_model.dart': _model(className),
+      '${name}_repository.dart': _smallRepository(name, className),
+      controllerPath: controllerSource,
+      if (crud || form)
+        'pages/${name}_form_page.dart': _smallFormPage(name, className, title),
+      if (crud)
+        'pages/${name}_show_page.dart': _smallImports(
+          name,
+          _showPage(name, className, title),
+        ),
     },
-    indexPath: _indexPage(name, className, title, crud, form),
-    if (crud) ...{
-      'pages/${name}_show_page.dart': _showPage(name, className, title),
-      'pages/${name}_create_page.dart': _createPage(name, className, title),
-      'pages/${name}_edit_page.dart': _editPage(name, className, title),
-    },
+    indexPath: indexTemplate(name, className, title, crud, form),
   };
   final testBase = p.join('test', 'modules', name);
   _writeModuleFile(
     p.join(testBase, '${name}_controller_test.dart'),
     _controllerTest(name, className, testImportBase),
   );
-  if (form) {
+  if (form && full) {
     _writeModuleFile(
       p.join(testBase, '${name}_form_controller_test.dart'),
       _formControllerTest(name, className, testImportBase),
     );
   }
+  final formPage = full
+      ? 'const ${className}FormPage()'
+      : '${className}FormPage(controller: widget.controller)';
   var retainedSource = false;
   for (final entry in files.entries) {
     final path = p.join(base, entry.key);
@@ -901,7 +944,7 @@ void _makeModule(List<String> args) {
       path,
       entry.value,
       replaceExact: wireForm
-          ? _indexPageTemplate(name, className, title, crud)
+          ? indexTemplate(name, className, title, crud, false)
           : null,
     )) {
       retainedSource = true;
@@ -912,14 +955,20 @@ void _makeModule(List<String> args) {
           'Then add an Open form button to AppBar.actions and use this '
           'as its onPressed callback:\n'
           '() => Navigator.of(context).push(MaterialPageRoute<void>('
-          'builder: (_) => const ${className}FormPage()))',
+          'builder: (_) => $formPage))',
         );
       }
     }
   }
   if (crud) {
     _ensureCrudUiDependency(pubspec, pubspecSource, pubspecDoc);
-    _wireCrudRoutes(name, className, title, retainedSource: retainedSource);
+    _wireCrudRoutes(
+      name,
+      className,
+      title,
+      full: full,
+      retainedSource: retainedSource,
+    );
   }
   _addToModuleMap(name, '/$name');
   stdout.writeln('Created ${crud ? 'CRUD ' : ''}module: $name');
@@ -1007,6 +1056,7 @@ void _wireCrudRoutes(
   String name,
   String className,
   String title, {
+  required bool full,
   required bool retainedSource,
 }) {
   final path = p.join('lib', 'app', 'routes', 'app_router.dart');
@@ -1022,13 +1072,17 @@ void _wireCrudRoutes(
   final createCase = "(['', '$name', 'create'], _)";
   final showCase = "(['', '$name', _], final int id)";
   final editCase = "(['', '$name', _, 'edit'], final int id)";
-  final imports =
-      """import '$moduleImport';
-import '../modules/$name/${name}_routes.dart';
-import '../modules/$name/pages/${name}_index_page.dart';
-import '../modules/$name/pages/${name}_create_page.dart';
-import '../modules/$name/pages/${name}_show_page.dart';
-import '../modules/$name/pages/${name}_edit_page.dart';""";
+  final pages = full
+      ? ['index', 'create', 'show', 'edit']
+      : ['index', 'form', 'show'];
+  final createPage = full ? 'Create' : 'Form';
+  final editPage = full ? 'Edit' : 'Form';
+  final imports = [
+    "import '$moduleImport';",
+    if (full) "import '../modules/$name/${name}_routes.dart';",
+    for (final page in pages)
+      "import '../modules/$name/pages/${name}_${page}_page.dart';",
+  ].join('\n');
   final routes =
       '''      $indexCase => page(
         settings,
@@ -1041,7 +1095,7 @@ import '../modules/$name/pages/${name}_edit_page.dart';""";
       $createCase => page(
         settings,
         create: ${className}Module.controller,
-        builder: (controller) => ${className}CreatePage(controller: controller),
+        builder: (controller) => $className${createPage}Page(controller: controller),
       ),
       $showCase => page(
         settings,
@@ -1051,7 +1105,7 @@ import '../modules/$name/pages/${name}_edit_page.dart';""";
       $editCase => page(
         settings,
         create: ${className}Module.controller,
-        builder: (controller) => ${className}EditPage(controller: controller, id: id),
+        builder: (controller) => $className${editPage}Page(controller: controller, id: id),
       ),''';
   final destination =
       '''    $indexRoute: ShellDestination(
@@ -1891,29 +1945,32 @@ Primary entry points:
 
 Use this flow for feature work:
 
-Page -> Controller -> Service -> Repository -> RemoteDataSource -> Nimvello.api
+Page -> Controller -> Repository -> Nimvello.api
 
 Rules:
 - Pages render UI and call controller methods.
 - Controllers coordinate state, validation, navigation, and user feedback.
-- Services own business operations and call repositories.
-- Repositories choose data sources and keep persistence decisions out of services.
-- Remote data sources are the only layer that calls `Nimvello.api`.
+- Repositories are the only layer that calls `Nimvello.api`. `ApiRepository` covers a REST resource; override or add methods where the API differs.
 - Models expose `fromJson` and `toJson` for analyzer-friendly API boundaries.
+
+Add a layer only when it has work to do:
+- A service between controller and repository, for business rules that span repositories or that several controllers share.
+- A data source under the repository, when the data comes from more than one place, such as the API and a local cache.
+
+`make:module --full` generates both. A module that already has them keeps them.
 ''');
   _write(p.join(dir, 'conventions.md'), '''# Conventions
 
 Feature modules live in `lib/app/modules/<module>`.
 
 CRUD module layout:
-- `<module>_module.dart` local dependency factory.
-- `<module>_routes.dart` route constants/helpers.
-- `models/<module>_model.dart` DTO/domain model.
-- `data/<module>_remote_data_source.dart` API adapter.
-- `data/<module>_repository.dart` repository implementation.
-- `services/<module>_service.dart` business service.
-- `controllers/<module>_controller.dart` view controller.
-- `pages/<module>_index_page.dart`, plus `show/create/edit` pages for CRUD.
+- `<module>_module.dart` local dependency factory and route constants/helpers.
+- `<module>_model.dart` DTO/domain model.
+- `<module>_repository.dart` API access.
+- `<module>_controller.dart` view controller.
+- `pages/<module>_index_page.dart`, plus `show` and `form` pages for CRUD. The form page creates and edits.
+
+`make:module --full` puts the files in `models/`, `data/`, `services/`, and `controllers/` instead, with a service, a data source, and separate `create` and `edit` pages.
 
 Texts for the user are in `lang/<locale>.json`. Read them with `'posts.created'.trans({'name': name})`, and add a language with `nimvello make:lang <locale>`.
 
@@ -1945,7 +2002,7 @@ CRUD modules expect RESTful resources:
   _write(p.join(dir, 'agent-rules.md'), '''# Agent Rules
 
 - Keep generated modules analyzer-friendly.
-- Follow Page -> Controller -> Service -> Repository -> RemoteDataSource.
+- Follow Page -> Controller -> Repository. Add a service or a data source only when `architecture.md` calls for one.
 - Keep feature dependencies local to each module factory.
 - Add routes in `lib/app/routes/app_routes.dart` and `app_router.dart` when exposing a module from app navigation.
 - Avoid broad refactors while adding one feature.
@@ -2657,6 +2714,210 @@ void main() {
     expect(controller.firstError('name'), isNull);
     controller.onClose();
   });
+}
+''';
+
+String _smallModule(String name, String className, bool crud) =>
+    '''import '${name}_controller.dart';
+import '${name}_repository.dart';
+
+class ${className}Module {
+  const ${className}Module._();
+
+  static ${className}Controller controller() =>
+      ${className}Controller(const ${className}Repository());
+}
+
+${_moduleRoutes(name, className, crud)}''';
+
+String _smallRepository(String name, String className) =>
+    '''import 'package:nimvello/nimvello.dart';
+
+import '${name}_model.dart';
+
+class ${className}Repository extends ApiRepository<${className}Model> {
+  const ${className}Repository() : super('/$name', ${className}Model.fromJson);
+}
+''';
+
+String _smallController(String name, String className) =>
+    '''import 'package:nimvello/nimvello.dart';
+
+import '${name}_model.dart';
+import '${name}_repository.dart';
+
+class ${className}Controller extends NimvelloFormController {
+  final ${className}Repository repository;
+
+  ${className}Controller(this.repository);
+
+  Future<List<${className}Model>> load() async {
+    return await run(repository.index) ?? [];
+  }
+
+  Future<${className}Model?> show(int id) {
+    return run(() => repository.show(id));
+  }
+
+  Future<${className}Model?> create(Map<String, dynamic> data) {
+    return run(
+      () => repository.store(data),
+      successMessage: '$className created',
+    );
+  }
+
+  Future<${className}Model?> updateRecord(int id, Map<String, dynamic> data) {
+    return run(
+      () => repository.update(id, data),
+      successMessage: '$className updated',
+    );
+  }
+
+  Future<bool> destroy(int id) async {
+    await run(
+      () => repository.destroy(id),
+      successMessage: '$className deleted',
+    );
+    return error.value.isEmpty;
+  }
+}
+''';
+
+/// Points the imports of a `--full` page at the files of a small module.
+String _smallImports(String name, String page) {
+  return page
+      .replaceAll("'../controllers/", "'../")
+      .replaceAll("'../models/", "'../")
+      .replaceAll("'../${name}_routes.dart'", "'../${name}_module.dart'");
+}
+
+String _smallIndexPage(
+  String name,
+  String className,
+  String title,
+  bool crud,
+  bool form,
+) {
+  final page = _smallImports(
+    name,
+    _indexPageTemplate(name, className, title, crud),
+  );
+  if (!form) return page;
+  final model = "import '../${name}_model.dart';\n";
+  const build = '  @override\n  Widget build(';
+  final create =
+      '''
+  Future<void> _create() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ${className}FormPage(controller: widget.controller),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _items = widget.controller.load();
+    });
+  }
+
+''';
+  final appBar = "AppBar(title: const Text('$title')";
+  const button =
+      "IconButton(tooltip: 'Create', onPressed: _create, icon: const Icon(Icons.add))";
+  return page
+      .replaceFirst(model, "${model}import '${name}_form_page.dart';\n")
+      .replaceFirst(build, '$create$build')
+      .replaceFirst(appBar, '$appBar, actions: [$button]');
+}
+
+String _smallFormPage(String name, String className, String title) =>
+    '''import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart' show Obx;
+
+import '../${name}_controller.dart';
+import '../${name}_model.dart';
+import '../${name}_module.dart';
+
+/// Creates a record, or edits the one with [id].
+class ${className}FormPage extends StatefulWidget {
+  final ${className}Controller controller;
+  final int? id;
+
+  const ${className}FormPage({required this.controller, this.id, super.key});
+
+  @override
+  State<${className}FormPage> createState() => _${className}FormPageState();
+}
+
+class _${className}FormPageState extends State<${className}FormPage> {
+  final _data = <String, dynamic>{};
+  Future<${className}Model?>? _item;
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.id;
+    if (id != null) _item = widget.controller.show(id);
+  }
+
+  Future<void> _save(${className}Model? item) async {
+    final controller = widget.controller;
+    if (controller.loading.value) return;
+    if (!controller.validateForm()) return;
+    controller.formKey.currentState!.save();
+    final id = widget.id;
+    final data = <String, dynamic>{...?item?.toJson(), ..._data};
+    final saved = id == null
+        ? await controller.create(data)
+        : await controller.updateRecord(id, data);
+    if (saved == null || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacementNamed<void, void>(${className}Routes.index);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final editing = widget.id != null;
+    return Scaffold(
+      appBar: AppBar(title: Text(editing ? 'Edit $title' : 'Create $title')),
+      body: FutureBuilder<${className}Model?>(
+        future: _item,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final item = snapshot.data;
+          if (editing && item == null) {
+            return Center(child: Text(controller.errorMessage ?? 'Record not found.'));
+          }
+          return Form(
+            key: controller.formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: <Widget>[
+                TextFormField(
+                  initialValue: item?.name,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  validator: controller.rules('name', 'required|max:255'),
+                  onSaved: (value) => _data['name'] = value?.trim(),
+                ),
+                const SizedBox(height: 16),
+                Obx(() => FilledButton(
+                  onPressed: controller.loading.value ? null : () => _save(item),
+                  child: const Text('Save'),
+                )),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 ''';
 

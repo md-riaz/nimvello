@@ -7,13 +7,19 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sample/app/modules/posts/posts_routes.dart';
+import 'package:sample/app/modules/articles/articles_routes.dart';
+import 'package:sample/app/modules/labels/labels_module.dart';
+import 'package:sample/app/modules/labels/pages/labels_index_page.dart';
+import 'package:sample/app/modules/posts/posts_module.dart';
 import 'package:sample/app/routes/app_router.dart';
 import 'package:sample/main.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart' show AdaptiveShell, ResponsiveDataTable;
 
-class PostsBackend implements HttpClientAdapter {
+class Backend implements HttpClientAdapter {
+  Backend(this.endpoint);
+
+  final String endpoint;
   final requests = <(String, String)>[];
   final names = {7: 'Sample post'};
   Completer<void>? initialIndex;
@@ -27,30 +33,31 @@ class PostsBackend implements HttpClientAdapter {
     final request = (options.method, options.path);
     requests.add(request);
     Map<String, Object?> record(int id) => {'id': id, 'name': names[id]};
+    if (options.method == 'POST' && (options.data as Map)['name'] == 'Taken') {
+      return _json(422, {
+        'message': 'Not saved.',
+        'errors': {
+          'name': ['The name has already been taken.'],
+        },
+      });
+    }
     final Object? result;
-    switch (request) {
-      case ('GET', '/posts'):
+    switch ((options.method, options.path.replaceFirst(endpoint, ''))) {
+      case ('GET', ''):
         result = names.keys.map(record).toList();
         if (initialIndex case final pending?) {
           initialIndex = null;
           await pending.future;
         }
-      case ('GET', '/posts/7'):
+      case ('GET', '/7'):
         result = record(7);
-      case ('POST', '/posts') when (options.data as Map)['name'] == 'Taken':
-        return _json(422, {
-          'message': 'The given data was invalid.',
-          'errors': {
-            'name': ['The name has already been taken.'],
-          },
-        });
-      case ('POST', '/posts'):
+      case ('POST', ''):
         names[8] = (options.data as Map)['name'] as String;
         result = record(8);
-      case ('PUT', '/posts/7'):
+      case ('PUT', '/7'):
         names[7] = (options.data as Map)['name'] as String;
         result = record(7);
-      case ('DELETE', '/posts/8'):
+      case ('DELETE', '/8'):
         names.remove(8);
         result = null;
       default:
@@ -118,123 +125,149 @@ void main() {
     expect(find.text('Next step'), findsOneWidget);
   });
 
-  testWidgets('the app shell opens the CRUD index and its child routes', (
+  // The default module and one made with --full look and behave the same.
+  for (final (title, full, show, createRoute) in [
+    ('Posts', false, PostsRoutes.show(7), PostsRoutes.create),
+    ('Articles', true, ArticlesRoutes.show(7), ArticlesRoutes.create),
+  ]) {
+    final path = '/${title.toLowerCase()}';
+    testWidgets('the app shell opens the $title index and its child routes', (
+      tester,
+    ) async {
+      final firstGet = Completer<void>();
+      final api = Backend(path)..initialIndex = firstGet;
+      Nimvello.api.dio.httpClientAdapter = api;
+      await tester.pumpWidget(const SampleApp());
+      await tester.pumpAndSettle();
+      expect(find.text('Ada Lovelace'), findsOneWidget);
+      expect(find.byType(AdaptiveShell), findsOneWidget);
+      expect(find.byType(NavigationRail), findsOneWidget);
+      await tester.tap(find.text(title));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final create = find.byWidgetPredicate(
+        (widget) => widget is IconButton && widget.tooltip == 'Create',
+      );
+      expect(api.requests, [('GET', path)]);
+      expect(tester.widget<IconButton>(create).onPressed, isNull);
+      expect(find.text('Create $title'), findsNothing);
+      firstGet.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(create).onPressed, isNotNull);
+      expect(
+        find.byWidgetPredicate((widget) => widget is ResponsiveDataTable),
+        findsOneWidget,
+      );
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(api.requests, [('GET', path)]);
+
+      await tester.tap(find.text('Sample post'));
+      await tester.pumpAndSettle();
+      expect(find.text('$title details'), findsOneWidget);
+      expect(
+        ModalRoute.of(tester.element(find.text('$title details')))!.settings.name,
+        show,
+      );
+      expect(api.requests, contains(('GET', '$path/7')));
+      Nimvello.nav.back<void>();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit $title'), findsOneWidget);
+      expect(find.text('Sample post'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), 'Updated post');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Updated post'), findsOneWidget);
+      expect(api.requests, contains(('PUT', '$path/7')));
+
+      final requestsBeforeCreate = api.requests.length;
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(find.text('Create $title'), findsOneWidget);
+      expect(
+        ModalRoute.of(tester.element(find.text('Create $title')))!.settings.name,
+        createRoute,
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(api.requests, hasLength(requestsBeforeCreate));
+      await tester.enterText(find.byType(TextFormField), 'Taken');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create $title'), findsOneWidget);
+      expect(find.text('The name has already been taken.'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), 'New post');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('New post'), findsOneWidget);
+      expect(api.requests.skip(requestsBeforeCreate), [
+        ('POST', path),
+        ('POST', path),
+        ('GET', path),
+      ]);
+
+      await tester.tap(find.byTooltip('Delete').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(api.requests, isNot(contains(('DELETE', '$path/8'))));
+      await tester.tap(find.byTooltip('Delete').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('New post'), findsNothing);
+      expect(api.requests, contains(('DELETE', '$path/8')));
+
+      if (full) {
+        await tester.tap(find.byTooltip('Open form'));
+        await tester.pumpAndSettle();
+        expect(find.text('$title form'), findsOneWidget);
+        await tester.tap(find.text('Validate'));
+        await tester.pumpAndSettle();
+        expect(find.text('This field is required.'), findsOneWidget);
+        Nimvello.nav.back<void>();
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Users'),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Ada Lovelace'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a module with only a form saves and reloads its list', (
     tester,
   ) async {
-    final firstGet = Completer<void>();
-    final api = PostsBackend()..initialIndex = firstGet;
-    Nimvello.api.dio.httpClientAdapter = api;
-    await tester.pumpWidget(const SampleApp());
-    await tester.pumpAndSettle();
-    expect(find.text('Ada Lovelace'), findsOneWidget);
-    expect(find.byType(AdaptiveShell), findsOneWidget);
-    expect(find.byType(NavigationRail), findsOneWidget);
-    await tester.tap(find.text('Posts'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    final create = find.byWidgetPredicate(
-      (widget) => widget is IconButton && widget.tooltip == 'Create',
+    Nimvello.api.dio.httpClientAdapter = Backend('/labels');
+    final controller = LabelsModule.controller();
+    addTearDown(controller.onClose);
+    await tester.pumpWidget(
+      MaterialApp(home: LabelsIndexPage(controller: controller)),
     );
-    expect(api.requests, [('GET', '/posts')]);
-    expect(tester.widget<IconButton>(create).onPressed, isNull);
-    expect(find.text('Create Posts'), findsNothing);
-    firstGet.complete();
     await tester.pumpAndSettle();
-    expect(tester.widget<IconButton>(create).onPressed, isNotNull);
-    expect(
-      find.byWidgetPredicate((widget) => widget is ResponsiveDataTable),
-      findsOneWidget,
-    );
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(400, 800);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
+    expect(find.text('New label'), findsNothing);
+    await tester.tap(find.byTooltip('Create'));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(api.requests, [('GET', '/posts')]);
-
-    await tester.tap(find.text('Sample post'));
-    await tester.pumpAndSettle();
-    expect(find.text('Posts details'), findsOneWidget);
-    expect(
-      ModalRoute.of(tester.element(find.text('Posts details')))!.settings.name,
-      PostsRoutes.show(7),
-    );
-    expect(api.requests, contains(('GET', '/posts/7')));
-    Nimvello.nav.back<void>();
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('Edit'));
-    await tester.pumpAndSettle();
-    expect(find.text('Edit Posts'), findsOneWidget);
-    expect(find.text('Sample post'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), 'Updated post');
+    await tester.enterText(find.byType(TextFormField), 'New label');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('Updated post'), findsOneWidget);
-    expect(api.requests, contains(('PUT', '/posts/7')));
-
-    final requestsBeforeCreate = api.requests.length;
-    await tester.tap(create);
-    await tester.pumpAndSettle();
-    expect(find.text('Create Posts'), findsOneWidget);
-    expect(
-      ModalRoute.of(tester.element(find.text('Create Posts')))!.settings.name,
-      PostsRoutes.create,
-    );
-    await tester.enterText(find.byType(TextFormField), 'Taken');
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(find.text('Create Posts'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(TextFormField),
-        matching: find.text('The name has already been taken.'),
-      ),
-      findsOneWidget,
-    );
-    await tester.enterText(find.byType(TextFormField), 'New post');
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(find.text('New post'), findsOneWidget);
-    expect(api.requests.skip(requestsBeforeCreate), [
-      ('POST', '/posts'),
-      ('POST', '/posts'),
-      ('GET', '/posts'),
-    ]);
-
-    await tester.tap(find.byTooltip('Delete').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(api.requests, isNot(contains(('DELETE', '/posts/8'))));
-    await tester.tap(find.byTooltip('Delete').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
-    await tester.pumpAndSettle();
-    expect(find.text('New post'), findsNothing);
-    expect(api.requests, contains(('DELETE', '/posts/8')));
-
-    await tester.tap(find.byTooltip('Open form'));
-    await tester.pumpAndSettle();
-    expect(find.text('Posts form'), findsOneWidget);
-    await tester.tap(find.text('Validate'));
-    await tester.pumpAndSettle();
-    expect(find.text('This field is required.'), findsOneWidget);
-    Nimvello.nav.back<void>();
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text('Users'),
-    ));
-    await tester.pumpAndSettle();
-    expect(find.text('Ada Lovelace'), findsOneWidget);
+    expect(find.text('Create Labels'), findsNothing);
+    expect(find.text('New label'), findsOneWidget);
   });
 
   testWidgets(
     'a direct edit route loads its record and invalid IDs make no request',
     (tester) async {
-      final api = PostsBackend();
+      final api = Backend('/posts');
       Nimvello.api.dio.httpClientAdapter = api;
       await tester.pumpWidget(
         const SampleApp(initialRoute: '/posts/7/edit?source=link'),
