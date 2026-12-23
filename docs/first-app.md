@@ -132,6 +132,12 @@ The generated login form sends what the user typed:
 {"email": "admin@example.com", "password": "password"}
 ```
 
+If the login fails, answer 422 as Laravel's `ValidationException` does. The form shows each message under its field:
+
+```json
+{"message": "These credentials do not match our records.", "errors": {"email": ["These credentials do not match our records."]}}
+```
+
 Return either a flat payload or the same payload under `data`:
 
 ```json

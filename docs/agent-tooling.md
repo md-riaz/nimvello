@@ -61,6 +61,7 @@ The registry keeps its existing `layers` / `components` / `name` / `file` struct
 | `boundary` | [Framework / app boundary](framework-app-boundary.md) |
 | `auth` | [Auth and logout safety](auth.md) |
 | `api-client` | [API client](api-client.md) |
+| `forms` | [Forms and validation](forms.md) |
 | `permissions` | [Permissions](permissions.md) |
 | `notifications` | [Notifications](notifications.md) |
 | `scaffolding` | [Generated modules](scaffolding.md) |

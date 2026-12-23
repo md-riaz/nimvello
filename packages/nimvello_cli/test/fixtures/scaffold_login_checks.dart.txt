@@ -28,7 +28,13 @@ class Backend implements HttpClientAdapter {
     if (options.path == '/auth/login') {
       final data = options.data as Map;
       if (data['password'] != 'secret') {
-        return _json(422, {'message': 'These credentials do not match.'});
+        const message = 'These credentials do not match.';
+        return _json(422, {
+          'message': message,
+          'errors': {
+            'email': [message],
+          },
+        });
       }
       return _json(200, {
         'token': 'token-1',
@@ -79,12 +85,23 @@ void main() {
 
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
-    expect(find.text('Email is required'), findsOneWidget);
+    expect(find.text('This field is required.'), findsNWidgets(2));
     expect(backend.requests, isEmpty);
 
     await signIn(tester, 'wrong');
     expect(find.byType(LoginPage), findsOneWidget);
-    expect(find.text('These credentials do not match.'), findsOneWidget);
+    for (final place in [
+      find.byType(TextFormField).first,
+      find.byType(SnackBar),
+    ]) {
+      expect(
+        find.descendant(
+          of: place,
+          matching: find.text('These credentials do not match.'),
+        ),
+        findsOneWidget,
+      );
+    }
 
     await signIn(tester, 'secret');
     expect(find.byType(LoginPage), findsNothing);
