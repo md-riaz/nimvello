@@ -457,6 +457,17 @@ String? addLocaleToConfig(String main, String locale) {
   return main.replaceRange(end, end, ", '$locale'");
 }
 
+/// Removes the lines with which `nimvello new` turns notifications off, so that
+/// a new app doesn't ask its API for `/notifications`.
+String enableNotifications(String main) => main.replaceFirst(
+  RegExp(
+    r'^ *// `nimvello make:notifications` and .*\r?\n'
+    r' *notifications: NotificationConfig\(enabled: false\),\r?\n',
+    multiLine: true,
+  ),
+  '',
+);
+
 /// Lets a release build reach the API: Flutter's Android template asks for
 /// network access in debug and profile builds only.
 String addInternetPermission(String manifest) {

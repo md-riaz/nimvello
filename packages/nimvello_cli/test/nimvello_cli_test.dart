@@ -1050,6 +1050,34 @@ void main() {
     },
   );
 
+  test('a new app asks for no notifications until they are added', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_notify_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+    for (final (name, command) in [
+      ('center', ['make:notifications']),
+      ('push', ['install', 'nimvello_fcm', '--no-pub-get']),
+    ]) {
+      final created = await Process.run(Platform.resolvedExecutable, [
+        cli,
+        'new',
+        name,
+        ..._appFilesOnly,
+      ], workingDirectory: temp.path);
+      expect(created.exitCode, 0, reason: '${created.stderr}');
+      final main = File('${temp.path}/$name/lib/main.dart');
+      expect(main.readAsStringSync(), contains('(enabled: false)'));
+
+      final added = await Process.run(Platform.resolvedExecutable, [
+        cli,
+        ...command,
+      ], workingDirectory: '${temp.path}/$name');
+      expect(added.exitCode, 0, reason: '${added.stderr}');
+      expect(added.stdout, contains('Turned notifications on'));
+      expect(main.readAsStringSync(), isNot(contains('NotificationConfig')));
+    }
+  });
+
   test('every package that others depend on gets an override', () {
     final shared = <String>{};
     for (final package in Directory('..').listSync().whereType<Directory>()) {

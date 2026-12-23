@@ -1430,6 +1430,7 @@ String _readIfExists(File file) =>
     file.existsSync() ? file.readAsStringSync() : '';
 
 void _makeNotifications(List<String> args) {
+  _enableNotifications();
   if (args.isNotEmpty) _fail('make:notifications does not accept arguments.');
 
   final base = p.join('lib', 'app', 'modules', 'notifications');
@@ -1719,6 +1720,7 @@ self.addEventListener('fetch', (event) => {
 ''';
 
 void _installPush(List<String> args) {
+  _enableNotifications();
   final fcm = args.contains('--fcm');
   final local = args.contains('--local');
   if (args.length != 1 || fcm == local) {
@@ -1787,6 +1789,10 @@ void _install(List<String> args, {bool notes = true}) {
   stdout.writeln(
     'Added ${package.name}: ${package.constraint} to pubspec.yaml.',
   );
+
+  if (name == 'nimvello_fcm' || name == 'nimvello_local_notifications') {
+    _enableNotifications();
+  }
 
   // Packages that only add a dependency (no plugins: [...] wiring — see
   // NimvelloPackageInstall.wiresPlugin) have nothing for wirePluginIntoBoot to
@@ -1886,6 +1892,16 @@ void _install(List<String> args, {bool notes = true}) {
     }
   }
   stdout.writeln('Installed ${package.name}.');
+}
+
+/// Turns the notifications of a new app on, which `nimvello new` leaves off.
+void _enableNotifications() {
+  final mainFile = File(p.join('lib', 'main.dart'));
+  final main = _readIfExists(mainFile);
+  final updated = enableNotifications(main);
+  if (updated == main) return;
+  mainFile.writeAsStringSync(updated);
+  stdout.writeln('Turned notifications on in ${mainFile.path}.');
 }
 
 /// Puts the two files that the database needs in a browser into `web/`. They
@@ -2290,6 +2306,8 @@ Future<void> main() async {
         defaultValue: 'https://api.example.com/api',
       ),
       locales: ['en'],
+      // `nimvello make:notifications` and the push packages turn this on.
+      notifications: NotificationConfig(enabled: false),
     ),
   );
   runApp(const {{appClass}}());

@@ -36,6 +36,8 @@
 - `nimvello install nimvello_db` followed by `nimvello install nimvello_offline` left an app from Git that couldn't be resolved, so nothing ran. The CLI now also writes a `dependency_overrides` entry for a package that other Nimvello packages use too. In an app that has the problem, delete `nimvello_db` from the pubspec and install it again. The command now exits with 1 when `pub get` fails.
 - `nimvello make:migration` always wrote version 1. It now takes the next free version, starting at 2, and adds the migration to the app's database.
 
+- A new app no longer sends `GET /notifications` after every login. `nimvello new` leaves notifications off, and `nimvello make:notifications`, `install:push`, and the push packages turn them on.
+
 ### Added
 
 - `nimvello make:module notes --offline` writes a CRUD module that works without a connection: the table, a repository that saves on the device first, and pages that sync with the server. See [A module that works offline](docs/scaffolding.md#a-module-that-works-offline).
