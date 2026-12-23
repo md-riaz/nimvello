@@ -934,7 +934,11 @@ PluginWireResult wirePluginIntoBoot(
     if (imports.isEmpty) {
       content = '$importLine\n$content';
     } else {
-      final lastImportEnd = imports.last.end;
+      // With the other packages, before the app's own files.
+      final packages = imports.where((match) {
+        return match.group(0)!.contains(RegExp('[\'"]package:'));
+      });
+      final lastImportEnd = (packages.lastOrNull ?? imports.last).end;
       content = content.replaceRange(
         lastImportEnd,
         lastImportEnd,
