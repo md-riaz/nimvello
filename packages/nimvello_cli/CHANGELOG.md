@@ -9,6 +9,7 @@
 - `new` writes `lang/en.json` with the texts of the dashboard, and `make:lang <locale>` adds a language.
 - `new` with `macos` in `--platforms` lets the app reach the network, which Flutter's macOS template doesn't.
 - `doctor` prints required and detected Flutter/Dart versions and warns when either is missing or below the baseline.
+- `install` wires `nimvello_fcm` and `nimvello_local_notifications` into `plugins: [...]`.
 
 ## 0.0.1
 

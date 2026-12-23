@@ -37,10 +37,8 @@ import 'push_adapter.dart';
 /// Then pass it to `Nimvello.boot`:
 /// ```dart
 /// await Nimvello.boot(
-///   config: NimvelloConfig(
-///     ...,
-///     notifications: NotificationConfig(pushAdapter: pushAdapter),
-///   ),
+///   config: config,
+///   pushAdapter: pushAdapter,
 /// );
 /// ```
 class FcmPushAdapter implements PushAdapter {

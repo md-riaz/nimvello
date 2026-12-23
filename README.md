@@ -1,6 +1,6 @@
 # Nimvello
 
-Laravel-like productivity for Flutter apps.
+Rapid Flutter app development with less code, for any JSON API.
 
 [Build your first Nimvello app](docs/first-app.md) with a users list that runs without a backend.
 
@@ -48,8 +48,8 @@ Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolch
 | `nimvello_offline` | Offline-first data layer: connectivity, write outbox, optimistic repository over nimvello_db. | `plugins: [NimvelloOfflinePlugin()]` (automatic) | [offline](docs/packages/offline.md) |
 | `nimvello_db` | Reactive local database on drift (native and web WASM SQLite). | `plugins: [NimvelloDbPlugin(...)]` (automatic) | [db](docs/packages/db.md) |
 | `nimvello_env` | `.env` config and dev/staging/prod flavors. | `plugins: [NimvelloEnvPlugin()]` (automatic) | [env](docs/packages/env.md) |
-| `nimvello_fcm` | Firebase Cloud Messaging push adapter. | `pushAdapter: FcmAdapter()` (manual) | [fcm](docs/packages/fcm.md) |
-| `nimvello_local_notifications` | On-device local notifications adapter. | `localAdapter: LocalNotificationsAdapter()` (manual) | [local-notifications](docs/packages/local-notifications.md) |
+| `nimvello_fcm` | Firebase Cloud Messaging push adapter. | `plugins: [FcmAdapter()]` (automatic), then set up Firebase | [fcm](docs/packages/fcm.md) |
+| `nimvello_local_notifications` | On-device local notifications adapter. | `plugins: [LocalNotificationsAdapter()]` (automatic) | [local-notifications](docs/packages/local-notifications.md) |
 | `nimvello_desktop` | Desktop lifecycle: close-to-tray, single instance, protocol activation, auto-start, suspend/resume. | Manual — construct `DesktopCoordinator` in `main()` | [desktop](docs/packages/desktop.md) |
 | `nimvello_http` | Typed Dio requests, API errors, interceptors, and mock APIs. | Manual — construct `ApiHttpClient` | [http](docs/packages/http.md) |
 | `nimvello_media` | File and image picking, reactive attachments, and upload contracts. | Manual — construct `MediaService` and provide an upload adapter | [media](docs/packages/media.md) |

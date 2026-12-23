@@ -10,7 +10,7 @@ Nimvello's core (`package:nimvello`) stays deliberately small — auth, API clie
 
 You've already seen this philosophy in a few places:
 
-- **`PushAdapter`** — swap in `FcmPushAdapter` or your own provider without touching `NotificationService`.
+- **`PushAdapter`** — swap in `FcmAdapter` or your own provider without touching `NotificationService`.
 - **`UploadAdapter`** — plug in S3, Cloudinary, or a local disk adapter for media uploads.
 - **`ApiInterceptor`** — add logging, retries, or auth refresh to the shared Dio client.
 
@@ -76,6 +76,26 @@ await Nimvello.boot(
 
 Plugins register in list order, after every core service (auth, API, storage, notifications, media, etc.) is already available — so a plugin's `register` can safely call `context.find<NimvelloApiService>()` or any other core service.
 
+### Notification adapters are plugins too
+
+A plugin that implements `PushAdapter` or `LocalNotificationAdapter` is used as the app's adapter. The official ones, `FcmAdapter` and `LocalNotificationsAdapter`, work this way, and so can your own:
+
+```dart
+class OneSignalAdapter extends NimvelloPlugin implements PushAdapter {
+  @override
+  String get name => 'my_onesignal';
+
+  @override
+  Future<void> register(NimvelloContext context) async {}
+
+  // init, requestPermission, getToken, ... as PushAdapter asks.
+}
+```
+
+The first of each kind in the list is used. Adapters start after sign-in. One that can't start on a platform prints the reason in the debug console, and the app goes on without it.
+
+An adapter that isn't a plugin goes in `pushAdapter:` or `localAdapter:` of `Nimvello.boot()`. These win over the list.
+
 ## Introspection
 
 ```dart
@@ -92,13 +112,13 @@ Six official packages are installable with `nimvello install <package>`:
 - [`nimvello_offline`](packages/offline.md) — the reference implementation: connectivity awareness plus an offline write queue, installed as `plugins: [NimvelloOfflinePlugin()]`.
 - [`nimvello_db`](packages/db.md) — a cross-platform local database with an Eloquent-style query API, installed as `plugins: [NimvelloDbPlugin(location: DbLocation.applicationSupport)]`.
 - [`nimvello_env`](packages/env.md) — Laravel-style `.env` config and dev/staging/prod flavors, installed as `plugins: [NimvelloEnvPlugin()]`.
-- [`nimvello_fcm`](packages/fcm.md) — a Firebase Cloud Messaging `PushAdapter`, wired as `Nimvello.boot(pushAdapter: FcmAdapter())`.
-- [`nimvello_local_notifications`](packages/local-notifications.md) — a `flutter_local_notifications`-backed `LocalNotificationAdapter`, wired as `Nimvello.boot(localAdapter: LocalNotificationsAdapter())`.
-- [`nimvello_flutter_ui`](packages/ui.md) — the design system. Not a plugin and not a boot argument: it is applied through your app's `theme:`.
+- [`nimvello_fcm`](packages/fcm.md) — a Firebase Cloud Messaging `PushAdapter`, installed as `plugins: [FcmAdapter()]`. Firebase itself is yours to set up.
+- [`nimvello_local_notifications`](packages/local-notifications.md) — a `flutter_local_notifications`-backed `LocalNotificationAdapter`, installed as `plugins: [LocalNotificationsAdapter()]`.
+- [`nimvello_flutter_ui`](packages/ui.md) — the design system. Not a plugin: it is applied through your app's `theme:`.
 
-`nimvello_offline`, `nimvello_db`, and `nimvello_env` are built on the `NimvelloPlugin`/`NimvelloContext` contract described above, and `nimvello install <package>` can fully auto-wire them into `plugins: [...]`. `nimvello_fcm` and `nimvello_local_notifications` are a different shape: instead of a `NimvelloPlugin`, each ships a single adapter class passed to a *named* `Nimvello.boot()` argument (`pushAdapter:`/`localAdapter:` — the same extension points `PushAdapter`/`LocalNotificationAdapter` mentioned earlier on this page). `wirePluginIntoBoot` only knows how to splice into the `plugins:` list, so it cannot auto-wire a named argument — and `nimvello_fcm` additionally requires manual Firebase platform setup (`flutterfire configure`, `Firebase.initializeApp()`) that no CLI can perform for you anyway. For those two, `nimvello install <package>` adds the pub dependency and prints the manual wiring/setup steps instead of touching `main()`.
+`nimvello install <package>` adds the dependency and puts the plugin into `plugins: [...]` in `lib/main.dart`. Steps that need you, such as Firebase's own setup, are printed.
 
-Note that `nimvello_env` is a special case even among the plugin-wired packages: its primary API, the static `NimvelloEnv` facade, is designed to be used in `main()` *before* `Nimvello.boot()` runs at all (e.g. to build `NimvelloConfig.apiBaseUrl` from a loaded `.env` value) — `NimvelloEnvPlugin` itself is only needed for DI/introspection. See [nimvello_env →](packages/env.md) for the full boot sequence.
+Note that `nimvello_env` is a special case: its primary API, the static `NimvelloEnv` facade, is designed to be used in `main()` *before* `Nimvello.boot()` runs at all (e.g. to build `NimvelloConfig.apiBaseUrl` from a loaded `.env` value) — `NimvelloEnvPlugin` itself is only needed for DI/introspection. See [nimvello_env →](packages/env.md) for the full boot sequence.
 
 Read any of the five pages alongside this one as a worked example of everything above.
 

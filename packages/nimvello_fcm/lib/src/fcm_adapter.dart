@@ -1,11 +1,12 @@
 import 'dart:async';
 
+import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 import 'fcm_client.dart';
 import 'push_message_mapper.dart';
 
-/// A real Firebase Cloud Messaging-backed [PushAdapter].
+/// A real Firebase Cloud Messaging-backed [PushAdapter], installed as a plugin.
 ///
 /// ## Setup
 ///
@@ -20,14 +21,13 @@ import 'push_message_mapper.dart';
 /// await Firebase.initializeApp();
 ///
 /// await Nimvello.boot(
-///   config: NimvelloConfig(
-///     ...,
-///     notifications: NotificationConfig(
-///       pushAdapter: FcmAdapter(),
-///     ),
-///   ),
+///   config: config,
+///   plugins: [FcmAdapter()],
 /// );
 /// ```
+///
+/// Without Firebase the app still starts, but gets no push messages. The debug
+/// console says why.
 ///
 /// All firebase-specific types are confined to [FcmClient] (the injectable
 /// seam) and [pushMessageFromRemoteMessage] (the pure mapping function) — the
@@ -46,8 +46,11 @@ import 'push_message_mapper.dart';
 /// the lifetime of the adapter; [init] (re)subscribes to the Firebase
 /// streams every time it runs, so events start flowing again on the next
 /// login.
-class FcmAdapter implements PushAdapter {
-  final FcmClient _client;
+class FcmAdapter extends NimvelloPlugin implements PushAdapter {
+  final FcmClient? _givenClient;
+
+  // Late, because Firebase may be missing when the app creates this adapter.
+  late final FcmClient _client = _givenClient ?? FirebaseMessagingClient();
 
   final StreamController<PushMessage> _onMessageController =
       StreamController<PushMessage>.broadcast();
@@ -57,17 +60,21 @@ class FcmAdapter implements PushAdapter {
   StreamSubscription<Object?>? _onMessageSub;
   StreamSubscription<Object?>? _onMessageOpenedAppSub;
 
-  FcmAdapter({FcmClient? client})
-    : _client = client ?? FirebaseMessagingClient();
+  FcmAdapter({FcmClient? client}) : _givenClient = client;
+
+  @override
+  String get name => 'nimvello_fcm';
+
+  /// `Nimvello.boot()` uses a plugin that is a [PushAdapter] as the app's push
+  /// adapter, so there is nothing else to register.
+  @override
+  Future<void> register(NimvelloContext context) async {}
 
   @override
   String get provider => 'fcm';
 
   @override
   Future<void> init() async {
-    // Firebase itself must already be initialized by the app (see class doc)
-    // before this adapter is constructed.
-
     // Guard against double-subscription: if init() is called again without
     // an intervening dispose() (or after a previous dispose()), cancel any
     // existing subscriptions before wiring up fresh ones.

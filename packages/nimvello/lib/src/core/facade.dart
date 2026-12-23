@@ -206,15 +206,13 @@ class Nimvello {
     /// HTTP interceptors applied (in order) after the built-in auth injector.
     List<ApiInterceptor> interceptors = const [],
 
-    /// Custom push adapter. Pass an [FcmPushAdapter] (with your Firebase
-    /// closures) or any other [PushAdapter] implementation. Defaults to
-    /// [NoopPushAdapter] when omitted.
+    /// The push adapter, for one that isn't a plugin. Defaults to the first of
+    /// [plugins] that is a [PushAdapter], else to [NoopPushAdapter].
     PushAdapter? pushAdapter,
 
-    /// Custom local-notification adapter. Pass a real adapter such as
-    /// [LocalNotificationsAdapter] from the `nimvello_local_notifications`
-    /// package (or any other [LocalNotificationAdapter] implementation).
-    /// Defaults to [InMemoryLocalNotificationAdapter] when omitted.
+    /// The local-notification adapter, for one that isn't a plugin. Defaults to
+    /// the first of [plugins] that is a [LocalNotificationAdapter], else to
+    /// [InMemoryLocalNotificationAdapter].
     LocalNotificationAdapter? localAdapter,
 
     /// Optional handler invoked when a notification is tapped, so the app owns
@@ -224,7 +222,9 @@ class Nimvello {
 
     /// Official/third-party extensions to self-wire after core services are
     /// registered. Each plugin can add its own services, HTTP interceptors,
-    /// and logout lifecycle hooks via the [NimvelloContext] it receives.
+    /// and logout lifecycle hooks via the [NimvelloContext] it receives. A
+    /// plugin that is a [PushAdapter] or [LocalNotificationAdapter] is used as
+    /// such.
     List<NimvelloPlugin> plugins = const [],
 
     /// Measures startup when given. Read the result from [bootReport], or
@@ -376,9 +376,14 @@ class Nimvello {
     );
     Get.put<NotificationRepository>(notificationRepository, permanent: true);
 
-    final resolvedPushAdapter = pushAdapter ?? NoopPushAdapter();
+    final resolvedPushAdapter =
+        pushAdapter ??
+        plugins.whereType<PushAdapter>().firstOrNull ??
+        NoopPushAdapter();
     final resolvedLocalAdapter =
-        localAdapter ?? InMemoryLocalNotificationAdapter();
+        localAdapter ??
+        plugins.whereType<LocalNotificationAdapter>().firstOrNull ??
+        InMemoryLocalNotificationAdapter();
 
     final notify = NimvelloNotify(
       repository: notificationRepository,

@@ -1,11 +1,13 @@
 import 'dart:convert';
 
+import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 import 'flutter_local_notifications_client.dart';
 import 'local_notifications_client.dart';
 
-/// A [LocalNotificationAdapter] backed by `flutter_local_notifications`.
+/// A [LocalNotificationAdapter] backed by `flutter_local_notifications`,
+/// installed with `Nimvello.boot(plugins: [LocalNotificationsAdapter()])`.
 ///
 /// `flutter_local_notifications` requires integer notification ids, but
 /// [LocalNotificationAdapter.schedule] and [LocalNotificationAdapter.cancel]
@@ -29,11 +31,20 @@ import 'local_notifications_client.dart';
 /// implementations, not here -- this class only ever touches plain ints,
 /// strings and [DateTime]s, which keeps it trivially testable with a fake
 /// client (see `test/nimvello_local_notifications_test.dart`).
-class LocalNotificationsAdapter implements LocalNotificationAdapter {
+class LocalNotificationsAdapter extends NimvelloPlugin
+    implements LocalNotificationAdapter {
   LocalNotificationsAdapter({LocalNotificationsClient? client})
     : _client = client ?? FlutterLocalNotificationsClient();
 
   final LocalNotificationsClient _client;
+
+  @override
+  String get name => 'nimvello_local_notifications';
+
+  /// `Nimvello.boot()` uses a plugin that is a [LocalNotificationAdapter] as
+  /// the app's local adapter, so there is nothing else to register.
+  @override
+  Future<void> register(NimvelloContext context) async {}
 
   /// Seeds the [show] id counter from the current time so ids drawn in this
   /// session don't collide with ids drawn in a previous session (which the

@@ -1731,85 +1731,50 @@ dependencies:
     }
   });
 
-  test('catalog contains nimvello_fcm and nimvello_local_notifications as '
-      'dependency-only entries (wiresPlugin == false)', () {
-    for (final name in ['nimvello_fcm', 'nimvello_local_notifications']) {
-      expect(nimvelloPackageCatalog.containsKey(name), isTrue, reason: name);
-      final package = nimvelloPackageCatalog[name]!;
-      expect(package.name, name);
-      expect(package.constraint, '^0.0.1');
-      expect(package.wiresPlugin, isFalse, reason: name);
-      expect(package.importLine, isNull, reason: name);
-      expect(package.pluginExpr, isNull, reason: name);
-      expect(package.notes, isNotEmpty, reason: name);
-    }
-  });
-
-  test('nimvello_fcm notes reference the real adapter and boot argument', () {
-    final notes = nimvelloPackageCatalog['nimvello_fcm']!.notes.join('\n');
-    expect(notes, contains('FcmAdapter()'));
-    expect(notes, contains('pushAdapter:'));
-    expect(notes, contains('Firebase.initializeApp'));
-    expect(notes, contains('flutterfire configure'));
-  });
-
-  test('nimvello_local_notifications notes reference the real adapter and boot '
-      'argument', () {
-    final notes = nimvelloPackageCatalog['nimvello_local_notifications']!.notes
-        .join('\n');
-    expect(notes, contains('LocalNotificationsAdapter()'));
-    expect(notes, contains('localAdapter:'));
-  });
-
-  test('install nimvello_fcm --no-pub-get adds the dependency without touching '
-      'lib/main.dart, and prints the setup notes', () async {
-    final temp = Directory.systemTemp.createTempSync(
-      'nimvello_cli_install_fcm_',
-    );
-    addTearDown(() {
-      if (temp.existsSync()) temp.deleteSync(recursive: true);
-    });
-
-    final packageRoot = Directory.current.path;
-    Future<ProcessResult> runCli(List<String> args) {
-      return Process.run(Platform.resolvedExecutable, <String>[
-        '$packageRoot/bin/nimvello_cli.dart',
-        ...args,
-      ], workingDirectory: '${temp.path}/app');
-    }
-
-    final app = Directory('${temp.path}/app')..createSync();
-    File('${app.path}/pubspec.yaml').writeAsStringSync('''name: demo
-dependencies:
-  flutter:
-    sdk: flutter
-''');
-    Directory('${app.path}/lib').createSync();
-    const originalMain = '''
+  test('install wires the notification adapters as plugins and prints the '
+      'Firebase steps', () async {
+    final app = Directory.systemTemp.createTempSync('nimvello_cli_adapters_');
+    addTearDown(() => app.deleteSync(recursive: true));
+    File('${app.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
+    final mainFile = File('${app.path}/lib/main.dart')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('''
 Future<void> main() async {
-  await Nimvello.boot(config: config);
+  await Nimvello.boot(config: config, plugins: [NimvelloEnvPlugin()]);
 }
-''';
-    File('${app.path}/lib/main.dart').writeAsStringSync(originalMain);
+''');
+    Future<String> install(String name) async {
+      final result = await Process.run(Platform.resolvedExecutable, <String>[
+        '${Directory.current.path}/bin/nimvello_cli.dart',
+        'install',
+        name,
+        '--no-pub-get',
+      ], workingDirectory: app.path);
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      return result.stdout.toString();
+    }
 
-    final install = await runCli(<String>[
-      'install',
-      'nimvello_fcm',
-      '--no-pub-get',
-    ]);
-    expect(install.exitCode, 0, reason: install.stderr.toString());
+    await install('nimvello_local_notifications');
+    final output = await install('nimvello_fcm');
+    expect(output, contains('Wired FcmAdapter() into Nimvello.boot().'));
+    expect(output, contains('flutterfire configure'));
+    expect(output, contains('Firebase.initializeApp'));
 
-    final pubspecContent = File('${app.path}/pubspec.yaml').readAsStringSync();
-    expect(pubspecContent, contains('nimvello_fcm: ^0.0.1'));
+    final main = mainFile.readAsStringSync();
+    expect(
+      main,
+      contains(
+        'plugins: [FcmAdapter(), LocalNotificationsAdapter(), '
+        'NimvelloEnvPlugin()]',
+      ),
+    );
+    expect(main, contains("import 'package:nimvello_fcm/nimvello_fcm.dart';"));
 
-    final mainContent = File('${app.path}/lib/main.dart').readAsStringSync();
-    expect(mainContent, originalMain, reason: 'main.dart must be untouched');
-
-    final stdoutText = install.stdout.toString();
-    expect(stdoutText, contains('Added nimvello_fcm: ^0.0.1 to pubspec.yaml'));
-    expect(stdoutText, contains('pushAdapter: FcmAdapter()'));
-    expect(stdoutText, contains('Firebase.initializeApp'));
-    expect(stdoutText, isNot(contains('Wired')));
+    // An app from before keeps its named argument.
+    const named = 'void main() => Nimvello.boot(pushAdapter: FcmAdapter());\n';
+    mainFile.writeAsStringSync(named);
+    await install('nimvello_fcm');
+    expect(mainFile.readAsStringSync(), named);
   });
 
   test('install command wires a package into a generated app', () async {
@@ -2157,7 +2122,7 @@ void startApp() {
         ],
       ).join('\n');
       expect(warnings, contains('NimvelloEnvPlugin()'));
-      expect(warnings, contains('pushAdapter'));
+      expect(warnings, contains('FcmAdapter() is not wired'));
       expect(warnings, contains('Firebase.initializeApp()'));
       expect(warnings, isNot(contains('nimvello_db is declared')));
       expect(warnings, isNot(contains('nimvello_offline is declared')));
@@ -2188,7 +2153,7 @@ dependencies:
       },
     );
 
-    test('reports unwired plugins and manual adapters, ignoring comments', () {
+    test('reports unwired plugins and adapters, ignoring comments', () {
       final warnings = doctorPackageWarnings(
         '''
 dependencies:
@@ -2205,8 +2170,8 @@ void main() => Nimvello.boot(plugins: [/* NimvelloEnvPlugin() */]);
       );
       final output = warnings.join('\n');
       expect(output, contains('NimvelloEnvPlugin()'));
-      expect(output, contains('pushAdapter'));
-      expect(output, contains('localAdapter'));
+      expect(output, contains('FcmAdapter() is not wired'));
+      expect(output, contains('LocalNotificationsAdapter() is not wired'));
       expect(output, contains('DesktopCoordinator'));
     });
 
@@ -2227,8 +2192,8 @@ dependencies:
 void main() {
   final desktop = DesktopCoordinator();
   Firebase.initializeApp();
-  Nimvello.boot(plugins: [NimvelloEnvPlugin(), NimvelloDbPlugin(databaseName: 'app'), NimvelloOfflinePlugin()],
-    pushAdapter: FcmAdapter(), localAdapter: LocalNotificationsAdapter());
+  Nimvello.boot(plugins: [NimvelloEnvPlugin(), NimvelloDbPlugin(databaseName: 'app'), NimvelloOfflinePlugin(), LocalNotificationsAdapter()],
+    pushAdapter: FcmAdapter());
 }
 ''',
       );
@@ -2272,7 +2237,7 @@ dependencies:
             .writeAsStringSync('void main() => Nimvello.boot();');
         final result = await runDoctor(app.path);
         expect(result.exitCode, 0);
-        expect(result.stdout.toString(), contains('pushAdapter'));
+        expect(result.stdout.toString(), contains('FcmAdapter()'));
         expect(result.stdout.toString(), contains('google-services.json'));
         expect(result.stdout.toString(), contains('finished with warnings'));
       },

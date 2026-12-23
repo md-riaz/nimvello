@@ -61,7 +61,7 @@ nimvello make:auth
 
 Restart the app. It now opens on **Sign in**, because the command registered `/login` in `lib/app/routes/app_router.dart` and sends guests there from every route. After signing in, a guest continues to the route they opened first. **Users** and **Dashboard** have a logout button. See [what the command writes](scaffolding.md#scaffold-auth).
 
-Signing in needs the login endpoint of your API, described in the [JSON contract](#laravel-json-contract) below. `flutter test` runs without one: the generated tests sign a user in with `Nimvello.actingAs`.
+Signing in needs the login endpoint of your API, described in the [JSON contract](#json-contract) below. `flutter test` runs without one: the generated tests sign a user in with `Nimvello.actingAs`.
 
 `Nimvello.boot()` restores a session from the stored token and user. It does **not** call the configured `meEndpoint` automatically. Call `await Nimvello.auth.me()` explicitly after boot when startup must refresh the user from the server.
 
@@ -116,9 +116,9 @@ When the token expires, the next request ends the session: the app asks the user
 
 The logout button calls the configured endpoint while the token still exists, clears the local session even if that request fails, and redirects to `/login`.
 
-### Laravel JSON contract
+### JSON contract
 
-The default endpoints are `POST /auth/login`, `POST /auth/logout`, and `GET /auth/me`, relative to `API_BASE_URL`. Override them only when your Laravel routes differ:
+The default endpoints are `POST /auth/login`, `POST /auth/logout`, and `GET /auth/me`, relative to `API_BASE_URL`. Override them only when your API's routes differ:
 
 ```dart
 auth: AuthConfig(
@@ -160,7 +160,7 @@ Return either a flat payload or the same payload under `data`:
 
 Seed a user to sign in with. Protect `/users`, `/auth/me`, and `/auth/logout` with `auth:sanctum`; the login route remains public.
 
-For Chrome at `http://localhost:8080`, allow that exact origin in Laravel CORS, including `GET`, `POST`, and `OPTIONS` plus the `Authorization`, `Accept`, and `Content-Type` headers. This walkthrough uses Sanctum bearer tokens, not cookie-based SPA authentication, so it does not require the `/sanctum/csrf-cookie` flow.
+For Chrome at `http://localhost:8080`, allow that exact origin in your API's CORS settings, including `GET`, `POST`, and `OPTIONS` plus the `Authorization`, `Accept`, and `Content-Type` headers. This walkthrough uses Sanctum bearer tokens, not cookie-based SPA authentication, so it does not require the `/sanctum/csrf-cookie` flow.
 
 The repository verifies these generator shapes and auth contracts with generated-app, mock HTTP, and in-memory storage tests. Its example app uses mock login; no live Laravel server is exercised by those tests, so confirm login, CORS, protected `/users`, restore, and logout against your backend before shipping.
 

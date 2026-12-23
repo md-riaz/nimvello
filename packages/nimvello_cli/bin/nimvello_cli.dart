@@ -1686,7 +1686,7 @@ void _install(List<String> args) {
           'lib/main.dart already creates $plugin, so it was left as it is.',
         );
         if (!bootWiresPlugin(result.content, package.pluginExpr!)) {
-          stdout.writeln('Check that it is in the plugins of Nimvello.boot().');
+          stdout.writeln('Check that it is passed to Nimvello.boot().');
         }
       } else if (result.wired) {
         stdout.writeln('Wired ${package.pluginExpr} into Nimvello.boot().');
@@ -2750,7 +2750,7 @@ String _smallRepository(String name, String className) =>
 
 import '${name}_model.dart';
 
-class ${className}Repository extends ApiRepository<${className}Model> {
+class ${className}Repository extends ApiRepository<${className}Model, int> {
   const ${className}Repository() : super('/$name', ${className}Model.fromJson);
 }
 ''';
