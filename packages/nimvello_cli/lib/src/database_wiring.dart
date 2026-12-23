@@ -85,3 +85,22 @@ int nextMigrationVersion(Iterable<String> migrations) {
   }
   return highest + 1;
 }
+
+/// Has the plain `NimvelloOfflinePlugin()` in [main] tell the user when the
+/// server refuses a change that was made offline.
+String reportRejectedWrites(String main) => main.replaceFirst(
+  'NimvelloOfflinePlugin()',
+  'NimvelloOfflinePlugin(onRejected: (request, error) => '
+      'Nimvello.feedback.error(error.message))',
+);
+
+/// Words that SQLite doesn't take as the name of a table.
+const sqlKeywords = {
+  'add', 'all', 'alter', 'and', 'as', 'between', 'case', 'check', 'commit', //
+  'constraint', 'create', 'default', 'delete', 'distinct', 'drop', 'else',
+  'exists', 'foreign', 'from', 'group', 'having', 'in', 'index', 'insert',
+  'into', 'is', 'join', 'limit', 'not', 'null', 'on', 'or', 'order', 'primary',
+  'references', 'returning', 'select', 'set', 'table', 'then', 'to',
+  'transaction', 'union', 'unique', 'update', 'using', 'values', 'when',
+  'where',
+};

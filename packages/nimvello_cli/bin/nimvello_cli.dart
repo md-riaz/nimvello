@@ -874,6 +874,9 @@ void _makeModule(List<String> args) {
   final offline = args.contains('--offline') || hasOfflineRepository;
   if (args.contains('--offline')) {
     if (args.contains('--full')) _fail('Use --offline or --full, not both.');
+    if (sqlKeywords.contains(name)) {
+      _fail('$name is a word of SQL. Use the plural, or another name.');
+    }
     if (Directory(base).existsSync() && !hasOfflineRepository) {
       _fail(
         'Module $name was made without --offline. Generate the offline module '
@@ -1006,12 +1009,16 @@ void _makeModule(List<String> args) {
         : indexTemplate(name, className, title, crud, form),
   };
   final testBase = p.join('test', 'modules', name);
-  _writeModuleFile(
-    p.join(testBase, '${name}_controller_test.dart'),
-    offline
-        ? offlineControllerTest(name, className, libImport)
-        : _controllerTest(name, className, testImportBase),
-  );
+  if (offline) _addOfflineTable(name);
+  // The test of an offline module opens the database of that file.
+  if (!offline || File(p.join('lib', 'database', 'schema.dart')).existsSync()) {
+    _writeModuleFile(
+      p.join(testBase, '${name}_controller_test.dart'),
+      offline
+          ? offlineControllerTest(name, className, libImport)
+          : _controllerTest(name, className, testImportBase),
+    );
+  }
   if (form && full) {
     _writeModuleFile(
       p.join(testBase, '${name}_form_controller_test.dart'),
@@ -1056,7 +1063,6 @@ void _makeModule(List<String> args) {
       retainedSource: retainedSource,
     );
   }
-  if (offline) _addOfflineTable(name);
   _addToModuleMap(name, '/$name');
   stdout.writeln('Created ${crud ? 'CRUD ' : ''}module: $name');
 }
@@ -1078,6 +1084,10 @@ void _installForOffline() {
       if (package != missing.last) '--no-pub-get',
     ], notes: false);
   }
+  final mainFile = File(p.join('lib', 'main.dart'));
+  final main = _readIfExists(mainFile);
+  final updated = reportRejectedWrites(main);
+  if (updated != main) mainFile.writeAsStringSync(updated);
 }
 
 /// Writes the migration that creates the table of the offline module [name].
@@ -1086,7 +1096,17 @@ void _addOfflineTable(String name) {
   final file = File(
     p.join('lib', 'database', 'migrations', '${migration}_migration.dart'),
   );
-  if (file.existsSync()) return;
+  if (file.existsSync()) {
+    final schema = _readIfExists(File(p.join('lib', 'database', 'schema.dart')));
+    if (!schema.contains("'$name'")) {
+      stdout.writeln(
+        'Kept existing ${file.path}. It has to create the table $name with '
+        '`id TEXT PRIMARY KEY` and `name TEXT NOT NULL`. Add \'$name\' to '
+        'clearOnLogout, so that the next user does not see the records.',
+      );
+    }
+    return;
+  }
   final version = _nextMigrationVersion();
   _write(file.path, """import 'package:nimvello_db/nimvello_db.dart';
 

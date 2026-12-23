@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:get/get.dart';
+import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 
@@ -86,13 +87,21 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   /// updates the records of [fetch], and deletes the others. A record with a
   /// write that still waits stays as it is here.
   ///
-  /// Does nothing while offline. Throws when the request fails, so call it
+  /// Does nothing while offline, and stops when the session ends. Throws when the request fails, so call it
   /// inside `run()`.
   Future<void> pull() async {
     if (!connectivity.isOnline.value) return;
+    final auth = queue.auth;
+    if (auth?.state.value == SessionState.loggingOut) return;
+    final session = (auth?.state.value, auth?.userId);
+    // The logout empties the table. An answer for its user must not refill it.
+    bool sessionEnded() => session != (auth?.state.value, auth?.userId);
+
     await queue.flush();
+    if (sessionEnded()) return;
     final writes = queue.writeCount;
     final records = (await fetch()).map(table.toMap).toList();
+    if (sessionEnded()) return;
     // Something was written meanwhile, and the answer may not have it.
     if (queue.writeCount != writes) return pull();
 

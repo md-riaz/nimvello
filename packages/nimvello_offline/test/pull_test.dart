@@ -217,6 +217,29 @@ void main() {
     expect(await titles(), unorderedEquals(['Mine', 'Other']));
   });
 
+  test('an answer that comes after the logout is not stored', () async {
+    Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
+    final slow = Completer<void>();
+    server.answer = (request) async {
+      if (request.method == 'GET') return [<String, Object?>{'id': 'a'}];
+      await slow.future;
+      return <String, Object?>{};
+    };
+    await todos.store({'id': 'mine', 'title': 'Slow'});
+    await pumpEventQueue();
+
+    final pull = todos.pull();
+    await todos.table.deleteAll();
+    Nimvello.auth.state.value = SessionState.loggingOut;
+    slow.complete();
+    await pull;
+    expect(await titles(), isEmpty);
+
+    await todos.pull();
+    expect(await titles(), isEmpty);
+    expect(server.requests, ['POST /todos']);
+  });
+
   test('an int id has to be given', () async {
     final numbered = OfflineFirstRepository<_Row, int>(
       table: NimvelloDb.table(
