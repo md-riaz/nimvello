@@ -31,7 +31,7 @@ Pick by coupling: (1) direct always-happens consequence → call it explicitly f
 ## Scaffolding & boot
 
 - Boot once in `main()` before `runApp`: `await Nimvello.boot(config: NimvelloConfig(appName: ..., apiBaseUrl: ...))`. There is no framework-level mock mode — write a mock data source and select it in the module factory.
-- Create an app with `nimvello new <name>` and add login, its route, a guard for every other route, and logout with `nimvello make:auth`. Routes for guests go above `_ when !Nimvello.auth.check` in `AppRouter`. In tests, `Nimvello.actingAs(user)` after `Nimvello.testBoot()` signs a user in.
+- Create an app with `nimvello new <name>` and add login, its route, a guard for every other route, and logout with `nimvello make:auth`. Routes for guests go above `_ when !Nimvello.auth.check` in `AppRouter`. A 401 to a user-scoped request ends the session and opens the login route with `SessionExpired` arguments; don't handle it per controller. In tests, `Nimvello.actingAs(user)` after `Nimvello.testBoot()` signs a user in.
 - Generate a full CRUD module with `dart run nimvello_cli make:module <name> --crud` (service, repository, data source, controller, pages, module factory). Other generators: `make:notifications`, `install:push --fcm|--local`, `make:pwa`, plus `nimvello install <package>` for plugins.
 - Feature flags are registered once in `main()`, not in controllers.
 

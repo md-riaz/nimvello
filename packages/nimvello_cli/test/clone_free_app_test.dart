@@ -20,7 +20,7 @@ void main() {
       }
       final temp = Directory.systemTemp.createTempSync('nimvello_clone_free_');
       addTearDown(() => temp.deleteSync(recursive: true));
-      // Other test files change the current directory of this process.
+      // The checkout, whatever the current directory is.
       final top = await Process.run('git', [
         '-C',
         p.dirname(

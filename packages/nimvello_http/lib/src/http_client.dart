@@ -14,6 +14,17 @@ class ApiHttpClient extends GetxService {
   late final Dio dio;
   CancelToken _userCancelToken = CancelToken();
 
+  /// Called with the token of a user-scoped request that the server answered
+  /// with a 401, after every interceptor had a chance to recover from it.
+  /// Requests without a token, outside the user scope, or to another server
+  /// say nothing about the session and don't call it.
+  ///
+  /// Completes with whether the session is over, which becomes
+  /// [ApiException.sessionEnded]. The failed request waits for the answer.
+  Future<bool> Function(String token)? onUnauthorized;
+
+  static const _tokenKey = '_nimvello_token';
+
   ApiHttpClient({
     required String baseUrl,
     this.responseConfig = const ResponseConfig(),
@@ -33,6 +44,7 @@ class ApiHttpClient extends GetxService {
           final token = await readToken?.call();
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
+            options.extra[_tokenKey] = token;
           }
           handler.next(options);
         },
@@ -74,6 +86,7 @@ class ApiHttpClient extends GetxService {
         cancelToken: userScoped ? _userCancelToken : null,
       ),
       parser,
+      userScoped: userScoped,
     );
   }
 
@@ -90,6 +103,7 @@ class ApiHttpClient extends GetxService {
         cancelToken: userScoped ? _userCancelToken : null,
       ),
       parser,
+      userScoped: userScoped,
     );
   }
 
@@ -121,6 +135,7 @@ class ApiHttpClient extends GetxService {
         cancelToken: userScoped ? _userCancelToken : null,
       ),
       parser,
+      userScoped: userScoped,
     );
   }
 
@@ -137,6 +152,7 @@ class ApiHttpClient extends GetxService {
         cancelToken: userScoped ? _userCancelToken : null,
       ),
       parser,
+      userScoped: userScoped,
     );
   }
 
@@ -153,6 +169,7 @@ class ApiHttpClient extends GetxService {
         cancelToken: userScoped ? _userCancelToken : null,
       ),
       parser,
+      userScoped: userScoped,
     );
   }
 
@@ -173,6 +190,7 @@ class ApiHttpClient extends GetxService {
     void Function(int sent, int total)? onSendProgress,
     bool userScoped = true,
   }) async {
+    final scope = userScoped ? _userCancelToken : null;
     final formData = FormData.fromMap({
       ...fields,
       field: await MultipartFile.fromFile(
@@ -188,21 +206,23 @@ class ApiHttpClient extends GetxService {
         path,
         data: formData,
         onSendProgress: onSendProgress,
-        cancelToken: userScoped ? _userCancelToken : null,
+        cancelToken: scope,
       );
       final data = response.data;
       if (data is Map<String, dynamic>) return data;
       if (data is Map) return Map<String, dynamic>.from(data);
       return <String, dynamic>{};
     } on DioException catch (error) {
-      throw _normalize(error);
+      throw _normalize(error, sessionEnded: await _sessionEnded(error, scope));
     }
   }
 
   Future<ApiResponse<T>> _send<T>(
     Future<Response<Object?>> Function() request,
-    T Function(Object? value)? parser,
-  ) async {
+    T Function(Object? value)? parser, {
+    required bool userScoped,
+  }) async {
+    final scope = userScoped ? _userCancelToken : null;
     try {
       final response = await request();
       final r = responseConfig;
@@ -216,11 +236,31 @@ class ApiHttpClient extends GetxService {
         errorsKey: r.errorsKey,
       );
     } on DioException catch (error) {
-      throw _normalize(error);
+      throw _normalize(error, sessionEnded: await _sessionEnded(error, scope));
     }
   }
 
-  ApiException _normalize(DioException error) {
+  /// Whether the request that failed with [error] belonged to a session that is
+  /// over. [scope] is the user scope it was sent in, or `null` outside of one.
+  /// Reports a rejected token to [onUnauthorized].
+  Future<bool> _sessionEnded(DioException error, CancelToken? scope) async {
+    if (scope == null) return false;
+    if (scope.isCancelled) return true;
+    final report = onUnauthorized;
+    final options = error.requestOptions;
+    final token = options.extra[_tokenKey];
+    if (report == null || token is! String) return false;
+    if (error.response?.statusCode != 401) return false;
+    final api = Uri.parse(options.baseUrl);
+    // A redirect can lead to another server, which refuses its own way.
+    final target = options.uri.resolveUri(error.response!.realUri);
+    for (final uri in [options.uri, target]) {
+      if (uri.host != api.host || uri.port != api.port) return false;
+    }
+    return report(token);
+  }
+
+  ApiException _normalize(DioException error, {bool sessionEnded = false}) {
     final response = error.response;
     final data = response?.data;
     final r = responseConfig;
@@ -236,12 +276,14 @@ class ApiHttpClient extends GetxService {
           errorsKey: r.errorsKey,
         ).errors,
         isConnectionError: isConnectionError,
+        sessionEnded: sessionEnded,
       );
     }
     return ApiException(
       message: error.message ?? 'Request failed',
       statusCode: response?.statusCode,
       isConnectionError: isConnectionError,
+      sessionEnded: sessionEnded,
     );
   }
 }

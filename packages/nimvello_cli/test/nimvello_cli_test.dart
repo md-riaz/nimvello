@@ -785,24 +785,18 @@ void main() {
       return Process.run(Platform.resolvedExecutable, <String>[
         '$packageRoot/bin/nimvello_cli.dart',
         ...args,
-      ], workingDirectory: Directory.current.path);
+      ], workingDirectory: '${temp.path}/app');
     }
 
     final app = Directory('${temp.path}/app')..createSync();
-    final original = Directory.current;
-    try {
-      Directory.current = app;
-      final make = await runCli(<String>['make:notifications']);
-      expect(make.exitCode, 0, reason: make.stderr.toString());
+    final make = await runCli(<String>['make:notifications']);
+    expect(make.exitCode, 0, reason: make.stderr.toString());
 
-      final fcm = await runCli(<String>['install:push', '--fcm']);
-      expect(fcm.exitCode, 0, reason: fcm.stderr.toString());
+    final fcm = await runCli(<String>['install:push', '--fcm']);
+    expect(fcm.exitCode, 0, reason: fcm.stderr.toString());
 
-      final local = await runCli(<String>['install:push', '--local']);
-      expect(local.exitCode, 0, reason: local.stderr.toString());
-    } finally {
-      Directory.current = original;
-    }
+    final local = await runCli(<String>['install:push', '--local']);
+    expect(local.exitCode, 0, reason: local.stderr.toString());
 
     expect(
       File(
@@ -832,7 +826,7 @@ void main() {
       return Process.run(Platform.resolvedExecutable, <String>[
         '$packageRoot/bin/nimvello_cli.dart',
         ...args,
-      ], workingDirectory: Directory.current.path);
+      ], workingDirectory: '${temp.path}/app');
     }
 
     final app = Directory('${temp.path}/app')..createSync();
@@ -850,15 +844,8 @@ dependencies:
 </html>
 ''');
 
-    final original = Directory.current;
-    ProcessResult make;
-    try {
-      Directory.current = app;
-      make = await runCli(<String>['make:pwa']);
-      expect(make.exitCode, 0, reason: make.stderr.toString());
-    } finally {
-      Directory.current = original;
-    }
+    final make = await runCli(<String>['make:pwa']);
+    expect(make.exitCode, 0, reason: make.stderr.toString());
 
     final manifestFile = File('${app.path}/web/manifest.json');
     expect(manifestFile.existsSync(), isTrue);
@@ -877,14 +864,8 @@ dependencies:
     expect(indexHtmlFile.readAsStringSync(), contains('service_worker.js'));
 
     // Running make:pwa a second time must not duplicate the registration.
-    ProcessResult makeAgain;
-    try {
-      Directory.current = app;
-      makeAgain = await runCli(<String>['make:pwa']);
-      expect(makeAgain.exitCode, 0, reason: makeAgain.stderr.toString());
-    } finally {
-      Directory.current = original;
-    }
+    final makeAgain = await runCli(<String>['make:pwa']);
+    expect(makeAgain.exitCode, 0, reason: makeAgain.stderr.toString());
     final indexHtmlContent = indexHtmlFile.readAsStringSync();
     expect(
       'service_worker.js'.allMatches(indexHtmlContent).length,
@@ -1535,7 +1516,7 @@ dependencies:
       return Process.run(Platform.resolvedExecutable, <String>[
         '$packageRoot/bin/nimvello_cli.dart',
         ...args,
-      ], workingDirectory: Directory.current.path);
+      ], workingDirectory: '${temp.path}/app');
     }
 
     final app = Directory('${temp.path}/app')..createSync();
@@ -1552,19 +1533,12 @@ Future<void> main() async {
 ''';
     File('${app.path}/lib/main.dart').writeAsStringSync(originalMain);
 
-    final original = Directory.current;
-    ProcessResult install;
-    try {
-      Directory.current = app;
-      install = await runCli(<String>[
-        'install',
-        'nimvello_fcm',
-        '--no-pub-get',
-      ]);
-      expect(install.exitCode, 0, reason: install.stderr.toString());
-    } finally {
-      Directory.current = original;
-    }
+    final install = await runCli(<String>[
+      'install',
+      'nimvello_fcm',
+      '--no-pub-get',
+    ]);
+    expect(install.exitCode, 0, reason: install.stderr.toString());
 
     final pubspecContent = File('${app.path}/pubspec.yaml').readAsStringSync();
     expect(pubspecContent, contains('nimvello_fcm: ^0.0.1'));
@@ -1590,7 +1564,7 @@ Future<void> main() async {
       return Process.run(Platform.resolvedExecutable, <String>[
         '$packageRoot/bin/nimvello_cli.dart',
         ...args,
-      ], workingDirectory: Directory.current.path);
+      ], workingDirectory: '${temp.path}/app');
     }
 
     final app = Directory('${temp.path}/app')..createSync();
@@ -1606,18 +1580,12 @@ Future<void> main() async {
 }
 ''');
 
-    final original = Directory.current;
-    try {
-      Directory.current = app;
-      final install = await runCli(<String>[
-        'install',
-        'nimvello_offline',
-        '--no-pub-get',
-      ]);
-      expect(install.exitCode, 0, reason: install.stderr.toString());
-    } finally {
-      Directory.current = original;
-    }
+    final install = await runCli(<String>[
+      'install',
+      'nimvello_offline',
+      '--no-pub-get',
+    ]);
+    expect(install.exitCode, 0, reason: install.stderr.toString());
 
     final pubspecContent = File('${app.path}/pubspec.yaml').readAsStringSync();
     expect(pubspecContent, contains('nimvello_offline:'));
@@ -1646,7 +1614,7 @@ Future<void> main() async {
         return Process.run(Platform.resolvedExecutable, <String>[
           '$packageRoot/bin/nimvello_cli.dart',
           ...args,
-        ], workingDirectory: Directory.current.path);
+        ], workingDirectory: '${temp.path}/app');
       }
 
       final app = Directory('${temp.path}/app')..createSync();
@@ -1662,19 +1630,12 @@ Future<void> main() async {
 }
 ''');
 
-      final original = Directory.current;
-      ProcessResult install;
-      try {
-        Directory.current = app;
-        install = await runCli(<String>[
-          'install',
-          'nimvello_env',
-          '--no-pub-get',
-        ]);
-        expect(install.exitCode, 0, reason: install.stderr.toString());
-      } finally {
-        Directory.current = original;
-      }
+      final install = await runCli(<String>[
+        'install',
+        'nimvello_env',
+        '--no-pub-get',
+      ]);
+      expect(install.exitCode, 0, reason: install.stderr.toString());
 
       final pubspecContent = File('${app.path}/pubspec.yaml')
           .readAsStringSync();
@@ -1716,7 +1677,7 @@ Future<void> main() async {
       return Process.run(Platform.resolvedExecutable, <String>[
         '$packageRoot/bin/nimvello_cli.dart',
         ...args,
-      ], workingDirectory: Directory.current.path);
+      ], workingDirectory: '${temp.path}/app');
     }
 
     final app = Directory('${temp.path}/app')..createSync();
@@ -1733,20 +1694,13 @@ Future<void> main() async {
 ''';
     File('${app.path}/lib/main.dart').writeAsStringSync(originalMain);
 
-    final original = Directory.current;
-    ProcessResult install;
-    try {
-      Directory.current = app;
-      install = await runCli(<String>[
-        'install',
-        'nimvello_offline',
-        '--no-pub-get',
-        '--no-wire',
-      ]);
-      expect(install.exitCode, 0, reason: install.stderr.toString());
-    } finally {
-      Directory.current = original;
-    }
+    final install = await runCli(<String>[
+      'install',
+      'nimvello_offline',
+      '--no-pub-get',
+      '--no-wire',
+    ]);
+    expect(install.exitCode, 0, reason: install.stderr.toString());
 
     final pubspecContent = File('${app.path}/pubspec.yaml').readAsStringSync();
     expect(pubspecContent, contains('nimvello_offline:'));
@@ -1782,7 +1736,7 @@ Future<void> main() async {
       return Process.run(Platform.resolvedExecutable, <String>[
         '$packageRoot/bin/nimvello_cli.dart',
         ...args,
-      ], workingDirectory: Directory.current.path);
+      ], workingDirectory: '${temp.path}/app');
     }
 
     final app = Directory('${temp.path}/app')..createSync();
@@ -1800,18 +1754,11 @@ Future<void> main() async {
 ''';
     File('${app.path}/lib/main.dart').writeAsStringSync(originalMain);
 
-    final original = Directory.current;
-    ProcessResult install;
-    try {
-      Directory.current = app;
-      install = await runCli(<String>[
-        'install',
-        'nimvello_nope',
-        '--no-pub-get',
-      ]);
-    } finally {
-      Directory.current = original;
-    }
+    final install = await runCli(<String>[
+      'install',
+      'nimvello_nope',
+      '--no-pub-get',
+    ]);
 
     expect(install.exitCode, isNot(0));
     final combinedOutput =

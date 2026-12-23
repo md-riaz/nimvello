@@ -47,6 +47,20 @@ class AuthService extends GetxService {
     return u is T ? u : null;
   }
 
+  /// Identifies [currentUser], or `null` for a guest and for a user without an
+  /// id. See [AuthConfig.userIdExtractor].
+  String? get userId {
+    final user = currentUser.value;
+    if (user == null) return null;
+    final extract = config.userIdExtractor;
+    final json = extract == null ? user.toJson() : const <String, dynamic>{};
+    for (final id in [extract?.call(user), json['id'], json['uuid']]) {
+      // AuthUser has the id 0 when the server sent none.
+      if (id != null && id != 0 && id != '') return id.toString();
+    }
+    return null;
+  }
+
   bool get check => state.value == SessionState.authenticated;
   bool get isLoggingOut => state.value == SessionState.loggingOut;
 
@@ -54,7 +68,16 @@ class AuthService extends GetxService {
     _logoutCoordinator = coordinator;
   }
 
+  /// Whether the server ended the last session, for example because its token
+  /// expired. Stays `true` until the next login.
+  bool get sessionExpired => _sessionExpired;
+  bool _sessionExpired = false;
+
+  /// Counts the sessions, so a late answer can't end the wrong one.
+  int _sessions = 0;
+
   Future<AuthService> init() async {
+    if (config.endSessionOnUnauthorized) api.onUnauthorized = _onUnauthorized;
     final token = await tokenStore.getToken();
     final json = storage.getJson(_userKey);
     if (token != null && token.isNotEmpty && json != null) {
@@ -82,6 +105,7 @@ class AuthService extends GetxService {
       }
     }
     state.value = SessionState.authenticating;
+    final Authenticatable user;
     try {
       final response = await api.post<Map<String, dynamic>>(
         config.loginEndpoint,
@@ -108,46 +132,83 @@ class AuthService extends GetxService {
       }
 
       final parse = config.userParser ?? AuthUser.fromJson;
-      final user = parse(rawUser);
+      user = parse(rawUser);
       await tokenStore.setToken(token);
       await storage.setJson(_userKey, user.toJson());
       currentUser.value = user;
+      _sessionExpired = false;
+      _sessions++;
       state.value = SessionState.authenticated;
-      try {
-        await onLoginSuccess?.call(user);
-      } catch (_) {
-        // A post-login hook failure (features/notifications) must not fail login.
-      }
-      return user;
     } catch (_) {
       state.value = currentUser.value == null
           ? SessionState.guest
           : SessionState.authenticated;
       rethrow;
     }
+    try {
+      await onLoginSuccess?.call(user);
+    } catch (_) {
+      // A post-login hook failure (features/notifications) must not fail login.
+    }
+    if (_sessionExpired) {
+      // The server refused the new token in a request of the hook.
+      throw const ApiException(
+        message: 'The session ended right after the login.',
+        statusCode: 401,
+        sessionEnded: true,
+      );
+    }
+    return user;
   }
 
-  Future<void> logout() => _runningLogout ??= _startLogout().whenComplete(
-    () => _runningLogout = null,
-  );
+  Future<void> logout() => _runningLogout ?? _endSession(expired: false);
 
-  Future<void> _startLogout() {
+  /// Ends the session whose [token] the server rejected.
+  /// Completes with whether that session is over, before its teardown is done.
+  Future<bool> _onUnauthorized(String token) async {
+    final session = _sessions;
+    final String? current;
+    try {
+      current = await tokenStore.getToken();
+    } catch (_) {
+      return false;
+    }
+    // Several requests can fail at once, and a logout may already run.
+    if (_runningLogout != null) return true;
+    if (!check) return _sessionExpired;
+    // The token of an earlier session, or one that was refreshed since.
+    if (session != _sessions || current != token) return false;
+    _endSession(expired: true).ignore();
+    return true;
+  }
+
+  Future<void> _endSession({required bool expired}) {
+    _sessionExpired = expired;
+    // An expired token can't be revoked.
+    final revoke = expired ? () async {} : _remoteLogout;
+    return _runningLogout = _startLogout(revoke)
+        .whenComplete(() => _runningLogout = null);
+  }
+
+  Future<void> _startLogout(Future<void> Function() remoteLogout) {
     final coordinator = _logoutCoordinator;
     if (coordinator == null) {
-      return _logoutWithoutCoordinator();
+      return _logoutWithoutCoordinator(remoteLogout);
     }
 
     return coordinator.run(
-      remoteLogout: _remoteLogout,
+      remoteLogout: remoteLogout,
       clearSession: _clearLocalSession,
     );
   }
 
-  Future<void> _logoutWithoutCoordinator() async {
+  Future<void> _logoutWithoutCoordinator(
+    Future<void> Function() remoteLogout,
+  ) async {
     state.value = SessionState.loggingOut;
     try {
       try {
-        await _remoteLogout();
+        await remoteLogout();
       } catch (_) {
         // Local logout must finish even if the API is offline or token expired.
       }

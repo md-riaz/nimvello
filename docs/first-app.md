@@ -110,6 +110,8 @@ flutter run -d chrome --web-port=8080 --dart-define=API_BASE_URL=http://localhos
 
 Replace the URL with your API base URL. Nimvello automatically sends the stored token as `Authorization: Bearer <token>` for `GET /users`.
 
+When the token expires, the next request ends the session: the app asks the user to sign in again and returns to the same page.
+
 The logout button calls the configured endpoint while the token still exists, clears the local session even if that request fails, and redirects to `/login`.
 
 ### Laravel JSON contract

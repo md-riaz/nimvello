@@ -98,6 +98,7 @@ void main() {
         storage: storage,
         api: api,
       ).load();
+      await reloaded.load();
       expect(reloaded.pending, hasLength(1));
       expect(reloaded.pending.single.path, '/notes');
       expect(reloaded.pending.single.data, {'title': 'Buy milk'});
@@ -485,6 +486,279 @@ void main() {
     });
   });
 
+  group('unsent writes of an expired session', () {
+    late InMemoryStorage storage;
+    late _Server server;
+    late ToggleConnectivitySource source;
+
+    Future<void> start({bool online = true}) async {
+      source = ToggleConnectivitySource(online: online);
+      await Nimvello.testBoot(
+        storage: storage,
+        plugins: [
+          server,
+          NimvelloOfflinePlugin(source: source),
+        ],
+      );
+    }
+
+    Future<void> signIn(int? id) async {
+      await Nimvello.login({'id': id});
+      await pumpEventQueue();
+    }
+
+    /// Signs user 1 in, who writes a note while the server is out of reach.
+    Future<void> writeOffline({int? user = 1}) async {
+      await signIn(user);
+      server.reachable = false;
+      source.setOnline(false);
+      await expectLater(
+        Nimvello.api.post<Object?>('/notes', data: {'title': 'Milk'}),
+        throwsA(isA<ApiException>()),
+      );
+      await pumpEventQueue();
+      server.reachable = true;
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+    }
+
+    Future<void> reconnectWithExpiredToken() async {
+      server.validToken = null;
+      source.setOnline(true);
+      await pumpEventQueue();
+      expect(Nimvello.auth.sessionExpired, isTrue);
+      expect(Nimvello.auth.check, isFalse);
+    }
+
+    setUp(() async {
+      storage = InMemoryStorage();
+      server = _Server();
+      await start();
+    });
+
+    test('are sent when the same user signs in again', () async {
+      await writeOffline();
+      await reconnectWithExpiredToken();
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      // A guest can't send them.
+      await NimvelloOffline.queue.flush();
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      await signIn(1);
+      expect(server.writes.single.$1, 1);
+      expect(server.writes.single.$2, {'title': 'Milk'});
+      expect(NimvelloOffline.queue.pending, isEmpty);
+      expect(Nimvello.auth.check, isTrue);
+    });
+
+    test('are dropped when another user signs in', () async {
+      await writeOffline();
+      await reconnectWithExpiredToken();
+
+      await signIn(2);
+      expect(NimvelloOffline.queue.pending, isEmpty);
+      await Nimvello.logout();
+      await signIn(1);
+      expect(server.writes, isEmpty);
+    });
+
+    test('survive a restart before the next login', () async {
+      await writeOffline();
+      await reconnectWithExpiredToken();
+
+      await start();
+      await pumpEventQueue();
+      expect(Nimvello.auth.check, isFalse);
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      await signIn(1);
+      expect(server.writes.single.$1, 1);
+      expect(NimvelloOffline.queue.pending, isEmpty);
+    });
+
+    test('are dropped for another user after a restart', () async {
+      await writeOffline();
+      await reconnectWithExpiredToken();
+
+      await start();
+      await signIn(2);
+      expect(NimvelloOffline.queue.pending, isEmpty);
+      await start();
+      expect(NimvelloOffline.queue.pending, isEmpty);
+      expect(server.writes, isEmpty);
+    });
+
+    test('are kept when the token expired while the app was closed', () async {
+      await writeOffline();
+      server.validToken = null;
+      await start();
+      await pumpEventQueue();
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      // Ends the session, unless the replay already did.
+      await expectLater(
+        Nimvello.api.get<Object?>('/me'),
+        throwsA(isA<ApiException>()),
+      );
+      await pumpEventQueue();
+      expect(Nimvello.auth.check, isFalse);
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      await signIn(1);
+      expect(server.writes.single.$1, 1);
+    });
+
+    test('that the server always refuses end one more session', () async {
+      server.writeStatus = 401;
+      await writeOffline();
+      source.setOnline(true);
+      await pumpEventQueue();
+      expect(Nimvello.auth.check, isFalse);
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      await signIn(1);
+      expect(Nimvello.auth.check, isFalse);
+      expect(NimvelloOffline.queue.pending, isEmpty);
+
+      await signIn(1);
+      expect(Nimvello.auth.check, isTrue);
+    });
+
+    test('survive a second expiry when the server was down between', () async {
+      await writeOffline();
+      await reconnectWithExpiredToken();
+      server.writeStatus = 500;
+      await signIn(1);
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      source.setOnline(false);
+      server.writeStatus = null;
+      await reconnectWithExpiredToken();
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+      await signIn(1);
+      expect(server.writes.single.$1, 1);
+    });
+
+    test('are kept when the app changes the user meanwhile', () async {
+      await writeOffline();
+      server.writeStatus = 500;
+      source.setOnline(true);
+      await pumpEventQueue();
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      server.validToken = null;
+      Nimvello.auth.currentUser.value = const AuthUser(id: 1, name: 'New');
+      await pumpEventQueue();
+      await NimvelloOffline.queue.flush();
+      await pumpEventQueue();
+      expect(Nimvello.auth.check, isFalse);
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+    });
+
+    test('include what a closing page still saves', () async {
+      await writeOffline();
+      await reconnectWithExpiredToken();
+      await NimvelloOffline.queue.enqueue(
+        OfflineRequest(
+          id: 'late',
+          method: 'POST',
+          path: '/notes',
+          data: {'title': 'Late'},
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      );
+      await NimvelloOffline.queue.flush();
+      expect(NimvelloOffline.queue.pending.last.userId, '1');
+
+      await signIn(2);
+      expect(NimvelloOffline.queue.pending, isEmpty);
+      expect(server.writes, isEmpty);
+    });
+
+    test('outlive a session that ends before the id is known', () async {
+      await writeOffline();
+      await reconnectWithExpiredToken();
+      server.loginHasId = false;
+      await signIn(1);
+      server.validToken = null;
+      await expectLater(Nimvello.auth.me(), throwsA(isA<ApiException>()));
+      await pumpEventQueue();
+      expect(Nimvello.auth.check, isFalse);
+      expect(NimvelloOffline.queue.pending, hasLength(1));
+
+      await signIn(1);
+      await Nimvello.auth.me();
+      await pumpEventQueue();
+      expect(server.writes.single.$1, 1);
+    });
+
+    test('wait until the id of the user is known', () async {
+      server.loginHasId = false;
+      await writeOffline();
+      await Nimvello.auth.me();
+      await reconnectWithExpiredToken();
+      expect(NimvelloOffline.queue.pending.single.userId, '1');
+
+      await signIn(1);
+      expect(server.writes, isEmpty);
+      await Nimvello.auth.me();
+      await pumpEventQueue();
+      expect(server.writes.single.$1, 1);
+
+      source.setOnline(false);
+      server.reachable = false;
+      await expectLater(
+        Nimvello.api.post<Object?>('/notes', data: {'title': 'Tea'}),
+        throwsA(isA<ApiException>()),
+      );
+      await pumpEventQueue();
+      server.reachable = true;
+      await reconnectWithExpiredToken();
+      await signIn(2);
+      await Nimvello.auth.me();
+      await pumpEventQueue();
+      expect(NimvelloOffline.queue.pending, isEmpty);
+      expect(server.writes, hasLength(1));
+    });
+
+    test('are cleared when nothing identifies the user', () async {
+      await writeOffline(user: null);
+      await reconnectWithExpiredToken();
+      expect(NimvelloOffline.queue.pending, isEmpty);
+
+      // Neither does a write that a closing page still makes stay.
+      await NimvelloOffline.queue.enqueue(
+        OfflineRequest(
+          id: 'late',
+          method: 'POST',
+          path: '/notes',
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      );
+      expect(NimvelloOffline.queue.pending, isEmpty);
+    });
+
+    test('are cleared by a logout that the user asked for', () async {
+      await writeOffline();
+      await Nimvello.logout();
+      expect(NimvelloOffline.queue.pending, isEmpty);
+    });
+
+    test('of an earlier version belong to the restored user', () async {
+      await writeOffline();
+      final stored = storage.getJson('velora.offline.queue')!;
+      final item = Map<String, dynamic>.from((stored['items'] as List).single);
+      await storage.setJson('velora.offline.queue', {
+        'items': [item..remove('userId')],
+      });
+
+      await start(online: false);
+      expect(NimvelloOffline.queue.pending.single.userId, '1');
+      final migrated = storage.getJson('velora.offline.queue')!;
+      expect((migrated['items'] as List).single, containsPair('userId', '1'));
+    });
+  });
+
   group('NimvelloOfflinePlugin', () {
     test(
       'registers services, adds the interceptor, and flushes on reconnect',
@@ -605,6 +879,78 @@ void main() {
       expect(NimvelloOffline.queue.pending, isEmpty);
     });
   });
+}
+
+/// A Laravel-like API with one token per login. Users sign in with their id.
+class _Server extends NimvelloPlugin implements HttpClientAdapter {
+  bool reachable = true;
+
+  /// The answer to every write, whatever its token is.
+  int? writeStatus;
+
+  /// Whether the login answer names the user's id. `/auth/me` always does.
+  bool loginHasId = true;
+  Object? validToken;
+  int _logins = 0;
+
+  /// The writes that arrived, with the user who sent them.
+  final writes = <(Object? user, Object? data)>[];
+  final _users = <Object?, Object?>{};
+
+  @override
+  String get name => 'server';
+
+  @override
+  Future<void> register(NimvelloContext context) async {
+    context.find<ApiHttpClient>().dio.httpClientAdapter = this;
+  }
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (!reachable) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.connectionError,
+      );
+    }
+    final data = options.data;
+    if (options.path == '/auth/login') {
+      final token = 'token-${++_logins}';
+      final id = (data as Map)['id'];
+      _users['Bearer $token'] = id;
+      validToken = 'Bearer $token';
+      return _jsonResponse(200, {
+        'data': {
+          'token': token,
+          'user': {if (loginHasId) 'id': id, 'name': 'User $id'},
+        },
+      });
+    }
+    final token = options.headers['Authorization'];
+    if (token == null || token != validToken) {
+      return _jsonResponse(401, {'message': 'Unauthenticated.'});
+    }
+    if (options.path == '/auth/me') {
+      return _jsonResponse(200, {
+        'data': {
+          'user': {'id': _users[token], 'name': 'User ${_users[token]}'},
+        },
+      });
+    }
+    final isWrite = options.path == '/notes';
+    if (isWrite && writeStatus != null) {
+      return _jsonResponse(writeStatus!, {'message': 'No.'});
+    }
+    if (isWrite) writes.add((_users[token], data));
+    return _jsonResponse(200, {'data': null});
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 /// An [ErrorInterceptorHandler] that swallows `next()` instead of completing

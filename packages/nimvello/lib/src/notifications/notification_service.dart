@@ -57,8 +57,17 @@ class NotificationService {
   StreamSubscription<PushMessage>? _foregroundSubscription;
   StreamSubscription<PushMessage>? _openedSubscription;
 
+  /// How long a logout waits for each step of [disposeForUser] that needs the
+  /// network.
+  static const _disposeTimeout = Duration(seconds: 5);
+
+  /// Counts the calls of [disposeForUser]. Work that was started before one
+  /// must not bring anything of the last user back.
+  int _disposals = 0;
+
   Future<void> initForUser() async {
     if (!config.enabled || initialized.value) return;
+    final disposals = _disposals;
 
     await localAdapter.init();
     await pushAdapter.init();
@@ -67,12 +76,13 @@ class NotificationService {
     if (permissionGranted.value) {
       await registerDeviceToken();
     }
+    if (disposals != _disposals) return;
 
     _listenToForegroundMessages();
     _listenToNotificationOpenedApp();
 
     await fetch();
-    initialized.value = true;
+    if (disposals == _disposals) initialized.value = true;
   }
 
   Future<bool> requestPermission() async {
@@ -81,15 +91,18 @@ class NotificationService {
       return false;
     }
 
-    permissionGranted.value = await pushAdapter.requestPermission();
-    return permissionGranted.value;
+    final disposals = _disposals;
+    final granted = await pushAdapter.requestPermission();
+    if (disposals == _disposals) permissionGranted.value = granted;
+    return granted;
   }
 
   Future<void> registerDeviceToken() async {
     if (!config.enabled) return;
 
+    final disposals = _disposals;
     final token = await pushAdapter.getToken();
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.isEmpty || disposals != _disposals) return;
 
     pushToken.value = token;
     try {
@@ -105,9 +118,11 @@ class NotificationService {
 
   Future<void> fetch() async {
     if (!config.enabled) return;
+    final disposals = _disposals;
 
     try {
       final result = await repository.index();
+      if (disposals != _disposals) return;
       notifications.assignAll(result);
     } catch (_) {
       // best-effort; local state still updates
@@ -252,14 +267,24 @@ class NotificationService {
   }
 
   Future<void> disposeForUser() async {
+    _disposals++;
     try {
       final token = pushToken.value;
-      if (token != null && token.isNotEmpty) {
-        await repository.unregisterDeviceToken(token: token);
+      try {
+        if (token != null && token.isNotEmpty) {
+          await repository
+              .unregisterDeviceToken(token: token)
+              .timeout(_disposeTimeout);
+        }
+      } finally {
+        // The server refuses the request when the session expired. Without its
+        // token the device still gets no more messages for this user.
+        try {
+          await pushAdapter.deleteToken().timeout(_disposeTimeout);
+        } finally {
+          await pushAdapter.dispose();
+        }
       }
-
-      await pushAdapter.deleteToken();
-      await pushAdapter.dispose();
     } finally {
       await _foregroundSubscription?.cancel();
       await _openedSubscription?.cancel();

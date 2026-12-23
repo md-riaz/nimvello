@@ -6,6 +6,15 @@ class AuthConfig {
   final String meEndpoint;
   final String logoutRedirectRoute;
 
+  /// Whether a 401 answer to a user-scoped request ends the session and
+  /// returns to [logoutRedirectRoute]. On by default.
+  ///
+  /// Set `false` when your API answers 401 for other reasons than an invalid
+  /// token. To exempt single requests, send them with `userScoped: false`.
+  /// An interceptor that refreshes the token and retries needs no change: only
+  /// a 401 that is still there afterwards counts.
+  final bool endSessionOnUnauthorized;
+
   /// Extracts the bearer token from the login response payload.
   ///
   /// Override when your API uses a different token field name:
@@ -47,6 +56,14 @@ class AuthConfig {
   /// The parser is also called when restoring a persisted session, so it must
   /// be able to round-trip whatever [Authenticatable.toJson] returns.
   final Authenticatable Function(Map<String, dynamic>)? userParser;
+
+  /// Returns what identifies a user, for example a UUID or a phone number.
+  /// Things that are kept for a user after their session ended, such as unsent
+  /// writes, are only used again when this returns the same value.
+  ///
+  /// Defaults to `id`, then `uuid`, in [Authenticatable.toJson]. Set it when
+  /// your model has neither.
+  final Object? Function(Authenticatable user)? userIdExtractor;
 
   /// Controls how [PermissionService.can] resolves a permission string.
   ///
@@ -91,10 +108,12 @@ class AuthConfig {
     this.logoutEndpoint = '/auth/logout',
     this.meEndpoint = '/auth/me',
     this.logoutRedirectRoute = '/login',
+    this.endSessionOnUnauthorized = true,
     this.tokenExtractor,
     this.userExtractor,
     this.meUserExtractor,
     this.userParser,
+    this.userIdExtractor,
     this.permissionResolver,
     this.tokenStorageKey = 'velora.auth.token',
   });

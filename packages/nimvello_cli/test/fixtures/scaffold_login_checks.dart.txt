@@ -15,6 +15,7 @@ class Backend implements HttpClientAdapter {
   final requests = <String>[];
   final tokens = <Object?>[];
   Completer<void>? logout;
+  bool expired = false;
 
   @override
   Future<ResponseBody> fetch(
@@ -35,6 +36,7 @@ class Backend implements HttpClientAdapter {
       });
     }
     if (options.path == '/auth/logout') await logout?.future;
+    if (expired) return _json(401, {'message': 'Unauthenticated.'});
     return _json(200, {
       'data': options.path == '/posts/7' ? {'id': 7, 'name': 'Seven'} : null,
     });
@@ -135,6 +137,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LoginPage), findsNothing);
     expect(find.text('Ada Lovelace'), findsOneWidget);
+  });
+
+  testWidgets('an expired token asks to sign in and returns to the page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SampleApp());
+    await tester.pumpAndSettle();
+    await signIn(tester, 'secret');
+
+    backend.expired = true;
+    Nimvello.nav.to<void>('/posts/7');
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.textContaining('Your session has ended'), findsOneWidget);
+    expect(find.text('Unauthenticated.'), findsNothing);
+    expect(backend.requests, isNot(contains('POST /auth/logout')));
+
+    backend.expired = false;
+    await signIn(tester, 'secret');
+    expect(find.text('Posts details'), findsOneWidget);
+    expect(find.text('Seven'), findsWidgets);
+    expect(Get.key.currentState!.canPop(), isFalse);
   });
 
   testWidgets('a login during a slow logout is kept', (tester) async {

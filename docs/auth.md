@@ -100,6 +100,27 @@ A login that starts while a logout runs waits for it, so the new session is not 
 
 **Never** call `Nimvello.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
 
+### When the token expires
+
+A 401 answer to a request that carried the current token ends the session: the same teardown runs without a call to the logout endpoint, and the app opens the login route. The route's arguments are a `SessionExpired` with the page that was open, so the login page can say what happened and continue there. The login page from `nimvello make:auth` does both.
+
+`SessionExpired.from` is `null` for a page that was opened with arguments. They can hold data of the last user, and somebody else may sign in next. Put what a page needs in its path, for example `/posts/7`.
+
+These don't end a session:
+
+- a wrong password, because a guest's request carries no token
+- a request with `userScoped: false`, or to another server
+- a late answer to a request from an earlier session
+- a 401 that an interceptor recovers from, for example by refreshing the token
+- an answer during `Nimvello.boot()`; the next request ends the session
+- a request sent with `Nimvello.api.dio` directly
+
+Several requests that fail together end the session once, and `run()` doesn't report them. Their `ApiException.sessionEnded` is `true`.
+
+The logout hooks run too. `nimvello_offline` keeps the writes that weren't sent yet: they are sent when the same user signs in again, and dropped when somebody else does. It compares `AuthService.userId`, which is `id` or `uuid` in the user's `toJson()`. For another key, set `AuthConfig(userIdExtractor: ...)`.
+
+If your API answers 401 for other reasons, set `AuthConfig(endSessionOnUnauthorized: false)`.
+
 ### Session states
 
 ```dart
