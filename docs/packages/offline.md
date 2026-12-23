@@ -79,7 +79,7 @@ A write that gets a 401 right after a login is discarded, because the new token 
 
 ### Tell the user about a refused write
 
-The user saw "saved", but the server can still refuse the write later, for example with a 422. Say so with `onRejected`; without it, the only trace is a line in the debug console:
+The user saw "saved", but the server can still refuse the write later, for example with a 422. Say so with `onRejected`; without it, the only trace is a line in the debug console. `make:module --offline` wires this:
 
 ```dart
 NimvelloOfflinePlugin(
@@ -148,8 +148,9 @@ await todos.store({'title': 'Buy milk'});
 await todos.pull();
 ```
 
-Three things to keep in mind:
+Four things to keep in mind:
 
+- **`fromMap` reads both the table and the server's JSON.** SQLite has no booleans, so read one as `row['done'] == 1 || row['done'] == true`, and write it as 1 or 0.
 - **The app makes the ids**, because the server can't give one to a record that is made offline. `store()` adds a UUID when the id type is `String`. Your API has to accept the `id` it receives. With another id type, put the id in the data yourself.
 - **`pull()` deletes local records that the server doesn't list.** `GET {endpoint}` therefore has to answer all records of the user, as a list or under `data`. If it answers in pages, override `fetch()` and collect them. A record with a write that still waits is left alone.
 - **The last write wins.** Two devices that edit the same record offline overwrite each other's fields.

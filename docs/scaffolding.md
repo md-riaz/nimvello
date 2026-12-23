@@ -156,12 +156,12 @@ nimvello make:module notes --offline
 
 This writes the same seven files as `--crud`, for records that live in the [local database](packages/db.md) first. The list opens without a connection, and what the user creates, edits, or deletes meanwhile is sent when the connection is back.
 
-- It installs `nimvello_db` and `nimvello_offline` if the app lacks them.
+- It installs `nimvello_db` and `nimvello_offline` if the app lacks them, and has the app say when the server refuses a change that was sent later.
 - `lib/database/migrations/create_notes_migration.dart` makes the table, and `lib/database/schema.dart` lists it. A logout empties the table.
 - The repository extends [`OfflineFirstRepository`](packages/offline.md#offline-first-reactive-local-store--write-sync). The index page listens to the table, and `pull()` syncs with the server when the page opens and on a refresh.
 - Ids are UUIDs that the app makes, so your API has to accept the `id` it receives in `POST /notes`.
 
-To add a field, add it to the migration, the model, and the form. Once the app has run with the table, use a new migration (`nimvello make:migration add_body_to_notes`) instead of changing the first one.
+To add a field, add it to the migration, the model, and the form. The model's `fromJson` reads the table as well as the server's answer; see [what to keep in mind](packages/offline.md#write-it-by-hand). Once the app has run with the table, use a new migration (`nimvello make:migration add_body_to_notes`) instead of changing the first one.
 
 ### Routes and pages
 

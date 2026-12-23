@@ -1127,6 +1127,7 @@ void main() {
         allOf(
           contains("import 'database/schema.dart';"),
           contains('NimvelloDbPlugin.fromSchema(appSchema)'),
+          contains('onRejected: (request, error) => Nimvello.feedback.error('),
           isNot(contains('DbLocation')),
         ),
       );
@@ -1188,6 +1189,15 @@ void main() {
       expect(
         await run(['make:module', 'online', '--offline'], exitCode: 64),
         contains('without --offline'),
+      );
+      expect(
+        await run(['make:module', 'order', '--offline'], exitCode: 64),
+        contains('a word of SQL'),
+      );
+      await run(['make:migration', 'create_todos']);
+      expect(
+        await run(['make:module', 'todos', '--offline']),
+        contains("Add 'todos' to clearOnLogout"),
       );
       expect(
         await run(['make:module', 'x', '--offline', '--full'], exitCode: 64),

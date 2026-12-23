@@ -167,7 +167,7 @@ class Todo {
   factory Todo.fromMap(Map<String, dynamic> row) => Todo(
     id: row['id'] as int?,
     title: row['title'] as String,
-    done: row['done'] == 1,
+    done: row['done'] == 1 || row['done'] == true, // SQLite or JSON
   );
 
   Map<String, dynamic> toMap() => {
