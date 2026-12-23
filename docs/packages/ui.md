@@ -5,7 +5,7 @@ An optional Material theme foundation independent of core and usable alongside o
 <!-- generated:ui-layers source=packages/nimvello_flutter_ui/components.json — do not edit; run tool/check_docs.sh --write -->
 | Layer | Focus | Exports |
 |---|---|---|
-| 1 | Theme and components | `ThemePreset`, `SurfacePalette`, `InputDecorationStyle`, `ResponsiveDensity`, `DesignTokens`, `StatusTone`, `StatusColors`, `StatusColorPair`, `AdaptiveShell`, `AdaptiveCard`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `SearchField`, `ExpansionSection` |
+| 1 | Theme and components | `ThemePreset`, `SurfacePalette`, `InputDecorationStyle`, `ResponsiveDensity`, `DesignTokens`, `StatusTone`, `StatusColors`, `StatusColorPair`, `AdaptiveShell`, `AdaptiveCard`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `SearchField`, `DateFormField`, `CheckboxFormField`, `SwitchFormField`, `ExpansionSection` |
 <!-- /generated:ui-layers -->
 
 ## Presets and native widgets
@@ -37,7 +37,7 @@ MaterialApp(
 
 `DesignTokens.of(context)` reads spacing, radius, elevation and motion. `StatusColors.of(context)` provides success, warning, info and error `StatusColorPair`s; select one with `forTone(StatusTone.warning)`. Both require a preset theme.
 
-Composite exports: `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `SearchField`, and `ExpansionSection`.
+Composite exports: `AdaptiveShell`, `ShellBreakpoint`, `ShellDestination`, `ResponsiveDataTable`, `ResponsiveDataColumn`, `TableSortState`, `Skeleton`, `EmptyState`, `InlineAlert`, `MasterDetail`, `SurfaceCard`, `ContextMenuRegion`, `SearchField`, `DateFormField`, `CheckboxFormField`, `SwitchFormField`, and `ExpansionSection`.
 
 `ContextMenuRegion` opens its caller-provided menu on secondary click or touch long press. Focus a child trigger to invoke it with the platform context-menu key or Shift+F10; an optional `semanticLabel` exposes the same action to assistive technology without adding a tab stop:
 
@@ -62,7 +62,7 @@ Run `nimvello component AdaptiveShell`, `nimvello component ResponsiveDataTable`
 
 - **Adaptive shell:** Material navigation handles focus and activation; there are no shell-wide destination shortcuts. Supply meaningful `ShellDestination.label` text and label custom icon actions. Use navigation themes, `ColorScheme`, `railBackgroundColor` (for the navigation rail, which defaults to `colorScheme.surfaceContainerLow`), and `backgroundColor`, rather than assuming every color comes from a navigation theme.
 - **Data table:** Up/Down move between rows, Enter activates the row action (or selection fallback), and Space toggles enabled selection. Supply column labels, `rowLabel`, and accessible custom actions. This custom table reads `ColorScheme`, `TextTheme`, and `DesignTokens`, not `DataTableTheme`. Built-in selection and sorting copy is English without per-instance localization overrides.
-- **Existing form surfaces:** `SearchField` submits to both supplied submit/search callbacks; avoid duplicate side effects. Supply a descriptive hint and app-owned semantics for a persistent label. Its clear tooltip and explicit decoration geometry are not configurable. `ExpansionSection` delegates interaction to `ExpansionTile`; label child Material form fields with `InputDecoration.labelText` and preserve floating-label space when overriding `childrenPadding`. General forms still use Material fields, not a separate Nimvello form-field API.
+- **Existing form surfaces:** `SearchField` submits to both supplied submit/search callbacks; avoid duplicate side effects. Supply a descriptive hint and app-owned semantics for a persistent label. Its clear tooltip and explicit decoration geometry are not configurable. `ExpansionSection` delegates interaction to `ExpansionTile`; label child Material form fields with `InputDecoration.labelText` and preserve floating-label space when overriding `childrenPadding`. Forms use Material fields, plus the three [form fields](#form-fields) that Material lacks.
 
 These notes describe current APIs and limits; applications still verify keyboard traversal, screen-reader labels, contrast, and large text in their own compositions.
 
@@ -102,6 +102,30 @@ TextField(
   readOnly: false,
 )
 ```
+
+## Form fields
+
+Material has `TextFormField` and `DropdownButtonFormField`. This package adds a date, a checkbox and a switch field. All three are `FormField`s with `initialValue`, `validator`, `onSaved`, `onChanged` and `enabled`, and show their error when the surrounding `Form` is validated:
+
+```dart
+DateFormField(
+  decoration: const InputDecoration(labelText: 'Birthday'),
+  firstDate: DateTime(1900),
+  lastDate: DateTime.now(),
+  validator: (date) => date == null ? 'Pick a date' : null,
+  onSaved: (date) => birthday = date,
+),
+SwitchFormField(
+  title: const Text('Send me news'),
+  onSaved: (value) => news = value ?? false,
+),
+CheckboxFormField(
+  title: const Text('I accept the terms'),
+  validator: (value) => value == true ? null : 'Accept the terms to continue',
+),
+```
+
+`DateFormField` opens Material's date picker and shows the date in the format of the app's locale. In a checkbox or switch field, an error takes the place of the `subtitle`. For Laravel-style rules and server errors, see [Forms](../forms.md).
 
 ## Fonts
 
