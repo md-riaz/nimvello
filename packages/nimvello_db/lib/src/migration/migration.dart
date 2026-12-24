@@ -35,4 +35,35 @@ abstract class DbMigration {
   /// Reverts this migration's schema changes. Optional — defaults to a
   /// no-op, since most apps never need to roll a schema back.
   Future<void> down(DbMigrationContext context) async {}
+
+  /// Whether [up] and [down] run inside a transaction. Defaults to `true`, so
+  /// a step either applies completely, together with its new
+  /// `PRAGMA user_version`, or not at all.
+  ///
+  /// Return `false` for statements that SQLite refuses or ignores inside a
+  /// transaction (`VACUUM`, `PRAGMA journal_mode`, `PRAGMA foreign_keys`,
+  /// `BEGIN`). Such a step is not atomic: if it is interrupted, it runs again
+  /// on the next launch, so write it to be safe to repeat.
+  bool get transactional => true;
+}
+
+/// Runs one migration [step] and then records [userVersion] in
+/// `PRAGMA user_version`, both in one transaction when [transactional].
+///
+/// Used by `DbMigrationRunner`; not exported from the package.
+Future<void> runMigrationStep(
+  DbMigrationContext context,
+  Future<void> Function() step, {
+  required int userVersion,
+  required bool transactional,
+}) async {
+  Future<void> run() async {
+    await step();
+    // `user_version` lives in the database file, so it rolls back with the
+    // rest of the transaction. Drift writes the schema version again after
+    // all migrations, which is harmless.
+    await context.execute('PRAGMA user_version = $userVersion');
+  }
+
+  await (transactional ? context._db.transaction(run) : run());
 }

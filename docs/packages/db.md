@@ -92,6 +92,29 @@ The direct `NimvelloDbPlugin()` constructor defaults to `'app.db'`, version `1`,
 
 `DbMigration.up`/`down` receive a `DbMigrationContext` rather than a raw database handle — a thin, engine-agnostic wrapper exposing `execute(sql, [args])`. Migrations are always plain SQL strings; they never need to know they're running on drift.
 
+### Failed and interrupted migrations
+
+Each upgrade step runs in one transaction together with `PRAGMA user_version`. If a statement throws, or the app is killed in the middle of a step, neither the step's changes nor its version are kept. `open()` rethrows the error, and the next launch resumes at the last completed step without running the earlier ones again. The same holds for downgrades, where the version is set to one below the reverted migration. On the first launch, all steps and the version are one transaction, so a failure leaves an empty database.
+
+This has been tested with the native executor, not with the Web one.
+
+SQLite refuses or ignores some statements inside a transaction: `VACUUM`, `PRAGMA journal_mode`, `PRAGMA foreign_keys`, and `BEGIN`. Put them in a migration of their own that opts out:
+
+```dart
+class CompactDatabase extends DbMigration {
+  @override
+  int get version => 3;
+
+  @override
+  bool get transactional => false;
+
+  @override
+  Future<void> up(DbMigrationContext context) => context.execute('VACUUM');
+}
+```
+
+Such a step is not atomic. If it is interrupted, it runs again on the next launch, so write it to be safe to repeat. On the first launch it also splits the single transaction: the steps before it are committed with their version, and a later failure resumes from there as an upgrade. `SAVEPOINT` works inside a transactional step.
+
 ## Where the database file lives
 
 `location` decides where a relative `databaseName` is stored on native platforms. Set it on `NimvelloDbPlugin`, `DbSchema`, or `AppDatabase`.

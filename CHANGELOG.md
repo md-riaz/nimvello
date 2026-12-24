@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Breaking
+
+- `nimvello_db` runs every migration step in a transaction together with its `PRAGMA user_version`, so a failed or interrupted upgrade resumes at the last completed step. A migration that uses `VACUUM`, `PRAGMA journal_mode`, `PRAGMA foreign_keys`, or its own `BEGIN` must override `DbMigration.transactional` to return `false`. A class that `implements DbMigration` instead of extending it must add the getter. See [Failed and interrupted migrations](docs/packages/db.md#failed-and-interrupted-migrations).
+
 ## 0.1.0
 
 The first release on pub.dev, with 11 packages. All packages in this repository now share one version.
