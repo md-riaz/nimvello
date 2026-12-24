@@ -90,7 +90,7 @@ await Nimvello.boot(
 
 The direct `NimvelloDbPlugin()` constructor defaults to `'app.db'`, version `1`, an empty migration list, and `DbLocation.documents`. Each `DbMigration.version` must be unique. Migrations run in ascending version order (`up()` for every migration on create, and only the migrations whose version falls in `(oldVersion, newVersion]` on upgrade).
 
-`DbMigration.up`/`down` receive a `DbMigrationContext` rather than a raw database handle — a thin, engine-agnostic wrapper exposing `execute(sql, [args])`. Migrations are always plain SQL strings; they never need to know they're running on drift.
+`DbMigration.up`/`down` receive a `DbMigrationContext` rather than a raw database handle — a thin, engine-agnostic wrapper exposing `execute(sql, [args])`, `hasColumn(table, column)`, and `addColumnIfMissing(table, column, definition)`. Schema changes are plain SQL strings; migrations never need to know they're running on drift.
 
 ### Failed and interrupted migrations
 
@@ -114,6 +114,32 @@ class CompactDatabase extends DbMigration {
 ```
 
 Such a step is not atomic. If it is interrupted, it runs again on the next launch, so write it to be safe to repeat. On the first launch it also splits the single transaction: the steps before it are committed with their version, and a later failure resumes from there as an upgrade. `SAVEPOINT` works inside a transactional step.
+
+### Retry-safe schema changes
+
+SQLite has no `ADD COLUMN IF NOT EXISTS`, so adding a column that is already there fails, and `open()` fails with it on every launch. That can be the state of a database upgraded by an earlier `nimvello_db` version, which ran migrations outside a transaction, and of a non-transactional step that was interrupted. Where a migration may meet such a database, check first:
+
+```dart
+class AddNotesToTodos extends DbMigration {
+  @override
+  int get version => 2;
+
+  @override
+  Future<void> up(DbMigrationContext context) async {
+    await context.execute(
+      'CREATE TABLE IF NOT EXISTS tags (id INTEGER PRIMARY KEY, name TEXT)',
+    );
+    await context.addColumnIfMissing('todos', 'note', "TEXT NOT NULL DEFAULT ''");
+
+    // Guard other changes with the same check.
+    if (await context.hasColumn('todos', 'done')) {
+      await context.execute('ALTER TABLE todos RENAME COLUMN done TO completed');
+    }
+  }
+}
+```
+
+`hasColumn` returns `false` when the column or the table is missing, and ignores case, as SQLite does. `addColumnIfMissing` does not compare the type or default of a column that already exists. Table and column names must be plain identifiers, otherwise an `ArgumentError` is thrown. The `definition` is inserted into the SQL as written, so never build it from user or server input.
 
 ## Where the database file lives
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `DbMigrationContext.hasColumn` and `addColumnIfMissing` let a migration run again against a partly upgraded database. See [Retry-safe schema changes](docs/packages/db.md#retry-safe-schema-changes).
+
 ### Breaking
 
 - `nimvello_db` runs every migration step in a transaction together with its `PRAGMA user_version`, so a failed or interrupted upgrade resumes at the last completed step. A migration that uses `VACUUM`, `PRAGMA journal_mode`, `PRAGMA foreign_keys`, or its own `BEGIN` must override `DbMigration.transactional` to return `false`. A class that `implements DbMigration` instead of extending it must add the getter. See [Failed and interrupted migrations](docs/packages/db.md#failed-and-interrupted-migrations).
