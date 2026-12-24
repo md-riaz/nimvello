@@ -5,6 +5,9 @@
 ### Added
 
 - `DbMigrationContext.hasColumn` and `addColumnIfMissing` let a migration run again against a partly upgraded database. See [Retry-safe schema changes](docs/packages/db.md#retry-safe-schema-changes).
+- `nimvello_app_updates` can download and install an update in separate steps, with progress, on Google Play and the Microsoft Store: `download`, `install`, `state`, `StagedUpdateAdapter` and `UpdateMarkerStore`. See [Download first, install later](docs/packages/app-updates.md#download-first-install-later).
+- `nimvello_app_updates`: `downloadReady` now comes from `state`, so it can emit on Windows and for custom staged adapters. `update` returns `deferred` while a download or install is running.
+- `nimvello_app_updates`: fixed a possible crash when a Windows app quits.
 
 ### Breaking
 
