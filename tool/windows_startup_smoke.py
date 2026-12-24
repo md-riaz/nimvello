@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Checks how a built desktop_readiness.exe starts on a real Windows desktop.
+"""Checks how a built desktop_readiness.exe starts and quits on a real Windows
+desktop.
 
     python tool/windows_startup_smoke.py <desktop_readiness.exe> [screenshot dir]
 
 It launches the app the way a user, a login, and a second click do, and watches
 the top-level windows of each process. The native unit tests cover the same
 rules without Flutter; this covers them with the real engine and plugins.
+
+It also quits the app and requires exit code 0, because a plugin that
+unregisters a channel handler during engine teardown crashes it there.
 """
 
 import ctypes
@@ -31,6 +35,7 @@ for function, result, arguments in (
     (user32.IsWindowVisible, wintypes.BOOL, [wintypes.HWND]),
     (user32.GetWindowRect, wintypes.BOOL, [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]),
     (user32.PostMessageW, wintypes.BOOL, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]),
+    (user32.SendMessageW, wintypes.LPARAM, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]),
     (gdi32.CreateCompatibleDC, wintypes.HDC, [wintypes.HDC]),
     (gdi32.CreateCompatibleBitmap, wintypes.HBITMAP, [wintypes.HDC, ctypes.c_int, ctypes.c_int]),
     (gdi32.SelectObject, wintypes.HGDIOBJ, [wintypes.HDC, wintypes.HGDIOBJ]),
@@ -286,6 +291,34 @@ def failure(exe):
             expect(ended, "Exit ends the process")
 
 
+def quits(exe, through_dart):
+    how = "NimvelloDesktop.quit()" if through_dart else "WM_CLOSE"
+    print(f"quitting through {how}")
+    log = Path(tempfile.mkdtemp()) / "exit.txt"
+
+    def logged(line):
+        return lambda: log.exists() and line in log.read_text().splitlines()
+
+    arguments = [f"--exit-smoke={log}"] + (["--quit"] if through_dart else [])
+    with App(exe, *arguments) as app:
+        window = app.wait_until_shows(MAIN, 30)
+        expect(window, "the main window shows")
+        # An unpackaged app has no Store, so a working channel says unsupported.
+        expect(wait_for(logged("check=unsupported"), 30), "the update check answers")
+        if not window:
+            return
+        if not through_dart:
+            user32.SendMessageW(window, 0x0218, 0x0004, 0)  # PBT_APMSUSPEND
+            expect(wait_for(logged("suspending"), 5), "Dart hears of the suspend")
+            user32.SendMessageW(window, 0x0218, 0x0012, 0)  # PBT_APMRESUMEAUTOMATIC
+            expect(wait_for(logged("resumed"), 5), "Dart hears of the resume")
+            # A bare WM_CLOSE is a forced close, so the app does not hide.
+            user32.PostMessageW(window, 0x0010, 0, 0)
+        wait_for(lambda: app.process.poll() is not None, 30)
+        code = app.process.poll()
+        expect(code == 0, f"the app exits with success (exit code {code})")
+
+
 def main():
     global screenshots
     exe = str(Path(sys.argv[1]).resolve(strict=True))
@@ -293,10 +326,14 @@ def main():
         screenshots = Path(sys.argv[2])
         screenshots.mkdir(parents=True, exist_ok=True)
     user32.SetProcessDPIAware()
+    # Inherited by the app: a crash ends it with its exit code, without a dialog.
+    ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
     tray = user32.FindWindowW("Shell_TrayWnd", None)
     print(f"taskbar and tray: {'present' if tray else 'missing'}")
     for scenario in (normal, fast, auto_start, failure):
         scenario(exe)
+    for through_dart in (False, True):
+        quits(exe, through_dart)
     print(f"{len(failures)} failed checks")
     return 1 if failures else 0
 

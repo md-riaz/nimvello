@@ -14,7 +14,7 @@ Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol ac
 | Single instance | The Windows runner, or `windows_single_instance` 1.2 without its support; `nativeapi` 0.6.x + macOS reopen plugin (macOS) | `SingleInstancePort` |
 | Window at the first frame (Windows runner) | own native plugin | `StartupPort` |
 | Protocol / deep links | app_links 7.2 | `LinkPort` |
-| Sleep / wake | power_state_monitor 0.1 | `PowerPort` |
+| Sleep / wake | Own Windows plugin (`WM_POWERBROADCAST`), Windows only | `PowerPort` |
 | Global hotkeys | win32 6.4 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | `HotkeyPort` |
 | OS permissions (mic, accessibility, input) | Win32 / macOS FFI | `PermissionPort` |
 | Foreground window / app | Win32 / AppKit FFI | `ForegroundAppPort` |

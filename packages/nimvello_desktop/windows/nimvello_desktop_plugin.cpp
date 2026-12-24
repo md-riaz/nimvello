@@ -7,6 +7,7 @@
 #include <flutter/standard_method_codec.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -47,18 +48,41 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
   explicit NimvelloDesktopPlugin(flutter::PluginRegistrarWindows* registrar)
       : registrar_(registrar),
         channel_(registrar->messenger(), "nimvello_desktop/windows",
-                 &flutter::StandardMethodCodec::GetInstance()) {
+                 &flutter::StandardMethodCodec::GetInstance()),
+        power_channel_(registrar->messenger(), "nimvello_desktop/windows/power",
+                       &flutter::StandardMethodCodec::GetInstance()) {
     channel_.SetMethodCallHandler(
         [this](const flutter::MethodCall<Value>& call,
                std::unique_ptr<Result> result) { Handle(call, *result); });
+    window_proc_id_ = registrar_->RegisterTopLevelWindowProcDelegate(
+        [this](HWND, UINT message, WPARAM wparam,
+               LPARAM) -> std::optional<LRESULT> {
+          if (message == WM_POWERBROADCAST) ReportPower(wparam);
+          // Never handled here, so that other plugins still see the message.
+          return std::nullopt;
+        });
   }
 
+  // Runs while the engine is being destroyed, when the messenger has no engine
+  // any more. So the channel handler stays registered: unregistering it here
+  // crashes the app at exit.
   ~NimvelloDesktopPlugin() override {
-    channel_.SetMethodCallHandler(nullptr);
+    registrar_->UnregisterTopLevelWindowProcDelegate(window_proc_id_);
     ReleaseInstanceHandler(this);
   }
 
  private:
+  void ReportPower(WPARAM event) {
+    const char* method = nullptr;
+    if (event == PBT_APMSUSPEND) {
+      method = "suspending";
+    } else if (event == PBT_APMRESUMESUSPEND ||
+               event == PBT_APMRESUMEAUTOMATIC) {
+      method = "resumed";
+    }
+    if (method != nullptr) power_channel_.InvokeMethod(method, nullptr);
+  }
+
   void Handle(const flutter::MethodCall<Value>& call, Result& result) {
     const std::string& method = call.method_name();
     if (method == "claimInstance") {
@@ -75,6 +99,10 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
                                   std::make_unique<Value>(arguments));
           });
       result.Success(Value(claimed));
+    } else if (method == "watchPower") {
+      // The window messages are already forwarded. This tells Dart that the
+      // plugin is here.
+      result.Success(Value(true));
     } else if (method == "mainWindow") {
       result.Success(Value(MainWindow()));
     } else if (method == "setStartHidden") {
@@ -107,6 +135,8 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
 
   flutter::PluginRegistrarWindows* registrar_;
   flutter::MethodChannel<Value> channel_;
+  flutter::MethodChannel<Value> power_channel_;
+  int window_proc_id_ = 0;
 };
 
 }  // namespace

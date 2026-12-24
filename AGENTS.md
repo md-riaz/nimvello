@@ -26,6 +26,12 @@ Key patterns enforced in the demo (`examples/claude_clone/`):
 - Optimistic updates roll back on failure.
 - `loadEarlier` preserves scroll position via `maxScrollExtent` delta jump.
 
+## Windows plugins: never unregister a channel handler in a destructor
+
+A plugin destructor runs while the Flutter engine is being destroyed, when the desktop messenger has no engine any more. `SetMethodCallHandler(nullptr)`, the same call on an event or basic message channel, and Pigeon `SetUp(messenger, nullptr)` then crash the app at exit. Leave channel handlers registered: the registrar releases them right after the plugins.
+
+Still clean up what does not touch the messenger (windows, timers, window proc delegates), so that no late native callback can call `InvokeMethod` on a destroyed plugin. Do not add a Windows dependency that breaks this rule. The Windows exit check in `tool/windows_startup_smoke.py` covers it.
+
 ## GetX reactive patterns — traps worth knowing
 
 Nimvello uses GetX reactivity, and these are correctness traps, not style

@@ -1,37 +1,50 @@
 import 'dart:async';
+import 'dart:io';
 
-import 'package:power_state_monitor/power_state_monitor.dart' as psm;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../ports.dart';
+import '../startup.dart';
 
-/// [PowerPort] over `power_state_monitor`.
+/// [PowerPort] over the package's native Windows plugin, which forwards
+/// `WM_POWERBROADCAST`. [start] returns `false` on other platforms.
 class PowerStateMonitorAdapter implements PowerPort {
-  PowerStateMonitorAdapter();
+  PowerStateMonitorAdapter({
+    @visibleForTesting this._isWindows = _defaultIsWindows,
+  });
 
+  static const _channel = MethodChannel(DesktopStartup.channelName);
+
+  /// Separate from [_channel], because a channel has only one handler.
+  static const _events = MethodChannel('${DesktopStartup.channelName}/power');
+
+  static bool _defaultIsWindows() => Platform.isWindows;
+
+  final bool Function() _isWindows;
   final StreamController<PowerSignal> _controller =
       StreamController<PowerSignal>.broadcast();
-  StreamSubscription<psm.PowerStateEvent>? _subscription;
 
   @override
   Future<bool> start() async {
+    if (!_isWindows()) return false;
+    _events.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'suspending':
+          _controller.add(PowerSignal.suspending);
+        case 'resumed':
+          _controller.add(PowerSignal.resumed);
+      }
+    });
     try {
-      final ok = await psm.PowerStateMonitor.instance.initialize();
-      if (!ok) return false;
-      _subscription = psm.PowerStateMonitor.instance.onPowerStateChanged.listen(
-        (event) {
-          switch (event) {
-            case psm.PowerStateEvent.suspend:
-              _controller.add(PowerSignal.suspending);
-            case psm.PowerStateEvent.resumeSuspend:
-            case psm.PowerStateEvent.resumeAutomatic:
-              _controller.add(PowerSignal.resumed);
-          }
-        },
-      );
-      return true;
-    } on Object {
-      return false;
+      if (await _channel.invokeMethod<bool>('watchPower') ?? false) return true;
+    } on MissingPluginException {
+      // No native plugin, as in a test.
+    } on PlatformException {
+      // Reported as unsupported.
     }
+    _events.setMethodCallHandler(null);
+    return false;
   }
 
   @override
@@ -39,9 +52,7 @@ class PowerStateMonitorAdapter implements PowerPort {
 
   @override
   Future<void> stop() async {
-    await _subscription?.cancel();
-    _subscription = null;
-    psm.PowerStateMonitor.instance.dispose();
+    _events.setMethodCallHandler(null);
     await _controller.close();
   }
 }

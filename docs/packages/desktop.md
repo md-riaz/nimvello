@@ -97,7 +97,7 @@ Each native capability has a **port interface** in `ports.dart`, implemented onc
 | Auto-start | nativeapi `LaunchAtLogin` | 0.6.3 | Not `launch_at_startup` — see below |
 | Deep links | app_links | 7.2.2 | |
 | Single instance | The Windows runner, or `windows_single_instance` without [its support](#windows-startup); `nativeapi` + macOS reopen plugin (macOS) | 1.2.0 / 0.6.3 | `SingleInstanceAdapter` selects per OS |
-| Sleep/wake | power_state_monitor | 0.1.2 | Windows only |
+| Sleep/wake | The package's own Windows plugin (`WM_POWERBROADCAST`) | — | Windows only |
 | Global hotkeys | win32 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | 6.4.0 | Windows only |
 | Window storage | shared_preferences | 2.5.6 | Persists window bounds |
 | Session ledger | path_provider | 2.1.x | Locates the file for the session record |
@@ -605,7 +605,7 @@ NimvelloDesktop.events.listen((event) {
 
 | Platform | Status | Package |
 |---|---|---|
-| **Windows** | Supported | `power_state_monitor` — listens for `WM_POWERBROADCAST` |
+| **Windows** | Supported | The package's Windows plugin forwards `WM_POWERBROADCAST` from the runner's window |
 | **macOS** | Not yet supported | Needs `NSWorkspace` `willSleepNotification` / `didWakeNotification` |
 | **Linux** | Not yet supported | Needs D-Bus `org.freedesktop.login1.Manager` `PrepareForSleep` |
 

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_app_updates/nimvello_app_updates.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
 import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
@@ -49,6 +50,27 @@ Future<void> _simulateStartup(List<String> args) async {
   if (args.contains('--startup-failure')) {
     throw StateError('Simulated startup failure.');
   }
+}
+
+/// `--exit-smoke=<file>` is for `tool/windows_startup_smoke.py`: it writes the
+/// desktop events and the answer of one Store update check to the file. With
+/// `--quit` it then quits through [NimvelloDesktop].
+Future<void> _exitSmoke(List<String> args) async {
+  const prefix = '--exit-smoke=';
+  final argument = args.where((a) => a.startsWith(prefix)).firstOrNull;
+  if (argument == null) return;
+
+  final file = File(argument.substring(prefix.length));
+  void record(String line) =>
+      file.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
+
+  NimvelloDesktop.events.listen((event) => record(event.type.name));
+  final update = await NimvelloAppUpdates.official().check();
+  record('check=${update.status.name}');
+  if (!args.contains('--quit')) return;
+  await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+  await Future<void>.delayed(const Duration(seconds: 2));
+  await NimvelloDesktop.quit();
 }
 
 Future<void> _start(List<String> args) async {
@@ -187,4 +209,5 @@ Future<void> _start(List<String> args) async {
       },
     ),
   );
+  await _exitSmoke(args);
 }

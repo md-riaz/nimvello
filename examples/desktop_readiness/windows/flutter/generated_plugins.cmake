@@ -8,9 +8,10 @@ list(APPEND FLUTTER_PLUGIN_LIST
   file_selector_windows
   flutter_secure_storage_windows
   flutter_timezone
-  nimvello_desktop
-  power_state_monitor
+  nimvello_app_updates
+  url_launcher_windows
   windows_single_instance
+  nimvello_desktop
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

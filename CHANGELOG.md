@@ -9,6 +9,10 @@
 - `nimvello_app_updates`: `downloadReady` now comes from `state`, so it can emit on Windows and for custom staged adapters. `update` returns `deferred` while a download or install is running.
 - `nimvello_app_updates`: fixed a possible crash when a Windows app quits.
 
+### Fixed
+
+- `nimvello_desktop` on Windows no longer unregisters a channel handler while the engine is being destroyed, which could crash the app at exit. It replaces the `power_state_monitor` dependency, which did the same, with its own handling of `WM_POWERBROADCAST`. Flutter removes that plugin from `windows/flutter/generated_plugins.cmake` and `generated_plugin_registrant.cc` on the next build; commit those files.
+
 ### Breaking
 
 - `nimvello_db` runs every migration step in a transaction together with its `PRAGMA user_version`, so a failed or interrupted upgrade resumes at the last completed step. A migration that uses `VACUUM`, `PRAGMA journal_mode`, `PRAGMA foreign_keys`, or its own `BEGIN` must override `DbMigration.transactional` to return `false`. A class that `implements DbMigration` instead of extending it must add the getter. See [Failed and interrupted migrations](docs/packages/db.md#failed-and-interrupted-migrations).

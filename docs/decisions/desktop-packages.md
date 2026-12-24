@@ -30,8 +30,12 @@ No stable Flutter package provides session lock/unlock on Windows. `DesktopCapab
 
 `windows_single_instance` decides after the engine has started, so a second launch costs an engine and can show an empty window. No Flutter package can act earlier, because plugins load with the engine. `nimvello_desktop` therefore ships a small C API that the runner calls first in `wWinMain`. It owns the single instance and the native startup window, and Dart connects to it through `SingleInstancePort` and `StartupPort`. `windows_single_instance` stays as the fallback for runners that do not call it. See [Windows startup](../packages/desktop.md#windows-startup).
 
+### Amended 2026-12-24: sleep and wake in our own native code
+
+`power_state_monitor` unregisters its channel handler in its destructor, which crashes a Windows app at exit. The Windows plugin of `nimvello_desktop` now forwards `WM_POWERBROADCAST` itself, behind the same `PowerPort`. The dependency was Windows only, so other platforms lose nothing.
+
 ## Consequences
 
-- All six packages resolve together with `win32 6.4.0`.
+- The packages resolve together with `win32 6.4.0`.
 - `window_manager` 0.6 and `tray_manager` 0.8 both use nativeapi internally — no duplicate native layer.
 - The port-based architecture means a package can be swapped without touching the coordinator or any app code.

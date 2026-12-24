@@ -11,9 +11,10 @@
 #include <file_selector_windows/file_selector_windows.h>
 #include <flutter_secure_storage_windows/flutter_secure_storage_windows_plugin.h>
 #include <flutter_timezone/flutter_timezone_plugin_c_api.h>
-#include <nimvello_desktop/nimvello_desktop_plugin_c_api.h>
-#include <power_state_monitor/power_state_monitor_plugin_c_api.h>
+#include <nimvello_app_updates/nimvello_app_updates_plugin_c_api.h>
+#include <url_launcher_windows/url_launcher_windows.h>
 #include <windows_single_instance/windows_single_instance_plugin.h>
+#include <nimvello_desktop/nimvello_desktop_plugin_c_api.h>
 
 void RegisterPlugins(flutter::PluginRegistry* registry) {
   AppLinksPluginCApiRegisterWithRegistrar(
@@ -26,10 +27,12 @@ void RegisterPlugins(flutter::PluginRegistry* registry) {
       registry->GetRegistrarForPlugin("FlutterSecureStorageWindowsPlugin"));
   FlutterTimezonePluginCApiRegisterWithRegistrar(
       registry->GetRegistrarForPlugin("FlutterTimezonePluginCApi"));
-  NimvelloDesktopPluginCApiRegisterWithRegistrar(
-      registry->GetRegistrarForPlugin("NimvelloDesktopPluginCApi"));
-  PowerStateMonitorPluginCApiRegisterWithRegistrar(
-      registry->GetRegistrarForPlugin("PowerStateMonitorPluginCApi"));
+  NimvelloAppUpdatesPluginCApiRegisterWithRegistrar(
+      registry->GetRegistrarForPlugin("NimvelloAppUpdatesPluginCApi"));
+  UrlLauncherWindowsRegisterWithRegistrar(
+      registry->GetRegistrarForPlugin("UrlLauncherWindows"));
   WindowsSingleInstancePluginRegisterWithRegistrar(
       registry->GetRegistrarForPlugin("WindowsSingleInstancePlugin"));
+  NimvelloDesktopPluginCApiRegisterWithRegistrar(
+      registry->GetRegistrarForPlugin("NimvelloDesktopPluginCApi"));
 }
