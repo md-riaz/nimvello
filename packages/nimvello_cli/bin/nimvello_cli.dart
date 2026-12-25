@@ -878,8 +878,19 @@ void _registerMigration(String name, int version, {String? table}) {
   stdout.writeln('Added $className to ${schemaFile.path}.');
 }
 
-void _makeModule(List<String> args) {
-  if (args.isEmpty) _fail('Missing module name.');
+void _makeModule(List<String> raw) {
+  final parsed = _Args(raw)
+    ..parse(
+      flags: {'crud', 'form', 'full', 'offline'},
+      maxPositional: raw.length,
+    );
+  if (parsed.json) _invalid('Unknown option: --json');
+  for (final arg in parsed.positional) {
+    if (arg.startsWith('-')) _invalid('Unknown option: $arg');
+  }
+  if (parsed.positional.isEmpty) _fail('Missing module name.');
+  // The name comes first, then the fields, wherever the flags were written.
+  final args = [...parsed.positional, ...raw.where((a) => a.startsWith('--'))];
   final name = _snake(args.first);
   final className = _pascal(name);
   final title = _title(name);
@@ -1860,6 +1871,14 @@ void _install(List<String> args, {bool notes = true}) {
       '${nimvelloPackageCatalog.keys.join(', ')}',
     );
   }
+  for (final arg in positional) {
+    if (arg.startsWith('-')) _invalid('Unknown option: $arg');
+  }
+  if (positional.length > 1) {
+    _invalid(
+      'Unexpected argument: ${positional[1]}. Install one package at a time.',
+    );
+  }
   final name = positional.first;
   final package = nimvelloPackageCatalog[name];
   if (package == null) {
@@ -1942,10 +1961,13 @@ void _install(List<String> args, {bool notes = true}) {
     var success = false;
     String? lastError;
     try {
-      final flutterResult = Process.runSync('flutter', <String>[
-        'pub',
-        'get',
-      ], workingDirectory: Directory.current.path);
+      // `flutter` and `dart` are batch files on Windows, so they need a shell.
+      final flutterResult = Process.runSync(
+        'flutter',
+        <String>['pub', 'get'],
+        workingDirectory: Directory.current.path,
+        runInShell: Platform.isWindows,
+      );
       success = flutterResult.exitCode == 0;
       if (!success) lastError = flutterResult.stderr.toString();
     } catch (_) {
@@ -1953,10 +1975,12 @@ void _install(List<String> args, {bool notes = true}) {
     }
     if (!success) {
       try {
-        final dartResult = Process.runSync('dart', <String>[
-          'pub',
-          'get',
-        ], workingDirectory: Directory.current.path);
+        final dartResult = Process.runSync(
+          'dart',
+          <String>['pub', 'get'],
+          workingDirectory: Directory.current.path,
+          runInShell: Platform.isWindows,
+        );
         success = dartResult.exitCode == 0;
         if (!success) lastError = dartResult.stderr.toString();
       } catch (_) {
@@ -3658,7 +3682,8 @@ class _{{className}}EditPageState extends State<{{className}}EditPage> {
         .replaceAll('{{className}}', className)
         .replaceAll('{{title}}', title);
 
-String _notificationsPage() => r'''import 'package:material_ui/material_ui.dart';
+String _notificationsPage() =>
+    r'''import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import '../widgets/notification_badge.dart';
@@ -3796,11 +3821,7 @@ Rules:
 ''';
 
 void _writeNotificationsAi({required bool force}) {
-  _writeKept(
-    p.join('.ai', 'notifications.md'),
-    _notificationsAi,
-    force: force,
-  );
+  _writeKept(p.join('.ai', 'notifications.md'), _notificationsAi, force: force);
 }
 
 void _writePushReminderDocs({

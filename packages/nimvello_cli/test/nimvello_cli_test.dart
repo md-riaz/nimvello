@@ -1574,44 +1574,111 @@ dependencies:
     );
   });
 
-  test('make:pwa keeps a manifest and service worker the app changed', () async {
-    final temp = Directory.systemTemp.createTempSync('nimvello_cli_pwa_keep_');
+  test(
+    'make:pwa keeps a manifest and service worker the app changed',
+    () async {
+      final temp = Directory.systemTemp.createTempSync(
+        'nimvello_cli_pwa_keep_',
+      );
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+      Future<ProcessResult> run(List<String> args) => Process.run(
+        Platform.resolvedExecutable,
+        [cli, 'make:pwa', ...args],
+        workingDirectory: temp.path,
+      );
+      File('${temp.path}/pubspec.yaml').writeAsStringSync('name: demo_app\n');
+      Directory('${temp.path}/web').createSync();
+      final manifest = File('${temp.path}/web/manifest.json');
+      final worker = File('${temp.path}/web/service_worker.js');
+
+      // The manifest of `flutter create` is replaced.
+      manifest.writeAsStringSync(
+        jsonEncode({
+          'name': 'demo_app',
+          'short_name': 'demo_app',
+          'background_color': '#0175C2',
+          'theme_color': '#0175C2',
+          'description': 'A new Flutter project.',
+        }),
+      );
+      expect((await run([])).exitCode, 0);
+      expect(manifest.readAsStringSync(), contains('Demo App'));
+
+      manifest.writeAsStringSync('{"name": "Mine"}');
+      worker.writeAsStringSync('// mine');
+      expect((await run([])).exitCode, 0);
+      expect(manifest.readAsStringSync(), '{"name": "Mine"}');
+      expect(worker.readAsStringSync(), '// mine');
+
+      expect((await run(['--forse'])).exitCode, 64);
+      expect((await run(['--force'])).exitCode, 0);
+      expect(manifest.readAsStringSync(), contains('Demo App'));
+      expect(worker.readAsStringSync(), contains('nimvello-app-shell'));
+    },
+  );
+
+  test('make:module and install reject arguments they do not know', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_cli_args_');
     addTearDown(() => temp.deleteSync(recursive: true));
     final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
     Future<ProcessResult> run(List<String> args) => Process.run(
       Platform.resolvedExecutable,
-      [cli, 'make:pwa', ...args],
+      [cli, ...args],
       workingDirectory: temp.path,
     );
-    File('${temp.path}/pubspec.yaml').writeAsStringSync('name: demo_app\n');
-    Directory('${temp.path}/web').createSync();
-    final manifest = File('${temp.path}/web/manifest.json');
-    final worker = File('${temp.path}/web/service_worker.js');
+    final pubspec = File('${temp.path}/pubspec.yaml')
+      ..writeAsStringSync('name: demo_app\ndependencies:\n');
 
-    // The manifest of `flutter create` is replaced.
-    manifest.writeAsStringSync(
-      jsonEncode({
-        'name': 'demo_app',
-        'short_name': 'demo_app',
-        'background_color': '#0175C2',
-        'theme_color': '#0175C2',
-        'description': 'A new Flutter project.',
-      }),
+    for (final args in [
+      ['make:module', 'posts', '--curd'],
+      ['make:module', 'posts', '-crud'],
+      ['make:module', 'posts', '--crud=yes'],
+      ['install', 'nimvello_db', 'nimvello_offline', '--no-pub-get'],
+      ['install', 'nimvello_db', '--no-wirre', '--no-pub-get'],
+    ]) {
+      final result = await run(args);
+      expect(result.exitCode, 64, reason: '$args ${result.stdout}');
+    }
+    expect(Directory('${temp.path}/lib').existsSync(), isFalse);
+    expect(pubspec.readAsStringSync(), 'name: demo_app\ndependencies:\n');
+
+    final flagFirst = await run(['make:module', '--form', 'posts']);
+    expect(flagFirst.exitCode, 0, reason: flagFirst.stderr.toString());
+    expect(
+      Directory('${temp.path}/lib/app/modules/posts').existsSync(),
+      isTrue,
     );
-    expect((await run([])).exitCode, 0);
-    expect(manifest.readAsStringSync(), contains('Demo App'));
+    expect(
+      Directory('${temp.path}/lib/app/modules/form').existsSync(),
+      isFalse,
+    );
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
-    manifest.writeAsStringSync('{"name": "Mine"}');
-    worker.writeAsStringSync('// mine');
-    expect((await run([])).exitCode, 0);
-    expect(manifest.readAsStringSync(), '{"name": "Mine"}');
-    expect(worker.readAsStringSync(), '// mine');
-
-    expect((await run(['--forse'])).exitCode, 64);
-    expect((await run(['--force'])).exitCode, 0);
-    expect(manifest.readAsStringSync(), contains('Demo App'));
-    expect(worker.readAsStringSync(), contains('nimvello-app-shell'));
-  });
+  test('install finds flutter.bat on Windows', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_cli_bat_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final bin = Directory('${temp.path}/bin')..createSync();
+    File('${bin.path}/flutter.bat')
+        .writeAsStringSync('@echo off\r\necho %* >> flutter_args\r\n');
+    File('${temp.path}/pubspec.yaml')
+        .writeAsStringSync('name: demo_app\ndependencies:\n');
+    final result = await Process.run(
+      Platform.resolvedExecutable,
+      [
+        '${Directory.current.path}/bin/nimvello_cli.dart',
+        'install',
+        'nimvello_media',
+      ],
+      workingDirectory: temp.path,
+      environment: {'PATH': '${bin.path};${Platform.environment['PATH']}'},
+    );
+    expect(result.exitCode, 0, reason: result.stderr.toString());
+    expect(
+      File('${temp.path}/flutter_args').readAsStringSync(),
+      contains('pub get'),
+    );
+  }, testOn: 'windows');
 
   test('Android release builds may use the network', () {
     const manifest =
