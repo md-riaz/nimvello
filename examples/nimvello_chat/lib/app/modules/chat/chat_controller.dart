@@ -74,19 +74,22 @@ class ChatController extends NimvelloController {
       createdAt: now,
     );
 
-    // Local write + outbox enqueue (and an immediate flush if already
-    // online) — see OfflineFirstRepository.store's dartdoc.
-    await _messages.store(message.toMap());
+    // A failed write is reported through Nimvello.feedback by run().
+    await run(() async {
+      // Local write + outbox enqueue (and an immediate flush if already
+      // online) — see OfflineFirstRepository.store's dartdoc.
+      await _messages.store(message.toMap());
 
-    // Keep the conversations list preview in sync so it doesn't show a
-    // stale last message.
-    await _conversations.update(conversationId, {
-      'last_message': trimmed,
-      'last_at': now.millisecondsSinceEpoch,
-    });
+      // Keep the conversations list preview in sync so it doesn't show a
+      // stale last message.
+      await _conversations.update(conversationId, {
+        'last_message': trimmed,
+        'last_at': now.millisecondsSinceEpoch,
+      });
 
-    // Only clear the compose field once both writes have succeeded, so a
-    // thrown error leaves the user's typed text intact instead of losing it.
-    composeController.clear();
+      // Only clear the compose field once both writes have succeeded, so a
+      // thrown error leaves the user's typed text intact instead of losing it.
+      composeController.clear();
+    }, errorMessage: 'Message could not be sent.');
   }
 }
