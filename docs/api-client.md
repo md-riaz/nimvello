@@ -91,7 +91,7 @@ final users = await const UsersRepository().index();        // GET /users
 final user = await const UsersRepository().show(7);         // GET /users/7
 ```
 
-`store(data)`, `update(id, data)`, and `destroy(id)` send `POST`, `PUT`, and `DELETE`. For UUIDs or slugs write `ApiRepository<User, String>`. Override a method where the API differs, or add one. [`make:module`](scaffolding.md#the-repository) generates this class.
+`store(data)`, `update(id, data)`, and `destroy(id)` send `POST`, `PUT`, and `DELETE`. For UUIDs or slugs write `ApiRepository<User, String>`. The id is encoded into the path, so it stays one segment. A reply to `show`, `store` or `update` that holds no record throws an `ApiException`. Override a method where the API differs, or add one. [`make:module`](scaffolding.md#the-repository) generates this class.
 
 ## Other response shapes
 

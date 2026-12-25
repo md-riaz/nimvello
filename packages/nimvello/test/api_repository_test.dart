@@ -124,6 +124,34 @@ void main() {
     });
   });
 
+  test('a reply without a record is an error, not an empty model', () async {
+    for (final reply in [
+      null,
+      'OK',
+      [1],
+      {'data': null},
+    ]) {
+      backend.reply = reply;
+      await expectLater(
+        repository.show(7),
+        throwsA(isA<ApiException>()),
+        reason: '$reply',
+      );
+    }
+  });
+
+  test('ids are encoded into the path', () async {
+    backend.reply = {'id': null, 'name': 'Seven'};
+    const byText = ApiRepository<Post, String>('/posts', Post.fromJson);
+    const id = 'a b/../c?d#e';
+    await byText.show(id);
+    await byText.update(id, {});
+    await byText.destroy(id);
+    expect(backend.requests.map((request) => request.$2).toSet(), {
+      '/posts/a%20b%2F..%2Fc%3Fd%23e',
+    });
+  });
+
   test('destroy deletes the record and accepts an empty reply', () async {
     await repository.destroy(7);
     expect(backend.requests, [('DELETE', '/posts/7', null)]);
