@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- `nimvello_desktop` on Windows no longer keeps the process running after its windows close. The global hotkey worker waited in `GetMessage`, where the engine cannot stop it, so shutdown never finished.
 - `nimvello_desktop` on Windows no longer unregisters a channel handler while the engine is being destroyed, which could crash the app at exit. It replaces the `power_state_monitor` dependency, which did the same, with its own handling of `WM_POWERBROADCAST`. Flutter removes that plugin from `windows/flutter/generated_plugins.cmake` and `generated_plugin_registrant.cc` on the next build; commit those files.
 
 ### Breaking
