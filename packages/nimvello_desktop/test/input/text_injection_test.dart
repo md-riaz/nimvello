@@ -285,7 +285,8 @@ void main() {
           textInjection.operations,
           equals(['waitForModifiers', 'pasteShortcut']),
         );
-        expect(secureField.checkCalls, equals(1));
+        // After the modifier wait, and again right before the shortcut.
+        expect(secureField.checkCalls, equals(2));
       },
     );
 
@@ -340,7 +341,6 @@ void main() {
         expect(pasteResult.succeeded, isFalse);
         expect(pasteResult.secureFieldCheck?.isSecure, isTrue);
         expect(clipboard.writeCalls, equals(0));
-        expect(textInjection.waitForModifiersCalls, equals(0));
         expect(textInjection.pasteShortcutCalls, equals(0));
 
         final typeResult = await injector.typeText('secret');

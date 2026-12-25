@@ -46,6 +46,7 @@ class NimvelloDesktop {
     Duration modifierTimeout = const Duration(seconds: 2),
     Duration clipboardRestoreDelay = const Duration(milliseconds: 150),
     bool restoreClipboardOnlyIfUnchanged = true,
+    bool blockUnverifiedField = false,
   }) => textInjector.pastePreservingClipboard(
     text,
     blockSecureField: blockSecureField,
@@ -54,6 +55,7 @@ class NimvelloDesktop {
     modifierTimeout: modifierTimeout,
     clipboardRestoreDelay: clipboardRestoreDelay,
     restoreClipboardOnlyIfUnchanged: restoreClipboardOnlyIfUnchanged,
+    blockUnverifiedField: blockUnverifiedField,
   );
 
   static Future<TextInjectionResult> typeText(
@@ -62,12 +64,14 @@ class NimvelloDesktop {
     bool blockIfAppForeground = false,
     bool waitForModifiers = true,
     Duration modifierTimeout = const Duration(seconds: 2),
+    bool blockUnverifiedField = false,
   }) => textInjector.typeText(
     text,
     blockSecureField: blockSecureField,
     blockIfAppForeground: blockIfAppForeground,
     waitForModifiers: waitForModifiers,
     modifierTimeout: modifierTimeout,
+    blockUnverifiedField: blockUnverifiedField,
   );
 
   static Future<void> show() => service.show();

@@ -98,7 +98,8 @@ class TextInjector {
     this._textInjection,
     this._secureField,
     Future<void> Function(Duration duration)? delay,
-  }) : _delay = delay ?? Future<void>.delayed;
+  }) : _delay = delay ?? Future<void>.delayed,
+       _queue = _InjectionQueue();
 
   /// Inert instance with no ports attached; all queries safely return
   /// unavailable / failed outcomes.
@@ -107,7 +108,8 @@ class TextInjector {
       _clipboard = null,
       _textInjection = null,
       _secureField = null,
-      _delay = _noDelay;
+      _delay = _noDelay,
+      _queue = null;
 
   static Future<void> _noDelay(Duration _) async {}
 
@@ -116,6 +118,7 @@ class TextInjector {
   final TextInjectionPort? _textInjection;
   final SecureFieldGuardPort? _secureField;
   final Future<void> Function(Duration duration) _delay;
+  final _InjectionQueue? _queue;
 
   /// Returns `true` if this application owns the foreground window / active
   /// application. Returns `false` when unavailable.
@@ -160,6 +163,7 @@ class TextInjector {
     Duration modifierTimeout = const Duration(seconds: 2),
     Duration clipboardRestoreDelay = const Duration(milliseconds: 150),
     bool restoreClipboardOnlyIfUnchanged = true,
+    bool blockUnverifiedField = false,
   }) {
     switch (mode) {
       case TextInjectionMode.clipboardPaste:
@@ -171,6 +175,7 @@ class TextInjector {
           modifierTimeout: modifierTimeout,
           clipboardRestoreDelay: clipboardRestoreDelay,
           restoreClipboardOnlyIfUnchanged: restoreClipboardOnlyIfUnchanged,
+          blockUnverifiedField: blockUnverifiedField,
         );
       case TextInjectionMode.unicodeTyping:
         return typeText(
@@ -179,6 +184,7 @@ class TextInjector {
           blockIfAppForeground: blockIfAppForeground,
           waitForModifiers: waitForModifiers,
           modifierTimeout: modifierTimeout,
+          blockUnverifiedField: blockUnverifiedField,
         );
     }
   }
@@ -186,6 +192,14 @@ class TextInjector {
   /// Snapshots the clipboard, writes [text], dispatches the platform paste
   /// shortcut (`Ctrl+V` / `Cmd+V`), waits [clipboardRestoreDelay], and
   /// restores the prior clipboard snapshot safely.
+  ///
+  /// Calls on one [TextInjector] run one at a time, so that a second paste
+  /// cannot snapshot the first one's temporary text as the user's clipboard.
+  ///
+  /// With [blockSecureField], the focused field is checked after modifier keys
+  /// are released and again right before the shortcut. A check that returns
+  /// [SecureFieldStatus.unavailable] allows the injection unless
+  /// [blockUnverifiedField] is `true`.
   Future<TextInjectionResult> pastePreservingClipboard(
     String text, {
     bool blockSecureField = true,
@@ -194,7 +208,8 @@ class TextInjector {
     Duration modifierTimeout = const Duration(seconds: 2),
     Duration clipboardRestoreDelay = const Duration(milliseconds: 150),
     bool restoreClipboardOnlyIfUnchanged = true,
-  }) async {
+    bool blockUnverifiedField = false,
+  }) => _serialized(() async {
     final clipboard = _clipboard;
     final textInjection = _textInjection;
     if (clipboard == null || textInjection == null) {
@@ -210,10 +225,24 @@ class TextInjector {
       blockIfAppForeground: blockIfAppForeground,
       waitForModifiers: waitForModifiers,
       modifierTimeout: modifierTimeout,
+      blockUnverifiedField: blockUnverifiedField,
     );
     if (preflight.blocked != null) return preflight.blocked!;
 
-    final snapshot = await clipboard.snapshot();
+    final ClipboardSnapshot snapshot;
+    try {
+      snapshot = await clipboard.snapshot();
+    } on Object catch (error) {
+      // Writing now would lose whatever the clipboard holds.
+      return TextInjectionResult(
+        outcome: TextInjectionOutcome.failed,
+        secureFieldCheck: preflight.secureCheck,
+        foregroundTarget: preflight.foregroundTarget,
+        error: '$error',
+      );
+    }
+    var secureCheck = preflight.secureCheck;
+    TextInjectionResult? blocked;
     int? writtenSequence;
     var pasted = false;
     Object? failure;
@@ -221,9 +250,20 @@ class TextInjector {
 
     try {
       writtenSequence = await clipboard.writeText(text);
-      pasted = await textInjection.sendPasteShortcut();
-      if (pasted && clipboardRestoreDelay > Duration.zero) {
-        await _delay(clipboardRestoreDelay);
+      // The snapshot and write take time, and focus can move meanwhile.
+      if (blockSecureField) {
+        secureCheck = await _checkSecureField(blockUnverifiedField);
+        blocked = _blockedBySecureField(
+          secureCheck,
+          blockUnverifiedField,
+          preflight.foregroundTarget,
+        );
+      }
+      if (blocked == null) {
+        pasted = await textInjection.sendPasteShortcut();
+        if (pasted && clipboardRestoreDelay > Duration.zero) {
+          await _delay(clipboardRestoreDelay);
+        }
       }
     } on Object catch (error) {
       failure = error;
@@ -240,11 +280,21 @@ class TextInjector {
       }
     }
 
+    if (blocked != null) {
+      return TextInjectionResult(
+        outcome: blocked.outcome,
+        clipboardRestored: restored,
+        secureFieldCheck: blocked.secureFieldCheck,
+        foregroundTarget: blocked.foregroundTarget,
+        error: blocked.error,
+      );
+    }
+
     if (failure != null || !pasted) {
       return TextInjectionResult(
         outcome: TextInjectionOutcome.failed,
         clipboardRestored: restored,
-        secureFieldCheck: preflight.secureCheck,
+        secureFieldCheck: secureCheck,
         foregroundTarget: preflight.foregroundTarget,
         error: failure?.toString() ?? 'Paste shortcut dispatch failed.',
       );
@@ -253,10 +303,10 @@ class TextInjector {
     return TextInjectionResult(
       outcome: TextInjectionOutcome.injected,
       clipboardRestored: restored,
-      secureFieldCheck: preflight.secureCheck,
+      secureFieldCheck: secureCheck,
       foregroundTarget: preflight.foregroundTarget,
     );
-  }
+  });
 
   /// Types Unicode [text] directly via synthetic keyboard input after running
   /// foreground, secure-field, and modifier-release guards.
@@ -266,7 +316,8 @@ class TextInjector {
     bool blockIfAppForeground = false,
     bool waitForModifiers = true,
     Duration modifierTimeout = const Duration(seconds: 2),
-  }) async {
+    bool blockUnverifiedField = false,
+  }) => _serialized(() async {
     final textInjection = _textInjection;
     if (textInjection == null) {
       return const TextInjectionResult(
@@ -281,6 +332,7 @@ class TextInjector {
       blockIfAppForeground: blockIfAppForeground,
       waitForModifiers: waitForModifiers,
       modifierTimeout: modifierTimeout,
+      blockUnverifiedField: blockUnverifiedField,
     );
     if (preflight.blocked != null) return preflight.blocked!;
 
@@ -307,6 +359,33 @@ class TextInjector {
         error: '$error',
       );
     }
+  });
+
+  Future<TextInjectionResult> _serialized(
+    Future<TextInjectionResult> Function() operation,
+  ) => _queue?.run(operation) ?? operation();
+
+  Future<SecureFieldCheck?> _checkSecureField(bool required) async {
+    if (_secureField == null && !required) return null;
+    return checkFocusedField();
+  }
+
+  TextInjectionResult? _blockedBySecureField(
+    SecureFieldCheck? check,
+    bool blockUnverifiedField,
+    ForegroundTarget? target,
+  ) {
+    if (check == null) return null;
+    final unverified = blockUnverifiedField && !check.isAvailable;
+    if (!check.isSecure && !unverified) return null;
+    return TextInjectionResult(
+      outcome: TextInjectionOutcome.blockedSecureField,
+      secureFieldCheck: check,
+      foregroundTarget: target,
+      error: check.isSecure
+          ? 'Focused input is a password or secure field.'
+          : 'Could not verify that the focused input is not a password field.',
+    );
   }
 
   Future<
@@ -322,8 +401,26 @@ class TextInjector {
     required bool blockIfAppForeground,
     required bool waitForModifiers,
     required Duration modifierTimeout,
+    required bool blockUnverifiedField,
   }) async {
     ForegroundTarget? target;
+    // First, so that the checks below see the focus as it is after the wait.
+    if (waitForModifiers) {
+      final released = await textInjection.waitForModifiersRelease(
+        timeout: modifierTimeout,
+      );
+      if (!released) {
+        return (
+          blocked: const TextInjectionResult(
+            outcome: TextInjectionOutcome.modifiersStillHeld,
+            error: 'Modifier keys remained held past timeout.',
+          ),
+          secureCheck: null,
+          foregroundTarget: null,
+        );
+      }
+    }
+
     if (blockIfAppForeground && _foreground != null) {
       final isForeground = await _foreground.isAppForeground();
       if (isForeground) {
@@ -341,34 +438,16 @@ class TextInjector {
     }
 
     SecureFieldCheck? secureCheck;
-    if (blockSecureField && _secureField != null) {
-      secureCheck = await _secureField.checkFocusedField();
-      if (secureCheck.isSecure) {
-        return (
-          blocked: TextInjectionResult(
-            outcome: TextInjectionOutcome.blockedSecureField,
-            secureFieldCheck: secureCheck,
-            foregroundTarget: target,
-            error: 'Focused input is a password or secure field.',
-          ),
-          secureCheck: secureCheck,
-          foregroundTarget: target,
-        );
-      }
-    }
-
-    if (waitForModifiers) {
-      final released = await textInjection.waitForModifiersRelease(
-        timeout: modifierTimeout,
+    if (blockSecureField) {
+      secureCheck = await _checkSecureField(blockUnverifiedField);
+      final blocked = _blockedBySecureField(
+        secureCheck,
+        blockUnverifiedField,
+        target,
       );
-      if (!released) {
+      if (blocked != null) {
         return (
-          blocked: TextInjectionResult(
-            outcome: TextInjectionOutcome.modifiersStillHeld,
-            secureFieldCheck: secureCheck,
-            foregroundTarget: target,
-            error: 'Modifier keys remained held past timeout.',
-          ),
+          blocked: blocked,
           secureCheck: secureCheck,
           foregroundTarget: target,
         );
@@ -376,5 +455,16 @@ class TextInjector {
     }
 
     return (blocked: null, secureCheck: secureCheck, foregroundTarget: target);
+  }
+}
+
+/// Runs injections one at a time.
+final class _InjectionQueue {
+  Future<void> _tail = Future<void>.value();
+
+  Future<T> run<T>(Future<T> Function() operation) {
+    final result = _tail.then((_) => operation());
+    _tail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
   }
 }

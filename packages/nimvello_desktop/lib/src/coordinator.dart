@@ -87,6 +87,8 @@ class DesktopCoordinator implements DesktopService {
   bool _hotkeysAvailable = false;
   bool _overlayReady = false;
   bool _quitting = false;
+  Future<void>? _quit;
+  ExitIntent? _quitIntent;
   bool _closing = false;
   bool _asleep = false;
   bool _disposed = false;
@@ -622,14 +624,25 @@ class DesktopCoordinator implements DesktopService {
     await _ledger?.recordExit(intent);
   }
 
+  /// Calls made while one is in progress share its result. A failed quit can
+  /// be tried again.
   @override
-  Future<void> quit({ExitIntent? intent}) async {
+  Future<void> quit({ExitIntent? intent}) {
+    _quitIntent ??= intent;
+    return _quit ??= _performQuit().onError<Object>((error, stackTrace) {
+      _quit = null;
+      _quitIntent = null;
+      Error.throwWithStackTrace(error, stackTrace);
+    });
+  }
+
+  Future<void> _performQuit() async {
     await _saveBounds();
     await _enqueueHotkeyUpdate(_quitHotkeys);
     _quitting = true;
     final ledger = _ledger;
     if (ledger != null) {
-      final reason = intent ?? ledger.exitIntent ?? ExitIntent.userQuit;
+      final reason = _quitIntent ?? ledger.exitIntent ?? ExitIntent.userQuit;
       // Quitting must not depend on the record.
       await _ignoreErrors(() => ledger.recordExit(reason));
     }
