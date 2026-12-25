@@ -34,3 +34,12 @@
 ## Later
 
 - **Add backend presets as integrations need them.** Each preset should include an end-to-end example and document its auth and response formats.
+- **Redesign for one owner per responsibility**, in this order:
+  1. Safety net: CLI golden tests and a generated-app build matrix.
+  2. Fewer packages: merge `http`, `auth`, `storage` and `notifications` into `nimvello`, merge `db` with `offline`, drop forwarding wrappers and narrow public exports.
+  3. Typed failures and results instead of error strings.
+  4. One auth session state machine. Signing in over a live session is refused.
+  5. One database outbox for queued writes. A plain `api.post` is never queued.
+  6. One runtime object behind the facade; notifications and media as plugins.
+  7. Split the CLI and the desktop coordinator.
+- **No new features** in `nimvello_realtime`, `nimvello_app_updates` or desktop input automation during the redesign.
