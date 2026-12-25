@@ -1,0 +1,182 @@
+$ nimvello install nimvello_offline --no-pub-get
+exit: 0
+--- stdout
+Added nimvello_offline to pubspec.yaml.
+Wired NimvelloOfflinePlugin() into Nimvello.boot().
+Added nimvello_offline and wired NimvelloOfflinePlugin() into Nimvello.boot().
+Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.
+For a list that works without a connection, run `nimvello make:module notes --offline`. It also installs nimvello_db.
+Installed nimvello_offline.
+--- changed lib/main.dart
+import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+
+import 'app/routes/app_router.dart';
+import 'app/routes/app_routes.dart';
+import 'resources/theme/app_theme.dart';
+
+final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+// Everything awaited before runApp delays the first frame. Don't add awaits
+// here: put slow work in boot's `afterFirstFrame`, or in the
+// `afterFirstFrame` of a NimvelloPlugin.
+Future<void> main() async {
+  // Prints startup timings in debug and profile builds.
+  final timer = kReleaseMode ? null : BootTimer(observer: const PrintStartup());
+  WidgetsFlutterBinding.ensureInitialized();
+  await Nimvello.boot(
+    timer: timer,
+    feedback: const MaterialFeedback(),
+    config: const NimvelloConfig(
+      appName: 'App',
+      apiBaseUrl: String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'https://api.example.com/api',
+      ),
+      locales: ['en'],
+      // `nimvello make:notifications` and the push packages turn this on.
+      notifications: NotificationConfig(enabled: false),
+    ),
+   plugins: [NimvelloOfflinePlugin()]);
+  runApp(const AppApp());
+  if (timer != null) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => timer.mark('first_frame'),
+    );
+  }
+}
+
+class PrintStartup extends BootObserver {
+  const PrintStartup();
+
+  @override
+  void onMeasurement(BootMeasurement measurement) =>
+      debugPrint('$measurement');
+}
+
+class MaterialFeedback implements FeedbackPresenter {
+  const MaterialFeedback();
+
+  void _show(String message) {
+    messengerKey.currentState?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  void success(String message) => _show(message);
+
+  @override
+  void error(String message) => _show(message);
+
+  @override
+  Future<bool> confirm(ConfirmationRequest request) async {
+    final context = Get.key.currentContext;
+    if (context == null) return false;
+    return await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(request.title),
+        content: Text(request.message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(request.cancelLabel)),
+          TextButton(
+            style: request.destructive
+                ? TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error)
+                : null,
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(request.confirmLabel),
+          ),
+        ],
+      ),
+    ) ?? false;
+  }
+}
+
+class AppApp extends StatelessWidget {
+  const AppApp({this.initialRoute = AppRoutes.dashboard, super.key});
+
+  final String initialRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      scaffoldMessengerKey: messengerKey,
+      navigatorKey: Get.key,
+      navigatorObservers: [GetObserver()],
+      title: 'App',
+      debugShowCheckedModeBanner: false,
+      locale: Nimvello.locale,
+      supportedLocales: Nimvello.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      initialRoute: initialRoute,
+      onGenerateInitialRoutes: (name) => [
+        AppRouter.onGenerateRoute(RouteSettings(name: name)),
+      ],
+      onGenerateRoute: AppRouter.onGenerateRoute,
+    );
+  }
+}
+--- changed pubspec.yaml
+name: app
+description: Nimvello generated app.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^<min-dart>
+  flutter: '>=<min-flutter>'
+
+dependencies:
+  nimvello_offline:
+    path: ../packages/nimvello_offline
+  flutter:
+    sdk: flutter
+  nimvello:
+    path: ../packages/nimvello
+  nimvello_flutter_ui: <nimvello-constraint>
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  nimvello_cli: <nimvello-constraint>
+
+flutter:
+  uses-material-design: true
+  assets:
+    - lang/
+
+$ nimvello install nimvello_offline --no-pub-get
+exit: 0
+--- stdout
+Added nimvello_offline to pubspec.yaml.
+lib/main.dart already creates NimvelloOfflinePlugin, so it was left as it is.
+Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.
+For a list that works without a connection, run `nimvello make:module notes --offline`. It also installs nimvello_db.
+Installed nimvello_offline.
+
+=== tree
+f7958f20329f5b53  .ai/agent-rules.md
+fc264d6505ac1ab7  .ai/api-contract.md
+97dc466d7c70a316  .ai/architecture.md
+22e0d0bf7a390c3c  .ai/conventions.md
+03d5a4caae0f5479  .ai/module-map.json
+2d3d315ac2885272  .ai/notifications.md
+293f36699074458e  .ai/project-context.md
+11d1fc2c065399fa  .ai/tasks.md
+2517e498644ea385  AGENTS.md
+37c8a649bfdba99b  analysis_options.yaml
+7df3c6aae691a04b  lang/en.json
+0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
+17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
+15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
+33a25bd343633e22  lib/app/routes/app_router.dart
+b648333196d0d272  lib/app/routes/app_routes.dart
+dbf8b53b872abef9  lib/main.dart
+d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
+c05f9e6adb84e65f  pubspec.yaml
+f4c9b572e952b078  test/widget_test.dart

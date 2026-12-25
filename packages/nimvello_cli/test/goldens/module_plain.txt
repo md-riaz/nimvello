@@ -1,0 +1,231 @@
+$ nimvello make:module blog_posts
+exit: 0
+--- stdout
+Created module: blog_posts
+--- changed .ai/module-map.json
+{
+  "modules": [
+    {
+      "name": "dashboard",
+      "route": "/dashboard"
+    },
+    {
+      "name": "blog_posts",
+      "route": "/blog_posts"
+    }
+  ]
+}
+--- changed lang/en.json
+{
+  "common": {
+    "route_not_found": "Route not found",
+    "untitled": "Untitled",
+    "no_records": "No records found."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "api_base_url": "API base URL",
+    "next_step": "Next step",
+    "next_step_hint": "Run nimvello make:module posts --crud to add a feature to the app navigation."
+  },
+  "blog_posts": {
+    "created": "BlogPosts created",
+    "updated": "BlogPosts updated",
+    "deleted": "BlogPosts deleted",
+    "title": "Blog Posts"
+  }
+}
+--- added lib/app/modules/blog_posts/blog_posts_controller.dart
+import 'package:nimvello/nimvello.dart';
+
+import 'blog_posts_model.dart';
+import 'blog_posts_repository.dart';
+
+class BlogPostsController extends NimvelloFormController {
+  final BlogPostsRepository repository;
+
+  BlogPostsController(this.repository);
+
+  Future<List<BlogPostsModel>> load() async {
+    return await run(repository.index) ?? [];
+  }
+
+  Future<BlogPostsModel?> show(int id) {
+    return run(() => repository.show(id));
+  }
+
+  Future<BlogPostsModel?> create(Map<String, dynamic> data) {
+    return run(
+      () => repository.store(data),
+      successMessage: 'blog_posts.created'.trans(),
+    );
+  }
+
+  Future<BlogPostsModel?> updateRecord(int id, Map<String, dynamic> data) {
+    return run(
+      () => repository.update(id, data),
+      successMessage: 'blog_posts.updated'.trans(),
+    );
+  }
+
+  Future<bool> destroy(int id) async {
+    await run(
+      () => repository.destroy(id),
+      successMessage: 'blog_posts.deleted'.trans(),
+    );
+    return error.value.isEmpty;
+  }
+}
+--- added lib/app/modules/blog_posts/blog_posts_model.dart
+class BlogPostsModel {
+  final int? id;
+  final String name;
+  final Map<String, dynamic> attributes;
+
+  const BlogPostsModel({
+    this.id,
+    required this.name,
+    this.attributes = const <String, dynamic>{},
+  });
+
+  factory BlogPostsModel.fromJson(Map<String, dynamic> json) {
+    return BlogPostsModel(
+      id: _toInt(json['id']),
+      name: json['name']?.toString() ?? '',
+      attributes: Map<String, dynamic>.unmodifiable(json),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      ...attributes,
+      'id': id,
+      'name': name,
+    };
+  }
+
+  static int? _toInt(Object? value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    return int.tryParse(value.toString());
+  }
+}
+--- added lib/app/modules/blog_posts/blog_posts_module.dart
+import 'blog_posts_controller.dart';
+import 'blog_posts_repository.dart';
+
+class BlogPostsModule {
+  const BlogPostsModule._();
+
+  static BlogPostsController controller() =>
+      BlogPostsController(const BlogPostsRepository());
+}
+
+class BlogPostsRoutes {
+  static const index = '/blog_posts';
+}
+--- added lib/app/modules/blog_posts/blog_posts_repository.dart
+import 'package:nimvello/nimvello.dart';
+
+import 'blog_posts_model.dart';
+
+class BlogPostsRepository extends ApiRepository<BlogPostsModel, int> {
+  const BlogPostsRepository() : super('/blog_posts', BlogPostsModel.fromJson);
+}
+--- added lib/app/modules/blog_posts/pages/blog_posts_index_page.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+
+import '../blog_posts_controller.dart';
+import '../blog_posts_model.dart';
+
+class BlogPostsIndexPage extends StatefulWidget {
+  final BlogPostsController controller;
+
+  const BlogPostsIndexPage({required this.controller, super.key});
+
+  @override
+  State<BlogPostsIndexPage> createState() => _BlogPostsIndexPageState();
+}
+
+class _BlogPostsIndexPageState extends State<BlogPostsIndexPage> {
+  late Future<List<BlogPostsModel>> _items;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = widget.controller.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('blog_posts.title'.trans())),
+      body: FutureBuilder<List<BlogPostsModel>>(
+        future: _items,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final items = snapshot.data ?? <BlogPostsModel>[];
+          if (items.isEmpty) return Center(child: Text('common.no_records'.trans()));
+          return ListView.separated(
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return ListTile(title: Text(item.name.isEmpty ? 'common.untitled'.trans() : item.name));
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+--- added test/modules/blog_posts/blog_posts_controller_test.dart
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:app/app/modules/blog_posts/blog_posts_module.dart';
+
+void main() {
+  test('BlogPosts controller starts idle without an error', () {
+    final controller = BlogPostsModule.controller();
+
+    expect(controller.loading.value, isFalse);
+    expect(controller.error.value, isEmpty);
+    controller.onClose();
+  });
+}
+
+$ nimvello make:module blog_posts
+exit: 0
+--- stdout
+Created module: blog_posts
+
+=== tree
+f7958f20329f5b53  .ai/agent-rules.md
+fc264d6505ac1ab7  .ai/api-contract.md
+97dc466d7c70a316  .ai/architecture.md
+22e0d0bf7a390c3c  .ai/conventions.md
+6aa9d8d1920ec178  .ai/module-map.json
+2d3d315ac2885272  .ai/notifications.md
+293f36699074458e  .ai/project-context.md
+11d1fc2c065399fa  .ai/tasks.md
+2517e498644ea385  AGENTS.md
+37c8a649bfdba99b  analysis_options.yaml
+52169dee276cc83a  lang/en.json
+6f841c786fa87c9e  lib/app/modules/blog_posts/blog_posts_controller.dart
+a7356569ff515b23  lib/app/modules/blog_posts/blog_posts_model.dart
+ff651aa81f744f91  lib/app/modules/blog_posts/blog_posts_module.dart
+87fc7d93865ac3d0  lib/app/modules/blog_posts/blog_posts_repository.dart
+0bc4597d84c35f98  lib/app/modules/blog_posts/pages/blog_posts_index_page.dart
+0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
+17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
+15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
+33a25bd343633e22  lib/app/routes/app_router.dart
+b648333196d0d272  lib/app/routes/app_routes.dart
+8d96ffdfff7352ea  lib/main.dart
+d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
+c5906891a0f0ba21  pubspec.yaml
+bc8c4fe393b20a57  test/modules/blog_posts/blog_posts_controller_test.dart
+f4c9b572e952b078  test/widget_test.dart

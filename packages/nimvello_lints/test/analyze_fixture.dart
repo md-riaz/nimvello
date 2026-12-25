@@ -13,7 +13,7 @@ typedef FixtureDiagnostic = ({
 Future<List<FixtureDiagnostic>> analyzeFixture(Directory app) async {
   final pubspec = File.fromUri(app.uri.resolve('pubspec.yaml'));
   if (!pubspec.existsSync()) {
-    pubspec.writeAsStringSync('name: fixture\nenvironment:\n  sdk: ^3.13.0\n');
+    pubspec.writeAsStringSync('name: fixture\nenvironment:\n  sdk: ^3.14.0\n');
   }
   File.fromUri(app.uri.resolve('analysis_options.yaml')).writeAsStringSync('''
 plugins:

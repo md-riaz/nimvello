@@ -6,8 +6,8 @@
 # Run from anywhere inside the repository. Exits non-zero on any violation.
 set -euo pipefail
 
-MIN_DART="3.13.0"
-MIN_FLUTTER="3.47.0"
+MIN_DART="3.14.0"
+MIN_FLUTTER="3.50.0"
 
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 status=0

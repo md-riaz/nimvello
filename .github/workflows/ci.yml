@@ -271,8 +271,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # An app straight from `nimvello new` has to build on every desktop system.
-  new-desktop-app:
+  # An app straight from `nimvello new` has to build on every desktop system and
+  # for iOS. The web and Android builds are covered elsewhere.
+  new-app:
     name: New app (${{ matrix.platform }})
     needs: changes
     if: >-
@@ -291,6 +292,8 @@ jobs:
             os: macos-latest
           - platform: windows
             os: windows-latest
+          - platform: ios
+            os: macos-latest
     defaults:
       run:
         shell: bash
@@ -321,9 +324,20 @@ jobs:
             new desktop_app --platforms=${{ matrix.platform }}
 
       - name: Build the app
+        if: matrix.platform != 'ios'
         run: |
           cd "$RUNNER_TEMP/desktop_app"
           flutter build ${{ matrix.platform }} --debug
+
+      # With an offline module, so that the native plugins of the database and
+      # of connectivity are in the build too. No signing identity is needed.
+      - name: Build the iOS app
+        if: matrix.platform == 'ios'
+        run: |
+          cd "$RUNNER_TEMP/desktop_app"
+          dart "$GITHUB_WORKSPACE/packages/nimvello_cli/bin/nimvello_cli.dart" \
+            make:module notes --offline
+          flutter build ios --debug --no-codesign
 
   # What pub.dev would get, served from a local copy of pub.dev: a dry run of
   # every package, then an app from the released CLI.
@@ -370,14 +384,29 @@ jobs:
           dart pub global activate nimvello_cli
           export PATH="$PATH:${PUB_CACHE:-$HOME/.pub-cache}/bin"
           cd "$RUNNER_TEMP"
-          nimvello new release_app
-          cd release_app
-          nimvello make:auth
-          nimvello install nimvello_db
-          nimvello install nimvello_offline
-          nimvello make:module expenses --offline name amount:number
-          flutter analyze
-          flutter test
+          NIMVELLO=nimvello "$GITHUB_WORKSPACE/tool/generated_app_smoke.sh" "$RUNNER_TEMP"
+
+  # The oldest Flutter that the pubspecs allow (see tool/check_baseline.sh).
+  minimum-flutter:
+    name: Minimum Flutter
+    needs: changes
+    if: needs.changes.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.0
+
+      - name: Analyze the packages and test a generated app
+        run: tool/check_minimum_flutter.sh "$RUNNER_TEMP/minimum"
 
   # Expense Book on an emulator, against its own HTTP API: login, CRUD, airplane
   # mode, Bangla, and a token that expires.
@@ -470,7 +499,15 @@ jobs:
   analyze:
     name: Analyze & Test
     needs:
-      [changes, check, desktop-native, windows-startup, new-desktop-app, release, android-app, web]
+      - changes
+      - check
+      - desktop-native
+      - windows-startup
+      - new-app
+      - release
+      - minimum-flutter
+      - android-app
+      - web
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -481,18 +518,20 @@ jobs:
           CHECK: ${{ needs.check.result }}
           DESKTOP_NATIVE: ${{ needs.desktop-native.result }}
           WINDOWS_STARTUP: ${{ needs.windows-startup.result }}
-          NEW_DESKTOP_APP: ${{ needs.new-desktop-app.result }}
+          NEW_APP: ${{ needs.new-app.result }}
           RELEASE: ${{ needs.release.result }}
+          MINIMUM_FLUTTER: ${{ needs.minimum-flutter.result }}
           ANDROID_APP: ${{ needs.android-app.result }}
           WEB: ${{ needs.web.result }}
         run: |
-          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP new-desktop-app=$NEW_DESKTOP_APP release=$RELEASE android-app=$ANDROID_APP web=$WEB"
+          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP new-app=$NEW_APP release=$RELEASE minimum-flutter=$MINIMUM_FLUTTER android-app=$ANDROID_APP web=$WEB"
           [ "$CHANGES" = "success" ] || exit 1
           # "skipped" means no package was affected.
           [ "$CHECK" = "success" ] || [ "$CHECK" = "skipped" ] || exit 1
           [ "$DESKTOP_NATIVE" = "success" ] || [ "$DESKTOP_NATIVE" = "skipped" ] || exit 1
           [ "$WINDOWS_STARTUP" = "success" ] || [ "$WINDOWS_STARTUP" = "skipped" ] || exit 1
-          [ "$NEW_DESKTOP_APP" = "success" ] || [ "$NEW_DESKTOP_APP" = "skipped" ] || exit 1
+          [ "$NEW_APP" = "success" ] || [ "$NEW_APP" = "skipped" ] || exit 1
           [ "$RELEASE" = "success" ] || [ "$RELEASE" = "skipped" ] || exit 1
+          [ "$MINIMUM_FLUTTER" = "success" ] || [ "$MINIMUM_FLUTTER" = "skipped" ] || exit 1
           [ "$ANDROID_APP" = "success" ] || [ "$ANDROID_APP" = "skipped" ] || exit 1
           [ "$WEB" = "success" ] || [ "$WEB" = "skipped" ] || exit 1

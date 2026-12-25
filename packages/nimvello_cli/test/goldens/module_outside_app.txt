@@ -1,0 +1,417 @@
+$ nimvello make:module posts --offline
+exit: 64
+--- stderr
+Run this inside a Nimvello app (no pubspec.yaml found).
+
+$ nimvello make:module posts --crud
+exit: 0
+--- stdout
+Declare nimvello_flutter_ui under dependencies in pubspec.yaml and run flutter pub get. Use the same path or Git source as nimvello if applicable.
+Register /posts, /posts/create, /posts/<id> and /posts/<id>/edit in your app router using PostsModule.controller. See the manual routing steps in the Nimvello scaffolding docs.
+Created CRUD module: posts
+--- added lib/app/modules/posts/pages/posts_form_page.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart' show Obx;
+
+import '../posts_controller.dart';
+import '../posts_model.dart';
+import '../posts_module.dart';
+
+/// Creates a record, or edits the one with [id].
+class PostsFormPage extends StatefulWidget {
+  final PostsController controller;
+  final int? id;
+
+  const PostsFormPage({required this.controller, this.id, super.key});
+
+  @override
+  State<PostsFormPage> createState() => _PostsFormPageState();
+}
+
+class _PostsFormPageState extends State<PostsFormPage> {
+  final _data = <String, dynamic>{};
+  Future<PostsModel?>? _item;
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.id;
+    if (id != null) _item = widget.controller.show(id);
+  }
+
+  Future<void> _save(PostsModel? item) async {
+    final controller = widget.controller;
+    if (controller.loading.value) return;
+    if (!controller.validateForm()) return;
+    controller.formKey.currentState!.save();
+    final id = widget.id;
+    final data = <String, dynamic>{...?item?.toJson(), ..._data};
+    final saved = id == null
+        ? await controller.create(data)
+        : await controller.updateRecord(id, data);
+    if (saved == null || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacementNamed<void, void>(PostsRoutes.index);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final editing = widget.id != null;
+    return Scaffold(
+      appBar: AppBar(title: Text(editing ? 'Edit Posts' : 'Create Posts')),
+      body: FutureBuilder<PostsModel?>(
+        future: _item,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final item = snapshot.data;
+          if (editing && item == null) {
+            return Center(child: Text(controller.errorMessage ?? 'Record not found.'));
+          }
+          return Form(
+            key: controller.formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: <Widget>[
+                TextFormField(
+                  initialValue: item?.name,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  validator: controller.rules('name', 'required|max:255'),
+                  onSaved: (value) => _data['name'] = value?.trim(),
+                ),
+                const SizedBox(height: 16),
+                Obx(() => FilledButton(
+                  onPressed: controller.loading.value ? null : () => _save(item),
+                  child: const Text('Save'),
+                )),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+--- added lib/app/modules/posts/pages/posts_index_page.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart' show Obx;
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
+    show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
+
+import '../posts_controller.dart';
+import '../posts_model.dart';
+import '../posts_module.dart';
+
+class PostsIndexPage extends StatefulWidget {
+  final PostsController controller;
+
+  const PostsIndexPage({required this.controller, super.key});
+
+  @override
+  State<PostsIndexPage> createState() => _PostsIndexPageState();
+}
+
+class _PostsIndexPageState extends State<PostsIndexPage> {
+  late Future<List<PostsModel>> _items;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = widget.controller.load();
+  }
+
+  void _refresh() {
+    if (widget.controller.loading.value) return;
+    setState(() {
+      _items = widget.controller.load();
+    });
+  }
+
+  Future<void> _open(String route) async {
+    if (widget.controller.loading.value) return;
+    await Navigator.of(context).pushNamed<void>(route);
+    if (mounted) _refresh();
+  }
+
+  Future<void> _delete(int id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this record?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || widget.controller.loading.value) return;
+    final deleted = await widget.controller.destroy(id);
+    if (widget.controller.error.value.isNotEmpty) return;
+    if (deleted && mounted) _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tableTheme = theme.extension<DesignTokens>() == null
+        ? theme.copyWith(extensions: [
+            ...theme.extensions.values,
+            theme.brightness == Brightness.dark ? DesignTokens.dark : DesignTokens.light,
+          ])
+        : theme;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Posts'),
+        actions: <Widget>[
+          IconButton(tooltip: 'Refresh', onPressed: _refresh, icon: const Icon(Icons.refresh)),
+          Obx(() => IconButton(
+            tooltip: 'Create',
+            onPressed: widget.controller.loading.value
+                ? null
+                : () => _open(PostsRoutes.create),
+            icon: const Icon(Icons.add),
+          )),
+        ],
+      ),
+      body: FutureBuilder<List<PostsModel>>(
+        future: _items,
+        builder: (context, snapshot) {
+          final waiting = snapshot.connectionState == ConnectionState.waiting;
+          final error = waiting ? null : widget.controller.errorMessage;
+          final table = ResponsiveDataTable<PostsModel>(
+            rows: snapshot.data ?? const [],
+            columns: [
+              ResponsiveDataColumn(
+                id: 'name',
+                label: 'Name',
+                cell: (item) => Text(item.name.isEmpty ? 'Untitled' : item.name),
+              ),
+              ResponsiveDataColumn(
+                id: 'id',
+                label: 'ID',
+                numeric: true,
+                cell: (item) => Text(item.id?.toString() ?? '—'),
+              ),
+            ],
+            loading: waiting,
+            error: error == null ? null : Text(error),
+            empty: const Text('No records found.'),
+            rowLabel: (item) => item.name,
+            onRowTap: (item) {
+              final id = item.id;
+              if (id != null) _open(PostsRoutes.show(id));
+            },
+            rowActions: (item) {
+              final id = item.id;
+              if (id == null) return const SizedBox.shrink();
+              return Wrap(
+                spacing: 4,
+                children: <Widget>[
+                  IconButton(
+                    tooltip: 'Edit',
+                    onPressed: () => _open(PostsRoutes.edit(id)),
+                    icon: const Icon(Icons.edit),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete',
+                    onPressed: () => _delete(id),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ],
+              );
+            },
+          );
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Theme(data: tableTheme, child: table),
+          );
+        },
+      ),
+    );
+  }
+}
+--- added lib/app/modules/posts/pages/posts_show_page.dart
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../posts_controller.dart';
+import '../posts_model.dart';
+
+class PostsShowPage extends StatefulWidget {
+  final PostsController controller;
+  final int id;
+
+  const PostsShowPage({required this.controller, required this.id, super.key});
+
+  @override
+  State<PostsShowPage> createState() => _PostsShowPageState();
+}
+
+class _PostsShowPageState extends State<PostsShowPage> {
+  late final Future<PostsModel?> _item;
+
+  @override
+  void initState() {
+    super.initState();
+    _item = widget.controller.show(widget.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Posts details')),
+      body: FutureBuilder<PostsModel?>(
+        future: _item,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final item = snapshot.data;
+          if (item == null) {
+            return Center(child: Text(widget.controller.errorMessage ?? 'Record not found.'));
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: <Widget>[
+              Text(item.name.isEmpty ? 'Untitled' : item.name, style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 16),
+              SelectableText(const JsonEncoder.withIndent('  ').convert(item.toJson())),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+--- added lib/app/modules/posts/posts_controller.dart
+import 'package:nimvello/nimvello.dart';
+
+import 'posts_model.dart';
+import 'posts_repository.dart';
+
+class PostsController extends NimvelloFormController {
+  final PostsRepository repository;
+
+  PostsController(this.repository);
+
+  Future<List<PostsModel>> load() async {
+    return await run(repository.index) ?? [];
+  }
+
+  Future<PostsModel?> show(int id) {
+    return run(() => repository.show(id));
+  }
+
+  Future<PostsModel?> create(Map<String, dynamic> data) {
+    return run(
+      () => repository.store(data),
+      successMessage: 'Posts created',
+    );
+  }
+
+  Future<PostsModel?> updateRecord(int id, Map<String, dynamic> data) {
+    return run(
+      () => repository.update(id, data),
+      successMessage: 'Posts updated',
+    );
+  }
+
+  Future<bool> destroy(int id) async {
+    await run(
+      () => repository.destroy(id),
+      successMessage: 'Posts deleted',
+    );
+    return error.value.isEmpty;
+  }
+}
+--- added lib/app/modules/posts/posts_model.dart
+class PostsModel {
+  final int? id;
+  final String name;
+  final Map<String, dynamic> attributes;
+
+  const PostsModel({
+    this.id,
+    required this.name,
+    this.attributes = const <String, dynamic>{},
+  });
+
+  factory PostsModel.fromJson(Map<String, dynamic> json) {
+    return PostsModel(
+      id: _toInt(json['id']),
+      name: json['name']?.toString() ?? '',
+      attributes: Map<String, dynamic>.unmodifiable(json),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      ...attributes,
+      'id': id,
+      'name': name,
+    };
+  }
+
+  static int? _toInt(Object? value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    return int.tryParse(value.toString());
+  }
+}
+--- added lib/app/modules/posts/posts_module.dart
+import 'posts_controller.dart';
+import 'posts_repository.dart';
+
+class PostsModule {
+  const PostsModule._();
+
+  static PostsController controller() =>
+      PostsController(const PostsRepository());
+}
+
+class PostsRoutes {
+  static const index = '/posts';
+  static String show(int id) => '$index/$id';
+  static const create = '$index/create';
+  static String edit(int id) => '$index/$id/edit';
+}
+--- added lib/app/modules/posts/posts_repository.dart
+import 'package:nimvello/nimvello.dart';
+
+import 'posts_model.dart';
+
+class PostsRepository extends ApiRepository<PostsModel, int> {
+  const PostsRepository() : super('/posts', PostsModel.fromJson);
+}
+--- added test/modules/posts/posts_controller_test.dart
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../lib/app/modules/posts/posts_module.dart';
+
+void main() {
+  test('Posts controller starts idle without an error', () {
+    final controller = PostsModule.controller();
+
+    expect(controller.loading.value, isFalse);
+    expect(controller.error.value, isEmpty);
+    controller.onClose();
+  });
+}
+
+=== tree
+b11c0cd22732d57b  lib/app/modules/posts/pages/posts_form_page.dart
+6d3cfec4f5700478  lib/app/modules/posts/pages/posts_index_page.dart
+8c990896777085ec  lib/app/modules/posts/pages/posts_show_page.dart
+f47e857c1f773d76  lib/app/modules/posts/posts_controller.dart
+5fb7e47f25046c27  lib/app/modules/posts/posts_model.dart
+4f69e4434cbebce0  lib/app/modules/posts/posts_module.dart
+e69b4d1b84e53310  lib/app/modules/posts/posts_repository.dart
+c0a617d86e805962  test/modules/posts/posts_controller_test.dart

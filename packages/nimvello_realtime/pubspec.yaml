@@ -3,7 +3,7 @@ description: Vendor-neutral cursor polling and live connection runtime for Nimve
 version: 0.1.0
 publish_to: none
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 dependencies:
   resilient_ws: 0.1.0
 dev_dependencies:

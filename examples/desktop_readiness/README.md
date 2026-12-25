@@ -46,7 +46,7 @@ flutter build windows --debug
 
 ## Verified Release Evidence
 
-- **Toolchain:** Flutter `3.50.1` (baseline `>=3.47.0`), Dart `3.14.0` (baseline `>=3.13.0`).
+- **Toolchain:** Flutter `3.50.1` (baseline `>=3.50.0`), Dart `3.14.0` (baseline `>=3.14.0`).
 - **Automated checks:** `flutter analyze` (0 errors), `flutter test` (`13/13` passing across boundary, scenario, realtime, and widget tests), `nimvello doctor` (all checks passing), `tool/check_docs.sh`, `tool/check_baseline.sh`, and `tool/pub_get_all.sh` (`--enforce-lockfile`).
 - **Windows build:** `flutter build windows --debug` built `build\windows\x64\runner\Debug\desktop_readiness.exe`.
 - **`flutter pub outdated` at the time of the readiness audit** found newer patch or minor releases for six locked transitive dependencies (`nativeapi`, `nativeapi_flutter`, `cnativeapi`, `tray_manager`, `window_manager`, and `material_ui`).

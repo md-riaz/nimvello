@@ -16,7 +16,7 @@
 - Optional Material theme foundation (`nimvello_flutter_ui`): presets, tokens, and composite components — see [nimvello_flutter_ui](packages/ui.md) for the component list.
 - Push and on-device notifications through the optional `nimvello_fcm` and `nimvello_local_notifications` adapters.
 - `.env` config and flavors (`nimvello_env`).
-- Toolchain baseline of Flutter 3.47 / Dart 3.13 — see [Toolchain baseline](toolchain.md).
+- Toolchain baseline of Flutter 3.50 / Dart 3.14 — see [Toolchain baseline](toolchain.md).
 - Multi-page documentation site (mkdocs).
 - Reactive local database (`nimvello_db`) on drift — native and web (WASM SQLite, persisted via OPFS/IndexedDB), with an Eloquent-style query API plus `watch*` reactive reads.
 - Offline-first data layer (`nimvello_offline`) — connectivity awareness, an offline outbox for writes that replays on reconnect, and a reactive, optimistic offline-first repository layered over `nimvello_db`.
@@ -34,3 +34,12 @@
 ## Later
 
 - **Add backend presets as integrations need them.** Each preset should include an end-to-end example and document its auth and response formats.
+- **Redesign for one owner per responsibility**, in this order:
+  1. Safety net: CLI golden tests and a generated-app build matrix.
+  2. Fewer packages: merge `http`, `auth`, `storage` and `notifications` into `nimvello`, merge `db` with `offline`, drop forwarding wrappers and narrow public exports.
+  3. Typed failures and results instead of error strings.
+  4. One auth session state machine. Signing in over a live session is refused.
+  5. One database outbox for queued writes. A plain `api.post` is never queued.
+  6. One runtime object behind the facade; notifications and media as plugins.
+  7. Split the CLI and the desktop coordinator.
+- **No new features** in `nimvello_realtime`, `nimvello_app_updates` or desktop input automation during the redesign.

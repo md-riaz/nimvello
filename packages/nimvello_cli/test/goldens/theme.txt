@@ -1,0 +1,82 @@
+$ nimvello make:theme
+exit: 64
+--- stderr
+lib/resources/theme/app_theme.dart already exists. Use --force to overwrite it.
+
+$ nimvello make:theme --force
+exit: 0
+--- stdout
+Created lib/resources/theme/app_theme.dart
+--- changed lib/resources/theme/app_theme.dart
+// Flutter UI re-exports material_ui; the direct import is kept on purpose.
+// ignore: unnecessary_import
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
+
+class AppTheme {
+  const AppTheme._();
+
+  static ThemeData light() => ThemePreset.aurora.light();
+  static ThemeData dark() => ThemePreset.aurora.dark();
+}
+
+$ nimvello make:theme --preset=meadow --font My $'Font --force
+exit: 0
+--- stdout
+Created lib/resources/theme/app_theme.dart
+--- changed lib/resources/theme/app_theme.dart
+// Flutter UI re-exports material_ui; the direct import is kept on purpose.
+// ignore: unnecessary_import
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
+
+class AppTheme {
+  const AppTheme._();
+
+  static ThemeData light() => ThemePreset.meadow.light(textTheme: ThemeData(fontFamily: "My \$'Font").textTheme);
+  static ThemeData dark() => ThemePreset.meadow.dark(textTheme: ThemeData(fontFamily: "My \$'Font").textTheme);
+}
+
+$ nimvello make:theme --preset=nope --force
+exit: 64
+--- stderr
+Unknown preset: nope. Use aurora, meadow, neutral, or corporate.
+
+$ nimvello make:theme --preset corporate
+exit: 0
+--- stdout
+Created lib/resources/theme/app_theme.dart
+--- added lib/resources/theme/app_theme.dart
+// Flutter UI re-exports material_ui; the direct import is kept on purpose.
+// ignore: unnecessary_import
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
+
+class AppTheme {
+  const AppTheme._();
+
+  static ThemeData light() => ThemePreset.corporate.light();
+  static ThemeData dark() => ThemePreset.corporate.dark();
+}
+
+=== tree
+f7958f20329f5b53  .ai/agent-rules.md
+fc264d6505ac1ab7  .ai/api-contract.md
+97dc466d7c70a316  .ai/architecture.md
+22e0d0bf7a390c3c  .ai/conventions.md
+03d5a4caae0f5479  .ai/module-map.json
+2d3d315ac2885272  .ai/notifications.md
+293f36699074458e  .ai/project-context.md
+11d1fc2c065399fa  .ai/tasks.md
+2517e498644ea385  AGENTS.md
+37c8a649bfdba99b  analysis_options.yaml
+7df3c6aae691a04b  lang/en.json
+0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
+17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
+15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
+33a25bd343633e22  lib/app/routes/app_router.dart
+b648333196d0d272  lib/app/routes/app_routes.dart
+8d96ffdfff7352ea  lib/main.dart
+7fe6361e57191011  lib/resources/theme/app_theme.dart
+c5906891a0f0ba21  pubspec.yaml
+f4c9b572e952b078  test/widget_test.dart

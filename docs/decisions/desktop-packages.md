@@ -5,7 +5,7 @@
 
 ## Context
 
-Nimvello needs a desktop lifecycle package that covers window management, tray icons, single instance, deep links, auto-start, and power events. The selected packages must resolve together on the baseline (Flutter >=3.47.0, Dart >=3.13.0) without version conflicts.
+Nimvello needs a desktop lifecycle package that covers window management, tray icons, single instance, deep links, auto-start, and power events. The selected packages must resolve together on the baseline (Flutter >=3.50.0, Dart >=3.14.0) without version conflicts.
 
 ## Decision
 

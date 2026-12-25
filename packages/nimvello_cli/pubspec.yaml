@@ -7,7 +7,7 @@ executables:
   nimvello: nimvello_cli
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 dependencies:
   path: ^1.9.0
