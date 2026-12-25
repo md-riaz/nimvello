@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `DbMigrationContext.hasColumn` and `addColumnIfMissing` let a migration run again against a partly upgraded database. See [Retry-safe schema changes](docs/packages/db.md#retry-safe-schema-changes).
+- `nimvello_app_updates` can download and install an update in separate steps, with progress, on Google Play and the Microsoft Store: `download`, `install`, `state`, `StagedUpdateAdapter` and `UpdateMarkerStore`. See [Download first, install later](docs/packages/app-updates.md#download-first-install-later).
+- `nimvello_app_updates`: `downloadReady` now comes from `state`, so it can emit on Windows and for custom staged adapters. `update` returns `deferred` while a download or install is running.
+- `nimvello_app_updates`: fixed a possible crash when a Windows app quits.
+- `nimvello_app_updates`: `check()` now ends a `pending` or `downloading` phase whose download finished or failed unheard.
+- The `nimvello_desktop` session ledger detects a Windows shutdown, restart or sign-out and records `ExitIntent.systemShutdown`, or `updateRestart` when an installer closes the app. See [Session ledger](docs/packages/desktop.md#session-ledger).
+- `DesktopEventType.sessionEnding`. An exhaustive `switch` over `DesktopEventType` needs a case for it.
+- On Windows, the messages of a session end no longer hide the window or quit the app. A `WM_CLOSE` that cannot be refused now quits in order, even with `closeToTray`, and records `userQuit`. A custom `WindowPort` gets this by implementing `ForcedClosePort`.
+
+### Fixed
+
+- `nimvello_desktop` on Windows no longer keeps the process running after its windows close. The global hotkey worker waited in `GetMessage`, where the engine cannot stop it, so shutdown never finished.
+- `nimvello_desktop` on Windows no longer unregisters a channel handler while the engine is being destroyed, which could crash the app at exit. It replaces the `power_state_monitor` dependency, which did the same, with its own handling of `WM_POWERBROADCAST`. Flutter removes that plugin from `windows/flutter/generated_plugins.cmake` and `generated_plugin_registrant.cc` on the next build; commit those files.
+
+### Breaking
+
+- `nimvello_db` runs every migration step in a transaction together with its `PRAGMA user_version`, so a failed or interrupted upgrade resumes at the last completed step. A migration that uses `VACUUM`, `PRAGMA journal_mode`, `PRAGMA foreign_keys`, or its own `BEGIN` must override `DbMigration.transactional` to return `false`. A class that `implements DbMigration` instead of extending it must add the getter. See [Failed and interrupted migrations](docs/packages/db.md#failed-and-interrupted-migrations).
+
 ## 0.1.0
 
 The first release on pub.dev, with 11 packages. All packages in this repository now share one version.

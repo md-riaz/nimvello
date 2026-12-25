@@ -7,6 +7,7 @@ export 'src/adapters/hotkey_adapter.dart';
 export 'src/adapters/link_adapter.dart';
 export 'src/adapters/permissions_adapter.dart';
 export 'src/adapters/power_adapter.dart';
+export 'src/adapters/session_end_adapter.dart';
 export 'src/adapters/session_marker_adapter.dart';
 export 'src/adapters/single_instance_adapter.dart';
 export 'src/adapters/storage_adapter.dart';

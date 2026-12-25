@@ -11,6 +11,7 @@ import 'adapters/hotkey_adapter.dart';
 import 'adapters/link_adapter.dart';
 import 'adapters/permissions_adapter.dart';
 import 'adapters/power_adapter.dart';
+import 'adapters/session_end_adapter.dart';
 import 'adapters/session_marker_adapter.dart';
 import 'adapters/single_instance_adapter.dart';
 import 'adapters/storage_adapter.dart';
@@ -66,6 +67,9 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
       }
       final prefs = await SharedPreferences.getInstance();
       final supportsAutomation = Platform.isWindows || Platform.isMacOS;
+      final sessionMarker = FileSessionMarkerAdapter.applicationSupport(
+        appId: resolved.appId,
+      );
       service = DesktopCoordinator(
         config: resolved,
         window: WindowManagerAdapter(),
@@ -89,8 +93,9 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
             ? const PlatformSecureFieldGuardAdapter()
             : null,
         overlay: OverlayHudAdapter(config: resolved.overlay),
-        sessionMarker: FileSessionMarkerAdapter.applicationSupport(
-          appId: resolved.appId,
+        sessionMarker: sessionMarker,
+        sessionEnd: WindowsSessionEndAdapter(
+          markerPath: () => sessionMarker.path,
         ),
         startup: const DesktopStartup(),
       );

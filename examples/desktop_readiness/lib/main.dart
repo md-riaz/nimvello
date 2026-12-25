@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_app_updates/nimvello_app_updates.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
 import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
@@ -51,6 +52,39 @@ Future<void> _simulateStartup(List<String> args) async {
   }
 }
 
+/// `--exit-smoke=<file>` is for `tool/windows_startup_smoke.py`: it writes to
+/// the file how the previous session ended, the desktop events, and the answer
+/// of one Store update check and download. With
+/// `--quit` it then quits through [NimvelloDesktop].
+Future<void> _exitSmoke(List<String> args) async {
+  const prefix = '--exit-smoke=';
+  final argument = args.where((a) => a.startsWith(prefix)).firstOrNull;
+  if (argument == null) return;
+
+  final file = File(argument.substring(prefix.length));
+  void record(String line) =>
+      file.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
+
+  final previous = NimvelloDesktop.previousSession;
+  record('previous=${previous.outcome.name},${previous.exitIntent?.name}');
+  NimvelloDesktop.events.listen((event) => record(event.type.name));
+  final updates = NimvelloAppUpdates.official();
+  final update = await updates.check();
+  // An offer the Store never made, so that the call reaches the native code.
+  final download = await updates.download((
+    status: UpdateStatus.available,
+    version: null,
+    canUpdateInApp: true,
+    error: null,
+  ));
+  record('download=${download.name}');
+  record('check=${update.status.name}');
+  if (!args.contains('--quit')) return;
+  await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+  await Future<void>.delayed(const Duration(seconds: 2));
+  await NimvelloDesktop.quit();
+}
+
 Future<void> _start(List<String> args) async {
   final desktopConfig = DesktopConfig(
     // The same ID as in windows/runner/main.cpp.
@@ -62,6 +96,7 @@ Future<void> _start(List<String> args) async {
       tooltip: 'Nimvello Desktop Readiness',
     ),
     closeToTray: true,
+    sessionLedger: true,
     minimumSize: const Size(640, 480),
     initialSize: const Size(1100, 760),
   );
@@ -187,4 +222,5 @@ Future<void> _start(List<String> args) async {
       },
     ),
   );
+  await _exitSmoke(args);
 }

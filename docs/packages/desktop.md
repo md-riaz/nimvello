@@ -97,7 +97,7 @@ Each native capability has a **port interface** in `ports.dart`, implemented onc
 | Auto-start | nativeapi `LaunchAtLogin` | 0.6.3 | Not `launch_at_startup` — see below |
 | Deep links | app_links | 7.2.2 | |
 | Single instance | The Windows runner, or `windows_single_instance` without [its support](#windows-startup); `nativeapi` + macOS reopen plugin (macOS) | 1.2.0 / 0.6.3 | `SingleInstanceAdapter` selects per OS |
-| Sleep/wake | power_state_monitor | 0.1.2 | Windows only |
+| Sleep/wake | The package's own Windows plugin (`WM_POWERBROADCAST`) | — | Windows only |
 | Global hotkeys | win32 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | 6.4.0 | Windows only |
 | Window storage | shared_preferences | 2.5.6 | Persists window bounds |
 | Session ledger | path_provider | 2.1.x | Locates the file for the session record |
@@ -519,9 +519,23 @@ if (previous.outcome == PreviousSessionOutcome.ungracefulUnknown) {
 await NimvelloDesktop.quit(intent: ExitIntent.updateRestart);
 ```
 
-When something else ends the process, such as an installer, record the intent just before you hand over with `NimvelloDesktop.recordExitIntent(ExitIntent.updateRestart)`. `ExitIntent.systemShutdown` works the same way. Nimvello does not detect a shutdown for you, so an app that is ended by one without recording it reports `ungracefulUnknown`.
+When something else ends the process, such as an installer, record the intent just before you hand over with `NimvelloDesktop.recordExitIntent(ExitIntent.updateRestart)`.
 
-From then on, a request to close the window ends the app even when `closeToTray` is on, so an installer can close it. If the app carries on and shows its window again, the session counts as active again.
+**Shutdown and sign-out.** On Windows the ledger detects the end of the session itself:
+
+| Windows says | Recorded |
+|---|---|
+| The session is ending: shutdown, restart or sign-out | `systemShutdown` |
+| An installer or the Store is closing the app (`ENDSESSION_CLOSEAPP`) | `updateRestart`. If the app is still running a minute later, the installer gave up and the session is active again |
+| It asked to end the session and another app cancelled | Nothing; the session stays active |
+
+An intent your app recorded earlier is kept. The native plugin writes the record before it returns from `WM_ENDSESSION`, so it does not depend on Dart still running. `DesktopEventType.sessionEnding` is reported too, for your own state, but the process can end before your code runs. Close-to-tray does not delay a shutdown. Power loss and a forced end remain `ungracefulUnknown`.
+
+**Forced close.** On Windows, a `WM_CLOSE` that the window cannot refuse, as `taskkill` without `/F` sends it, quits the app even when `closeToTray` is on. The native plugin holds the message while the app saves the window bounds, releases the hotkeys and records the intent, `userQuit` unless one was recorded before. A second `WM_CLOSE` is not held, so an app that does not answer can still be closed. The messages of a session end are not held.
+
+macOS and Linux do not detect a shutdown: record `ExitIntent.systemShutdown` yourself if your app learns of one, otherwise it reads as `ungracefulUnknown`.
+
+From then on, a request to close the window ends the app even when `closeToTray` is on, so an installer can close it. If the app carries on and shows its window again, the session counts as active again. A record made because Windows ended the session stays.
 
 On macOS, Cmd+Q and Quit in the app menu end the app without asking Nimvello, so such an exit is `ungracefulUnknown` unless your app records it:
 
@@ -536,11 +550,11 @@ AppLifecycleListener(
 
 Hiding to the tray is not an exit. `lastState` tells you whether the session was last `starting`, `visible`, `hidden`, or `suspended`.
 
-**What is stored.** One JSON file in the app's private data directory, with a format version, one boolean, and two of the fixed names above. It has no arguments, links, window titles, or identifiers. The file is replaced atomically, only when the state changes, and there is no timer.
+**What is stored.** One JSON file in the app's private data directory, with a format version, one boolean, and two of the fixed names above. It has no arguments, links, window titles, or identifiers. The file is replaced atomically, only when the state changes. The one timer runs after an installer asked the app to close.
 
 **One writer.** The ledger starts after the single-instance claim, so a second launch never touches it. Where `singleInstance` is off or unsupported, which includes Linux, the ledger stays off and `capabilities.problems['sessionLedger']` says why.
 
-To keep the record elsewhere, implement `SessionMarkerPort` and pass it as `sessionMarker` to `DesktopCoordinator`. Its `write` must be atomic.
+To keep the record elsewhere, implement `SessionMarkerPort` and pass it as `sessionMarker` to `DesktopCoordinator`. Its `write` must be atomic. Session-end detection is a separate, optional `SessionEndPort`; `WindowsSessionEndAdapter` writes a file, so it works with `FileSessionMarkerAdapter`.
 
 ## Protocol / deep-link registration
 
@@ -605,7 +619,7 @@ NimvelloDesktop.events.listen((event) {
 
 | Platform | Status | Package |
 |---|---|---|
-| **Windows** | Supported | `power_state_monitor` — listens for `WM_POWERBROADCAST` |
+| **Windows** | Supported | The package's Windows plugin forwards `WM_POWERBROADCAST` from the runner's window |
 | **macOS** | Not yet supported | Needs `NSWorkspace` `willSleepNotification` / `didWakeNotification` |
 | **Linux** | Not yet supported | Needs D-Bus `org.freedesktop.login1.Manager` `PrepareForSleep` |
 
@@ -822,7 +836,7 @@ The widget test for this layout resizes the window 120 times and checks that the
 
 Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `testing.dart` with in-memory fakes of every port:
 
-- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, button visibility, and `dockIconVisible`
+- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, button visibility, and `dockIconVisible`; call `onForcedClose` to send a forced close
 - `FakeTrayPort` — exposes `onActivate`/`onShow`/`onQuit` triggers; tracks `iconAsset`, `isTemplate`, `tooltip`, `menuItems`
 - `FakeAutoStartPort` — in-memory enabled flag
 - `FakeSingleInstancePort` — controllable claim success
@@ -832,6 +846,7 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `
 - `FakeHotkeyPort` — simulates registrations, conflicts, and `trigger()`/`press()`/`release()` signals
 - `FakeDesktopStoragePort` — `Map<String, String>` backed storage
 - `FakeSessionMarkerPort` — in-memory session record with a write history and controllable failures
+- `FakeSessionEndPort` — ends the session as a shutdown or an installer does
 - `FakePermissionPort` — controllable permission statuses, request outcomes, and settings deep-link tracking
 - `FakeForegroundAppPort` — controllable foreground status and `ForegroundTarget`
 - `FakeClipboardPastePort` — in-memory multi-format snapshot/restore with external-write simulation

@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""Checks how a built desktop_readiness.exe starts on a real Windows desktop.
+"""Checks how a built desktop_readiness.exe starts and quits on a real Windows
+desktop.
 
     python tool/windows_startup_smoke.py <desktop_readiness.exe> [screenshot dir]
 
 It launches the app the way a user, a login, and a second click do, and watches
 the top-level windows of each process. The native unit tests cover the same
 rules without Flutter; this covers them with the real engine and plugins.
+
+It also quits the app and requires exit code 0, because a plugin that
+unregisters a channel handler during engine teardown crashes it there. And it
+sends the messages of a shutdown, without one, and reads on the next launch how
+the session was recorded.
 """
 
 import ctypes
@@ -31,6 +37,7 @@ for function, result, arguments in (
     (user32.IsWindowVisible, wintypes.BOOL, [wintypes.HWND]),
     (user32.GetWindowRect, wintypes.BOOL, [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]),
     (user32.PostMessageW, wintypes.BOOL, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]),
+    (user32.SendMessageW, wintypes.LPARAM, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]),
     (gdi32.CreateCompatibleDC, wintypes.HDC, [wintypes.HDC]),
     (gdi32.CreateCompatibleBitmap, wintypes.HBITMAP, [wintypes.HDC, ctypes.c_int, ctypes.c_int]),
     (gdi32.SelectObject, wintypes.HGDIOBJ, [wintypes.HDC, wintypes.HGDIOBJ]),
@@ -148,6 +155,24 @@ def wait_for(condition, seconds):
             return value
         time.sleep(0.01)
     return None
+
+
+def diagnose(process, log):
+    """Says where an app that did not quit is stuck."""
+    print(f"  visible windows: {list(visible_windows(process.pid))}")
+    print(f"  log: {log.read_text().splitlines() if log.exists() else None}")
+    cdb = Path(r"C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe")
+    if not cdb.exists():
+        print("  no cdb.exe, so no thread stacks")
+        return
+    # -pv looks without taking over, so the process stays as it is.
+    command = [str(cdb), "-pv", "-p", str(process.pid), "-c", "~0 kn 100; qd"]
+    try:
+        found = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        # Thread 0 runs the message loop and the teardown.
+        print(found.stdout[found.stdout.find(" # Child-SP") :][:30000])
+    except subprocess.TimeoutExpired:
+        print("  cdb did not answer")
 
 
 class App:
@@ -286,6 +311,93 @@ def failure(exe):
             expect(ended, "Exit ends the process")
 
 
+def quits(exe, through_dart):
+    how = "NimvelloDesktop.quit()" if through_dart else "WM_CLOSE"
+    print(f"quitting through {how}")
+    log = Path(tempfile.mkdtemp()) / "exit.txt"
+
+    def logged(line):
+        return lambda: log.exists() and line in log.read_text().splitlines()
+
+    arguments = [f"--exit-smoke={log}"] + (["--quit"] if through_dart else [])
+    with App(exe, *arguments) as app:
+        window = app.wait_until_shows(MAIN, 30)
+        expect(window, "the main window shows")
+        # An unpackaged app has no Store, so a working channel says unsupported.
+        expect(wait_for(logged("check=unsupported"), 30), "the update check answers")
+        expect("download=unsupported" in log.read_text().splitlines() if log.exists() else False,
+               "the update download answers")
+        if not window:
+            return
+        if not through_dart:
+            user32.SendMessageW(window, 0x0218, 0x0004, 0)  # PBT_APMSUSPEND
+            expect(wait_for(logged("suspending"), 5), "Dart hears of the suspend")
+            user32.SendMessageW(window, 0x0218, 0x0012, 0)  # PBT_APMRESUMEAUTOMATIC
+            expect(wait_for(logged("resumed"), 5), "Dart hears of the resume")
+            # A bare WM_CLOSE is a forced close, so the app does not hide. It
+            # quits in order instead, which the next launch reads.
+            user32.PostMessageW(window, 0x0010, 0, 0)
+        wait_for(lambda: app.process.poll() is not None, 30)
+        code = app.process.poll()
+        if code is None:
+            diagnose(app.process, log)
+        expect(code == 0, f"the app exits with success (exit code {code})")
+    if not through_dart:
+        expect(logged("closeRequested")(), "Dart hears of the close")
+
+    log = Path(tempfile.mkdtemp()) / "next.txt"
+    with App(exe, f"--exit-smoke={log}") as app:
+        expect(wait_for(logged("check=unsupported"), 30), "the next launch starts")
+        lines = log.read_text().splitlines() if log.exists() else []
+        expect("previous=graceful,userQuit" in lines, f"it reads a user quit ({lines})")
+
+
+def session_end(exe):
+    print("shutdown messages")
+    # Each launch reports what the steps on the one before it left behind.
+    steps = (
+        (None, "cancelled", "ungracefulUnknown,null"),
+        ("cancelled", "shutdown", "ungracefulUnknown,null"),
+        ("shutdown", "installer", "graceful,systemShutdown"),
+        ("installer", None, "graceful,updateRestart"),
+    )
+    for before, step, previous in steps:
+        log = Path(tempfile.mkdtemp()) / "session.txt"
+
+        def logged(prefix):
+            def find():
+                lines = log.read_text().splitlines() if log.exists() else []
+                return [line for line in lines if line.startswith(prefix)]
+
+            return find
+
+        with App(exe, f"--exit-smoke={log}") as app:
+            window = app.wait_until_shows(MAIN, 30)
+            expect(window, "the main window shows")
+            expect(wait_for(logged("check="), 30), "the app has started")
+            if before:
+                found = logged("previous=")()
+                expect(
+                    found == [f"previous={previous}"],
+                    f"after {before} the session reads {previous} (was {found})",
+                )
+            if not window or not step:
+                continue
+            time.sleep(1)
+            started = time.monotonic()
+            # WM_QUERYENDSESSION, then WM_ENDSESSION.
+            flags = 0x1 if step == "installer" else 0  # ENDSESSION_CLOSEAPP
+            expect(user32.SendMessageW(window, 0x0011, 0, flags), "it lets the session end")
+            if step == "cancelled":
+                time.sleep(2)
+                expect(app.shows(MAIN), "a query alone neither hides nor quits")
+                started = time.monotonic()
+            user32.SendMessageW(window, 0x0016, int(step != "cancelled"), flags)
+            took = time.monotonic() - started
+            expect(took < 2, f"it does not delay the shutdown ({took:.2f} s)")
+            # The block ends by killing the process at once, as the system may.
+
+
 def main():
     global screenshots
     exe = str(Path(sys.argv[1]).resolve(strict=True))
@@ -293,10 +405,15 @@ def main():
         screenshots = Path(sys.argv[2])
         screenshots.mkdir(parents=True, exist_ok=True)
     user32.SetProcessDPIAware()
+    # Inherited by the app: a crash ends it with its exit code, without a dialog.
+    ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
     tray = user32.FindWindowW("Shell_TrayWnd", None)
     print(f"taskbar and tray: {'present' if tray else 'missing'}")
     for scenario in (normal, fast, auto_start, failure):
         scenario(exe)
+    for through_dart in (False, True):
+        quits(exe, through_dart)
+    session_end(exe)
     print(f"{len(failures)} failed checks")
     return 1 if failures else 0
 

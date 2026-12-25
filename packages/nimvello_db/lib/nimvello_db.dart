@@ -1,5 +1,5 @@
 export 'src/migration/migration_runner.dart';
-export 'src/migration/migration.dart';
+export 'src/migration/migration.dart' hide runMigrationStep;
 export 'src/query/conflict_algorithm.dart';
 export 'src/query/query_builder.dart';
 export 'src/query/cached_repository.dart';

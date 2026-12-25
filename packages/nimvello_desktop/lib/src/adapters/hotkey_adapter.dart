@@ -30,6 +30,7 @@ const int _kStatusFailed = 2;
 const int _kMsgCommand = win32.WM_APP + 101;
 const int _kHoldTimerId = 1;
 const int _kHoldPollIntervalMs = 30;
+const int _kMessageWaitMs = 100;
 const int _kMaxWinHotkeyId = 0xBFFF;
 
 base class _HotkeyCommand extends Struct {
@@ -614,11 +615,27 @@ void _workerEntryPoint(({SendPort sendPort, String className}) args) {
 
   if (hwnd.isNotNull) {
     final msgPtr = calloc<win32.MSG>();
+    // Not GetMessage: an isolate blocked in native code cannot be stopped, so
+    // the engine would wait for it forever and the app would never exit. The
+    // window can close without [HotkeyPort.stop], so the wait has a limit.
+    // It stays synchronous, because the window belongs to this thread.
     while (running) {
-      final result = win32.GetMessage(msgPtr, null, 0, 0);
-      if (!result.value) break;
-      win32.TranslateMessage(msgPtr);
-      win32.DispatchMessage(msgPtr);
+      win32.MsgWaitForMultipleObjectsEx(
+        0,
+        null,
+        _kMessageWaitMs,
+        win32.QS_ALLINPUT,
+        win32.MWMO_INPUTAVAILABLE,
+      );
+      while (running &&
+          win32.PeekMessage(msgPtr, null, 0, 0, win32.PM_REMOVE)) {
+        if (msgPtr.ref.message == win32.WM_QUIT) {
+          running = false;
+        } else {
+          win32.TranslateMessage(msgPtr);
+          win32.DispatchMessage(msgPtr);
+        }
+      }
     }
     calloc.free(msgPtr);
   }

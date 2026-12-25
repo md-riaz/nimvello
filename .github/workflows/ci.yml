@@ -209,13 +209,15 @@ jobs:
           flutter pub get
           flutter build macos --debug
 
-  # Windows startup: the native code alone, then in a real runner with a real
-  # engine.
+  # Windows startup and exit: the native code alone, then in a real runner with
+  # a real engine. The example includes the Windows plugins of nimvello_desktop
+  # and nimvello_app_updates.
   windows-startup:
     name: Windows startup
     needs: changes
     if: >-
       contains(fromJSON(needs.changes.outputs.packages), 'packages/nimvello_desktop') ||
+      contains(fromJSON(needs.changes.outputs.packages), 'packages/nimvello_app_updates') ||
       contains(fromJSON(needs.changes.outputs.packages), 'examples/desktop_readiness')
     runs-on: windows-latest
     permissions:
@@ -247,7 +249,7 @@ jobs:
           flutter pub get --enforce-lockfile
           flutter build windows --release
 
-      - name: Check how the Windows example starts
+      - name: Check how the Windows example starts and quits
         run: |
           python tool/windows_startup_smoke.py \
             examples/desktop_readiness/build/windows/x64/runner/Release/desktop_readiness.exe \

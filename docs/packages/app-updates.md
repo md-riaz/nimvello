@@ -36,12 +36,103 @@ If the app is busy, call `check()` and offer the update again once it is ready.
 Applications with a custom prompt should also check `updates.isDeferred` just
 before displaying it.
 
-An Android flexible update returns `downloadStarted` when the user accepts the
-download. Listen to `downloadReady` while the app is open and check again on
-resume. Offer installation separately because completing the update restarts
-the app. On Windows, the Store handles download and installation for an
-eligible Store-signed MSIX package. The Store may close the app to finish
-installation, so request it only when the app can be interrupted.
+`update(offer)` does the platform's default flow. On Android it starts a flexible
+download, or completes one that is ready. On Windows the Store downloads and
+installs in one step for an eligible Store-signed MSIX package, and may close the
+app to finish, so call it only when the app can be interrupted.
+
+## Download first, install later
+
+Use `download(offer)` and `install(offer)` to show a progress bar and an
+"Install now" step on both platforms:
+
+```dart
+final offer = await updates.check();
+if (offer.status == UpdateStatus.available) {
+  await updates.download(offer); // never restarts the app
+}
+
+ValueListenableBuilder<UpdateState>(
+  valueListenable: updates.state,
+  builder: (context, state, child) => switch (state.phase) {
+    UpdatePhase.pending => const LinearProgressIndicator(),
+    UpdatePhase.downloading => LinearProgressIndicator(value: state.progress),
+    UpdatePhase.downloaded => FilledButton(
+      onPressed: () => updates.install(offer),
+      child: const Text('Install now'),
+    ),
+    _ => const SizedBox.shrink(),
+  },
+);
+```
+
+| Phase | Meaning |
+|---|---|
+| `idle` | Nothing is being downloaded or installed. |
+| `pending` | The request was made and no bytes have arrived. |
+| `downloading` | `progress` is 0 to 1, or null when the Store gives no total. |
+| `downloaded` | Ready for `install`. `downloadReady` emits when this phase begins. |
+| `installing` | The install was requested. The app can close or restart. |
+| `cancelled` | The user or the Store cancelled the download. |
+| `failed` | The download or install failed. |
+
+`state` is a `ValueListenable`, so a listener added late gets the current value.
+It only tracks `download`, `install` and Play's install states; `update` on
+Windows leaves it `idle`.
+
+Both calls honour `shouldDefer`, and return `deferred` while another operation is
+running, without sending a second Store request.
+
+`download` returns `downloadStarted` once the Store has accepted the request, or
+`cancelled`, `failed` or `unsupported`. Completion arrives through `state`. On
+Windows the call returns when the first bytes arrive, so keep the UI driven by
+`state` while it is waiting. `unsupported` covers both an install that is not from
+a store and, on Windows, a Store that no longer lists an update; call `check()` to
+tell them apart (`unsupported` or `upToDate`).
+
+`install` accepts the offer that was downloaded, or one whose status is
+`readyToInstall`. A cancelled or failed install returns `cancelled` or `failed`
+and leaves the phase at `downloaded`, so the user can try again. Call `check()` on
+resume to find a download that finished while the app was away. Its answer also
+replaces a `pending` or `downloading` phase whose end was missed: `readyToInstall`
+makes it `downloaded`, and `available` makes it `idle`. A request that is still
+running is not touched. A custom adapter's `check()` must report `downloading`
+while a download it started is running.
+
+### Remember a Windows download across restarts
+
+The Store lists a downloaded update as merely available, so supply a place to
+save the installed package name. The package keeps no files itself.
+
+```dart
+class PreferencesMarkerStore implements UpdateMarkerStore {
+  final _prefs = SharedPreferencesAsync();
+  static const _key = 'store_update_downloaded_for';
+
+  @override
+  Future<String?> read() => _prefs.getString(_key);
+
+  @override
+  Future<void> write(String? marker) => marker == null
+      ? _prefs.remove(_key)
+      : _prefs.setString(_key, marker);
+}
+
+final updates = NimvelloAppUpdates.official(
+  microsoftProductId: 'YOUR_STORE_PRODUCT_ID',
+  markerStore: PreferencesMarkerStore(),
+);
+```
+
+While the same package is still installed and an update is listed, `check()`
+reports `readyToInstall`. The marker is removed when the installed package changes
+or no update is listed. If the Store has dropped the downloaded files, `install`
+downloads them again. Without a `markerStore` the marker lasts only as long as the
+instance. Play reports downloaded updates itself and does not use the marker.
+
+A custom `StoreUpdateAdapter` with only `check` and `update` keeps working;
+`download` and `install` return `unsupported` for it. Implement
+`StagedUpdateAdapter` to support them.
 
 `openStore()` remains available when the check or in-app installation fails.
 It tries the store client and then the HTTPS listing if the client cannot
@@ -331,8 +422,31 @@ The Windows Store check currently reports availability without a version. The na
 
 ## Verify store distribution
 
-Use a Play Internal App Sharing build and a newer version code to exercise the
-Android flow. On Windows, use an older Microsoft Store-installed MSIX with a
-newer package available to the test account. Unpackaged Windows builds and
-developer-signed MSIX packages report an unsupported check and can still open
-the configured listing.
+Unpackaged Windows builds and developer-signed MSIX packages report an
+unsupported check and can still open the configured listing. Automated tests
+cannot reach a real Store or Play download, so check these by hand before a
+release that changes the update flow.
+
+### Microsoft Store
+
+1. Install the app from the Store on a test account (a package flight works), then
+   publish a submission with a higher version to the same flight.
+2. Call `check()`: it reports `available`.
+3. Call `download(offer)` and accept the Store dialog. The progress rises to the
+   end, the phase becomes `downloaded`, and the app stays open.
+4. Restart the app and call `check()`: with a `markerStore` it reports
+   `readyToInstall`.
+5. Call `install(offer)`, accept the dialog, and confirm the new version runs.
+   Then `check()` reports `upToDate`.
+6. Repeat step 3 and refuse the dialog: the result is `cancelled`.
+7. Quit the app during a download: it exits without a crash.
+
+### Google Play
+
+1. Upload a build to Play Internal App Sharing and install it, then upload one
+   with a higher version code and open its link.
+2. Call `check()`, then `download(offer)` and accept the dialog. The progress
+   rises and the phase becomes `downloaded`.
+3. Restart the app and call `check()`: it reports `readyToInstall`.
+4. Call `install(offer)` and confirm the app restarts on the new version.
+5. Repeat step 2 and cancel: the result is `cancelled`.

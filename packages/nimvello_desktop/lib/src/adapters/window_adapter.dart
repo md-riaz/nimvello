@@ -17,13 +17,14 @@ import '../startup.dart';
 ///
 /// window_manager 0.6 re-exports [nativeapi.WindowManager] — we go through
 /// nativeapi directly so the adapter has no dependency on the legacy surface.
-class WindowManagerAdapter implements WindowPort, DisplayPort {
+class WindowManagerAdapter implements WindowPort, DisplayPort, ForcedClosePort {
   WindowManagerAdapter({
     @visibleForTesting nativeapi.Window? Function()? getCurrentWindow,
     @visibleForTesting int attachMaxAttempts = 10,
     @visibleForTesting
     Duration attachRetryDelay = const Duration(milliseconds: 50),
     @visibleForTesting this._isMacOS,
+    @visibleForTesting this._isWindows = _defaultIsWindows,
     @visibleForTesting this._setMacosDockIconVisible,
   }) : assert(attachMaxAttempts >= 1),
        assert(!attachRetryDelay.isNegative),
@@ -32,19 +33,25 @@ class WindowManagerAdapter implements WindowPort, DisplayPort {
        _attachRetryDelay = attachRetryDelay;
 
   static const _channel = MethodChannel(DesktopStartup.channelName);
+  static const _closes = MethodChannel('${DesktopStartup.channelName}/close');
 
   final FutureOr<nativeapi.Window?> Function() _getCurrentWindow;
   final int _attachMaxAttempts;
   final Duration _attachRetryDelay;
 
   final bool Function()? _isMacOS;
+  final bool Function() _isWindows;
   final bool Function(bool visible)? _setMacosDockIconVisible;
   nativeapi.Window? _window;
   bool Function()? _onCloseRequested;
+  @override
+  void Function()? onForcedClose;
   nativeapi.ListenerId? _listenerId;
   TitleBarTheme? _titleBarTheme;
   bool _skippedTaskbar = false;
   int _attachGeneration = 0;
+
+  static bool _defaultIsWindows() => Platform.isWindows;
 
   /// On Windows, `getCurrent` answers with the foreground window of the
   /// process, which is the native startup window until the first frame. So this
@@ -89,11 +96,32 @@ class WindowManagerAdapter implements WindowPort, DisplayPort {
     _window = resolved;
     _listenerId = resolved.addListener((event) {
       if (event is nativeapi.WindowCloseRequestedEvent) {
+        // Windows also reports a session end as a close that cannot be
+        // refused, even while another app can still cancel the shutdown. The
+        // app must neither quit nor hide then. A forced close arrives through
+        // [onForcedClose] instead, because this event is delivered too late.
+        if (_isWindows() && !event.request.isCancelable) return;
         final mayClose = _onCloseRequested?.call() ?? true;
         if (!mayClose) event.request.cancel();
       }
     });
+    if (_isWindows() && onForcedClose != null) {
+      _closes.setMethodCallHandler((call) async {
+        if (call.method == 'closeRequested') onForcedClose?.call();
+      });
+      await _holdClose(true);
+    }
     return true;
+  }
+
+  /// While held, the native plugin reports a `WM_CLOSE` instead of letting it
+  /// destroy the window.
+  Future<void> _holdClose(bool hold) async {
+    try {
+      await _channel.invokeMethod<void>('holdClose', hold);
+    } on MissingPluginException {
+      // No native plugin, as in a test.
+    }
   }
 
   @override
@@ -232,7 +260,11 @@ class WindowManagerAdapter implements WindowPort, DisplayPort {
   }
 
   @override
-  Future<void> close() async => _window?.close();
+  Future<void> close() async {
+    // The close below ends in a WM_CLOSE, which must get through.
+    if (_isWindows() && onForcedClose != null) await _holdClose(false);
+    _window?.close();
+  }
 
   @override
   Future<WindowBounds?> getBounds() async {
@@ -279,6 +311,10 @@ class WindowManagerAdapter implements WindowPort, DisplayPort {
   @override
   Future<void> detach() async {
     _attachGeneration++;
+    if (_window != null && _isWindows() && onForcedClose != null) {
+      _closes.setMethodCallHandler(null);
+      await _holdClose(false);
+    }
     final id = _listenerId;
     if (id != null) _window?.removeListener(id);
     _listenerId = null;

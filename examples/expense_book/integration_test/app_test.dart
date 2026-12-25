@@ -47,7 +47,8 @@ void main() {
     await _request('$_host:9000/offline?seconds=40', method: 'POST');
     await tester.waitUntil(() async => !NimvelloOffline.isOnline);
     await tester.addExpense('Bus', '50');
-    await tester.waitFor(find.text('Bus'));
+    // Not find.text: the form that is closing shows the same text.
+    await tester.waitFor(_inList('Bus'));
     await tester.tapOn(find.byTooltip('Edit').first);
     await tester.fill('Amount', '40');
     await tester.tapOn(find.text('Save'));

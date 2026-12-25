@@ -1,12 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:nimvello_desktop/src/adapters/window_adapter.dart';
 import 'package:nimvello_desktop/src/ports.dart';
+import 'package:nimvello_desktop/src/startup.dart';
 
 class _FakeEventRequest implements nativeapi.EventRequest {
   bool cancelled = false;
+
+  @override
+  bool isCancelable = true;
 
   @override
   bool cancel() {
@@ -66,6 +71,14 @@ class _FakeNativeWindow implements nativeapi.Window {
     hideCalls++;
   }
 
+  final closes = <String>[];
+
+  @override
+  bool close() {
+    closes.add('close');
+    return true;
+  }
+
   @override
   void restore() {
     restoreCalls++;
@@ -87,8 +100,8 @@ class _FakeNativeWindow implements nativeapi.Window {
     return listeners.remove(listenerId) != null;
   }
 
-  _FakeEventRequest emitCloseRequested() {
-    final request = _FakeEventRequest();
+  _FakeEventRequest emitCloseRequested({bool cancelable = true}) {
+    final request = _FakeEventRequest()..isCancelable = cancelable;
     for (final cb in List.of(listeners.values)) {
       cb(nativeapi.WindowCloseRequestedEvent(windowId: 1, request: request));
     }
@@ -100,6 +113,8 @@ class _FakeNativeWindow implements nativeapi.Window {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('WindowManagerAdapter.attach', () {
     test('retries until native window becomes available', () async {
       final nativeWindow = _FakeNativeWindow();
@@ -120,6 +135,63 @@ void main() {
 
       final request = nativeWindow.emitCloseRequested();
       expect(request.cancelled, isTrue);
+    });
+
+    for (final windows in [true, false]) {
+      test('a close that cannot be refused is '
+          '${windows ? 'ignored on Windows' : 'reported elsewhere'}', () async {
+        var asked = 0;
+        final nativeWindow = _FakeNativeWindow();
+        final adapter = WindowManagerAdapter(
+          getCurrentWindow: () => nativeWindow,
+          isWindows: () => windows,
+        );
+        await adapter.attach(
+          onCloseRequested: () {
+            asked++;
+            return false;
+          },
+        );
+
+        nativeWindow.emitCloseRequested(cancelable: false);
+
+        expect(asked, windows ? 0 : 1);
+      });
+    }
+
+    test('holds a forced close on Windows until the app closes', () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const channel = MethodChannel(DesktopStartup.channelName);
+      final nativeWindow = _FakeNativeWindow();
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        nativeWindow.closes.add('${call.method} ${call.arguments}');
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      var forced = 0;
+      final adapter = WindowManagerAdapter(
+        getCurrentWindow: () => nativeWindow,
+        isWindows: () => true,
+      )..onForcedClose = () => forced++;
+      await adapter.attach(onCloseRequested: () => false);
+
+      await messenger.handlePlatformMessage(
+        '${DesktopStartup.channelName}/close',
+        const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('closeRequested'),
+        ),
+        (_) {},
+      );
+      expect(forced, 1);
+
+      await adapter.close();
+      expect(nativeWindow.closes, [
+        'holdClose true',
+        'holdClose false',
+        'close',
+      ]);
+      await adapter.detach();
     });
 
     test('returns false after exhausting retry attempts', () async {

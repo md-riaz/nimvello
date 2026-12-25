@@ -90,7 +90,58 @@ await Nimvello.boot(
 
 The direct `NimvelloDbPlugin()` constructor defaults to `'app.db'`, version `1`, an empty migration list, and `DbLocation.documents`. Each `DbMigration.version` must be unique. Migrations run in ascending version order (`up()` for every migration on create, and only the migrations whose version falls in `(oldVersion, newVersion]` on upgrade).
 
-`DbMigration.up`/`down` receive a `DbMigrationContext` rather than a raw database handle — a thin, engine-agnostic wrapper exposing `execute(sql, [args])`. Migrations are always plain SQL strings; they never need to know they're running on drift.
+`DbMigration.up`/`down` receive a `DbMigrationContext` rather than a raw database handle — a thin, engine-agnostic wrapper exposing `execute(sql, [args])`, `hasColumn(table, column)`, and `addColumnIfMissing(table, column, definition)`. Schema changes are plain SQL strings; migrations never need to know they're running on drift.
+
+### Failed and interrupted migrations
+
+Each upgrade step runs in one transaction together with `PRAGMA user_version`. If a statement throws, or the app is killed in the middle of a step, neither the step's changes nor its version are kept. `open()` rethrows the error, and the next launch resumes at the last completed step without running the earlier ones again. The same holds for downgrades, where the version is set to one below the reverted migration. On the first launch, all steps and the version are one transaction, so a failure leaves an empty database.
+
+This has been tested with the native executor, not with the Web one.
+
+The transaction protects only upgrades that run from now on. A database that an earlier `nimvello_db` version left half upgraded, with a schema change committed but `user_version` not raised, stays that way, and the step runs again. Existing steps that such a database may meet still need `addColumnIfMissing` or `IF NOT EXISTS`, as in [Retry-safe schema changes](#retry-safe-schema-changes).
+
+SQLite refuses or ignores some statements inside a transaction: `VACUUM`, `PRAGMA journal_mode`, `PRAGMA foreign_keys`, and `BEGIN`. Put them in a migration of their own that opts out:
+
+```dart
+class CompactDatabase extends DbMigration {
+  @override
+  int get version => 3;
+
+  @override
+  bool get transactional => false;
+
+  @override
+  Future<void> up(DbMigrationContext context) => context.execute('VACUUM');
+}
+```
+
+Such a step is not atomic. If it is interrupted, it runs again on the next launch, so write it to be safe to repeat. On the first launch it also splits the single transaction: the steps before it are committed with their version, and a later failure resumes from there as an upgrade. `SAVEPOINT` works inside a transactional step.
+
+### Retry-safe schema changes
+
+SQLite has no `ADD COLUMN IF NOT EXISTS`, so adding a column that is already there fails, and `open()` fails with it on every launch. That can be the state of a database upgraded by an earlier `nimvello_db` version, which ran migrations outside a transaction, and of a non-transactional step that was interrupted. Where a migration may meet such a database, check first:
+
+```dart
+class AddNotesToTodos extends DbMigration {
+  @override
+  int get version => 2;
+
+  @override
+  Future<void> up(DbMigrationContext context) async {
+    await context.execute(
+      'CREATE TABLE IF NOT EXISTS tags (id INTEGER PRIMARY KEY, name TEXT)',
+    );
+    await context.addColumnIfMissing('todos', 'note', "TEXT NOT NULL DEFAULT ''");
+
+    // Guard other changes with the same check.
+    if (await context.hasColumn('todos', 'done')) {
+      await context.execute('ALTER TABLE todos RENAME COLUMN done TO completed');
+    }
+  }
+}
+```
+
+`hasColumn` returns `false` when the column or the table is missing, and ignores case, as SQLite does. `addColumnIfMissing` does not compare the type or default of a column that already exists. Table and column names must be plain identifiers, otherwise an `ArgumentError` is thrown. The `definition` is inserted into the SQL as written, so never build it from user or server input.
 
 ## Where the database file lives
 
