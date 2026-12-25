@@ -76,6 +76,8 @@ await Nimvello.boot(
 
 Plugins register in list order, after every core service (auth, API, storage, notifications, media, etc.) is already available — so a plugin's `register` can safely call `context.find<NimvelloApiService>()` or any other core service.
 
+When `boot()` fails, for example because a plugin's `register` throws, it removes everything it registered, including what plugins registered with `context.put` and `context.lazyPut`. `Nimvello.isBooted` is `false` again and `boot()` can be retried. A dependency a plugin registers with `Get.put` itself stays, so use the context.
+
 ### Notification adapters are plugins too
 
 A plugin that implements `PushAdapter` or `LocalNotificationAdapter` is used as the app's adapter. The official ones, `FcmAdapter` and `LocalNotificationsAdapter`, work this way, and so can your own:

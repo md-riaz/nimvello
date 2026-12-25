@@ -232,8 +232,10 @@ class Nimvello {
     BootTimer? timer,
   }) async {
     _bootReport = null;
+    final undo = <void Function()>[];
     try {
       await _bootServices(
+        undo: undo,
         config: config,
         storage: storage,
         feedback: feedback,
@@ -247,11 +249,21 @@ class Nimvello {
       _bootReport = timer?.complete();
     } on Object catch (error) {
       _bootReport = timer?.complete(error: error);
+      // Take back what was registered, so that a retry starts from nothing.
+      for (final step in undo.reversed) {
+        try {
+          step();
+        } catch (_) {
+          // The error that failed the boot matters, not this one.
+        }
+      }
+      _plugins.clear();
       rethrow;
     }
   }
 
   static Future<void> _bootServices({
+    required List<void Function()> undo,
     required NimvelloConfig config,
     required StorageService? storage,
     required FeedbackPresenter? feedback,
@@ -271,16 +283,21 @@ class Nimvello {
       return timer.measure(component, body, phase: phase);
     }
 
+    void put<T>(T dependency) {
+      if (!Get.isRegistered<T>()) undo.add(() => Get.delete<T>(force: true));
+      Get.put<T>(dependency, permanent: true);
+    }
+
     _plugins.clear();
     Nimvello.config = config;
 
     if (Get.isRegistered<FeedbackPresenter>()) {
       await Get.delete<FeedbackPresenter>(force: true);
     }
-    if (feedback != null) Get.put<FeedbackPresenter>(feedback, permanent: true);
+    if (feedback != null) put<FeedbackPresenter>(feedback);
 
     // Also register NimvelloConfig in GetX so guards can find it.
-    Get.put<NimvelloConfig>(config, permanent: true);
+    put<NimvelloConfig>(config);
 
     final suppliedStorage = storage;
     storage = await measure<StorageService>(
@@ -290,7 +307,7 @@ class Nimvello {
           suppliedStorage ??
           await StorageService(tokenKey: config.auth.tokenStorageKey).init(),
     );
-    Get.put<StorageService>(storage, permanent: true);
+    put<StorageService>(storage);
 
     if (config.locales.isNotEmpty) {
       await loadTranslations(config.locales);
@@ -306,11 +323,11 @@ class Nimvello {
       storage: storage,
       interceptors: interceptors,
     );
-    Get.put<NimvelloApiService>(api, permanent: true);
-    Get.put<ApiHttpClient>(api, permanent: true);
+    put<NimvelloApiService>(api);
+    put<ApiHttpClient>(api);
 
     final lifecycle = LifecycleRegistry();
-    Get.put<LifecycleRegistry>(lifecycle, permanent: true);
+    put<LifecycleRegistry>(lifecycle);
 
     final authService = AuthService(
       api: api,
@@ -337,14 +354,14 @@ class Nimvello {
       },
     );
     final auth = await measure(BootPhase.auth, 'auth', authService.init);
-    Get.put<AuthService>(auth, permanent: true);
+    put<AuthService>(auth);
     // A 401 during boot can't end the session yet: the logout hooks below are
     // missing and there is no page to leave. The next request ends it.
     final onUnauthorized = api.onUnauthorized;
     api.onUnauthorized = null;
 
     final nav = NimvelloNav();
-    Get.put<NimvelloNav>(nav, permanent: true);
+    put<NimvelloNav>(nav);
 
     final logoutCoordinator = LogoutCoordinator(
       lifecycle: lifecycle,
@@ -352,29 +369,29 @@ class Nimvello {
       nav: nav,
       logoutRedirectRoute: config.auth.logoutRedirectRoute,
     );
-    Get.put<LogoutCoordinator>(logoutCoordinator, permanent: true);
+    put<LogoutCoordinator>(logoutCoordinator);
     auth.attachLogoutCoordinator(logoutCoordinator);
 
     final permission = PermissionService(
       auth: auth,
       permissionResolver: config.auth.permissionResolver,
     );
-    Get.put<PermissionService>(permission, permanent: true);
+    put<PermissionService>(permission);
 
     final feature = FeatureService(permissionCheck: permission.can);
-    Get.put<FeatureService>(feature, permanent: true);
+    put<FeatureService>(feature);
     lifecycle.register(feature);
 
     final notificationRemote = NotificationRemoteDataSource(
       api: api,
       config: config.notifications,
     );
-    Get.put<NotificationRemoteDataSource>(notificationRemote, permanent: true);
+    put<NotificationRemoteDataSource>(notificationRemote);
 
     final notificationRepository = NotificationRepositoryImpl(
       notificationRemote,
     );
-    Get.put<NotificationRepository>(notificationRepository, permanent: true);
+    put<NotificationRepository>(notificationRepository);
 
     final resolvedPushAdapter =
         pushAdapter ??
@@ -396,8 +413,8 @@ class Nimvello {
       nav: nav,
       config: config.notifications,
     );
-    Get.put<NimvelloNotify>(notify, permanent: true);
-    Get.put<NotificationService>(notify, permanent: true);
+    put<NimvelloNotify>(notify);
+    put<NotificationService>(notify);
     if (auth.check && auth.currentUser.value != null) {
       feature.syncFromUserFeatures(auth.currentUser.value!.features);
     }
@@ -425,7 +442,7 @@ class Nimvello {
       ),
     );
 
-    Get.put<MediaService>(MediaService(), permanent: true);
+    put<MediaService>(MediaService());
 
     for (final p in plugins) {
       if (_plugins.any((existing) => existing.name == p.name)) {
@@ -433,7 +450,12 @@ class Nimvello {
           'Plugin with name "${p.name}" is already registered.',
         );
       }
-      final context = NimvelloContext(config, timer: timer, component: p.name);
+      final context = NimvelloContext(
+        config,
+        timer: timer,
+        component: p.name,
+        onRegister: undo.add,
+      );
       await measure(BootPhase.plugin, p.name, () => p.register(context));
       _plugins.add(p);
     }
