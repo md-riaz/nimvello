@@ -30,6 +30,8 @@
 - The offline queue stays consistent after a failed write, sends an `Idempotency-Key`, and retries while online.
 - The queue's `Idempotency-Key` no longer makes `RetryInterceptor` repeat a write, and a retried write is queued once. A write to a slow server is no longer replayed forever, and an interceptor that rewrites paths no longer duplicates queued writes.
 - A `boot()` that fails can be retried. A push tap that launched the app is no longer dropped, and local notification taps route.
+- A logout or a newer sign-in cancels a sign-in that still runs, which then throws `AuthCancelledException`. A sign-in that can't be stored is signed out again, and a session that the server ends during another sign-in is ended.
+- The offline queue doesn't store a request made while a sign-in runs.
 - A late `me()` reply can't revive a session. Feature flags are resynced after `me()`, and login keeps app-enabled flags.
 - `RetryInterceptor` no longer repeats writes. Bad responses become `ApiException`.
 - Paginated controllers no longer load a page twice or ignore `reload()`. `ApiRepository` rejects replies without a record and encodes ids.

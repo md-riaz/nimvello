@@ -20,6 +20,8 @@ const _writeMethods = {'POST', 'PUT', 'PATCH', 'DELETE'};
 /// the write itself is queued in the background for [OfflineRequestQueue]
 /// to replay.
 ///
+/// A request made while a sign-in runs is never queued either.
+///
 /// A request with `userScoped: false` is never queued, unless its path is in
 /// [unscopedPathsToQueue]: a registration or a password reset carries secrets.
 ///
@@ -53,11 +55,15 @@ class OfflineQueueInterceptor extends ApiInterceptor {
 
   static const _userKey = '_nimvello_offline_user';
   static const _idempotencyKey = '_nimvello_offline_key';
+  static const _signInKey = '_nimvello_offline_sign_in';
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     // The session can end before the request fails or is retried.
     options.extra.putIfAbsent(_userKey, () => queue.currentOwner);
+    // A custom driver's sign-in can carry a password, and nothing tells its
+    // request from another.
+    if (queue.auth?.isSigningIn ?? false) options.extra[_signInKey] = true;
     // The first attempt can reach the server and still fail here.
     if (_canQueue(options)) {
       final key = options.extra.putIfAbsent(_idempotencyKey, uuid);
@@ -116,6 +122,7 @@ class OfflineQueueInterceptor extends ApiInterceptor {
     final data = options.data;
     return _writeMethods.contains(options.method.toUpperCase()) &&
         options.extra[replayExtra] != true &&
+        options.extra[_signInKey] != true &&
         !excludedPaths.contains(options.path) &&
         !excludedPaths.contains(_path(options)) &&
         (options.extra[ApiHttpClient.userScopedExtra] != false ||

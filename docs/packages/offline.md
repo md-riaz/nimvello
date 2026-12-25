@@ -71,7 +71,7 @@ Nobody chose to log out when a [token expires](../auth.md#when-the-token-expires
 
 Each write remembers `AuthService.userId`, which is `id` or `uuid` in the user's `toJson()`. If your user model has neither, set `AuthConfig(userIdExtractor: ...)`. The id can also arrive later, with `Nimvello.auth.me()`: kept writes wait until it is known. Without an id, nothing tells two users apart, so the writes are dropped when the token expires.
 
-With an [auth driver](../auth.md#custom-drivers) whose `http` is `null`, a 401 says nothing about the session, so the write is refused like with any other 4xx.
+With an [auth driver](../auth.md#custom-drivers) whose `http` is `null`, the app signs these requests itself. A write that gets a 401 stays queued and the flush stops there; call `NimvelloOffline.queue.flush()` once you have a new credential.
 
 A write that gets a 401 right after a login is discarded, because the new token can't be the reason. That 401 still ends the session once more. Tables in `NimvelloDbPlugin(clearOnLogout: ...)` are cleared on an expired token too: their rows are gone from the device until you load them again, but the queued writes are still sent.
 
@@ -85,7 +85,7 @@ A write whose body isn't JSON, for example with a `DateTime`, or that can't be s
 
 ### Requests that are never queued
 
-The login, logout, and `me` endpoints, and every request sent with `userScoped: false`, are not queued: a registration, a password reset, or a token refresh carries secrets, and the queue stores bodies as plain text. They fail like without the plugin, so let the user try again.
+The login, logout, and `me` endpoints, and every request sent with `userScoped: false`, are not queued: a registration, a password reset, or a token refresh carries secrets, and the queue stores bodies as plain text. They fail like without the plugin, so let the user try again. Neither is a write made while a sign-in runs, because a [custom driver's](../auth.md#custom-drivers) sign-in request can carry a password.
 
 To queue one that carries no secret, name its path: `NimvelloOfflinePlugin(unscopedPathsToQueue: {'/feedback'})`. A request that you send with `api.dio` is user-scoped unless you pass `options: Options(extra: {ApiHttpClient.userScopedExtra: false})`.
 

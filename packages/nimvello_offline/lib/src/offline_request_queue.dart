@@ -257,6 +257,9 @@ class OfflineRequestQueue extends GetxService {
   /// so the request is discarded: keeping it would end every new session.
   /// Writes of another user are left alone.
   ///
+  /// With an auth driver whose `http` is `null`, a `401` halts too and the
+  /// request stays queued.
+  ///
   /// While there is a connection, a flush that stopped because the server
   /// failed, was busy or didn't answer in time runs again after [retryDelay].
   ///
@@ -289,6 +292,9 @@ class OfflineRequestQueue extends GetxService {
         } catch (e) {
           final statusCode = e is ApiException ? e.statusCode : null;
           if (statusCode == 401 && auth != null) {
+            // The app signs these requests itself, so the write can still go
+            // through with a new credential.
+            if (auth!.driver.http == null) return;
             if ((e as ApiException).sessionEnded) {
               if (_tokenIsFresh) {
                 await _remove(request);

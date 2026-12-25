@@ -31,10 +31,35 @@ class _Server implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+base class _PostsLogin extends FakeAuthDriver {
+  _PostsLogin() : super(http: const HttpAuth());
+
+  @override
+  Future<AuthResult> signIn(Object credentials, AuthSink sink) async {
+    await Nimvello.api.post<Object?>('/session', data: {'password': 'x'});
+    return super.signIn(credentials, sink);
+  }
+}
+
+class _Offline implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) => throw DioException.connectionError(
+    requestOptions: options,
+    reason: 'offline',
+  );
+
+  @override
+  void close({bool force = false}) {}
+}
+
 void main() {
   tearDown(Nimvello.reset);
 
-  test('a 401 does not stall the queue of a driver without HTTP', () async {
+  test('a 401 keeps the writes of a driver without HTTP', () async {
     final driver = FakeAuthDriver();
     await Nimvello.testBoot(
       authDriver: driver,
@@ -57,8 +82,28 @@ void main() {
     }
     await queue.flush();
 
-    expect(server.sent, ['/refused', '/next']);
-    expect(queue.pending, isEmpty);
+    expect(server.sent, ['/refused']);
+    expect(queue.pending.map((r) => r.path), ['/refused', '/next']);
     expect(Nimvello.auth.check, isTrue);
+  });
+
+  test('a sign-in of a custom HTTP driver is never queued', () async {
+    final driver = _PostsLogin();
+    await Nimvello.testBoot(
+      authDriver: driver,
+      plugins: [NimvelloOfflinePlugin(source: ToggleConnectivitySource())],
+    );
+    Nimvello.api.dio.httpClientAdapter = _Offline();
+
+    await expectLater(Nimvello.login('me'), throwsA(isA<ApiException>()));
+    await Future<void>.delayed(Duration.zero);
+    expect(NimvelloOffline.queue.pending, isEmpty);
+
+    await expectLater(
+      Nimvello.api.post<Object?>('/things'),
+      throwsA(isA<ApiException>()),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(NimvelloOffline.queue.pending.map((r) => r.path), ['/things']);
   });
 }
