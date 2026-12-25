@@ -69,6 +69,17 @@ void main() {
       expect(options.receiveTimeout, Duration.zero);
     });
 
+    test('do not cut off a stream that stays silent', () async {
+      final options = await optionsFor(
+        (c) => c.dio.get<Object?>(
+          '/events',
+          options: Options(responseType: ResponseType.stream),
+        ),
+      );
+      expect(options.connectTimeout, const Duration(seconds: 15));
+      expect(options.receiveTimeout, Duration.zero);
+    });
+
     test('can be configured, and set per request', () async {
       ApiHttpClient configured() => ApiHttpClient(
         baseUrl: 'https://api.invalid',
@@ -129,6 +140,20 @@ void main() {
         await expectLater(write(), throwsA(isA<ApiException>()));
         expect(adapter.sent, hasLength(1));
       }
+    });
+
+    test('does not take an automatic key as opting in', () async {
+      await expectLater(
+        client.dio.post<Object?>(
+          '/a',
+          options: Options(
+            headers: {'Idempotency-Key': 'k1'},
+            extra: {RetryInterceptor.autoKeyExtra: true},
+          ),
+        ),
+        throwsA(isA<DioException>()),
+      );
+      expect(adapter.sent, hasLength(1));
     });
 
     test('repeats a write that opts in', () async {

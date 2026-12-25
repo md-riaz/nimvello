@@ -36,8 +36,32 @@ class ApiHttpClient extends GetxService {
   /// read it, for example to not store such a request.
   static const userScopedExtra = 'nimvello_user_scoped';
 
-  static Options? _options(bool userScoped) =>
-      userScoped ? null : Options(extra: {userScopedExtra: false});
+  /// The path that a request was made with, in `RequestOptions.extra`, before
+  /// any interceptor changed it.
+  static const requestPathExtra = 'nimvello_request_path';
+
+  Options? _nextOptions;
+
+  /// Runs [send], whose first request through this class is sent with
+  /// [options]. Only their `extra`, `headers` and timeouts are meant for this.
+  /// The request must be made before [send] first waits.
+  R withRequestOptions<R>(Options options, R Function() send) {
+    _nextOptions = options;
+    try {
+      return send();
+    } finally {
+      _nextOptions = null;
+    }
+  }
+
+  Options? _options(bool userScoped) {
+    final next = _nextOptions;
+    _nextOptions = null;
+    if (userScoped) return next;
+    return (next ?? Options()).copyWith(
+      extra: {...?next?.extra, userScopedExtra: false},
+    );
+  }
 
   ApiHttpClient({
     required String baseUrl,
@@ -62,6 +86,7 @@ class ApiHttpClient extends GetxService {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          options.extra.putIfAbsent(requestPathExtra, () => options.path);
           _spareTransfers(options);
           final token = _trusts(options.uri) ? await readToken?.call() : null;
           if (token != null && token.isNotEmpty) {
@@ -91,9 +116,12 @@ class ApiHttpClient extends GetxService {
         options.sendTimeout == dio.options.sendTimeout) {
       options.sendTimeout = Duration.zero;
     }
-    // A server may take long to process an upload. A browser also counts the
-    // connect and receive timeouts over the whole request.
-    if ((upload || (kIsWeb && download)) &&
+    // A server may take long to process an upload, and a stream such as
+    // server-sent events can stay silent. A browser also counts the connect and
+    // receive timeouts over the whole request.
+    if ((upload ||
+            options.responseType == ResponseType.stream ||
+            (kIsWeb && download)) &&
         options.receiveTimeout == dio.options.receiveTimeout) {
       options.receiveTimeout = Duration.zero;
     }

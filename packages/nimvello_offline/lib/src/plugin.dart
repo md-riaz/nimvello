@@ -14,6 +14,7 @@ import 'offline_first_repository.dart';
 import 'offline_queue_interceptor.dart';
 import 'offline_request.dart';
 import 'offline_request_queue.dart';
+import 'replay.dart';
 
 /// The first official Nimvello plugin: connectivity awareness plus an offline
 /// write queue that replays automatically on reconnect.
@@ -48,12 +49,17 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
   /// add one that carries a password or a token.
   final Set<String> unscopedPathsToQueue;
 
+  /// The header that names each write, so that the server applies it only once,
+  /// or `null` to send none. See [OfflineRequestQueue.idempotencyHeader].
+  final String? idempotencyHeader;
+
   NimvelloOfflinePlugin({
     ConnectivitySource? source,
     this.excludedPaths = const {},
     this.shouldQueue,
     this.onRejected,
     this.unscopedPathsToQueue = const {},
+    this.idempotencyHeader = defaultIdempotencyHeader,
   }) : source = source ?? ConnectivityPlusSource();
 
   @override
@@ -74,6 +80,7 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
       api: context.find<ApiHttpClient>(),
       auth: session,
       onRejected: onRejected,
+      idempotencyHeader: idempotencyHeader,
       isOnline: () => connectivity.isOnline.value,
     ).load();
     context.put<OfflineRequestQueue>(queue);

@@ -74,6 +74,17 @@ void main() {
 
   tearDown(() => database.close());
 
+  test('only a column that is present with null is cleared', () async {
+    await table.upsert({'id': 'a', 'title': 'New'});
+    expect((await table.find('a'))!['note'], 'local');
+    await table.upsert({'id': 'a', 'note': null});
+    expect((await table.find('a'))!['note'], isNull);
+    await table.replaceAll([
+      {'id': 'a', 'title': null},
+    ]);
+    expect((await table.find('a'))!['title'], isNull);
+  });
+
   /// The row kept its local-only column and its children.
   Future<void> expectUpdatedInPlace(String title) async {
     final row = (await table.find('a'))!;

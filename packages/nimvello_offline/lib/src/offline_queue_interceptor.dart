@@ -23,8 +23,9 @@ const _writeMethods = {'POST', 'PUT', 'PATCH', 'DELETE'};
 /// A request with `userScoped: false` is never queued, unless its path is in
 /// [unscopedPathsToQueue]: a registration or a password reset carries secrets.
 ///
-/// Every write that it can queue carries an `Idempotency-Key` header, which the
-/// replays send again.
+/// Every write that it can queue carries an `Idempotency-Key` header, or the one
+/// that [OfflineRequestQueue.idempotencyHeader] names, which the replays send
+/// again. A header added here doesn't make `RetryInterceptor` repeat the write.
 class OfflineQueueInterceptor extends ApiInterceptor {
   final OfflineRequestQueue queue;
 
@@ -51,6 +52,7 @@ class OfflineQueueInterceptor extends ApiInterceptor {
   });
 
   static const _userKey = '_nimvello_offline_user';
+  static const _idempotencyKey = '_nimvello_offline_key';
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
@@ -58,7 +60,12 @@ class OfflineQueueInterceptor extends ApiInterceptor {
     options.extra.putIfAbsent(_userKey, () => queue.currentOwner);
     // The first attempt can reach the server and still fail here.
     if (_canQueue(options)) {
-      options.headers.putIfAbsent(idempotencyHeader, uuid);
+      final key = options.extra.putIfAbsent(_idempotencyKey, uuid);
+      final header = queue.idempotencyHeader;
+      if (header != null && !options.headers.containsKey(header)) {
+        options.headers[header] = key;
+        options.extra[RetryInterceptor.autoKeyExtra] = true;
+      }
     }
     handler.next(options);
   }
@@ -73,13 +80,17 @@ class OfflineQueueInterceptor extends ApiInterceptor {
 
     if (isConnectionFailure && _canQueue(options)) {
       final request = OfflineRequest(
-        id: '${DateTime.now().microsecondsSinceEpoch}-${options.path}',
+        id: '${DateTime.now().microsecondsSinceEpoch}-${_path(options)}',
         method: options.method.toUpperCase(),
-        path: options.path,
+        path: _path(options),
         data: options.data,
         createdAt: DateTime.now(),
         userId: options.extra[_userKey] as String?,
-        idempotencyKey: options.headers[idempotencyHeader]?.toString(),
+        idempotencyKey:
+            (options.headers[queue.idempotencyHeader ??
+                        defaultIdempotencyHeader] ??
+                    options.extra[_idempotencyKey])
+                ?.toString(),
       );
       // Fire-and-forget: persisting the queue must not delay error
       // propagation to the caller.
@@ -96,14 +107,19 @@ class OfflineQueueInterceptor extends ApiInterceptor {
     handler.next(err);
   }
 
+  /// The path as the caller gave it: a replay runs the interceptors again.
+  String _path(RequestOptions options) =>
+      options.extra[ApiHttpClient.requestPathExtra] as String? ?? options.path;
+
   /// Whether a failed [options] goes to the queue. A replay is there already.
   bool _canQueue(RequestOptions options) {
     final data = options.data;
     return _writeMethods.contains(options.method.toUpperCase()) &&
         options.extra[replayExtra] != true &&
         !excludedPaths.contains(options.path) &&
+        !excludedPaths.contains(_path(options)) &&
         (options.extra[ApiHttpClient.userScopedExtra] != false ||
-            unscopedPathsToQueue.contains(options.path)) &&
+            unscopedPathsToQueue.contains(_path(options))) &&
         (shouldQueue?.call(options) ?? true) &&
         (data == null ||
             data is Map ||

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
@@ -36,8 +37,23 @@ class OfflineRequestQueue extends GetxService {
   final Duration retryDelay;
   final Duration maxRetryDelay;
 
+  /// The header that carries [OfflineRequest.idempotencyKey], or `null` to send
+  /// none, for a server that doesn't allow it, for example in its CORS rules.
+  /// Without it, the server can apply a write twice.
+  final String? idempotencyHeader;
+
+  /// The receive timeout of a replay, when that of [api] is shorter. A server
+  /// that is slow with a write would otherwise get it again and again.
+  final Duration replayTimeout;
+
+  /// How often the timer sends a write again that the server didn't answer in
+  /// time. It then stays queued until the next [flush].
+  final int maxTimeoutRetries;
+
   Timer? _retryTimer;
   int _retries = 0;
+  int _timeouts = 0;
+  String? _timedOutKey;
   bool _disposed = false;
 
   final RxList<OfflineRequest> pending = <OfflineRequest>[].obs;
@@ -68,6 +84,9 @@ class OfflineRequestQueue extends GetxService {
     this.isOnline,
     this.retryDelay = const Duration(seconds: 5),
     this.maxRetryDelay = const Duration(minutes: 5),
+    this.idempotencyHeader = defaultIdempotencyHeader,
+    this.replayTimeout = const Duration(minutes: 2),
+    this.maxTimeoutRetries = 3,
   }) {
     if (!api.dio.interceptors.any((other) => other is ReplayStamp)) {
       api.addInterceptor(const ReplayStamp());
@@ -111,7 +130,8 @@ class OfflineRequestQueue extends GetxService {
   }
 
   /// Adds [request] to the queue and saves it. Throws, and doesn't queue it,
-  /// when its data isn't JSON or when it can't be saved.
+  /// when its data isn't JSON or when it can't be saved. A write with the same
+  /// idempotency key, method and path as one that waits is that write.
   Future<void> enqueue(OfflineRequest request) async {
     final owner = request.userId ?? currentOwner;
     // Its session is over, and nothing tells whose it was.
@@ -119,6 +139,16 @@ class OfflineRequestQueue extends GetxService {
     final key = request.idempotencyKey ?? uuid();
     final queued = request.by(owner, idempotencyKey: key);
     jsonEncode(queued.toJson()); // Throws before anything changes.
+    // A request that was retried fails once per attempt.
+    if (pending.any(
+      (item) =>
+          item.idempotencyKey == key &&
+          item.method == queued.method &&
+          item.path == queued.path,
+    )) {
+      await _saving[key];
+      return;
+    }
     writeCount++;
     pending.add(queued);
     final saving = _saving[key] = _persist();
@@ -253,8 +283,9 @@ class OfflineRequestQueue extends GetxService {
           continue;
         }
         final ApiResponse<Object?> response;
+        final mark = ReplayMark();
         try {
-          response = await _replay(request);
+          response = await _replay(request, mark);
         } catch (e) {
           final statusCode = e is ApiException ? e.statusCode : null;
           if (statusCode == 401 && auth != null) {
@@ -285,6 +316,13 @@ class OfflineRequestQueue extends GetxService {
             _reject(request, e as ApiException);
             continue;
           }
+          if (mark.timedOut && _countTimeout(request) > maxTimeoutRetries) {
+            debugPrint(
+              'nimvello_offline got no answer in time to ${request.method} '
+              '${request.path}. It stays queued until the next flush.',
+            );
+            return;
+          }
           // Still offline, server error, or a transient client error
           // (408 Request Timeout / 429 Too Many Requests): halt and keep
           // the queue for a retry or the next reconnect.
@@ -299,6 +337,7 @@ class OfflineRequestQueue extends GetxService {
           return;
         }
         _retries = 0;
+        _timeouts = 0;
         await _remove(request);
         if (!response.success) {
           _reject(
@@ -317,6 +356,13 @@ class OfflineRequestQueue extends GetxService {
       _flushing = null;
       _tokenIsFresh = false;
     }
+  }
+
+  /// How often in a row [request] got no answer in time.
+  int _countTimeout(OfflineRequest request) {
+    if (_timedOutKey != request.idempotencyKey) _timeouts = 0;
+    _timedOutKey = request.idempotencyKey;
+    return ++_timeouts;
   }
 
   void _reject(OfflineRequest request, ApiException error) {
@@ -359,7 +405,10 @@ class OfflineRequestQueue extends GetxService {
     }
   }
 
-  Future<ApiResponse<Object?>> _replay(OfflineRequest request) {
+  Future<ApiResponse<Object?>> _replay(
+    OfflineRequest request,
+    ReplayMark mark,
+  ) {
     var method = request.method.toUpperCase();
     if (!const {'PUT', 'PATCH', 'DELETE'}.contains(method)) method = 'POST';
     final send = switch (method) {
@@ -368,8 +417,26 @@ class OfflineRequestQueue extends GetxService {
       'DELETE' => api.delete<Object?>,
       _ => api.post<Object?>,
     };
-    return replaying(
-      ReplayMark(method, request.path, request.idempotencyKey),
+    final limit = api.dio.options.receiveTimeout;
+    final header = idempotencyHeader;
+    final options = Options(
+      receiveTimeout:
+          limit != null && limit > Duration.zero && limit < replayTimeout
+          ? replayTimeout
+          : null,
+      headers: {
+        if (header != null && request.idempotencyKey != null)
+          header: request.idempotencyKey,
+      },
+      extra: {
+        replayExtra: true,
+        replayMarkExtra: mark,
+        // The queue does the retrying.
+        RetryInterceptor.autoKeyExtra: true,
+      },
+    );
+    return api.withRequestOptions(
+      options,
       () => send(request.path, data: request.data),
     );
   }

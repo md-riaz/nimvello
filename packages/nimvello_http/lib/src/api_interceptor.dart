@@ -87,7 +87,8 @@ class ApiLogInterceptor extends ApiInterceptor {
 ///
 /// A write that failed this way may still have reached the server, so only GET,
 /// HEAD, OPTIONS, and TRACE are repeated by default. Another request is retried
-/// if it carries an `Idempotency-Key` header, sets [retryKey] in its `extra`,
+/// if it carries an `Idempotency-Key` header (unless [autoKeyExtra] says that
+/// the caller didn't set it), sets [retryKey] in its `extra`,
 /// or [retryNonIdempotent] is on. A [FormData] body is cloned for each attempt.
 /// A raw [Stream] body cannot be sent twice and is never retried.
 ///
@@ -98,6 +99,11 @@ class RetryInterceptor extends ApiInterceptor {
   /// Set to `true` in `Options.extra` to retry one request that is not safe to
   /// repeat by its method.
   static const retryKey = 'nimvello.retry';
+
+  /// Set to `true` in `RequestOptions.extra` by code that adds an
+  /// `Idempotency-Key` header to requests on its own, such as the offline
+  /// queue. That header then doesn't allow a retry.
+  static const autoKeyExtra = 'nimvello.auto_idempotency_key';
 
   static const _attemptKey = '_nimvello_retry';
   static const _safeMethods = {'GET', 'HEAD', 'OPTIONS', 'TRACE'};
@@ -167,8 +173,9 @@ class RetryInterceptor extends ApiInterceptor {
     return retryNonIdempotent ||
         _safeMethods.contains(options.method.toUpperCase()) ||
         options.extra[retryKey] == true ||
-        options.headers.keys.any(
-          (key) => key.toLowerCase() == 'idempotency-key',
-        );
+        (options.extra[autoKeyExtra] != true &&
+            options.headers.keys.any(
+              (key) => key.toLowerCase() == 'idempotency-key',
+            ));
   }
 }

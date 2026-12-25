@@ -250,6 +250,8 @@ Use `await todos.deleteWhere('done', 1)` to delete matching rows or `await todos
 
 `insert` and `create` use `INSERT OR REPLACE` by default: SQLite deletes a row with the same primary key first, so its `ON DELETE` actions run and columns you don't pass revert to their default. `upsert(data)` updates that row in place instead, and `replaceAll` does the same. Both still replace a row that conflicts on another unique column, and need `primaryKey` to be the primary key or a unique column.
 
+Because absent columns keep their value, `toMap` must return every column that the server can clear, with `null` as its value. A map that leaves `null` fields out, such as `if (note != null) 'note': note` or `json_serializable` with `includeIfNull: false`, keeps the old value after `upsert`, `replaceAll`, a `CachedRepository` refresh or an offline-first `pull()`.
+
 Table and primary key names must be plain identifiers, otherwise `DbTable` and `QueryBuilder` throw an `ArgumentError`.
 
 Wrap the table in a `DbRepository` to use it anywhere a `Repository<T, ID>` is expected (`index`/`show`/`store`/`update`/`destroy`):

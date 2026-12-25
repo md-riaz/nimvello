@@ -66,15 +66,18 @@ Transfers are not held to the inherited limits where those would cut them off.
 An upload (`FormData`, stream, or byte body) has no send or receive timeout. On
 the web, a browser counts the connect and receive timeouts over the whole
 request, so uploads and byte or stream downloads there have neither, and no
-request has a send timeout. A response that stays silent for longer than
-`receiveTimeout`, such as a long poll or an event stream, needs its own
+request has a send timeout. A `ResponseType.stream` request, such as for
+server-sent events, has no inherited receive timeout, so it can stay silent. A
+long poll that stays silent for longer than `receiveTimeout` needs its own
 `Options(receiveTimeout: ...)`.
 
 ## Retries
 
 `RetryInterceptor` retries connection errors and timeouts for GET, HEAD,
 OPTIONS, and TRACE. A write may have reached the server before it failed, so it
-is retried only when it carries an `Idempotency-Key` header, has
+is retried only when it carries an `Idempotency-Key` header that you set
+(one added with `extra[RetryInterceptor.autoKeyExtra]`, as by the offline queue,
+doesn't count), has
 `extra[RetryInterceptor.retryKey] == true`, or the interceptor was built with
 `retryNonIdempotent: true`. `FormData` is cloned for each attempt, and a raw
 stream body is never retried.
