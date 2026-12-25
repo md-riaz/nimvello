@@ -35,6 +35,9 @@ import 'sql_database.dart';
 /// no-op `onCreate`). This is what `nimvello install nimvello_db` wires into
 /// `Nimvello.boot()`; add real migrations once you know what tables you need.
 ///
+/// The database opens with its first query, so that it doesn't delay the first
+/// frame. Pass [eagerOpen] to open it, and run the migrations, during boot.
+///
 /// ## Connection vs. data lifetime
 ///
 /// The database **connection** is app-lifetime: it is opened once in
@@ -84,7 +87,12 @@ class NimvelloDbPlugin extends NimvelloPlugin {
   /// vacuuming, etc.). Runs after [clearOnLogout]'s deletes.
   final Future<void> Function(SqlDatabase db)? onLogout;
 
+  /// Whether boot waits until the database is open and migrated. A failed
+  /// migration then fails the boot instead of the first query.
+  final bool eagerOpen;
+
   NimvelloDbPlugin({
+    this.eagerOpen = false,
     this.databaseName = 'app.db',
     this.version = 1,
     this.migrations = const [],
@@ -101,7 +109,9 @@ class NimvelloDbPlugin extends NimvelloPlugin {
     QueryExecutor? executor,
     DbDirectoryResolver? directoryResolver,
     Future<void> Function(SqlDatabase db)? onLogout,
+    bool eagerOpen = false,
   }) : this(
+         eagerOpen: eagerOpen,
          databaseName: schema.databaseName,
          version: schema.version,
          migrations: schema.migrations,
@@ -122,14 +132,19 @@ class NimvelloDbPlugin extends NimvelloPlugin {
 
   @override
   Future<void> register(NimvelloContext context) async {
-    final db = await AppDatabase(
+    final db = AppDatabase(
       databaseName: databaseName,
       version: version,
       migrations: migrations,
       executor: executor,
       location: location,
       directoryResolver: directoryResolver,
-    ).open();
+    );
+    if (eagerOpen) {
+      await db.open();
+    } else {
+      db.openOnFirstQuery();
+    }
     context.put<AppDatabase>(db);
 
     if (clearOnLogout.isNotEmpty || onLogout != null) {
