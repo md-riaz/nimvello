@@ -10,7 +10,7 @@
 
 - **`AppDatabase`** — opens and owns a versioned, reactive drift database, applying a list of `DbMigration`s deterministically on create/upgrade.
 - **`QueryBuilder`** — an immutable, fluent, allowlisted query builder (`where`, `whereOp`, `orderBy`, `limit`, `offset`) that always binds values as parameters, never interpolates them. Its terminal `watch()` method turns any compiled query into a live stream.
-- **`DbTable<T, ID>`** — maps rows of a single table to/from a model type, with `all`/`find`/`where`/`insert`/`create`/`update`/`delete`/`deleteWhere`/`deleteAll`/`count`, plus the reactive `watchAll`/`watchQuery`/`watchFind`.
+- **`DbTable<T, ID>`** — maps rows of a single table to/from a model type, with `all`/`find`/`where`/`insert`/`create`/`upsert`/`update`/`delete`/`deleteWhere`/`deleteAll`/`count`, plus the reactive `watchAll`/`watchQuery`/`watchFind`.
 - **`DbRepository<T, ID>`** — adapts a `DbTable` to Nimvello's `Repository` contract, so a local table is a drop-in repository alongside remote-backed ones.
 - **`CachedRepository<T, ID>`** — a network-first, read-through cache: wraps a remote data source with a `DbTable` cache so reads still work offline. See [Offline reads](#offline-reads-read-through-cache) below.
 
@@ -246,6 +246,10 @@ For finer-grained filtering than `where`'s single equality check, drop down to `
 
 Use `await todos.deleteWhere('done', 1)` to delete matching rows or `await todos.deleteAll()` to empty the table. Both return the number of rows deleted and refresh watchers on that table when rows are removed. Pass `null` to `deleteWhere` to match SQL `NULL`. `await todos.replaceAll(rows)` makes the table hold exactly these rows, as one change for the watchers.
 
+`insert` and `create` use `INSERT OR REPLACE` by default: SQLite deletes a row with the same primary key first, so its `ON DELETE` actions run and columns you don't pass revert to their default. `upsert(data)` updates that row in place instead, and `replaceAll` does the same. Both still replace a row that conflicts on another unique column, and need `primaryKey` to be the primary key or a unique column.
+
+Table and primary key names must be plain identifiers, otherwise `DbTable` and `QueryBuilder` throw an `ArgumentError`.
+
 Wrap the table in a `DbRepository` to use it anywhere a `Repository<T, ID>` is expected (`index`/`show`/`store`/`update`/`destroy`):
 
 ```dart
@@ -348,7 +352,7 @@ final one = await todoRepository.show(1);
 
 Behavior, method by method:
 
-- **`index()` / `show(id)`** — try the remote source first. On success, the result is used to refresh the cache (upserted row by row, in a single batched write) and returned as-is. If the remote call throws an error that looks like "never reached the server" (see below), the cache is served instead — `index()` returns `cache.all()`, `show(id)` returns `cache.find(id)` if that row was ever cached, or rethrows the original error if it wasn't. Any *other* error — e.g. a 404 or 500 that the server actually returned — is rethrown untouched; it is not treated as offline, so a real API error never gets silently swallowed into a stale cache read.
+- **`index()` / `show(id)`** — try the remote source first. On success, the result is used to refresh the cache (upserted row by row, in a single batched write; columns the response doesn't have keep their value) and returned as-is. If the remote call throws an error that looks like "never reached the server" (see below), the cache is served instead — `index()` returns `cache.all()`, `show(id)` returns `cache.find(id)` if that row was ever cached, or rethrows the original error if it wasn't. Any *other* error — e.g. a 404 or 500 that the server actually returned — is rethrown untouched; it is not treated as offline, so a real API error never gets silently swallowed into a stale cache read.
 - **`store(data)` / `update(id, data)` / `destroy(id)`** — always delegate straight to the remote source (the source of truth for writes), then update the cache best-effort. A cache write failure here never masks or replaces the already-successful remote result. This class does **not** queue offline writes itself — that's what `nimvello_offline` is for; put its remote data source underneath (or in front of) a `CachedRepository` if you want both offline writes and offline reads.
 
 Because cache refreshes go through the same `notifyUpdates` mechanism as any other write, any `watchAll`/`watchQuery`/`watchFind` stream bound to `cache` (or an equivalent `DbTable` on the same table) re-emits automatically whenever `index()`/`show()` refreshes it — including a network-only refresh with no local user action at all.

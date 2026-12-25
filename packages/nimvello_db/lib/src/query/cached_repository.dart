@@ -8,6 +8,7 @@ import 'package:nimvello_http/nimvello_http.dart';
 import 'socket_error.dart';
 import 'sql_identifier.dart';
 import 'table.dart';
+import 'upsert_sql.dart';
 
 /// The default [CachedRepository.isOfflineError]: `true` for errors
 /// that indicate the request never reached a server, `false` for everything
@@ -157,7 +158,7 @@ class CachedRepository<T, ID> implements Repository<T, ID> {
   /// or the write paths ([store] / [update]).
   Future<void> _tryCachePut(T item) async {
     try {
-      await cache.insert(toCacheMap(item));
+      await cache.upsert(toCacheMap(item));
     } catch (_) {
       // Swallowed intentionally -- see dartdoc above.
     }
@@ -178,10 +179,8 @@ class CachedRepository<T, ID> implements Repository<T, ID> {
           for (final column in columns) {
             validateSqlIdentifier(column, argumentName: 'column');
           }
-          final placeholders = List.filled(columns.length, '?').join(', ');
           batch.customStatement(
-            'INSERT OR REPLACE INTO ${cache.table} '
-            '(${columns.join(', ')}) VALUES ($placeholders)',
+            upsertSql(cache.table, cache.primaryKey, columns),
             columns.map((c) => data[c]).toList(),
             {TableUpdate(cache.table, kind: UpdateKind.insert)},
           );
