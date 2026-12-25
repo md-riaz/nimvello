@@ -54,7 +54,7 @@ Future<void> _simulateStartup(List<String> args) async {
 
 /// `--exit-smoke=<file>` is for `tool/windows_startup_smoke.py`: it writes to
 /// the file how the previous session ended, the desktop events, and the answer
-/// of one Store update check. With
+/// of one Store update check and download. With
 /// `--quit` it then quits through [NimvelloDesktop].
 Future<void> _exitSmoke(List<String> args) async {
   const prefix = '--exit-smoke=';
@@ -68,7 +68,16 @@ Future<void> _exitSmoke(List<String> args) async {
   final previous = NimvelloDesktop.previousSession;
   record('previous=${previous.outcome.name},${previous.exitIntent?.name}');
   NimvelloDesktop.events.listen((event) => record(event.type.name));
-  final update = await NimvelloAppUpdates.official().check();
+  final updates = NimvelloAppUpdates.official();
+  final update = await updates.check();
+  // An offer the Store never made, so that the call reaches the native code.
+  final download = await updates.download((
+    status: UpdateStatus.available,
+    version: null,
+    canUpdateInApp: true,
+    error: null,
+  ));
+  record('download=${download.name}');
   record('check=${update.status.name}');
   if (!args.contains('--quit')) return;
   await WidgetsBinding.instance.waitUntilFirstFrameRasterized;

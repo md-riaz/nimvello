@@ -307,6 +307,8 @@ def quits(exe, through_dart):
         expect(window, "the main window shows")
         # An unpackaged app has no Store, so a working channel says unsupported.
         expect(wait_for(logged("check=unsupported"), 30), "the update check answers")
+        expect("download=unsupported" in log.read_text().splitlines() if log.exists() else False,
+               "the update download answers")
         if not window:
             return
         if not through_dart:
