@@ -43,6 +43,37 @@ std::string ToUtf8(const std::wstring& text) {
   return narrow;
 }
 
+// Replaces the marker before returning, because the system can end the process
+// as soon as WM_ENDSESSION returns. The temporary file has its own name, so it
+// cannot collide with a write from Dart.
+void WriteMarker(const std::wstring& path, const std::string& marker) {
+  const std::wstring temporary = path + L".end.tmp";
+  const HANDLE file =
+      ::CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                    FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) return;
+  const DWORD size = static_cast<DWORD>(marker.size());
+  DWORD written = 0;
+  const bool complete =
+      ::WriteFile(file, marker.data(), size, &written, nullptr) != 0 &&
+      written == size && ::FlushFileBuffers(file) != 0;
+  ::CloseHandle(file);
+  if (!complete) return;
+  // Retried, because a write from Dart or a scanner can hold the file briefly.
+  for (int attempt = 0; attempt < 5; ++attempt) {
+    if (::MoveFileExW(temporary.c_str(), path.c_str(),
+                      MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+      return;
+    }
+    ::Sleep(20);
+  }
+}
+
+const std::string* Text(const flutter::EncodableMap& map, const char* key) {
+  const auto found = map.find(Value(key));
+  return found == map.end() ? nullptr : std::get_if<std::string>(&found->second);
+}
+
 class NimvelloDesktopPlugin : public flutter::Plugin {
  public:
   explicit NimvelloDesktopPlugin(flutter::PluginRegistrarWindows* registrar)
@@ -50,14 +81,19 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
         channel_(registrar->messenger(), "nimvello_desktop/windows",
                  &flutter::StandardMethodCodec::GetInstance()),
         power_channel_(registrar->messenger(), "nimvello_desktop/windows/power",
-                       &flutter::StandardMethodCodec::GetInstance()) {
+                       &flutter::StandardMethodCodec::GetInstance()),
+        session_channel_(registrar->messenger(),
+                         "nimvello_desktop/windows/session",
+                         &flutter::StandardMethodCodec::GetInstance()) {
     channel_.SetMethodCallHandler(
         [this](const flutter::MethodCall<Value>& call,
                std::unique_ptr<Result> result) { Handle(call, *result); });
     window_proc_id_ = registrar_->RegisterTopLevelWindowProcDelegate(
         [this](HWND, UINT message, WPARAM wparam,
-               LPARAM) -> std::optional<LRESULT> {
+               LPARAM lparam) -> std::optional<LRESULT> {
           if (message == WM_POWERBROADCAST) ReportPower(wparam);
+          // Not WM_QUERYENDSESSION: another app can still cancel then.
+          if (message == WM_ENDSESSION && wparam != 0) EndSession(lparam);
           // Never handled here, so that other plugins still see the message.
           return std::nullopt;
         });
@@ -83,6 +119,35 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
     if (method != nullptr) power_channel_.InvokeMethod(method, nullptr);
   }
 
+  void EndSession(LPARAM reason) {
+    // Restart Manager closes the app for an installer or a Store update. The
+    // system is not shutting down then.
+    const bool closing_app = (reason & ENDSESSION_CLOSEAPP) != 0;
+    if (!marker_path_.empty()) {
+      WriteMarker(marker_path_,
+                  closing_app ? close_app_marker_ : shutdown_marker_);
+    }
+    session_channel_.InvokeMethod(
+        "sessionEnding", std::make_unique<Value>(
+                             closing_app ? "updateRestart" : "systemShutdown"));
+  }
+
+  // Keeps what to write when the session ends. Dart decides the bytes.
+  void ArmSessionEnd(const flutter::MethodCall<Value>& call, Result& result) {
+    const auto* map = std::get_if<flutter::EncodableMap>(call.arguments());
+    if (map == nullptr) return result.Error("bad_arguments");
+    const std::string* path = Text(*map, "path");
+    const std::string* shutdown = Text(*map, "shutdownMarker");
+    const std::string* close_app = Text(*map, "closeAppMarker");
+    if (path == nullptr || shutdown == nullptr || close_app == nullptr) {
+      return result.Error("bad_arguments");
+    }
+    marker_path_ = ToUtf16(*path);
+    shutdown_marker_ = *shutdown;
+    close_app_marker_ = *close_app;
+    result.Success();
+  }
+
   void Handle(const flutter::MethodCall<Value>& call, Result& result) {
     const std::string& method = call.method_name();
     if (method == "claimInstance") {
@@ -103,6 +168,11 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
       // The window messages are already forwarded. This tells Dart that the
       // plugin is here.
       result.Success(Value(true));
+    } else if (method == "armSessionEnd") {
+      ArmSessionEnd(call, result);
+    } else if (method == "disarmSessionEnd") {
+      marker_path_.clear();
+      result.Success();
     } else if (method == "mainWindow") {
       result.Success(Value(MainWindow()));
     } else if (method == "setStartHidden") {
@@ -136,6 +206,10 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
   flutter::PluginRegistrarWindows* registrar_;
   flutter::MethodChannel<Value> channel_;
   flutter::MethodChannel<Value> power_channel_;
+  flutter::MethodChannel<Value> session_channel_;
+  std::wstring marker_path_;
+  std::string shutdown_marker_;
+  std::string close_app_marker_;
   int window_proc_id_ = 0;
 };
 

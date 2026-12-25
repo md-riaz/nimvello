@@ -24,6 +24,7 @@ class WindowManagerAdapter implements WindowPort, DisplayPort {
     @visibleForTesting
     Duration attachRetryDelay = const Duration(milliseconds: 50),
     @visibleForTesting this._isMacOS,
+    @visibleForTesting this._isWindows = _defaultIsWindows,
     @visibleForTesting this._setMacosDockIconVisible,
   }) : assert(attachMaxAttempts >= 1),
        assert(!attachRetryDelay.isNegative),
@@ -38,6 +39,7 @@ class WindowManagerAdapter implements WindowPort, DisplayPort {
   final Duration _attachRetryDelay;
 
   final bool Function()? _isMacOS;
+  final bool Function() _isWindows;
   final bool Function(bool visible)? _setMacosDockIconVisible;
   nativeapi.Window? _window;
   bool Function()? _onCloseRequested;
@@ -45,6 +47,8 @@ class WindowManagerAdapter implements WindowPort, DisplayPort {
   TitleBarTheme? _titleBarTheme;
   bool _skippedTaskbar = false;
   int _attachGeneration = 0;
+
+  static bool _defaultIsWindows() => Platform.isWindows;
 
   /// On Windows, `getCurrent` answers with the foreground window of the
   /// process, which is the native startup window until the first frame. So this
@@ -89,6 +93,10 @@ class WindowManagerAdapter implements WindowPort, DisplayPort {
     _window = resolved;
     _listenerId = resolved.addListener((event) {
       if (event is nativeapi.WindowCloseRequestedEvent) {
+        // Windows also reports a session end as a close that cannot be
+        // refused, even while another app can still cancel the shutdown. The
+        // app must neither quit nor hide then.
+        if (_isWindows() && !event.request.isCancelable) return;
         final mayClose = _onCloseRequested?.call() ?? true;
         if (!mayClose) event.request.cancel();
       }

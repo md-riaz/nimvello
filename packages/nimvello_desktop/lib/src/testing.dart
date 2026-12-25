@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'ports.dart';
+import 'session/session_ledger.dart';
 import 'service.dart';
 import 'hotkey/hotkey.dart';
 import 'input/clipboard_paste.dart';
@@ -152,6 +153,46 @@ class FakeSessionMarkerPort implements SessionMarkerPort {
     if (failWrites) throw StateError('Session marker is not writable');
     writes.add(marker);
     this.marker = marker;
+  }
+}
+
+/// In-memory [SessionEndPort]. Like the native side, [end] writes the armed
+/// marker to [marker] before it reports the event.
+class FakeSessionEndPort implements SessionEndPort {
+  FakeSessionEndPort({this.marker});
+
+  final FakeSessionMarkerPort? marker;
+  final _ending = StreamController<ExitIntent>.broadcast(sync: true);
+
+  /// The armed markers, or `null` while disarmed.
+  String? shutdownMarker;
+  String? closeAppMarker;
+
+  @override
+  Future<void> arm({
+    required String shutdownMarker,
+    required String closeAppMarker,
+  }) async {
+    this.shutdownMarker = shutdownMarker;
+    this.closeAppMarker = closeAppMarker;
+  }
+
+  @override
+  Future<void> disarm() async {
+    shutdownMarker = null;
+    closeAppMarker = null;
+  }
+
+  @override
+  Stream<ExitIntent> get ending => _ending.stream;
+
+  /// Ends the session, as a shutdown does, or an installer with [closeApp].
+  void end({bool closeApp = false}) {
+    final armed = closeApp ? closeAppMarker : shutdownMarker;
+    if (armed != null) marker?.marker = armed;
+    _ending.add(
+      closeApp ? ExitIntent.updateRestart : ExitIntent.systemShutdown,
+    );
   }
 }
 

@@ -9,6 +9,9 @@ class _FakeEventRequest implements nativeapi.EventRequest {
   bool cancelled = false;
 
   @override
+  bool isCancelable = true;
+
+  @override
   bool cancel() {
     cancelled = true;
     return true;
@@ -87,8 +90,8 @@ class _FakeNativeWindow implements nativeapi.Window {
     return listeners.remove(listenerId) != null;
   }
 
-  _FakeEventRequest emitCloseRequested() {
-    final request = _FakeEventRequest();
+  _FakeEventRequest emitCloseRequested({bool cancelable = true}) {
+    final request = _FakeEventRequest()..isCancelable = cancelable;
     for (final cb in List.of(listeners.values)) {
       cb(nativeapi.WindowCloseRequestedEvent(windowId: 1, request: request));
     }
@@ -121,6 +124,28 @@ void main() {
       final request = nativeWindow.emitCloseRequested();
       expect(request.cancelled, isTrue);
     });
+
+    for (final windows in [true, false]) {
+      test('a close that cannot be refused is '
+          '${windows ? 'ignored on Windows' : 'reported elsewhere'}', () async {
+        var asked = 0;
+        final nativeWindow = _FakeNativeWindow();
+        final adapter = WindowManagerAdapter(
+          getCurrentWindow: () => nativeWindow,
+          isWindows: () => windows,
+        );
+        await adapter.attach(
+          onCloseRequested: () {
+            asked++;
+            return false;
+          },
+        );
+
+        nativeWindow.emitCloseRequested(cancelable: false);
+
+        expect(asked, windows ? 0 : 1);
+      });
+    }
 
     test('returns false after exhausting retry attempts', () async {
       var attempts = 0;

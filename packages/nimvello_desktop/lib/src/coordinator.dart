@@ -28,6 +28,7 @@ import 'session/session_ledger.dart';
 ///   delivered twice within [DesktopConfig.deduplicationWindow] is
 ///   reported once.
 /// - A wake is reported once per sleep.
+/// - A session that the system ends is recorded as such, and stays recorded.
 /// - The session ledger is written only by the process that owns the single
 ///   instance, and an exit is recorded before the window closes.
 class DesktopCoordinator implements DesktopService {
@@ -47,6 +48,7 @@ class DesktopCoordinator implements DesktopService {
     this._secureField,
     this._overlay,
     this._sessionMarker,
+    this._sessionEnd,
     this._startup,
     this._now = DateTime.now,
   });
@@ -66,6 +68,7 @@ class DesktopCoordinator implements DesktopService {
   final SecureFieldGuardPort? _secureField;
   final OverlayHudPort? _overlay;
   final SessionMarkerPort? _sessionMarker;
+  final SessionEndPort? _sessionEnd;
   final StartupPort? _startup;
 
   /// Storage key under which the window bounds are saved.
@@ -158,12 +161,17 @@ class DesktopCoordinator implements DesktopService {
           ),
         );
 
+    final sessionEnd = _sessionEnd;
+    if (sessionEnd != null) {
+      _subscriptions.add(sessionEnd.ending.listen(_onSessionEnding));
+    }
+
     // After the claim, so a second copy never touches the record of the first.
     final sessionMarker = _sessionMarker;
     if (config.sessionLedger && sessionMarker != null) {
       if (singleInstance) {
         await attempt('sessionLedger', () async {
-          final ledger = SessionLedger(sessionMarker);
+          final ledger = SessionLedger(sessionMarker, end: sessionEnd);
           try {
             await ledger.begin();
           } finally {
@@ -1016,6 +1024,7 @@ class DesktopCoordinator implements DesktopService {
     await _ignoreErrors(() async => _hotkeys?.stop());
     await _ignoreErrors(() async => _overlay?.dispose());
     await _ignoreErrors(() async => _power?.stop());
+    await _ignoreErrors(() async => _sessionEnd?.disarm());
     await _ignoreErrors(() async => _tray?.dispose());
     await _ignoreErrors(_window.detach);
     _trayReady = false;
@@ -1200,6 +1209,21 @@ class DesktopCoordinator implements DesktopService {
         uri: link,
       ),
       key: 'link:$link',
+    );
+  }
+
+  /// The native side has already written the marker. This keeps later state
+  /// changes from replacing it.
+  void _onSessionEnding(ExitIntent intent) {
+    final ledger = _ledger;
+    if (ledger != null) {
+      unawaited(_ignoreErrors(() => ledger.endSession(intent)));
+    }
+    _emit(
+      DesktopEvent(
+        type: DesktopEventType.sessionEnding,
+        data: {'intent': intent.name},
+      ),
     );
   }
 

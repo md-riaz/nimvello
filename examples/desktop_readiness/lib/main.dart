@@ -52,8 +52,9 @@ Future<void> _simulateStartup(List<String> args) async {
   }
 }
 
-/// `--exit-smoke=<file>` is for `tool/windows_startup_smoke.py`: it writes the
-/// desktop events and the answer of one Store update check to the file. With
+/// `--exit-smoke=<file>` is for `tool/windows_startup_smoke.py`: it writes to
+/// the file how the previous session ended, the desktop events, and the answer
+/// of one Store update check. With
 /// `--quit` it then quits through [NimvelloDesktop].
 Future<void> _exitSmoke(List<String> args) async {
   const prefix = '--exit-smoke=';
@@ -64,6 +65,8 @@ Future<void> _exitSmoke(List<String> args) async {
   void record(String line) =>
       file.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
 
+  final previous = NimvelloDesktop.previousSession;
+  record('previous=${previous.outcome.name},${previous.exitIntent?.name}');
   NimvelloDesktop.events.listen((event) => record(event.type.name));
   final update = await NimvelloAppUpdates.official().check();
   record('check=${update.status.name}');
@@ -84,6 +87,7 @@ Future<void> _start(List<String> args) async {
       tooltip: 'Nimvello Desktop Readiness',
     ),
     closeToTray: true,
+    sessionLedger: true,
     minimumSize: const Size(640, 480),
     initialSize: const Size(1100, 760),
   );

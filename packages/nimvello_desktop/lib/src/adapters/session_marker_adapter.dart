@@ -28,6 +28,9 @@ class FileSessionMarkerAdapter implements SessionMarkerPort {
   final Future<File> Function() _resolve;
   late final Future<File> _file = _resolve();
 
+  /// The path of the marker file, for `WindowsSessionEndAdapter`.
+  Future<String> get path async => (await _file).path;
+
   @override
   Future<String?> read() async {
     final file = await _file;

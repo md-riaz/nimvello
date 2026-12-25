@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import '../ports.dart';
@@ -75,11 +76,15 @@ final class PreviousSession {
 /// The marker holds a format version, one boolean, and two enum names. It
 /// never holds arguments, links, titles, or identifiers.
 class SessionLedger {
-  SessionLedger(this._port);
+  /// With [end], the ledger keeps the native side armed with what to write if
+  /// the system ends the session.
+  SessionLedger(this._port, {this._end});
 
   static const _version = 1;
 
   final SessionMarkerPort _port;
+  final SessionEndPort? _end;
+  bool _ended = false;
   PreviousSession _previous = const PreviousSession.none();
   SessionState _state = SessionState.starting;
   SessionState _stateBeforeSuspend = SessionState.starting;
@@ -115,6 +120,7 @@ class SessionLedger {
   /// Records a state change. A session that carries on after an exit intent
   /// was recorded is active again.
   Future<void> setState(SessionState state) async {
+    if (_ended) return;
     if (_state == state && _intent == null && _saved) return;
     _state = state;
     _intent = null;
@@ -135,23 +141,56 @@ class SessionLedger {
 
   /// Marks the session as ended on purpose.
   Future<void> recordExit(ExitIntent intent) {
+    if (_ended) return _writes;
     _intent = intent;
     return _write();
   }
 
   /// Marks the session active again after an exit that did not happen.
   Future<void> cancelExit() {
+    if (_ended) return _writes;
     _intent = null;
     return _write();
   }
 
+  /// Records that the system is ending the session. An intent the app recorded
+  /// earlier is kept, and nothing after this changes the record.
+  Future<void> endSession(ExitIntent intent) {
+    _ended = true;
+    _intent ??= intent;
+    return _write();
+  }
+
+  String _marker(ExitIntent? intent) => jsonEncode({
+    'version': _version,
+    'active': intent == null,
+    'state': _state.name,
+    'intent': intent?.name,
+  });
+
+  void _arm(String current) {
+    final end = _end;
+    if (end == null) return;
+    final recorded = _intent != null;
+    unawaited(
+      Future.sync(
+        () => end.arm(
+          shutdownMarker: recorded
+              ? current
+              : _marker(ExitIntent.systemShutdown),
+          closeAppMarker: recorded
+              ? current
+              : _marker(ExitIntent.updateRestart),
+        ),
+      ).catchError((Object _) {}),
+    );
+  }
+
   Future<void> _write() {
-    final marker = jsonEncode({
-      'version': _version,
-      'active': _intent == null,
-      'state': _state.name,
-      'intent': _intent?.name,
-    });
+    final marker = _marker(_intent);
+    // Before the file, so the native side never holds an older intent while
+    // the write is in progress.
+    _arm(marker);
     final revision = ++_revision;
     _saved = false;
     final next = _writes.then((_) async {

@@ -519,9 +519,21 @@ if (previous.outcome == PreviousSessionOutcome.ungracefulUnknown) {
 await NimvelloDesktop.quit(intent: ExitIntent.updateRestart);
 ```
 
-When something else ends the process, such as an installer, record the intent just before you hand over with `NimvelloDesktop.recordExitIntent(ExitIntent.updateRestart)`. `ExitIntent.systemShutdown` works the same way. Nimvello does not detect a shutdown for you, so an app that is ended by one without recording it reports `ungracefulUnknown`.
+When something else ends the process, such as an installer, record the intent just before you hand over with `NimvelloDesktop.recordExitIntent(ExitIntent.updateRestart)`.
 
-From then on, a request to close the window ends the app even when `closeToTray` is on, so an installer can close it. If the app carries on and shows its window again, the session counts as active again.
+**Shutdown and sign-out.** On Windows the ledger detects the end of the session itself:
+
+| Windows says | Recorded |
+|---|---|
+| The session is ending: shutdown, restart or sign-out | `systemShutdown` |
+| An installer or the Store is closing the app (`ENDSESSION_CLOSEAPP`) | `updateRestart` |
+| It asked to end the session and another app cancelled | Nothing; the session stays active |
+
+An intent your app recorded earlier is kept. The native plugin writes the record before it returns from `WM_ENDSESSION`, so it does not depend on Dart still running. `DesktopEventType.sessionEnding` is reported too, for your own state, but the process can end before your code runs. Close-to-tray does not delay a shutdown. Power loss and a forced end remain `ungracefulUnknown`.
+
+macOS and Linux do not detect a shutdown: record `ExitIntent.systemShutdown` yourself if your app learns of one, otherwise it reads as `ungracefulUnknown`.
+
+From then on, a request to close the window ends the app even when `closeToTray` is on, so an installer can close it. If the app carries on and shows its window again, the session counts as active again. A record made because Windows ended the session stays.
 
 On macOS, Cmd+Q and Quit in the app menu end the app without asking Nimvello, so such an exit is `ungracefulUnknown` unless your app records it:
 
@@ -540,7 +552,7 @@ Hiding to the tray is not an exit. `lastState` tells you whether the session was
 
 **One writer.** The ledger starts after the single-instance claim, so a second launch never touches it. Where `singleInstance` is off or unsupported, which includes Linux, the ledger stays off and `capabilities.problems['sessionLedger']` says why.
 
-To keep the record elsewhere, implement `SessionMarkerPort` and pass it as `sessionMarker` to `DesktopCoordinator`. Its `write` must be atomic.
+To keep the record elsewhere, implement `SessionMarkerPort` and pass it as `sessionMarker` to `DesktopCoordinator`. Its `write` must be atomic. Session-end detection is a separate, optional `SessionEndPort`; `WindowsSessionEndAdapter` writes a file, so it works with `FileSessionMarkerAdapter`.
 
 ## Protocol / deep-link registration
 
@@ -832,6 +844,7 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `
 - `FakeHotkeyPort` — simulates registrations, conflicts, and `trigger()`/`press()`/`release()` signals
 - `FakeDesktopStoragePort` — `Map<String, String>` backed storage
 - `FakeSessionMarkerPort` — in-memory session record with a write history and controllable failures
+- `FakeSessionEndPort` — ends the session as a shutdown or an installer does
 - `FakePermissionPort` — controllable permission statuses, request outcomes, and settings deep-link tracking
 - `FakeForegroundAppPort` — controllable foreground status and `ForegroundTarget`
 - `FakeClipboardPastePort` — in-memory multi-format snapshot/restore with external-write simulation

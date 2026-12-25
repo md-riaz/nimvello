@@ -9,7 +9,9 @@ the top-level windows of each process. The native unit tests cover the same
 rules without Flutter; this covers them with the real engine and plugins.
 
 It also quits the app and requires exit code 0, because a plugin that
-unregisters a channel handler during engine teardown crashes it there.
+unregisters a channel handler during engine teardown crashes it there. And it
+sends the messages of a shutdown, without one, and reads on the next launch how
+the session was recorded.
 """
 
 import ctypes
@@ -319,6 +321,52 @@ def quits(exe, through_dart):
         expect(code == 0, f"the app exits with success (exit code {code})")
 
 
+def session_end(exe):
+    print("shutdown messages")
+    # Each launch reports what the steps on the one before it left behind.
+    steps = (
+        (None, "cancelled", "ungracefulUnknown,null"),
+        ("cancelled", "shutdown", "ungracefulUnknown,null"),
+        ("shutdown", "installer", "graceful,systemShutdown"),
+        ("installer", None, "graceful,updateRestart"),
+    )
+    for before, step, previous in steps:
+        log = Path(tempfile.mkdtemp()) / "session.txt"
+
+        def logged(prefix):
+            def find():
+                lines = log.read_text().splitlines() if log.exists() else []
+                return [line for line in lines if line.startswith(prefix)]
+
+            return find
+
+        with App(exe, f"--exit-smoke={log}") as app:
+            window = app.wait_until_shows(MAIN, 30)
+            expect(window, "the main window shows")
+            expect(wait_for(logged("check="), 30), "the app has started")
+            if before:
+                found = logged("previous=")()
+                expect(
+                    found == [f"previous={previous}"],
+                    f"after {before} the session reads {previous} (was {found})",
+                )
+            if not window or not step:
+                continue
+            time.sleep(1)
+            started = time.monotonic()
+            # WM_QUERYENDSESSION, then WM_ENDSESSION.
+            flags = 0x1 if step == "installer" else 0  # ENDSESSION_CLOSEAPP
+            expect(user32.SendMessageW(window, 0x0011, 0, flags), "it lets the session end")
+            if step == "cancelled":
+                time.sleep(2)
+                expect(app.shows(MAIN), "a query alone neither hides nor quits")
+                started = time.monotonic()
+            user32.SendMessageW(window, 0x0016, int(step != "cancelled"), flags)
+            took = time.monotonic() - started
+            expect(took < 2, f"it does not delay the shutdown ({took:.2f} s)")
+            # The block ends by killing the process at once, as the system may.
+
+
 def main():
     global screenshots
     exe = str(Path(sys.argv[1]).resolve(strict=True))
@@ -334,6 +382,7 @@ def main():
         scenario(exe)
     for through_dart in (False, True):
         quits(exe, through_dart)
+    session_end(exe)
     print(f"{len(failures)} failed checks")
     return 1 if failures else 0
 

@@ -65,6 +65,8 @@ desktop.events.listen((event) {
     case DesktopEventType.hotkeyPressed:
     case DesktopEventType.hotkeyReleased:
       // event.id identifies the global hotkey
+    case DesktopEventType.sessionEnding:
+      // Windows is ending the session; data['intent'] says why
   }
 });
 ```

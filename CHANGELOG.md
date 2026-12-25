@@ -8,6 +8,9 @@
 - `nimvello_app_updates` can download and install an update in separate steps, with progress, on Google Play and the Microsoft Store: `download`, `install`, `state`, `StagedUpdateAdapter` and `UpdateMarkerStore`. See [Download first, install later](docs/packages/app-updates.md#download-first-install-later).
 - `nimvello_app_updates`: `downloadReady` now comes from `state`, so it can emit on Windows and for custom staged adapters. `update` returns `deferred` while a download or install is running.
 - `nimvello_app_updates`: fixed a possible crash when a Windows app quits.
+- The `nimvello_desktop` session ledger detects a Windows shutdown, restart or sign-out and records `ExitIntent.systemShutdown`, or `updateRestart` when an installer closes the app. See [Session ledger](docs/packages/desktop.md#session-ledger).
+- `DesktopEventType.sessionEnding`. An exhaustive `switch` over `DesktopEventType` needs a case for it.
+- On Windows, a close that cannot be refused, which is how a session end reaches the window, no longer hides the window or quits the app.
 
 ### Fixed
 

@@ -6,6 +6,7 @@ library;
 import 'dart:ui';
 
 import 'hotkey/hotkey.dart';
+import 'session/session_ledger.dart';
 import 'service.dart';
 
 /// A window's position and size in screen coordinates.
@@ -127,6 +128,26 @@ abstract interface class SessionMarkerPort {
   Future<String?> read();
 
   Future<void> write(String marker);
+}
+
+/// Notice that the system is ending the session, for the session ledger.
+///
+/// The system can end the process right after it announces this, so the native
+/// side writes the marker itself, with bytes it was armed with beforehand.
+abstract interface class SessionEndPort {
+  /// Sets what to write if the session ends now: [shutdownMarker] for a
+  /// shutdown or sign-out, [closeAppMarker] when an installer closes the app.
+  Future<void> arm({
+    required String shutdownMarker,
+    required String closeAppMarker,
+  });
+
+  /// Writes nothing from now on.
+  Future<void> disarm();
+
+  /// The session is ending: [ExitIntent.systemShutdown], or
+  /// [ExitIntent.updateRestart] when an installer closes the app.
+  Stream<ExitIntent> get ending;
 }
 
 /// The tray icon.

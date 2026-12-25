@@ -34,6 +34,11 @@ enum DesktopEventType {
   /// on suspend, unregistration, or quit, with `data['cancelled'] == true`).
   /// [DesktopEvent.id] identifies the hotkey.
   hotkeyReleased,
+
+  /// Windows is ending the session, and the process may end at once.
+  /// `data['intent']` is `systemShutdown`, or `updateRestart` when an installer
+  /// closes the app. Not reported on macOS or Linux.
+  sessionEnding,
 }
 
 /// One desktop lifecycle or activation event.

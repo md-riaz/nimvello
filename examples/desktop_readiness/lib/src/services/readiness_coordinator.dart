@@ -317,6 +317,9 @@ class ReadinessCoordinator {
           metadata: {'argCount': event.arguments.length},
         );
 
+      case DesktopEventType.sessionEnding:
+        diagnostics.record('lifecycle', 'Windows is ending the session');
+
       case DesktopEventType.hotkeyTriggered:
       case DesktopEventType.hotkeyPressed:
       case DesktopEventType.hotkeyReleased:
