@@ -85,6 +85,10 @@ class DesktopCoordinator implements DesktopService {
   Future<void>? _initializing;
   Future<void>? _initializingWindow;
   bool _trayReady = false;
+
+  /// Completes when the tray setup has succeeded or failed.
+  final Completer<void> _traySettled = Completer<void>();
+  bool _closeAwaitsTray = false;
   bool _hotkeysAvailable = false;
   bool _overlayReady = false;
   bool _quitting = false;
@@ -189,6 +193,7 @@ class DesktopCoordinator implements DesktopService {
         return true;
       });
     }
+    if (!_traySettled.isCompleted) _traySettled.complete();
   }
 
   Future<void> _initializeWindow() async {
@@ -1137,6 +1142,19 @@ class DesktopCoordinator implements DesktopService {
     // Once the app has recorded why it exits, a close comes from whatever ends
     // it, such as an installer. Hiding would keep it running.
     final exitIntent = _ledger?.exitIntent;
+    // Too early to know whether the app can hide: the tray comes after the
+    // first frame.
+    if (exitIntent == null &&
+        config.closeToTray &&
+        config.tray != null &&
+        _tray != null &&
+        !_traySettled.isCompleted) {
+      if (!_closeAwaitsTray) {
+        _closeAwaitsTray = true;
+        unawaited(_closeAfterTray());
+      }
+      return false;
+    }
     final hideInstead = config.closeToTray && _trayReady && exitIntent == null;
     _emit(
       DesktopEvent(
@@ -1151,6 +1169,13 @@ class DesktopCoordinator implements DesktopService {
       unawaited(quit(intent: exitIntent));
     }
     return false;
+  }
+
+  Future<void> _closeAfterTray() async {
+    unawaited(_ignoreErrors(initialize));
+    await _traySettled.future;
+    _closeAwaitsTray = false;
+    if (!_disposed) _onCloseRequested();
   }
 
   /// A close that would end the app without asking. Quitting in order saves

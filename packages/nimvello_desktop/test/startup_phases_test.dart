@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_desktop/src/coordinator.dart';
+import 'package:nimvello_desktop/src/event.dart';
 import 'package:nimvello_desktop/src/service.dart';
 import 'package:nimvello_desktop/src/testing.dart';
 
@@ -16,6 +17,7 @@ void main() {
           appName: 'Test',
           tray: const TrayConfig(iconAsset: 'assets/icon.ico'),
           startHidden: startHidden,
+          closeToTray: true,
         ),
         window: window,
         tray: tray,
@@ -63,6 +65,34 @@ void main() {
     await desktop.setTrayTooltip('Ready');
 
     expect(desktop.capabilities.tray, isTrue);
+    await desktop.dispose();
+  });
+
+  test('a close before the tray is ready waits, then hides', () async {
+    final desktop = coordinator();
+    final events = <DesktopEvent>[];
+    desktop.events.listen(events.add);
+    await desktop.initializeWindow();
+
+    await window.close();
+    await window.close();
+    await pumpEventQueue();
+
+    expect(window.closed, isFalse);
+    expect(window.visible, isFalse);
+    expect(events.map((e) => e.data['hidden']), [true]);
+    await desktop.dispose();
+  });
+
+  test('a close before a tray that fails quits', () async {
+    tray.supported = false;
+    final desktop = coordinator();
+    await desktop.initializeWindow();
+
+    await window.close();
+    await pumpEventQueue();
+
+    expect(window.closed, isTrue);
     await desktop.dispose();
   });
 }
