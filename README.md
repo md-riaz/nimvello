@@ -31,7 +31,7 @@ Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolch
 
 - Constructor-injected runtime: controllers extend `NimvelloController` / `NimvelloFormController` / `NimvelloPaginatedController`; repositories extend `ApiRepository`, and the module factories that `nimvello new` / `make:module` generate wire them together.
 - Facade-style API: `Nimvello.api`, `Nimvello.auth`, `Nimvello.storage`, `Nimvello.nav`, `Nimvello.feedback`, `Nimvello.permission`.
-- Bearer-token auth; app-level mock repositories for local UI/API testing (see [Getting Started](docs/getting-started.md)).
+- Bearer-token auth by default, or your own `AuthDriver` ([custom drivers](docs/auth.md#custom-drivers)); app-level mock repositories for local UI/API testing (see [Getting Started](docs/getting-started.md)).
 - Role and permission UI helpers backed by server-enforced authorization.
 - CRUD module scaffolding and conventions for controller -> repository -> API, with optional service and data source layers.
 - Notification module scaffolding with remote push, local notification, in-app notification center, and noop/mock adapter conventions.

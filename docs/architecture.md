@@ -20,7 +20,7 @@ interceptors. The umbrella supplies its API configuration and token reader
 when it creates `Nimvello.api`.
 
 [nimvello_auth](packages/auth.md) owns the auth service, settings, user/session
-types, and the logout-handler contract. The umbrella still owns
+types, the `AuthDriver` contract for [how an app signs in](auth.md#custom-drivers), and the logout-handler contract. The umbrella still owns
 `LogoutCoordinator`, which composes the auth service with routing and
 participant-based lifecycle teardown.
 

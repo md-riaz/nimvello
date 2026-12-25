@@ -71,6 +71,8 @@ Nobody chose to log out when a [token expires](../auth.md#when-the-token-expires
 
 Each write remembers `AuthService.userId`, which is `id` or `uuid` in the user's `toJson()`. If your user model has neither, set `AuthConfig(userIdExtractor: ...)`. The id can also arrive later, with `Nimvello.auth.me()`: kept writes wait until it is known. Without an id, nothing tells two users apart, so the writes are dropped when the token expires.
 
+With an [auth driver](../auth.md#custom-drivers) whose `http` is `null`, a 401 says nothing about the session, so the write is refused like with any other 4xx.
+
 A write that gets a 401 right after a login is discarded, because the new token can't be the reason. That 401 still ends the session once more. Tables in `NimvelloDbPlugin(clearOnLogout: ...)` are cleared on an expired token too: their rows are gone from the device until you load them again, but the queued writes are still sent.
 
 ## How replay works
