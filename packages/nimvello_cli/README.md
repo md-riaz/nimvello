@@ -11,4 +11,6 @@ A new app takes the Nimvello packages from the repository the CLI was activated 
 
 Commands and installable packages are defined once, in `nimvelloCommands` and `nimvelloPackageCatalog` (`lib/nimvello_cli.dart`). `nimvello help` and the tables in [`docs/commands.md`](../../docs/commands.md) are both generated from them; run `tool/check_docs.sh --write` from the repository root after changing either.
 
+`test/golden_test.dart` pins the output of every command that writes files. After an intended change, run `UPDATE_GOLDENS=1 dart test test/golden_test.dart` in this package and review the diff of `test/goldens/`.
+
 Requires Dart >=3.13.0. See [`docs/scaffolding.md`](../../docs/scaffolding.md) for what each generator writes and [`docs/agent-tooling.md`](../../docs/agent-tooling.md) for the lookup commands and their JSON contract.

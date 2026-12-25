@@ -1,0 +1,17 @@
+$ nimvello make:pwa
+exit: 64
+--- stderr
+Run this inside a Nimvello app (no pubspec.yaml found).
+
+$ nimvello make:pwa
+exit: 64
+--- stderr
+Could not read the app name from pubspec.yaml.
+
+$ nimvello make:pwa
+exit: 64
+--- stderr
+No web/ directory found. Enable web first: `flutter create --platforms web .`, then re-run `nimvello make:pwa`.
+
+=== tree
+28fb8d221c2e238f  pubspec.yaml

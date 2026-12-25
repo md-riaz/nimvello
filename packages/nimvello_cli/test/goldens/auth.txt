@@ -1,0 +1,462 @@
+$ nimvello make:auth
+exit: 0
+--- stdout
+Created auth module.
+Registered /login. Guests see it first, then the route they opened.
+Added a logout button to Dashboard.
+--- changed .ai/module-map.json
+{
+  "modules": [
+    {
+      "name": "dashboard",
+      "route": "/dashboard"
+    },
+    {
+      "name": "auth",
+      "route": "/login"
+    }
+  ]
+}
+--- changed lang/en.json
+{
+  "common": {
+    "route_not_found": "Route not found"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "api_base_url": "API base URL",
+    "next_step": "Next step",
+    "next_step_hint": "Run nimvello make:module posts --crud to add a feature to the app navigation."
+  },
+  "auth": {
+    "sign_in": "Sign in",
+    "welcome_back": "Welcome back",
+    "session_ended": "Your session has ended. Sign in again to continue.",
+    "email": "Email",
+    "password": "Password",
+    "login": "Login",
+    "log_out": "Log out"
+  }
+}
+--- added lib/app/modules/auth/auth_module.dart
+import 'controllers/login_controller.dart';
+
+class AuthModule {
+  const AuthModule._();
+
+  static LoginController loginController() => LoginController();
+}
+--- added lib/app/modules/auth/controllers/login_controller.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+
+import '../../../routes/app_routes.dart';
+
+class LoginController extends NimvelloFormController {
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  Future<void> login(BuildContext context) async {
+    // A guest who opened another route sees this page under that route's name.
+    final asked = ModalRoute.of(context)?.settings;
+    final (name, arguments) = switch (asked?.arguments) {
+      SessionExpired(:final from) => (from, null),
+      final arguments => (asked?.name, arguments),
+    };
+    final user = await run(
+      () => Nimvello.auth.login({
+        'email': emailController.text.trim(),
+        'password': passwordController.text,
+      }),
+      successMessage: 'auth.welcome_back'.trans(),
+    );
+
+    if (user == null) return;
+    // Clears the stack, so Back can't return to a login page.
+    Nimvello.nav
+        .offAll<void>(
+          name == null || name == AppRoutes.login ? AppRoutes.dashboard : name,
+          arguments: arguments,
+        )
+        ?.ignore();
+  }
+
+  void closeTextFields() {
+    emailController.dispose();
+    passwordController.dispose();
+  }
+}
+--- added lib/app/modules/auth/pages/login_page.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+
+import '../controllers/login_controller.dart';
+
+class LoginPage extends StatefulWidget {
+  final LoginController controller;
+
+  const LoginPage({required this.controller, super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  @override
+  void dispose() {
+    widget.controller.closeTextFields();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (widget.controller.loading.value) return;
+    if (widget.controller.validateForm()) widget.controller.login(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final expired = ModalRoute.of(context)?.settings.arguments is SessionExpired;
+    return Scaffold(
+      appBar: AppBar(title: Text('auth.sign_in'.trans())),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: AutofillGroup(
+                  child: Form(
+                    key: widget.controller.formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text('auth.welcome_back'.trans(), style: Theme.of(context).textTheme.headlineSmall),
+                        if (expired) ...[
+                          const SizedBox(height: 8),
+                          Text('auth.session_ended'.trans()),
+                        ],
+                        const SizedBox(height: 24),
+                        TextFormField(
+                          controller: widget.controller.emailController,
+                          decoration: InputDecoration(labelText: 'auth.email'.trans()),
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.email],
+                          validator: widget.controller.rules('email', 'required|email'),
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: widget.controller.passwordController,
+                          decoration: InputDecoration(labelText: 'auth.password'.trans()),
+                          obscureText: true,
+                          autofillHints: const [AutofillHints.password],
+                          onFieldSubmitted: (_) => _submit(),
+                          validator: widget.controller.rules('password', 'required'),
+                        ),
+                        const SizedBox(height: 24),
+                        Obx(
+                          () => FilledButton(
+                            onPressed: widget.controller.loading.value ? null : _submit,
+                            child: Text('auth.login'.trans()),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+--- added lib/app/modules/auth/widgets/logout_button.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+
+/// Ends the session and returns to the login page. Put it in any app bar.
+class LogoutButton extends StatelessWidget {
+  const LogoutButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const icon = Icon(Icons.logout);
+    return IconButton(
+      tooltip: 'auth.log_out'.trans(),
+      icon: icon,
+      onPressed: Nimvello.logout,
+    );
+  }
+}
+--- changed lib/app/modules/dashboard/pages/dashboard_page.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+
+import '../controllers/dashboard_controller.dart';
+import '../../auth/widgets/logout_button.dart';
+
+class DashboardPage extends StatelessWidget {
+  final DashboardController controller;
+
+  const DashboardPage({required this.controller, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('dashboard.title'.trans()), actions: const [LogoutButton()]),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: <Widget>[
+          Text('App', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.cloud),
+              title: Text('dashboard.api_base_url'.trans()),
+              subtitle: Text(controller.apiBaseUrl),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.extension),
+              title: Text('dashboard.next_step'.trans()),
+              subtitle: Text('dashboard.next_step_hint'.trans()),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+--- changed lib/app/routes/app_router.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart' show AdaptiveShell, ShellDestination;
+
+import '../modules/dashboard/dashboard_module.dart';
+import '../modules/dashboard/pages/dashboard_page.dart';
+// nimvello:crud-imports
+import '../modules/auth/auth_module.dart';
+import '../modules/auth/pages/login_page.dart';
+import 'app_routes.dart';
+
+class AppRouter {
+  const AppRouter._();
+
+  static Route<dynamic> onGenerateRoute(RouteSettings settings) {
+    return switch (settings.name) {
+      // A guest sees the login page here and continues to this route after
+      // signing in. Put routes that guests may open above this case.
+      _ when !Nimvello.auth.check => page(
+          settings,
+          create: AuthModule.loginController,
+          builder: (controller) => LoginPage(controller: controller),
+        ),
+      AppRoutes.login => onGenerateRoute(
+          const RouteSettings(name: AppRoutes.dashboard),
+        ),
+      AppRoutes.dashboard => page(
+          settings,
+          create: DashboardModule.controller,
+          builder: (controller) => _shell(
+            AppRoutes.dashboard,
+            DashboardPage(controller: controller),
+          ),
+        ),
+      _ => _crudRoute(settings) ?? MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => UnknownRoutePage(routeName: settings.name),
+        ),
+    };
+  }
+
+  static Route<dynamic>? _crudRoute(RouteSettings settings) {
+    final uri = Uri.tryParse(settings.name ?? '');
+    if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
+    final segments = uri.path.split('/');
+    final record = segments.length >= 3 ? segments[2] : '';
+    final parsedId = int.tryParse(record, radix: 10);
+    final id = parsedId?.toString() == record ? parsedId : null;
+    return switch ((segments, id)) {
+      // nimvello:crud-routes
+      _ => null,
+    };
+  }
+
+  static Map<String, ShellDestination> get _destinations => {
+    AppRoutes.dashboard: ShellDestination(icon: Icons.dashboard_outlined, label: 'dashboard.title'.trans()),
+    // nimvello:crud-destinations
+  };
+
+  static Widget _shell(String route, Widget body) {
+    final destinations = _destinations;
+    if (destinations.length < 2) return body;
+    final routes = destinations.keys.toList();
+    final selected = routes.indexOf(route);
+    return Builder(
+      builder: (context) => AdaptiveShell(
+        destinations: destinations.values.toList(),
+        selectedIndex: selected,
+        onDestinationSelected: (index) {
+          if (index == selected) return;
+          Navigator.of(context).pushNamedAndRemoveUntil<void>(routes[index], (_) => false);
+        },
+        body: body,
+      ),
+    );
+  }
+
+  static MaterialPageRoute<void> page<C extends NimvelloController>(
+    RouteSettings settings, {
+    required C Function() create,
+    required Widget Function(C) builder,
+  }) {
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: (_) => _RouteController(create: create, builder: builder),
+    );
+  }
+}
+
+class _RouteController<C extends NimvelloController> extends StatefulWidget {
+  final C Function() create;
+  final Widget Function(C) builder;
+
+  const _RouteController({required this.create, required this.builder});
+
+  @override
+  State<_RouteController<C>> createState() => _RouteControllerState<C>();
+}
+
+class _RouteControllerState<C extends NimvelloController>
+    extends State<_RouteController<C>> {
+  late final C _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = widget.create();
+    _controller.onStart();
+  }
+
+  @override
+  void dispose() {
+    _controller.onDelete();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_controller);
+}
+
+class UnknownRoutePage extends StatelessWidget {
+  final String? routeName;
+
+  const UnknownRoutePage({required this.routeName, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('common.route_not_found'.trans())),
+      body: Center(child: Text(routeName ?? '')),
+    );
+  }
+}
+--- changed lib/app/routes/app_routes.dart
+class AppRoutes {
+  static const login = '/login';
+  static const dashboard = '/dashboard';
+}
+--- added test/modules/auth/auth_flow_test.dart
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:app/app/modules/auth/pages/login_page.dart';
+import 'package:app/main.dart';
+
+void main() {
+  setUp(() async => Nimvello.testBoot());
+  tearDown(() async => Nimvello.reset());
+
+  // The first page may still be loading, so this doesn't wait for a spinner.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('a guest starts on the login page', (tester) async {
+    await tester.pumpWidget(const AppApp());
+    await settle(tester);
+    expect(find.byType(LoginPage), findsOneWidget);
+  });
+
+  testWidgets('logging out returns to the login page', (tester) async {
+    Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada Lovelace'));
+    await tester.pumpWidget(const AppApp());
+    await settle(tester);
+    expect(find.byType(LoginPage), findsNothing);
+
+    unawaited(Nimvello.logout());
+    await settle(tester);
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(Nimvello.auth.check, isFalse);
+  });
+}
+--- changed test/widget_test.dart
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:app/app/modules/dashboard/pages/dashboard_page.dart';
+import 'package:app/main.dart';
+
+void main() {
+  setUp(() async {
+    await Nimvello.testBoot(locales: ['en']);
+    Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada Lovelace'));
+  });
+  tearDown(() async => Nimvello.reset());
+  testWidgets('app starts', (tester) async {
+    await tester.pumpWidget(const AppApp());
+    await tester.pumpAndSettle();
+    expect(find.byType(DashboardPage), findsOneWidget);
+  });
+}
+
+$ nimvello make:auth --sanctum
+exit: 0
+--- stdout
+Created auth module.
+lib/app/routes/app_router.dart already opens the login page.
+
+=== tree
+f7958f20329f5b53  .ai/agent-rules.md
+fc264d6505ac1ab7  .ai/api-contract.md
+97dc466d7c70a316  .ai/architecture.md
+22e0d0bf7a390c3c  .ai/conventions.md
+7b487f67ccaab789  .ai/module-map.json
+2d3d315ac2885272  .ai/notifications.md
+293f36699074458e  .ai/project-context.md
+11d1fc2c065399fa  .ai/tasks.md
+2517e498644ea385  AGENTS.md
+37c8a649bfdba99b  analysis_options.yaml
+a5a0b833ae05b1f2  lang/en.json
+e3da9e21db3e3121  lib/app/modules/auth/auth_module.dart
+07a66ccd65c41186  lib/app/modules/auth/controllers/login_controller.dart
+87c58a91227f9671  lib/app/modules/auth/pages/login_page.dart
+4ed191cb96ae5df2  lib/app/modules/auth/widgets/logout_button.dart
+0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
+17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
+e89e695dfac7ed2e  lib/app/modules/dashboard/pages/dashboard_page.dart
+6b6fd7bcffc9975d  lib/app/routes/app_router.dart
+e711150b14e44868  lib/app/routes/app_routes.dart
+8d96ffdfff7352ea  lib/main.dart
+d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
+c5906891a0f0ba21  pubspec.yaml
+7d931ee99aff398a  test/modules/auth/auth_flow_test.dart
+9011fd5b2f292175  test/widget_test.dart

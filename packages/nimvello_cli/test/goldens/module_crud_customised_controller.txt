@@ -1,0 +1,231 @@
+$ nimvello make:module posts
+exit: 0
+--- stdout
+Created module: posts
+--- changed .ai/module-map.json
+{
+  "modules": [
+    {
+      "name": "dashboard",
+      "route": "/dashboard"
+    },
+    {
+      "name": "posts",
+      "route": "/posts"
+    }
+  ]
+}
+--- changed lang/en.json
+{
+  "common": {
+    "route_not_found": "Route not found",
+    "untitled": "Untitled",
+    "no_records": "No records found."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "api_base_url": "API base URL",
+    "next_step": "Next step",
+    "next_step_hint": "Run nimvello make:module posts --crud to add a feature to the app navigation."
+  },
+  "posts": {
+    "created": "Posts created",
+    "updated": "Posts updated",
+    "deleted": "Posts deleted",
+    "title": "Posts"
+  }
+}
+--- added lib/app/modules/posts/pages/posts_index_page.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+
+import '../posts_controller.dart';
+import '../posts_model.dart';
+
+class PostsIndexPage extends StatefulWidget {
+  final PostsController controller;
+
+  const PostsIndexPage({required this.controller, super.key});
+
+  @override
+  State<PostsIndexPage> createState() => _PostsIndexPageState();
+}
+
+class _PostsIndexPageState extends State<PostsIndexPage> {
+  late Future<List<PostsModel>> _items;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = widget.controller.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('posts.title'.trans())),
+      body: FutureBuilder<List<PostsModel>>(
+        future: _items,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final items = snapshot.data ?? <PostsModel>[];
+          if (items.isEmpty) return Center(child: Text('common.no_records'.trans()));
+          return ListView.separated(
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return ListTile(title: Text(item.name.isEmpty ? 'common.untitled'.trans() : item.name));
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+--- added lib/app/modules/posts/posts_controller.dart
+import 'package:nimvello/nimvello.dart';
+
+import 'posts_model.dart';
+import 'posts_repository.dart';
+
+class PostsController extends NimvelloFormController {
+  final PostsRepository repository;
+
+  PostsController(this.repository);
+
+  Future<List<PostsModel>> load() async {
+    return await run(repository.index) ?? [];
+  }
+
+  Future<PostsModel?> show(int id) {
+    return run(() => repository.show(id));
+  }
+
+  Future<PostsModel?> create(Map<String, dynamic> data) {
+    return run(
+      () => repository.store(data),
+      successMessage: 'posts.created'.trans(),
+    );
+  }
+
+  Future<PostsModel?> updateRecord(int id, Map<String, dynamic> data) {
+    return run(
+      () => repository.update(id, data),
+      successMessage: 'posts.updated'.trans(),
+    );
+  }
+
+  Future<bool> destroy(int id) async {
+    await run(
+      () => repository.destroy(id),
+      successMessage: 'posts.deleted'.trans(),
+    );
+    return error.value.isEmpty;
+  }
+}
+--- added lib/app/modules/posts/posts_model.dart
+class PostsModel {
+  final int? id;
+  final String name;
+  final Map<String, dynamic> attributes;
+
+  const PostsModel({
+    this.id,
+    required this.name,
+    this.attributes = const <String, dynamic>{},
+  });
+
+  factory PostsModel.fromJson(Map<String, dynamic> json) {
+    return PostsModel(
+      id: _toInt(json['id']),
+      name: json['name']?.toString() ?? '',
+      attributes: Map<String, dynamic>.unmodifiable(json),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      ...attributes,
+      'id': id,
+      'name': name,
+    };
+  }
+
+  static int? _toInt(Object? value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    return int.tryParse(value.toString());
+  }
+}
+--- added lib/app/modules/posts/posts_module.dart
+import 'posts_controller.dart';
+import 'posts_repository.dart';
+
+class PostsModule {
+  const PostsModule._();
+
+  static PostsController controller() =>
+      PostsController(const PostsRepository());
+}
+
+class PostsRoutes {
+  static const index = '/posts';
+}
+--- added lib/app/modules/posts/posts_repository.dart
+import 'package:nimvello/nimvello.dart';
+
+import 'posts_model.dart';
+
+class PostsRepository extends ApiRepository<PostsModel, int> {
+  const PostsRepository() : super('/posts', PostsModel.fromJson);
+}
+--- added test/modules/posts/posts_controller_test.dart
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:app/app/modules/posts/posts_module.dart';
+
+void main() {
+  test('Posts controller starts idle without an error', () {
+    final controller = PostsModule.controller();
+
+    expect(controller.loading.value, isFalse);
+    expect(controller.error.value, isEmpty);
+    controller.onClose();
+  });
+}
+
+$ nimvello make:module posts --crud
+exit: 0
+--- stdout
+Kept existing module posts. Generate a CRUD scaffold under a different name, or adapt the CRUD pages to your existing controller and register them manually.
+
+=== tree
+f7958f20329f5b53  .ai/agent-rules.md
+fc264d6505ac1ab7  .ai/api-contract.md
+97dc466d7c70a316  .ai/architecture.md
+22e0d0bf7a390c3c  .ai/conventions.md
+dc7e431fccd9d6ba  .ai/module-map.json
+2d3d315ac2885272  .ai/notifications.md
+293f36699074458e  .ai/project-context.md
+11d1fc2c065399fa  .ai/tasks.md
+2517e498644ea385  AGENTS.md
+37c8a649bfdba99b  analysis_options.yaml
+(not pinned)      lang/en.json
+0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
+17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
+15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
+540692846287f6a9  lib/app/modules/posts/pages/posts_index_page.dart
+005b44ab80f45b28  lib/app/modules/posts/posts_controller.dart
+5fb7e47f25046c27  lib/app/modules/posts/posts_model.dart
+a43ea595cdc9d1c0  lib/app/modules/posts/posts_module.dart
+e69b4d1b84e53310  lib/app/modules/posts/posts_repository.dart
+33a25bd343633e22  lib/app/routes/app_router.dart
+b648333196d0d272  lib/app/routes/app_routes.dart
+8d96ffdfff7352ea  lib/main.dart
+d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
+c5906891a0f0ba21  pubspec.yaml
+7d688d64fd904e99  test/modules/posts/posts_controller_test.dart
+f4c9b572e952b078  test/widget_test.dart

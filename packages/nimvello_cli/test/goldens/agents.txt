@@ -1,0 +1,109 @@
+$ nimvello make:agents
+exit: 0
+--- stdout
+AGENTS.md is already up to date.
+
+$ nimvello make:agents
+exit: 0
+--- stdout
+Created AGENTS.md with the Nimvello section.
+--- added AGENTS.md
+# AGENTS.md
+
+<!-- nimvello:agents:start -->
+## Nimvello
+
+This app uses Nimvello. Look things up from the installed version instead of guessing:
+
+- `dart run nimvello_cli search <query>` finds components, docs, packages, and commands. Search before writing a new widget.
+- `dart run nimvello_cli component <Name>` prints constructor parameters, docs, and any installed keyboard, label, and theme override guidance. Read it before using an unfamiliar API; do not guess parameters or assume guidance exists for every export.
+- `dart run nimvello_cli docs <topic>` prints a guide. Read `architecture` and `boundary` before moving code between layers.
+- `dart run nimvello_cli doctor` checks wiring and the SDK baseline.
+- Add `--json` to `search`, `component`, `docs`, or `manifest` for a versioned envelope. Branch on the error `code`, not the message.
+
+Rules:
+
+- Domain models, routes, endpoints, permissions, copy, and brand stay in the app.
+- `nimvello_flutter_ui` components are controlled: the caller owns values and callbacks.
+- UI permission checks are not backend authorization.
+- No secrets in this file or in `.ai/`.
+- After a change run `dart format .`, `flutter analyze`, and the tests for what you touched.
+<!-- nimvello:agents:end -->
+
+$ nimvello make:agents
+exit: 0
+--- stdout
+Updated the Nimvello section in AGENTS.md.
+--- changed AGENTS.md
+# My rules
+
+Keep them.
+
+<!-- nimvello:agents:start -->
+## Nimvello
+
+This app uses Nimvello. Look things up from the installed version instead of guessing:
+
+- `dart run nimvello_cli search <query>` finds components, docs, packages, and commands. Search before writing a new widget.
+- `dart run nimvello_cli component <Name>` prints constructor parameters, docs, and any installed keyboard, label, and theme override guidance. Read it before using an unfamiliar API; do not guess parameters or assume guidance exists for every export.
+- `dart run nimvello_cli docs <topic>` prints a guide. Read `architecture` and `boundary` before moving code between layers.
+- `dart run nimvello_cli doctor` checks wiring and the SDK baseline.
+- Add `--json` to `search`, `component`, `docs`, or `manifest` for a versioned envelope. Branch on the error `code`, not the message.
+
+Rules:
+
+- Domain models, routes, endpoints, permissions, copy, and brand stay in the app.
+- `nimvello_flutter_ui` components are controlled: the caller owns values and callbacks.
+- UI permission checks are not backend authorization.
+- No secrets in this file or in `.ai/`.
+- After a change run `dart format .`, `flutter analyze`, and the tests for what you touched.
+<!-- nimvello:agents:end -->
+
+$ nimvello make:agents
+exit: 0
+--- stdout
+Updated the Nimvello section in AGENTS.md.
+--- changed AGENTS.md
+before
+<!-- nimvello:agents:start -->
+## Nimvello
+
+This app uses Nimvello. Look things up from the installed version instead of guessing:
+
+- `dart run nimvello_cli search <query>` finds components, docs, packages, and commands. Search before writing a new widget.
+- `dart run nimvello_cli component <Name>` prints constructor parameters, docs, and any installed keyboard, label, and theme override guidance. Read it before using an unfamiliar API; do not guess parameters or assume guidance exists for every export.
+- `dart run nimvello_cli docs <topic>` prints a guide. Read `architecture` and `boundary` before moving code between layers.
+- `dart run nimvello_cli doctor` checks wiring and the SDK baseline.
+- Add `--json` to `search`, `component`, `docs`, or `manifest` for a versioned envelope. Branch on the error `code`, not the message.
+
+Rules:
+
+- Domain models, routes, endpoints, permissions, copy, and brand stay in the app.
+- `nimvello_flutter_ui` components are controlled: the caller owns values and callbacks.
+- UI permission checks are not backend authorization.
+- No secrets in this file or in `.ai/`.
+- After a change run `dart format .`, `flutter analyze`, and the tests for what you touched.
+<!-- nimvello:agents:end -->
+after
+
+=== tree
+f7958f20329f5b53  .ai/agent-rules.md
+fc264d6505ac1ab7  .ai/api-contract.md
+97dc466d7c70a316  .ai/architecture.md
+22e0d0bf7a390c3c  .ai/conventions.md
+03d5a4caae0f5479  .ai/module-map.json
+2d3d315ac2885272  .ai/notifications.md
+293f36699074458e  .ai/project-context.md
+11d1fc2c065399fa  .ai/tasks.md
+4a3aae4acb9c2884  AGENTS.md
+37c8a649bfdba99b  analysis_options.yaml
+7df3c6aae691a04b  lang/en.json
+0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
+17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
+15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
+33a25bd343633e22  lib/app/routes/app_router.dart
+b648333196d0d272  lib/app/routes/app_routes.dart
+8d96ffdfff7352ea  lib/main.dart
+d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
+c5906891a0f0ba21  pubspec.yaml
+f4c9b572e952b078  test/widget_test.dart

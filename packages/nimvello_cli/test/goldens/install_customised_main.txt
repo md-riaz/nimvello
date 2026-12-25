@@ -1,0 +1,111 @@
+$ nimvello install nimvello_db --no-pub-get
+exit: 0
+--- stdout
+Added nimvello_db to pubspec.yaml.
+Could not find Nimvello.boot(...) in lib/main.dart. Wire it manually: add plugins: [NimvelloDbPlugin(location: DbLocation.applicationSupport)] to Nimvello.boot(...).
+Added nimvello_db and wired NimvelloDbPlugin(...) into Nimvello.boot().
+With location: DbLocation.applicationSupport the database file goes in the app's private data directory. Without a location it goes in Documents, where databases of existing apps are.
+Add a table with `nimvello make:migration create_notes`, or with `nimvello make:module notes --offline`. Read it via NimvelloDb.table<Model, int>(...) or a DbRepository.
+To clear user-scoped data on logout (shared devices), pass clearOnLogout: [...tables] to NimvelloDbPlugin.
+Reactive reads: table.watchAll()/watchQuery(...)/watchFind(id) return Streams that re-emit on every write -- bind them to Obx/StreamBuilder for live-updating UI.
+NATIVE (iOS/Android/macOS/Windows/Linux): nothing to set up -- nimvello_db depends on sqlite3 3.x, whose build hook bundles native SQLite into your build automatically (no sqlite3_flutter_libs needed -- that package is now end-of-life).
+WEB: an app with a web/ directory gets sqlite3.wasm and drift_worker.dart.js there. Your server must send sqlite3.wasm as application/wasm.
+Installed nimvello_db.
+--- changed lib/main.dart
+import 'package:nimvello_db/nimvello_db.dart';
+void main() {}
+--- changed pubspec.yaml
+name: app
+description: Nimvello generated app.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^<min-dart>
+  flutter: '>=<min-flutter>'
+
+dependencies:
+  nimvello_db:
+    path: ../packages/nimvello_db
+  flutter:
+    sdk: flutter
+  nimvello:
+    path: ../packages/nimvello
+  nimvello_flutter_ui: <nimvello-constraint>
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  nimvello_cli: <nimvello-constraint>
+
+flutter:
+  uses-material-design: true
+  assets:
+    - lang/
+
+$ nimvello install nimvello_env --no-pub-get
+exit: 0
+--- stdout
+Added nimvello_env to pubspec.yaml.
+Could not find lib/main.dart. Wire it manually: add import 'package:nimvello_env/nimvello_env.dart'; and pass plugins: [NimvelloEnvPlugin()] to Nimvello.boot(...).
+Added nimvello_env and wired NimvelloEnvPlugin() into Nimvello.boot().
+Create your env files: assets/env/.env (base) and per-flavor assets/env/.env.staging / .env.development / .env.production (both the long form -- .env.development, .env.production, recommended -- and the short form -- .env.dev, .env.prod -- are accepted), and declare `assets/env/` under flutter: assets: in pubspec.yaml.
+For config needed to BUILD NimvelloConfig (e.g. apiBaseUrl per environment), call `await NimvelloEnv.load();` in main() BEFORE Nimvello.boot(...) and read via NimvelloEnv.get(...)/NimvelloEnv.pick(dev: ..., staging: ..., prod: ...).
+Select the flavor at build/run time with --dart-define=NIMVELLO_ENV=staging (values: dev, staging, prod).
+Note: .env assets are bundled into the app and are readable — use them for config/flavor switching, NOT for secrets.
+Installed nimvello_env.
+--- changed pubspec.yaml
+name: app
+description: Nimvello generated app.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^<min-dart>
+  flutter: '>=<min-flutter>'
+
+dependencies:
+  nimvello_env:
+    path: ../packages/nimvello_env
+  nimvello_db:
+    path: ../packages/nimvello_db
+  flutter:
+    sdk: flutter
+  nimvello:
+    path: ../packages/nimvello
+  nimvello_flutter_ui: <nimvello-constraint>
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  nimvello_cli: <nimvello-constraint>
+
+flutter:
+  uses-material-design: true
+  assets:
+    - lang/
+
+=== tree
+f7958f20329f5b53  .ai/agent-rules.md
+fc264d6505ac1ab7  .ai/api-contract.md
+97dc466d7c70a316  .ai/architecture.md
+22e0d0bf7a390c3c  .ai/conventions.md
+03d5a4caae0f5479  .ai/module-map.json
+2d3d315ac2885272  .ai/notifications.md
+293f36699074458e  .ai/project-context.md
+11d1fc2c065399fa  .ai/tasks.md
+2517e498644ea385  AGENTS.md
+37c8a649bfdba99b  analysis_options.yaml
+7df3c6aae691a04b  lang/en.json
+0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
+17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
+15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
+33a25bd343633e22  lib/app/routes/app_router.dart
+b648333196d0d272  lib/app/routes/app_routes.dart
+d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
+7bd6fae0860618f5  pubspec.yaml
+f4c9b572e952b078  test/widget_test.dart

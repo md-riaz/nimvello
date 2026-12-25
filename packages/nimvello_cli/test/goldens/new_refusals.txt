@@ -1,0 +1,21 @@
+$ nimvello new
+exit: 64
+--- stderr
+Missing app name.
+
+$ nimvello new material --no-platforms --no-pub-get
+exit: 64
+--- stderr
+'material' cannot be the name of an app: it is a Dart word, a package that the app depends on, or a Flutter class. Choose another name.
+
+$ nimvello new app --platforms=web --no-platforms
+exit: 64
+--- stderr
+Use --platforms or --no-platforms, not both.
+
+$ nimvello new app --platforms=Web
+exit: 64
+--- stderr
+Invalid platforms list.
+
+=== tree

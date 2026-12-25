@@ -1,0 +1,817 @@
+$ nimvello make:module notes --offline
+exit: 0
+--- stdout
+Added nimvello_db to pubspec.yaml.
+Wired NimvelloDbPlugin(location: DbLocation.applicationSupport) into Nimvello.boot().
+Installed nimvello_db.
+Added nimvello_offline to pubspec.yaml.
+Wired NimvelloOfflinePlugin() into Nimvello.boot().
+Installed nimvello_offline.
+Created lib/database/migrations/create_notes_migration.dart
+Added CreateNotesMigration to lib/database/schema.dart.
+Registered /notes in lib/app/routes/app_router.dart and the app navigation.
+Created CRUD module: notes
+--- tools
+flutter pub get
+--- changed .ai/module-map.json
+{
+  "modules": [
+    {
+      "name": "dashboard",
+      "route": "/dashboard"
+    },
+    {
+      "name": "notes",
+      "route": "/notes"
+    }
+  ]
+}
+--- changed lang/en.json
+{
+  "common": {
+    "route_not_found": "Route not found",
+    "create": "Create",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel",
+    "refresh": "Refresh",
+    "untitled": "Untitled",
+    "confirm_delete": "Delete this record?",
+    "no_records": "No records found.",
+    "record_not_found": "Record not found."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "api_base_url": "API base URL",
+    "next_step": "Next step",
+    "next_step_hint": "Run nimvello make:module posts --crud to add a feature to the app navigation."
+  },
+  "notes": {
+    "created": "Notes created",
+    "updated": "Notes updated",
+    "deleted": "Notes deleted",
+    "title": "Notes",
+    "create": "Create Notes",
+    "edit": "Edit Notes",
+    "details": "Notes details",
+    "name": "Name"
+  }
+}
+--- added lib/app/modules/notes/notes_controller.dart
+import 'package:nimvello/nimvello.dart';
+
+import 'notes_model.dart';
+import 'notes_repository.dart';
+
+class NotesController extends NimvelloFormController {
+  final NotesRepository repository;
+
+  NotesController(this.repository);
+
+  /// The records on this device, again after every change.
+  Stream<List<NotesModel>> watch() => repository.watchAll();
+
+  /// Sends the changes that wait, and brings the server's records.
+  Future<void> pull() => run(repository.pull);
+
+  Future<NotesModel?> show(String id) {
+    return run(() => repository.show(id));
+  }
+
+  Future<NotesModel?> create(Map<String, dynamic> data) {
+    return run(
+      () => repository.store(data),
+      successMessage: 'notes.created'.trans(),
+    );
+  }
+
+  Future<NotesModel?> updateRecord(String id, Map<String, dynamic> data) {
+    return run(
+      () => repository.update(id, data),
+      successMessage: 'notes.updated'.trans(),
+    );
+  }
+
+  Future<bool> destroy(String id) async {
+    await run(
+      () => repository.destroy(id),
+      successMessage: 'notes.deleted'.trans(),
+    );
+    return error.value.isEmpty;
+  }
+}
+--- added lib/app/modules/notes/notes_model.dart
+class NotesModel {
+  final String id;
+  final String name;
+
+  const NotesModel({required this.id, required this.name});
+
+  factory NotesModel.fromJson(Map<String, dynamic> json) {
+    return NotesModel(
+      id: json['id'].toString(),
+      name: json['name']?.toString() ?? '',
+    );
+  }
+
+  /// The columns of the table, and what the server receives.
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'name': name,
+    };
+  }
+}
+--- added lib/app/modules/notes/notes_module.dart
+import 'notes_controller.dart';
+import 'notes_repository.dart';
+
+class NotesModule {
+  const NotesModule._();
+
+  static NotesController controller() =>
+      NotesController(NotesRepository());
+}
+
+class NotesRoutes {
+  static const index = '/notes';
+  static String show(String id) => '$index/$id';
+  static const create = '$index/create';
+  static String edit(String id) => '$index/$id/edit';
+}
+--- added lib/app/modules/notes/notes_repository.dart
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+
+import 'notes_model.dart';
+
+/// Reads and writes the records on this device, and sends the writes to the
+/// server when there is a connection.
+class NotesRepository extends OfflineFirstRepository<NotesModel, String> {
+  NotesRepository()
+    : super(
+        table: NimvelloDb.table(
+          table: 'notes',
+          fromMap: NotesModel.fromJson,
+          toMap: (item) => item.toJson(),
+        ),
+        endpoint: '/notes',
+      );
+}
+--- added lib/app/modules/notes/pages/notes_form_page.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart' show NimvelloTrans, Obx;
+
+import '../notes_controller.dart';
+import '../notes_model.dart';
+import '../notes_module.dart';
+
+/// Creates a record, or edits the one with [id].
+class NotesFormPage extends StatefulWidget {
+  final NotesController controller;
+  final String? id;
+
+  const NotesFormPage({required this.controller, this.id, super.key});
+
+  @override
+  State<NotesFormPage> createState() => _NotesFormPageState();
+}
+
+class _NotesFormPageState extends State<NotesFormPage> {
+  final _data = <String, dynamic>{};
+  Future<NotesModel?>? _item;
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.id;
+    if (id != null) _item = widget.controller.show(id);
+  }
+
+  Future<void> _save(NotesModel? item) async {
+    final controller = widget.controller;
+    if (controller.loading.value) return;
+    if (!controller.validateForm()) return;
+    controller.formKey.currentState!.save();
+    final id = widget.id;
+    final data = <String, dynamic>{...?item?.toJson(), ..._data};
+    final saved = id == null
+        ? await controller.create(data)
+        : await controller.updateRecord(id, data);
+    if (saved == null || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacementNamed<void, void>(NotesRoutes.index);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final editing = widget.id != null;
+    return Scaffold(
+      appBar: AppBar(title: Text(editing ? 'notes.edit'.trans() : 'notes.create'.trans())),
+      body: FutureBuilder<NotesModel?>(
+        future: _item,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final item = snapshot.data;
+          if (editing && item == null) {
+            return Center(child: Text(controller.errorMessage ?? 'common.record_not_found'.trans()));
+          }
+          return Form(
+            key: controller.formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: <Widget>[
+                TextFormField(
+                  initialValue: item?.name,
+                  decoration: InputDecoration(labelText: 'notes.name'.trans()),
+                  validator: controller.rules('name', 'required|max:255'),
+                  onSaved: (value) => _data['name'] = value?.trim(),
+                ),
+                const SizedBox(height: 16),
+                Obx(() => FilledButton(
+                  onPressed: controller.loading.value ? null : () => _save(item),
+                  child: Text('common.save'.trans()),
+                )),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+--- added lib/app/modules/notes/pages/notes_index_page.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
+    show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
+
+import '../notes_controller.dart';
+import '../notes_model.dart';
+import '../notes_module.dart';
+
+class NotesIndexPage extends StatefulWidget {
+  final NotesController controller;
+
+  const NotesIndexPage({required this.controller, super.key});
+
+  @override
+  State<NotesIndexPage> createState() => _NotesIndexPageState();
+}
+
+class _NotesIndexPageState extends State<NotesIndexPage> {
+  late final Stream<List<NotesModel>> _items;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = widget.controller.watch();
+    widget.controller.pull();
+  }
+
+  void _refresh() {
+    if (!widget.controller.loading.value) widget.controller.pull();
+  }
+
+  void _open(String route) => Navigator.of(context).pushNamed<void>(route);
+
+  Future<void> _delete(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('common.confirm_delete'.trans()),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text('common.cancel'.trans())),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text('common.delete'.trans())),
+        ],
+      ),
+    );
+    if (confirmed == true) await widget.controller.destroy(id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tableTheme = theme.extension<DesignTokens>() == null
+        ? theme.copyWith(extensions: [
+            ...theme.extensions.values,
+            theme.brightness == Brightness.dark ? DesignTokens.dark : DesignTokens.light,
+          ])
+        : theme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('notes.title'.trans()),
+        actions: <Widget>[
+          IconButton(tooltip: 'common.refresh'.trans(), onPressed: _refresh, icon: const Icon(Icons.refresh)),
+          IconButton(
+            tooltip: 'common.create'.trans(),
+            onPressed: () => _open(NotesRoutes.create),
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
+      body: StreamBuilder<List<NotesModel>>(
+        stream: _items,
+        builder: (context, snapshot) {
+          final table = ResponsiveDataTable<NotesModel>(
+            rows: snapshot.data ?? const [],
+            columns: [
+              ResponsiveDataColumn(
+                id: 'name',
+                label: 'notes.name'.trans(),
+                cell: (item) => Text(item.name.isEmpty ? 'common.untitled'.trans() : item.name),
+              ),
+            ],
+            loading: !snapshot.hasData,
+            empty: Text('common.no_records'.trans()),
+            rowLabel: (item) => item.name,
+            onRowTap: (item) => _open(NotesRoutes.show(item.id)),
+            rowActions: (item) => Wrap(
+              spacing: 4,
+              children: <Widget>[
+                IconButton(
+                  tooltip: 'common.edit'.trans(),
+                  onPressed: () => _open(NotesRoutes.edit(item.id)),
+                  icon: const Icon(Icons.edit),
+                ),
+                IconButton(
+                  tooltip: 'common.delete'.trans(),
+                  onPressed: () => _delete(item.id),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ],
+            ),
+          );
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Theme(data: tableTheme, child: table),
+          );
+        },
+      ),
+    );
+  }
+}
+--- added lib/app/modules/notes/pages/notes_show_page.dart
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+
+import '../notes_controller.dart';
+import '../notes_model.dart';
+
+class NotesShowPage extends StatefulWidget {
+  final NotesController controller;
+  final String id;
+
+  const NotesShowPage({required this.controller, required this.id, super.key});
+
+  @override
+  State<NotesShowPage> createState() => _NotesShowPageState();
+}
+
+class _NotesShowPageState extends State<NotesShowPage> {
+  late final Future<NotesModel?> _item;
+
+  @override
+  void initState() {
+    super.initState();
+    _item = widget.controller.show(widget.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('notes.details'.trans())),
+      body: FutureBuilder<NotesModel?>(
+        future: _item,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final item = snapshot.data;
+          if (item == null) {
+            return Center(child: Text(widget.controller.errorMessage ?? 'common.record_not_found'.trans()));
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: <Widget>[
+              Text(item.name.isEmpty ? 'common.untitled'.trans() : item.name, style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 16),
+              SelectableText(const JsonEncoder.withIndent('  ').convert(item.toJson())),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+--- changed lib/app/routes/app_router.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart' show AdaptiveShell, ShellDestination;
+
+import '../modules/dashboard/dashboard_module.dart';
+import '../modules/dashboard/pages/dashboard_page.dart';
+import '../modules/notes/notes_module.dart';
+import '../modules/notes/pages/notes_index_page.dart';
+import '../modules/notes/pages/notes_form_page.dart';
+import '../modules/notes/pages/notes_show_page.dart';
+// nimvello:crud-imports
+import 'app_routes.dart';
+
+class AppRouter {
+  const AppRouter._();
+
+  static Route<dynamic> onGenerateRoute(RouteSettings settings) {
+    return switch (settings.name) {
+      AppRoutes.dashboard => page(
+          settings,
+          create: DashboardModule.controller,
+          builder: (controller) => _shell(
+            AppRoutes.dashboard,
+            DashboardPage(controller: controller),
+          ),
+        ),
+      _ => _crudRoute(settings) ?? MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => UnknownRoutePage(routeName: settings.name),
+        ),
+    };
+  }
+
+  static Route<dynamic>? _crudRoute(RouteSettings settings) {
+    final uri = Uri.tryParse(settings.name ?? '');
+    if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
+    final segments = uri.path.split('/');
+    final record = segments.length >= 3 ? segments[2] : '';
+    final parsedId = int.tryParse(record, radix: 10);
+    final id = parsedId?.toString() == record ? parsedId : null;
+    return switch ((segments, id)) {
+      (['', 'notes'], _) => page(
+        settings,
+        create: NotesModule.controller,
+        builder: (controller) => _shell(
+          NotesRoutes.index,
+          NotesIndexPage(controller: controller),
+        ),
+      ),
+      (['', 'notes', 'create'], _) => page(
+        settings,
+        create: NotesModule.controller,
+        builder: (controller) => NotesFormPage(controller: controller),
+      ),
+      (['', 'notes', final id], _) => page(
+        settings,
+        create: NotesModule.controller,
+        builder: (controller) => NotesShowPage(controller: controller, id: id),
+      ),
+      (['', 'notes', final id, 'edit'], _) => page(
+        settings,
+        create: NotesModule.controller,
+        builder: (controller) => NotesFormPage(controller: controller, id: id),
+      ),
+      // nimvello:crud-routes
+      _ => null,
+    };
+  }
+
+  static Map<String, ShellDestination> get _destinations => {
+    AppRoutes.dashboard: ShellDestination(icon: Icons.dashboard_outlined, label: 'dashboard.title'.trans()),
+    NotesRoutes.index: ShellDestination(
+      icon: Icons.folder_outlined,
+      label: 'notes.title'.trans(),
+    ),
+    // nimvello:crud-destinations
+  };
+
+  static Widget _shell(String route, Widget body) {
+    final destinations = _destinations;
+    if (destinations.length < 2) return body;
+    final routes = destinations.keys.toList();
+    final selected = routes.indexOf(route);
+    return Builder(
+      builder: (context) => AdaptiveShell(
+        destinations: destinations.values.toList(),
+        selectedIndex: selected,
+        onDestinationSelected: (index) {
+          if (index == selected) return;
+          Navigator.of(context).pushNamedAndRemoveUntil<void>(routes[index], (_) => false);
+        },
+        body: body,
+      ),
+    );
+  }
+
+  static MaterialPageRoute<void> page<C extends NimvelloController>(
+    RouteSettings settings, {
+    required C Function() create,
+    required Widget Function(C) builder,
+  }) {
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: (_) => _RouteController(create: create, builder: builder),
+    );
+  }
+}
+
+class _RouteController<C extends NimvelloController> extends StatefulWidget {
+  final C Function() create;
+  final Widget Function(C) builder;
+
+  const _RouteController({required this.create, required this.builder});
+
+  @override
+  State<_RouteController<C>> createState() => _RouteControllerState<C>();
+}
+
+class _RouteControllerState<C extends NimvelloController>
+    extends State<_RouteController<C>> {
+  late final C _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = widget.create();
+    _controller.onStart();
+  }
+
+  @override
+  void dispose() {
+    _controller.onDelete();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_controller);
+}
+
+class UnknownRoutePage extends StatelessWidget {
+  final String? routeName;
+
+  const UnknownRoutePage({required this.routeName, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('common.route_not_found'.trans())),
+      body: Center(child: Text(routeName ?? '')),
+    );
+  }
+}
+--- added lib/database/migrations/create_notes_migration.dart
+import 'package:nimvello_db/nimvello_db.dart';
+
+class CreateNotesMigration extends DbMigration {
+  @override
+  int get version => 2;
+
+  @override
+  Future<void> up(DbMigrationContext context) async {
+    await context.execute('''
+      CREATE TABLE notes (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL
+      )
+    ''');
+  }
+}
+--- added lib/database/schema.dart
+import 'package:nimvello_db/nimvello_db.dart';
+
+import 'migrations/create_notes_migration.dart';
+// nimvello:migration-imports
+
+/// The app's database. `nimvello make:migration` and
+/// `nimvello make:module --offline` add to it.
+final appSchema = DbSchema.fromMigrations(
+  location: DbLocation.applicationSupport,
+  migrations: [
+    CreateNotesMigration(),
+    // nimvello:migrations
+  ],
+  // Emptied when the user signs out.
+  clearOnLogout: [
+    'notes',
+    // nimvello:clear-on-logout
+  ],
+);
+--- changed lib/main.dart
+import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+
+import 'database/schema.dart';
+import 'app/routes/app_router.dart';
+import 'app/routes/app_routes.dart';
+import 'resources/theme/app_theme.dart';
+
+final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+// Everything awaited before runApp delays the first frame. Don't add awaits
+// here: put slow work in boot's `afterFirstFrame`, or in the
+// `afterFirstFrame` of a NimvelloPlugin.
+Future<void> main() async {
+  // Prints startup timings in debug and profile builds.
+  final timer = kReleaseMode ? null : BootTimer(observer: const PrintStartup());
+  WidgetsFlutterBinding.ensureInitialized();
+  await Nimvello.boot(
+    timer: timer,
+    feedback: const MaterialFeedback(),
+    config: const NimvelloConfig(
+      appName: 'App',
+      apiBaseUrl: String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'https://api.example.com/api',
+      ),
+      locales: ['en'],
+      // `nimvello make:notifications` and the push packages turn this on.
+      notifications: NotificationConfig(enabled: false),
+    ),
+   plugins: [NimvelloOfflinePlugin(onRejected: (request, error) => Nimvello.feedback.error(error.message)), NimvelloDbPlugin.fromSchema(appSchema)]);
+  runApp(const AppApp());
+  if (timer != null) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => timer.mark('first_frame'),
+    );
+  }
+}
+
+class PrintStartup extends BootObserver {
+  const PrintStartup();
+
+  @override
+  void onMeasurement(BootMeasurement measurement) =>
+      debugPrint('$measurement');
+}
+
+class MaterialFeedback implements FeedbackPresenter {
+  const MaterialFeedback();
+
+  void _show(String message) {
+    messengerKey.currentState?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  void success(String message) => _show(message);
+
+  @override
+  void error(String message) => _show(message);
+
+  @override
+  Future<bool> confirm(ConfirmationRequest request) async {
+    final context = Get.key.currentContext;
+    if (context == null) return false;
+    return await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(request.title),
+        content: Text(request.message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(request.cancelLabel)),
+          TextButton(
+            style: request.destructive
+                ? TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error)
+                : null,
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(request.confirmLabel),
+          ),
+        ],
+      ),
+    ) ?? false;
+  }
+}
+
+class AppApp extends StatelessWidget {
+  const AppApp({this.initialRoute = AppRoutes.dashboard, super.key});
+
+  final String initialRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      scaffoldMessengerKey: messengerKey,
+      navigatorKey: Get.key,
+      navigatorObservers: [GetObserver()],
+      title: 'App',
+      debugShowCheckedModeBanner: false,
+      locale: Nimvello.locale,
+      supportedLocales: Nimvello.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      initialRoute: initialRoute,
+      onGenerateInitialRoutes: (name) => [
+        AppRouter.onGenerateRoute(RouteSettings(name: name)),
+      ],
+      onGenerateRoute: AppRouter.onGenerateRoute,
+    );
+  }
+}
+--- changed pubspec.yaml
+name: app
+description: Nimvello generated app.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^<min-dart>
+  flutter: '>=<min-flutter>'
+
+dependencies:
+  nimvello_offline: <nimvello-constraint>
+  nimvello_db: <nimvello-constraint>
+  flutter:
+    sdk: flutter
+  nimvello: <nimvello-constraint>
+  nimvello_flutter_ui: <nimvello-constraint>
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  nimvello_cli: <nimvello-constraint>
+
+flutter:
+  uses-material-design: true
+  assets:
+    - lang/
+--- added test/modules/notes/notes_controller_test.dart
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+import 'package:app/app/modules/notes/notes_module.dart';
+import 'package:app/database/schema.dart';
+
+void main() {
+  setUp(
+    () => Nimvello.testBoot(
+      plugins: [
+        NimvelloDbPlugin.inMemory(appSchema),
+        NimvelloOfflinePlugin(source: ToggleConnectivitySource(online: false)),
+      ],
+    ),
+  );
+  tearDown(Nimvello.reset);
+
+  test('a record made offline is in the list and waits for the server', () async {
+    final controller = NotesModule.controller();
+
+    await controller.create({'name': 'First'});
+
+    expect((await controller.watch().first).single.name, 'First');
+    expect(NimvelloOffline.queue.pending.single.path, '/notes');
+    controller.onClose();
+  });
+}
+
+$ nimvello make:module notes --offline
+exit: 0
+--- stdout
+CRUD routes for /notes are already registered.
+Created CRUD module: notes
+
+=== tree
+f7958f20329f5b53  .ai/agent-rules.md
+fc264d6505ac1ab7  .ai/api-contract.md
+97dc466d7c70a316  .ai/architecture.md
+22e0d0bf7a390c3c  .ai/conventions.md
+1852b1e76dc5a906  .ai/module-map.json
+2d3d315ac2885272  .ai/notifications.md
+293f36699074458e  .ai/project-context.md
+11d1fc2c065399fa  .ai/tasks.md
+2517e498644ea385  AGENTS.md
+37c8a649bfdba99b  analysis_options.yaml
+211fcddd9be1beff  lang/en.json
+0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
+17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
+15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
+dd3dd1f9702f94f3  lib/app/modules/notes/notes_controller.dart
+d58b6f5652b990f5  lib/app/modules/notes/notes_model.dart
+e4f4aa9922bea457  lib/app/modules/notes/notes_module.dart
+6770eff4957a2ef3  lib/app/modules/notes/notes_repository.dart
+f26f9a8e8da05fd5  lib/app/modules/notes/pages/notes_form_page.dart
+aa081b5d8c9b2d02  lib/app/modules/notes/pages/notes_index_page.dart
+127ba61943158fcd  lib/app/modules/notes/pages/notes_show_page.dart
+28f7ee1346876dc6  lib/app/routes/app_router.dart
+b648333196d0d272  lib/app/routes/app_routes.dart
+e6fa57b9c66c2a1c  lib/database/migrations/create_notes_migration.dart
+2c42fd25f25529af  lib/database/schema.dart
+2da94930d44fcc63  lib/main.dart
+d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
+3ead9a88567c90be  pubspec.yaml
+c6b7ed8c52655f6b  test/modules/notes/notes_controller_test.dart
+f4c9b572e952b078  test/widget_test.dart

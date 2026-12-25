@@ -1,0 +1,69 @@
+$ nimvello install nimvello_app_updates --no-pub-get
+exit: 0
+--- stdout
+Added nimvello_app_updates to pubspec.yaml.
+Construct NimvelloAppUpdates.official() with the store listing identifiers.
+Call check() on launch, resume, or from your update settings.
+See docs/packages/app-updates.md for prompts, installation, and background checks.
+Installed nimvello_app_updates.
+--- changed pubspec.yaml
+name: app
+description: Nimvello generated app.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^<min-dart>
+  flutter: '>=<min-flutter>'
+
+dependencies:
+  nimvello_app_updates:
+    path: ../packages/nimvello_app_updates
+  flutter:
+    sdk: flutter
+  nimvello:
+    path: ../packages/nimvello
+  nimvello_flutter_ui: <nimvello-constraint>
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  nimvello_cli: <nimvello-constraint>
+
+flutter:
+  uses-material-design: true
+  assets:
+    - lang/
+
+$ nimvello install nimvello_app_updates --no-pub-get
+exit: 0
+--- stdout
+Added nimvello_app_updates to pubspec.yaml.
+Construct NimvelloAppUpdates.official() with the store listing identifiers.
+Call check() on launch, resume, or from your update settings.
+See docs/packages/app-updates.md for prompts, installation, and background checks.
+Installed nimvello_app_updates.
+
+=== tree
+f7958f20329f5b53  .ai/agent-rules.md
+fc264d6505ac1ab7  .ai/api-contract.md
+97dc466d7c70a316  .ai/architecture.md
+22e0d0bf7a390c3c  .ai/conventions.md
+03d5a4caae0f5479  .ai/module-map.json
+2d3d315ac2885272  .ai/notifications.md
+293f36699074458e  .ai/project-context.md
+11d1fc2c065399fa  .ai/tasks.md
+2517e498644ea385  AGENTS.md
+37c8a649bfdba99b  analysis_options.yaml
+7df3c6aae691a04b  lang/en.json
+0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
+17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
+15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
+33a25bd343633e22  lib/app/routes/app_router.dart
+b648333196d0d272  lib/app/routes/app_routes.dart
+8d96ffdfff7352ea  lib/main.dart
+d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
+bfc4de085db5b8a3  pubspec.yaml
+f4c9b572e952b078  test/widget_test.dart
