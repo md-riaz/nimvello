@@ -4,18 +4,18 @@ Every Nimvello package, example, and generated app requires:
 
 | Tool | Minimum | CI pin |
 |---|---|---|
-| Flutter | 3.47.0 | 3.50.1 (stable) |
-| Dart | 3.13.0 | 3.14.0 (bundled with Flutter 3.50.1) |
+| Flutter | 3.50.0 | 3.50.1 (stable) |
+| Dart | 3.14.0 | 3.14.0 (bundled with Flutter 3.50.1) |
 
 ```yaml title="pubspec.yaml"
 environment:
-  sdk: ^3.13.0
-  flutter: '>=3.47.0' # Flutter packages and apps only
+  sdk: ^3.14.0
+  flutter: '>=3.50.0' # Flutter packages and apps only
 ```
 
 Pure Dart packages (`nimvello_cli`, `nimvello_lints`) declare only the `sdk` line.
 
-CI also checks the minimum itself: `tool/check_minimum_flutter.sh` (with Flutter 3.47.0 on `PATH`) analyzes the packages and tests a generated app. One package is left out: `nimvello_desktop` does not resolve on 3.47.0, because its `nativeapi_flutter` dependency needs Dart 3.14.
+CI also checks the minimum itself: `tool/check_minimum_flutter.sh` (with Flutter 3.50.0 on `PATH`) analyzes the packages and tests a generated app.
 
 `tool/generated_app_smoke.sh` runs on any supported SDK. It creates an app, runs every `make:*` command in it, then analyzes, tests and builds it for web.
 
@@ -24,8 +24,8 @@ Older Flutter and Dart versions are unsupported. There is no compatibility path:
 ## Local setup
 
 ```bash
-flutter upgrade            # or install Flutter >=3.47.0 from flutter.dev
-flutter --version          # Flutter 3.47.x • Dart 3.13.x
+flutter upgrade            # or install Flutter >=3.50.0 from flutter.dev
+flutter --version          # Flutter 3.50.x • Dart 3.14.x
 tool/check_baseline.sh     # verifies the SDKs and every pubspec.yaml
 tool/pub_get_all.sh        # resolves every package and example
 tool/check_docs.sh         # verifies docs against shipped code

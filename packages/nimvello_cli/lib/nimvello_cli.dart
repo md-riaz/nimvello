@@ -32,10 +32,10 @@ const nimvelloUnpublishedPackages = {
 };
 
 /// Minimum Dart SDK every Nimvello package and generated app requires.
-const nimvelloMinDartVersion = '3.13.0';
+const nimvelloMinDartVersion = '3.14.0';
 
 /// Minimum Flutter SDK every Nimvello package and generated app requires.
-const nimvelloMinFlutterVersion = '3.47.0';
+const nimvelloMinFlutterVersion = '3.50.0';
 
 final RegExp _semverPattern = RegExp(r'(\d+)\.(\d+)\.(\d+)');
 

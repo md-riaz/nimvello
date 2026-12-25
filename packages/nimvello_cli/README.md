@@ -13,4 +13,4 @@ Commands and installable packages are defined once, in `nimvelloCommands` and `n
 
 `test/golden_test.dart` pins the output of every command that writes files. After an intended change, run `UPDATE_GOLDENS=1 dart test test/golden_test.dart` in this package and review the diff of `test/goldens/`.
 
-Requires Dart >=3.13.0. See [`docs/scaffolding.md`](../../docs/scaffolding.md) for what each generator writes and [`docs/agent-tooling.md`](../../docs/agent-tooling.md) for the lookup commands and their JSON contract.
+Requires Dart >=3.14.0. See [`docs/scaffolding.md`](../../docs/scaffolding.md) for what each generator writes and [`docs/agent-tooling.md`](../../docs/agent-tooling.md) for the lookup commands and their JSON contract.

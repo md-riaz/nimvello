@@ -15,7 +15,7 @@ flutter run
 
 A new app has Android, iOS, and web folders. For desktop, add `--platforms=android,ios,web,windows,macos,linux`. CI builds a new app on all three desktop systems; [what works on each](docs/packages/desktop.md#build-a-nimvello-app-for-desktop) differs.
 
-Requires Flutter 3.47.0+ / Dart 3.13.0+ — see [Toolchain baseline](docs/toolchain.md).
+Requires Flutter 3.50.0+ / Dart 3.14.0+ — see [Toolchain baseline](docs/toolchain.md).
 
 ## Packages
 

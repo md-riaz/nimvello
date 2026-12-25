@@ -12,10 +12,6 @@ set -euo pipefail
 
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
-# Packages that are known not to work on the minimum. Each needs a reason.
-# nimvello_desktop: nativeapi_flutter 0.6.3 requires Dart >=3.14.0.
-known_broken=(packages/nimvello_desktop)
-
 minimum="$(sed -n 's/^MIN_FLUTTER="\([0-9.]*\)".*/\1/p' tool/check_baseline.sh)"
 actual="$(flutter --version --machine | sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p' | head -n1)"
 if [ "$actual" != "$minimum" ]; then
@@ -32,10 +28,6 @@ cd "$work/repo"
 
 for pubspec in packages/*/pubspec.yaml; do
   dir="$(dirname "$pubspec")"
-  if [[ " ${known_broken[*]} " == *" $dir "* ]]; then
-    echo "::warning::$dir does not support Flutter $minimum and is not checked"
-    continue
-  fi
   echo "==> $dir"
   if grep -qE '^\s+sdk: flutter\s*$' "$pubspec"; then
     (cd "$dir" && flutter pub get && flutter analyze --no-fatal-infos)

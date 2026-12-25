@@ -243,7 +243,7 @@ A `--full` module has `UsersCreatePage` and `UsersEditPage` in place of `UsersFo
 dart run nimvello_cli doctor
 ```
 
-Read-only checks against the current directory: `pubspec.yaml` exists and depends on `nimvello`; `lib/main.dart` exists and calls `Nimvello.boot(...)`; any installable plugin package (see `nimvello install`, below) that's already a pubspec dependency but isn't actually wired into `Nimvello.boot(plugins: [...])`; and the detected Dart/Flutter versions against the required baseline (Dart >=3.13.0, Flutter >=3.47.0 — see [Toolchain baseline](toolchain.md)). A missing/misconfigured `nimvello` dependency is a hard failure (nonzero exit); everything else — missing `main.dart`, a missing `Nimvello.boot()` call, an unwired plugin, a Flutter or Dart SDK that is missing or below the baseline — is reported as a warning and still exits `0`.
+Read-only checks against the current directory: `pubspec.yaml` exists and depends on `nimvello`; `lib/main.dart` exists and calls `Nimvello.boot(...)`; any installable plugin package (see `nimvello install`, below) that's already a pubspec dependency but isn't actually wired into `Nimvello.boot(plugins: [...])`; and the detected Dart/Flutter versions against the required baseline (Dart >=3.14.0, Flutter >=3.50.0 — see [Toolchain baseline](toolchain.md)). A missing/misconfigured `nimvello` dependency is a hard failure (nonzero exit); everything else — missing `main.dart`, a missing `Nimvello.boot()` call, an unwired plugin, a Flutter or Dart SDK that is missing or below the baseline — is reported as a warning and still exits `0`.
 
 ## Install a plugin package
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- The minimum toolchain is Flutter 3.50.0 / Dart 3.14.0.
+
 ### Added
 
 - `AuthDriver` for sign-in without a token API, such as SIP REGISTER. `TokenApiAuthDriver` is the default, and stored sessions are restored as before. See [Custom drivers](docs/auth.md).
