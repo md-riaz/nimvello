@@ -15,6 +15,10 @@ environment:
 
 Pure Dart packages (`nimvello_cli`, `nimvello_lints`) declare only the `sdk` line.
 
+CI also checks the minimum itself: `tool/check_minimum_flutter.sh` (with Flutter 3.47.0 on `PATH`) analyzes the packages and tests a generated app. One package is left out: `nimvello_desktop` does not resolve on 3.47.0, because its `nativeapi_flutter` dependency needs Dart 3.14.
+
+`tool/generated_app_smoke.sh` runs on any supported SDK. It creates an app, runs every `make:*` command in it, then analyzes, tests and builds it for web.
+
 Older Flutter and Dart versions are unsupported. There is no compatibility path: `pub get` refuses to resolve on an older SDK, and CI fails before running anything else.
 
 ## Local setup

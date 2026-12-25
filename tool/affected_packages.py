@@ -6,8 +6,11 @@ Usage: tool/affected_packages.py <base-ref>     (e.g. origin/main)
 
 A package is affected when a file inside it changed, or when a local package
 it depends on (directly or transitively, including dev dependencies) is
-affected. A change to CI workflows, tool/, third_party/, or the root analysis
-options affects everything. Markdown changes affect nothing.
+affected. An app made by the CLI takes its
+packages from pub.dev, Git or a path that the CLI writes, so nimvello_cli has no
+path dependency on them: a change to any such package affects it too. A change
+to CI workflows, tool/, third_party/, or the root analysis options affects
+everything. Markdown changes affect nothing.
 
 CI uses the output as a job matrix, so a PR only analyzes and tests what it
 can break.
@@ -30,6 +33,9 @@ GLOBAL = (
     "analysis_options.yaml",
     "third_party/",
 )
+CLI = "packages/nimvello_cli"
+# Packages that generated apps never depend on at run time.
+NOT_IN_APPS = {CLI, "packages/nimvello_lints"}
 
 
 def packages():
@@ -93,6 +99,9 @@ def main():
             if package not in affected and deps[package] & affected:
                 affected.add(package)
                 grew = True
+    # The CLI tests create apps that use the runtime packages.
+    if any(p.startswith("packages/") and p not in NOT_IN_APPS for p in affected):
+        affected.add(CLI)
     print(json.dumps(sorted(affected)))
 
 
