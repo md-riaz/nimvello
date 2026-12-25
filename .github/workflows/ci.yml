@@ -10,6 +10,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   baseline:
     name: Toolchain baseline, clean resolution & format
@@ -17,12 +20,12 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
       # No pub cache: resolution must work from a clean checkout.
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -53,8 +56,9 @@ jobs:
       contents: read
     outputs:
       packages: ${{ steps.affected.outputs.packages }}
+      web: ${{ steps.affected.outputs.web }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -73,6 +77,13 @@ jobs:
           fi
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
           echo "Affected: $packages"
+          # The examples that build.yml ships as web apps.
+          web="$(jq -c '[.[] | select(IN(
+            "examples/claude_clone",
+            "examples/nimvello_catalog",
+            "examples/nimvello_chat",
+            "examples/nimvello_ui_gallery"))]' <<<"$packages")"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
 
   check:
     name: ${{ matrix.package }}
@@ -89,11 +100,11 @@ jobs:
       run:
         working-directory: ${{ matrix.package }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -125,11 +136,7 @@ jobs:
       - name: Analyze
         run: |
           if grep -qE '^\s+sdk: flutter\s*$' pubspec.yaml; then
-            if grep -qE '^  nimvello_lints:' analysis_options.yaml; then
-              flutter analyze --no-fatal-infos --no-fatal-warnings
-            else
-              flutter analyze --no-fatal-infos
-            fi
+            flutter analyze --no-fatal-infos
           else
             dart analyze
           fi
@@ -162,11 +169,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -226,11 +233,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -257,7 +264,7 @@ jobs:
 
       - name: Keep the startup screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-startup-screenshots
           path: ${{ runner.temp }}/startup_screenshots
@@ -288,11 +295,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -330,11 +337,11 @@ jobs:
     env:
       RELEASE: ${{ github.workspace }}/../release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -386,16 +393,16 @@ jobs:
       run:
         working-directory: examples/expense_book
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -421,13 +428,52 @@ jobs:
         if: always()
         run: cat "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/network.log" || true
 
+  # The web apps that main publishes have to build before a change merges.
+  web:
+    name: Web (${{ matrix.package }})
+    needs: changes
+    if: needs.changes.outputs.web != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.changes.outputs.web) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      # A lib-only example has no platform folders checked in. `flutter create`
+      # rewrites the lockfile even with --no-pub, so put it back.
+      - name: Generate web platform files
+        if: matrix.package == 'examples/nimvello_ui_gallery'
+        run: |
+          flutter create --platforms=web --no-pub .
+          git checkout -- pubspec.lock
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build web
+        run: flutter build web --release
+
   # One stable check name for branch protection, whatever the matrix ran.
   analyze:
     name: Analyze & Test
     needs:
-      [changes, check, desktop-native, windows-startup, new-desktop-app, release, android-app]
+      [changes, check, desktop-native, windows-startup, new-desktop-app, release, android-app, web]
     if: always()
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
       - name: Require every package check to pass
         env:
@@ -438,8 +484,9 @@ jobs:
           NEW_DESKTOP_APP: ${{ needs.new-desktop-app.result }}
           RELEASE: ${{ needs.release.result }}
           ANDROID_APP: ${{ needs.android-app.result }}
+          WEB: ${{ needs.web.result }}
         run: |
-          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP new-desktop-app=$NEW_DESKTOP_APP release=$RELEASE android-app=$ANDROID_APP"
+          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP new-desktop-app=$NEW_DESKTOP_APP release=$RELEASE android-app=$ANDROID_APP web=$WEB"
           [ "$CHANGES" = "success" ] || exit 1
           # "skipped" means no package was affected.
           [ "$CHECK" = "success" ] || [ "$CHECK" = "skipped" ] || exit 1
@@ -448,3 +495,4 @@ jobs:
           [ "$NEW_DESKTOP_APP" = "success" ] || [ "$NEW_DESKTOP_APP" = "skipped" ] || exit 1
           [ "$RELEASE" = "success" ] || [ "$RELEASE" = "skipped" ] || exit 1
           [ "$ANDROID_APP" = "success" ] || [ "$ANDROID_APP" = "skipped" ] || exit 1
+          [ "$WEB" = "success" ] || [ "$WEB" = "skipped" ] || exit 1
