@@ -30,41 +30,41 @@ else
 fi
 
 ran=()
-nimvello() {
+cli_step() {
   echo "==> nimvello $*"
   ran+=("$1")
   "${cli[@]}" "$@"
 }
 
-nimvello new smoke_app
+cli_step new smoke_app
 cd smoke_app
 
-nimvello make:theme --preset meadow --force
-nimvello make:auth
-nimvello make:repository audit
-nimvello install nimvello_db
-nimvello make:migration create_audit_logs
+cli_step make:theme --preset meadow --force
+cli_step make:auth
+cli_step make:repository audit
+cli_step install nimvello_db
+cli_step make:migration create_audit_logs
 
 # The small layout.
-nimvello make:module tags
-nimvello make:module contacts --form
-nimvello make:module posts --crud title price:number published_on:date note:text:nullable
+cli_step make:module tags
+cli_step make:module contacts --form
+cli_step make:module posts --crud title price:number published_on:date note:text:nullable
 # The --full layout.
-nimvello make:module drafts --full
-nimvello make:module reports --full --form
-nimvello make:module articles --full --crud
+cli_step make:module drafts --full
+cli_step make:module reports --full --form
+cli_step make:module articles --full --crud
 # Offline; this installs nimvello_offline.
-nimvello make:module notes --offline title pages:integer price:number:nullable done:bool due_on:date body:text:nullable
+cli_step make:module notes --offline title pages:integer price:number:nullable done:bool due_on:date body:text:nullable
 
-nimvello make:lang bn
-nimvello make:notifications
-nimvello make:pwa
-nimvello install:push --local
+cli_step make:lang bn
+cli_step make:notifications
+cli_step make:pwa
+cli_step install:push --local
 # The adapter is not on pub.dev yet, so only an app on the checkout can have it.
 if grep -q 'path: .*packages/nimvello' pubspec.yaml; then
-  nimvello install nimvello_local_notifications
+  cli_step install nimvello_local_notifications
 fi
-nimvello make:agents
+cli_step make:agents
 
 # A make:* command that this script does not run is a gap in the check.
 missed=0
