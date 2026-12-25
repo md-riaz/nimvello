@@ -165,20 +165,26 @@ class StorageService extends GetxService implements TokenStore {
       final secure = await _secureStorage.read(key: key);
       if (secure != null) {
         // Purge any stale plaintext copy so old secrets don't linger.
-        await _prefs.remove(key);
-        await _prefs.remove('$_fallbackPrefix$key');
+        await _purgePlaintext(key);
         return secure;
       }
     } catch (error, stackTrace) {
       if (!allowInsecureFallback) {
         // We refuse to read plaintext — make sure none is left readable.
-        await _prefs.remove(key);
-        await _prefs.remove('$_fallbackPrefix$key');
+        await _purgePlaintext(key);
         _warnSecureStorageUnavailable('read', error, stackTrace);
         rethrow;
       }
     }
     return allowInsecureFallback ? _prefs.getString(key) : null;
+  }
+
+  /// Removes only what is there: reads are frequent, and every remove is a
+  /// platform write.
+  Future<void> _purgePlaintext(String key) async {
+    for (final entry in [key, '$_fallbackPrefix$key']) {
+      if (_prefs.containsKey(entry)) await _prefs.remove(entry);
+    }
   }
 
   /// Removes [key] from both the platform secure enclave and any plaintext

@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 
 void main() {
@@ -45,6 +46,20 @@ void main() {
     },
   );
 
+  test('a secure read removes plaintext only when there is some', () async {
+    final store = _CountingStore({'flutter.key': 'stale'});
+    SharedPreferences.resetStatic();
+    SharedPreferencesStorePlatform.instance = store;
+    final storage = await StorageService.initialize(
+      secureStorage: _FixedSecureStorage(),
+    );
+
+    expect(await storage.getSecure('key'), 'secret');
+    expect(store.removed, ['flutter.key']);
+    expect(await storage.getSecure('key'), 'secret');
+    expect(store.removed, ['flutter.key']);
+  });
+
   test('InMemoryStorage handles secure values', () async {
     final storage = await InMemoryStorage().init();
     await storage.set('preference', 'value');
@@ -55,6 +70,30 @@ void main() {
     await storage.removeSecure('key');
     expect(await storage.getSecure('key'), isNull);
   });
+}
+
+class _CountingStore extends InMemorySharedPreferencesStore {
+  _CountingStore(super.data) : super.withData();
+  final removed = <String>[];
+
+  @override
+  Future<bool> remove(String key) {
+    removed.add(key);
+    return super.remove(key);
+  }
+}
+
+class _FixedSecureStorage extends FlutterSecureStorage {
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => 'secret';
 }
 
 class _FailingSecureStorage extends FlutterSecureStorage {
