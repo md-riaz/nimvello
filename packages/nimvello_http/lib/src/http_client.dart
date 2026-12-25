@@ -89,9 +89,24 @@ class ApiHttpClient extends GetxService {
         onRequest: (options, handler) async {
           options.extra.putIfAbsent(requestPathExtra, () => options.path);
           _spareTransfers(options);
-          final token = !_trusts(options.uri)
-              ? null
-              : options.extra[_bearerKey] as String? ?? await readToken?.call();
+          final String? token;
+          try {
+            token = !_trusts(options.uri)
+                ? null
+                : options.extra[_bearerKey] as String? ??
+                      await readToken?.call();
+          } catch (error, stackTrace) {
+            // Dio waits for the handler: an error that only escapes this
+            // callback would leave the request hanging.
+            return handler.reject(
+              DioException(
+                requestOptions: options,
+                error: error,
+                stackTrace: stackTrace,
+                message: 'The token of the request could not be read.',
+              ),
+            );
+          }
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
             options.extra[_tokenKey] = token;
@@ -422,6 +437,7 @@ class ApiHttpClient extends GetxService {
       statusCode: response?.statusCode,
       isConnectionError: isConnectionError,
       sessionEnded: sessionEnded,
+      cause: error.error,
     );
   }
 }

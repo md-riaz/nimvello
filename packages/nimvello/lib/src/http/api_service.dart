@@ -13,6 +13,7 @@ class NimvelloApiService extends ApiHttpClient {
     required this.storage,
     super.interceptors,
     bool sendToken = true,
+    Future<String?> Function()? readToken,
   }) : super(
          baseUrl: config.apiBaseUrl,
          responseConfig: config.response,
@@ -20,6 +21,6 @@ class NimvelloApiService extends ApiHttpClient {
          receiveTimeout: config.receiveTimeout,
          sendTimeout: config.sendTimeout,
          trustedOrigins: config.trustedOrigins,
-         readToken: sendToken ? storage.getToken : null,
+         readToken: sendToken ? readToken ?? storage.getToken : null,
        );
 }

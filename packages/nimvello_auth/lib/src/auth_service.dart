@@ -136,13 +136,37 @@ class AuthService extends GetxService {
   /// revive the wrong one.
   int _sessions = 0;
 
+  /// The last failure of the secure storage while it handled the session, or
+  /// `null`. It is set while [init] could not read the stored session, and when
+  /// a session could not be stored or deleted, and cleared by the next time one
+  /// of these works.
+  final Rxn<SecureStorageException> secureStorageError =
+      Rxn<SecureStorageException>();
+
+  /// Whether the stored token belongs to no session of this app: it couldn't be
+  /// read at boot, or deleted since. It is not sent, even once it can be read.
+  bool _withheld = false;
+
   /// Restores the stored session. Quick, and without the network: call
   /// [start] to let the [driver] reconnect.
+  ///
+  /// When the secure storage can't be read, the app starts signed out, with
+  /// [secureStorageError] set and everything stored left as it is, so that a
+  /// later start can restore the session.
   Future<AuthService> init() async {
     if (driver.http?.endSessionOnUnauthorized ?? false) {
       api.onUnauthorized = _onUnauthorized;
     }
-    final secret = await tokenStore.getToken();
+    final String? secret;
+    try {
+      secret = await tokenStore.getToken();
+    } on SecureStorageException catch (error) {
+      _withheld = true;
+      secureStorageError.value = error;
+      debugPrint('The stored session was not restored. $error');
+      state.value = SessionState.guest;
+      return this;
+    }
     final json = storage.getJson(_userKey);
     AuthSession? session;
     var broken = false;
@@ -380,25 +404,34 @@ class AuthService extends GetxService {
     _sink = null;
     _sessions++;
     var saved = session;
+    var secretStored = false;
     try {
-      await _save(saved);
+      await _saveSecret(saved);
+      secretStored = true;
+      await _saveProfile(saved);
       // The driver can change the session while it is saved.
       while (sink.updated != null && !identical(sink.updated, saved)) {
         await _save(saved = sink.updated!);
       }
-    } catch (_) {
+    } catch (error) {
       await _discard(saved);
+      if (error is SecureStorageException) secureStorageError.value = error;
+      // When not even the secret could be written, nothing stored has changed:
+      // leave it, the token of a locked keyring included.
+      final untouched = !secretStored && error is SecureStorageException;
       try {
         if (previous == null) {
-          await _clearLocalSession();
+          if (!untouched) await _clearLocalSession();
         } else {
-          await _save(
-            AuthSession(
-              principal: currentUser.value ?? previous.principal,
-              secret: previousSecret,
-              expiresAt: previous.expiresAt,
-            ),
-          );
+          if (!untouched) {
+            await _save(
+              AuthSession(
+                principal: currentUser.value ?? previous.principal,
+                secret: previousSecret,
+                expiresAt: previous.expiresAt,
+              ),
+            );
+          }
           if (previousSink != null && _runningLogout == null && !_abandoned) {
             // Ending the new session may have closed the connection.
             unawaited(_resume(previous, _sink = _Sink(this)));
@@ -416,6 +449,8 @@ class AuthService extends GetxService {
     _opening = null;
     _session = saved;
     _sink = sink;
+    _withheld = false;
+    secureStorageError.value = null;
     currentUser.value = saved.principal;
     _endReason = null;
     _sessions++;
@@ -434,11 +469,19 @@ class AuthService extends GetxService {
   }
 
   Future<void> _save(AuthSession session) async {
+    await _saveSecret(session);
+    await _saveProfile(session);
+  }
+
+  Future<void> _saveSecret(AuthSession session) async {
     if (session.secret case final secret?) {
       await tokenStore.setToken(secret);
     } else {
       await tokenStore.clearToken();
     }
+  }
+
+  Future<void> _saveProfile(AuthSession session) async {
     await storage.setJson(_userKey, session.principal.toJson());
     await _saveExpiry(session);
   }
@@ -484,17 +527,15 @@ class AuthService extends GetxService {
     _session = session;
     currentUser.value = session.principal;
     try {
-      if (session.secret case final secret?) {
-        await tokenStore.setToken(secret);
-      } else {
-        await tokenStore.clearToken();
-      }
+      await _saveSecret(session);
       if (stale()) return;
       await storage.setJson(_userKey, session.principal.toJson());
       if (stale()) return;
       await _saveExpiry(session);
       if (stale()) return;
+      secureStorageError.value = null;
     } catch (error) {
+      if (error is SecureStorageException) secureStorageError.value = error;
       // The driver can do nothing about it, and the session goes on.
       debugPrint('The updated session was not saved: $error');
       return;
@@ -613,7 +654,9 @@ class AuthService extends GetxService {
     try {
       secret = await tokenStore.getToken();
     } catch (error) {
-      // The driver still has to close its connection.
+      // The driver still has to close its connection, and can revoke what the
+      // session holds in memory.
+      secret = _session?.secret;
       debugPrint('The session secret could not be read: $error');
     }
     await driver
@@ -639,7 +682,15 @@ class AuthService extends GetxService {
     currentUser.value = null;
     await storage.remove(_userKey);
     await storage.remove(_expiresKey);
-    await tokenStore.clearToken();
+    try {
+      await tokenStore.clearToken();
+    } on SecureStorageException catch (error) {
+      _withheld = true;
+      secureStorageError.value = error;
+      rethrow;
+    }
+    _withheld = false;
+    secureStorageError.value = null;
   }
 
   /// Loads the signed-in user anew. Returns `null`, and changes nothing, when
@@ -674,8 +725,13 @@ class AuthService extends GetxService {
     return user;
   }
 
-  /// The [AuthSession.secret] of the current session.
-  Future<String?> token() => tokenStore.getToken();
+  /// The [AuthSession.secret] of the current session. An [ApiHttpClient] reads
+  /// its bearer token with this.
+  ///
+  /// `null` for a stored token that couldn't be read at boot, or deleted: it is
+  /// nobody's. Throws a [SecureStorageException] when the storage can't be read
+  /// now.
+  Future<String?> token() async => _withheld ? null : tokenStore.getToken();
 }
 
 class _Sink implements AuthSink {

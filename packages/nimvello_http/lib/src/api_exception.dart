@@ -24,8 +24,9 @@ class ApiException implements Exception {
   /// report about this one request.
   final bool sessionEnded;
 
-  /// What went wrong while reading a response the server did send, such as the
-  /// error thrown by a parser. `null` for other failures.
+  /// The error behind this one, when there is one: what a parser threw while
+  /// reading a response, why the token of a request could not be read, or what
+  /// the connection reported.
   final Object? cause;
 
   const ApiException({

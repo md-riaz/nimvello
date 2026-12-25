@@ -461,9 +461,11 @@ class Nimvello {
         ? Future<void>.value()
         : _loadLocale(config.locales, storage.get<String>(_localeKey));
 
+    late final AuthService authService;
     final api = NimvelloApiService(
       config: config,
       storage: storage,
+      readToken: () => authService.token(),
       interceptors: interceptors,
       // A driver without HTTP keeps its secret away from requests.
       sendToken: authDriver == null || authDriver.http != null,
@@ -474,7 +476,7 @@ class Nimvello {
     final lifecycle = LifecycleRegistry();
     put<LifecycleRegistry>(lifecycle);
 
-    final authService = AuthService(
+    authService = AuthService(
       api: api,
       storage: storage,
       config: config.auth,
