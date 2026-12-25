@@ -1680,6 +1680,37 @@ dependencies:
     );
   }, testOn: 'windows');
 
+  test('make:module --form links the form from every kind of index', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_cli_form_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+    for (final (name, flags, index) in [
+      ('small', ['--form'], 'pages/small_index_page.dart'),
+      ('full', ['--form', '--full'], 'pages/full_index_page.dart'),
+      (
+        'record',
+        ['--form', '--full', '--crud'],
+        'pages/record_index_page.dart',
+      ),
+    ]) {
+      final result = await Process.run(Platform.resolvedExecutable, [
+        cli,
+        'make:module',
+        name,
+        ...flags,
+      ], workingDirectory: temp.path);
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      final page = File('${temp.path}/lib/app/modules/$name/$index')
+          .readAsStringSync();
+      expect(page, contains("import '${name}_form_page.dart';"), reason: name);
+      expect(
+        page,
+        anyOf(contains("tooltip: 'Open form'"), contains('onPressed: _create')),
+        reason: name,
+      );
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   test('Android release builds may use the network', () {
     const manifest =
         '<manifest xmlns:android="http://example.com/apk/res/android">\n'

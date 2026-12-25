@@ -2967,12 +2967,22 @@ String _indexPage(
   if (!form) return page;
   final button =
       "IconButton(tooltip: 'Open form', icon: const Icon(Icons.edit_note), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ${className}FormPage()))),";
-  return "import '${name}_form_page.dart';\n$page".replaceFirst(
+  return _substitute(
+    "import '${name}_form_page.dart';\n$page",
     crud ? 'actions: <Widget>[' : "appBar: AppBar(title: const Text('$title'))",
     crud
         ? 'actions: <Widget>[$button'
         : "appBar: AppBar(title: const Text('$title'), actions: [$button])",
   );
+}
+
+/// [source] with the first [from] replaced by [to]. A template that no longer
+/// holds [from] is a bug of the CLI, which must not write half a page.
+String _substitute(String source, String from, String to) {
+  if (!source.contains(from)) {
+    throw StateError('A template of the CLI lacks: $from');
+  }
+  return source.replaceFirst(from, to);
 }
 
 String _formController(String className) =>
@@ -3163,10 +3173,13 @@ String _smallIndexPage(
   final appBar = "AppBar(title: const Text('$title')";
   const button =
       "IconButton(tooltip: 'Create', onPressed: _create, icon: const Icon(Icons.add))";
-  return page
-      .replaceFirst(model, "${model}import '${name}_form_page.dart';\n")
-      .replaceFirst(build, '$create$build')
-      .replaceFirst(appBar, '$appBar, actions: [$button]');
+  var result = _substitute(
+    page,
+    model,
+    "${model}import '${name}_form_page.dart';\n",
+  );
+  result = _substitute(result, build, '$create$build');
+  return _substitute(result, appBar, '$appBar, actions: [$button]');
 }
 
 String _smallFormPage(String name, String className, String title) =>
