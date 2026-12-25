@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:nimvello_cli/nimvello_cli.dart';
+import 'package:nimvello_cli/src/launch_screen.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
@@ -585,6 +586,73 @@ void _printHelp() {
   stdout.write(nimvelloHelpText());
 }
 
+/// Paints the launch screens that `flutter create` wrote in [root] like the
+/// theme of the app. See `launch_screen.dart`.
+void _colorLaunchScreens(String root) {
+  void edit(String path, String? Function(String) change) {
+    final file = File(path);
+    if (!file.existsSync()) return;
+    final changed = change(file.readAsStringSync());
+    if (changed != null) file.writeAsStringSync(changed);
+  }
+
+  void add(String path, String content) {
+    final file = File(path);
+    if (!file.existsSync()) {
+      file
+        ..createSync(recursive: true)
+        ..writeAsStringSync(content);
+    }
+  }
+
+  final res = p.join(root, 'android', 'app', 'src', 'main', 'res');
+  if (Directory(res).existsSync()) {
+    add(
+      p.join(res, 'values', 'colors.xml'),
+      androidLaunchColors(launchColorLight),
+    );
+    add(
+      p.join(res, 'values-night', 'colors.xml'),
+      androidLaunchColors(launchColorDark),
+    );
+    for (final folder in ['drawable', 'drawable-v21']) {
+      edit(
+        p.join(res, folder, 'launch_background.xml'),
+        androidLaunchBackground,
+      );
+    }
+    for (final folder in ['values', 'values-night']) {
+      final styles = p.join(res, folder, 'styles.xml');
+      edit(styles, androidStyles);
+      if (!File(styles).existsSync()) continue;
+      final v31 = androidStylesV31(File(styles).readAsStringSync());
+      if (v31 != null) add(p.join(res, '$folder-v31', 'styles.xml'), v31);
+    }
+  }
+
+  final runner = p.join(root, 'ios', 'Runner');
+  final storyboard = File(
+    p.join(runner, 'Base.lproj', 'LaunchScreen.storyboard'),
+  );
+  if (storyboard.existsSync()) {
+    final changed = iosLaunchStoryboard(storyboard.readAsStringSync());
+    if (changed != null) {
+      storyboard.writeAsStringSync(changed);
+      add(
+        p.join(
+          runner,
+          'Assets.xcassets',
+          'LaunchBackground.colorset',
+          'Contents.json',
+        ),
+        iosLaunchColorSet(),
+      );
+    }
+  }
+
+  edit(p.join(root, 'web', 'index.html'), webLaunchBackground);
+}
+
 Future<void> _new(List<String> args) async {
   final parsed = _Args(args)
     ..parse(
@@ -665,6 +733,7 @@ Future<void> _new(List<String> args) async {
         addNetworkEntitlement(entitlements.readAsStringSync()),
       );
     }
+    _colorLaunchScreens(root.path);
   }
 
   _write(p.join(root.path, 'pubspec.yaml'), _pubspec(packageName, root.path));
@@ -2397,7 +2466,8 @@ linter:
 ''';
 
 String _main(String packageName, String title, String initialRoute) =>
-    r'''import 'package:material_ui/material_ui.dart';
+    r'''import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
+import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import 'app/routes/app_router.dart';
@@ -2406,9 +2476,15 @@ import 'resources/theme/app_theme.dart';
 
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
+// Everything awaited before runApp delays the first frame. Don't add awaits
+// here: put slow work in boot's `afterFirstFrame`, or in the
+// `afterFirstFrame` of a NimvelloPlugin.
 Future<void> main() async {
+  // Prints startup timings in debug and profile builds.
+  final timer = kReleaseMode ? null : BootTimer(observer: const PrintStartup());
   WidgetsFlutterBinding.ensureInitialized();
   await Nimvello.boot(
+    timer: timer,
     feedback: const MaterialFeedback(),
     config: const NimvelloConfig(
       appName: '{{title}}',
@@ -2422,6 +2498,19 @@ Future<void> main() async {
     ),
   );
   runApp(const {{appClass}}());
+  if (timer != null) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => timer.mark('first_frame'),
+    );
+  }
+}
+
+class PrintStartup extends BootObserver {
+  const PrintStartup();
+
+  @override
+  void onMeasurement(BootMeasurement measurement) =>
+      debugPrint('$measurement');
 }
 
 class MaterialFeedback implements FeedbackPresenter {
