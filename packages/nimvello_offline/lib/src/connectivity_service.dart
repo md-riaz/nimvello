@@ -15,13 +15,21 @@ class ConnectivityService extends GetxService {
   final List<Future<void> Function()> _onOnlineCallbacks = [];
 
   bool _closed = false;
+  Future<ConnectivityService>? _initializing;
 
   ConnectivityService(this.source);
 
   /// Seeds [isOnline] from the current connectivity state and starts
   /// listening for changes. Returns `this` for fluent chaining, mirroring
-  /// `StorageService.init()`.
-  Future<ConnectivityService> init() async {
+  /// `StorageService.init()`. The platform is asked once, however often this
+  /// is called.
+  Future<ConnectivityService> init() => _initializing ??= _init();
+
+  /// Completes when [isOnline] has been checked, and asks for the check if
+  /// nothing has yet. A failed check leaves the app counted as online.
+  Future<void> checked() => init().then<void>((_) {}, onError: (Object _) {});
+
+  Future<ConnectivityService> _init() async {
     try {
       final online = await source.isConnected();
       if (!_closed) isOnline.value = online;

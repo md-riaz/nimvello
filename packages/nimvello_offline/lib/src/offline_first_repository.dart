@@ -87,9 +87,11 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   /// updates the records of [fetch], and deletes the others. A record with a
   /// write that still waits stays as it is here.
   ///
-  /// Does nothing while offline, and stops when the session ends. Throws when the request fails, so call it
+  /// Does nothing while offline, and waits for the first connectivity check to
+  /// know that. Stops when the session ends. Throws when the request fails, so call it
   /// inside `run()`.
   Future<void> pull() async {
+    await connectivity.checked();
     if (!connectivity.isOnline.value) return;
     final auth = queue.auth;
     if (auth?.state.value == SessionState.loggingOut) return;

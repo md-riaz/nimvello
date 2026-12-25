@@ -885,7 +885,53 @@ void main() {
       expect(receivedPaths, ['/notes']);
       expect(NimvelloOffline.queue.pending, isEmpty);
     });
+
+    test('replays a persisted queue when the first look fails', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await StorageService().init();
+      final receivedPaths = <String>[];
+      final api = await _apiService((options) {
+        receivedPaths.add(options.path);
+        return _jsonResponse(200, {'success': true});
+      });
+      final seedQueue = await OfflineRequestQueue(
+        storage: storage,
+        api: api,
+      ).load();
+      await seedQueue.enqueue(
+        OfflineRequest(
+          id: '1',
+          method: 'POST',
+          path: '/notes',
+          data: {'title': 'queued before restart'},
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      );
+      Get.put<StorageService>(storage);
+      Get.put<NimvelloApiService>(api);
+      Get.put<ApiHttpClient>(api);
+      Get.put<LifecycleRegistry>(LifecycleRegistry());
+      final context = NimvelloContext(
+        const NimvelloConfig(
+          appName: 'Test',
+          apiBaseUrl: 'https://example.test',
+        ),
+      );
+      final plugin = NimvelloOfflinePlugin(source: _FailingSource());
+
+      await plugin.register(context);
+      // The failure is still reported, so that startup logs it.
+      await expectLater(plugin.afterFirstFrame(context), throwsStateError);
+      await pumpEventQueue();
+
+      expect(receivedPaths, ['/notes']);
+    });
   });
+}
+
+class _FailingSource extends ToggleConnectivitySource {
+  @override
+  Future<bool> isConnected() async => throw StateError('No platform.');
 }
 
 /// A Laravel-like API with one token per login. Users sign in with their id.

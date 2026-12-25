@@ -23,7 +23,7 @@ The two are wired together automatically: an `OfflineQueueInterceptor` on the sh
 nimvello install nimvello_offline
 ```
 
-This adds the dependency and wires `NimvelloOfflinePlugin()` into `Nimvello.boot()`. Connectivity is first checked after the first frame, and until then the app counts as online. Queued writes from an earlier run are sent then. Any write that fails with a connection error is queued for replay.
+This adds the dependency and wires `NimvelloOfflinePlugin()` into `Nimvello.boot()`. Connectivity is first checked after the first frame, and until then the app counts as online. Queued writes from an earlier run are sent then, also when the check fails. Any write that fails with a connection error is queued for replay.
 
 For a list that also opens and changes without a connection, run `nimvello make:module notes --offline` instead. It installs what it needs and writes the table, the pages, and the sync. See [Offline-first](#offline-first-reactive-local-store--write-sync).
 
@@ -185,7 +185,7 @@ Five things to keep in mind:
 - **The last write wins.** Two devices that edit the same record offline overwrite each other's fields.
 - **`toMap` returns every column, also when it is `null`.** `pull()` keeps the value of a column that the map leaves out, so a field that the server cleared would stay. See [`upsert`](db.md).
 
-`pull()` does nothing while offline and throws when the request fails, so call it inside `run()`. For live updates, write what a websocket brings into the same `DbTable`; every open `watch*` stream shows it.
+`pull()` waits for the first connectivity check, so a page that opens during startup can call it. It does nothing while offline and throws when the request fails, so call it inside `run()`. For live updates, write what a websocket brings into the same `DbTable`; every open `watch*` stream shows it.
 
 Compare with `nimvello_db`'s `CachedRepository`: that one is **network-first**, read-through caching — reads always try the remote API first and fall back to the local cache only when offline. `OfflineFirstRepository` is the opposite — local-first for both reads and writes — so reach for it when the local store, not the server, should be what the UI renders.
 

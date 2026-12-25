@@ -6,6 +6,14 @@ import 'package:nimvello/nimvello.dart' hide Response;
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 
+/// Answers the first look only when [first] is completed.
+class _SlowSource extends ToggleConnectivitySource {
+  final first = Completer<bool>();
+
+  @override
+  Future<bool> isConnected() => first.future;
+}
+
 class _CreateTodos extends DbMigration {
   @override
   int get version => 1;
@@ -256,5 +264,24 @@ void main() {
       numbered.store({'title': 'No id'}),
       throwsA(isA<ArgumentError>()),
     );
+  });
+
+  test('a pull before the first look waits for it', () async {
+    final slow = _SlowSource();
+    final repository = OfflineFirstRepository<_Row, String>(
+      table: todos.table,
+      endpoint: '/todos',
+      connectivity: ConnectivityService(slow),
+    );
+    server.answer = (_) => throw StateError('No network.');
+
+    var done = false;
+    final pull = repository.pull().then((_) => done = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(done, isFalse);
+    slow.first.complete(false);
+    await pull;
+
+    expect(server.requests, isEmpty);
   });
 }
