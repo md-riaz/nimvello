@@ -61,7 +61,9 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
 
   @override
   Future<void> register(NimvelloContext context) async {
-    final connectivity = await ConnectivityService(source).init();
+    // Asking the platform can wait: until then the app counts as online, and
+    // a write that cannot be sent is queued anyway.
+    final connectivity = ConnectivityService(source);
     context.put<ConnectivityService>(connectivity);
 
     final session = context.isRegistered<AuthService>()
@@ -116,9 +118,15 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
         );
       });
     }
+  }
 
-    // Replay anything persisted from a previous session immediately if
-    // we're already online, rather than waiting for a connectivity cycle.
+  @override
+  Future<void> afterFirstFrame(NimvelloContext context) async {
+    final connectivity = context.find<ConnectivityService>();
+    final queue = context.find<OfflineRequestQueue>();
+    await connectivity.init();
+    // Replay anything persisted from a previous session if we're already
+    // online, rather than waiting for a connectivity cycle.
     if (connectivity.isOnline.value && queue.pending.isNotEmpty) {
       unawaited(queue.flush());
     }

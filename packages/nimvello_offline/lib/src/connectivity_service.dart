@@ -14,14 +14,23 @@ class ConnectivityService extends GetxService {
   StreamSubscription<bool>? _subscription;
   final List<Future<void> Function()> _onOnlineCallbacks = [];
 
+  bool _closed = false;
+
   ConnectivityService(this.source);
 
   /// Seeds [isOnline] from the current connectivity state and starts
   /// listening for changes. Returns `this` for fluent chaining, mirroring
   /// `StorageService.init()`.
   Future<ConnectivityService> init() async {
-    isOnline.value = await source.isConnected();
-    _subscription = source.onConnectivityChanged.listen(_handleUpdate);
+    try {
+      final online = await source.isConnected();
+      if (!_closed) isOnline.value = online;
+    } finally {
+      // Changes are still worth hearing of when the first look failed.
+      if (!_closed) {
+        _subscription ??= source.onConnectivityChanged.listen(_handleUpdate);
+      }
+    }
     return this;
   }
 
@@ -47,6 +56,7 @@ class ConnectivityService extends GetxService {
 
   @override
   void onClose() {
+    _closed = true;
     _subscription?.cancel();
     _subscription = null;
     super.onClose();

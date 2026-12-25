@@ -786,6 +786,9 @@ void main() {
         final plugin = NimvelloOfflinePlugin(source: source);
 
         await plugin.register(context);
+        // The platform is only asked after the first frame.
+        expect(NimvelloOffline.isOnline, isTrue);
+        await plugin.afterFirstFrame(context);
 
         expect(NimvelloOffline.connectivity, isA<ConnectivityService>());
         expect(NimvelloOffline.queue, isA<OfflineRequestQueue>());
@@ -872,7 +875,11 @@ void main() {
       final plugin = NimvelloOfflinePlugin(source: source);
 
       await plugin.register(context);
-      // register() kicks off the startup flush fire-and-forget; let it run.
+      await pumpEventQueue();
+      expect(receivedPaths, isEmpty, reason: 'not before the first frame');
+
+      await plugin.afterFirstFrame(context);
+      // The startup flush is fire-and-forget; let it run.
       await pumpEventQueue();
 
       expect(receivedPaths, ['/notes']);
