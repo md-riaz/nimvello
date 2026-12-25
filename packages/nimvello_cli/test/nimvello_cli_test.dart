@@ -46,6 +46,50 @@ void main() {
     }
   }, timeout: const Timeout(Duration(minutes: 3)));
 
+  test('new defines the launch color next to colors the app has', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_colors_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final bin = Directory('${temp.path}/bin')..createSync();
+    final flutter = File('${bin.path}/flutter')
+      ..writeAsStringSync('#!/bin/sh\n');
+    await Process.run('chmod', ['+x', flutter.path]);
+    const mine = '<resources><color name="mine">#000000</color></resources>\n';
+    const ours =
+        '<resources><color name="nimvello_launch_background">#000000</color>'
+        '</resources>\n';
+    const res = 'android/app/src/main/res';
+    File existing(String app, String xml) =>
+        File('${temp.path}/$app/$res/values/colors.xml')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(xml);
+    List<String> definitions(String app, String folder) => [
+      for (final file in Directory(
+        '${temp.path}/$app/$res/$folder',
+      ).listSync().whereType<File>())
+        if (file.readAsStringSync().contains(
+          '<color name="nimvello_launch_background">',
+        ))
+          file.uri.pathSegments.last,
+    ];
+
+    for (final (app, xml) in [('plain', mine), ('painted', ours)]) {
+      final colors = existing(app, xml);
+      final result = await Process.run(
+        Platform.resolvedExecutable,
+        ['${Directory.current.path}/bin/nimvello_cli.dart', 'new', app],
+        workingDirectory: temp.path,
+        environment: {'PATH': '${bin.path}:${Platform.environment['PATH']}'},
+      );
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      expect(colors.readAsStringSync(), xml);
+    }
+
+    expect(definitions('plain', 'values'), ['nimvello_colors.xml']);
+    expect(definitions('plain', 'values-night'), ['nimvello_colors.xml']);
+    // A second definition would not build.
+    expect(definitions('painted', 'values'), ['colors.xml']);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   test('new forwards platforms to flutter in the app directory', () async {
     final temp = Directory.systemTemp.createTempSync('nimvello_platforms_');
     addTearDown(() => temp.deleteSync(recursive: true));

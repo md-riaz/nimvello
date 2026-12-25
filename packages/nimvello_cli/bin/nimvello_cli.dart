@@ -605,16 +605,24 @@ void _colorLaunchScreens(String root) {
     }
   }
 
+  void addColor(String folder, String hex) {
+    final directory = Directory(folder);
+    final defined =
+        directory.existsSync() &&
+        directory.listSync().whereType<File>().any(
+          (file) =>
+              file.path.endsWith('.xml') &&
+              definesAndroidLaunchColor(file.readAsStringSync()),
+        );
+    if (!defined) {
+      add(p.join(folder, androidLaunchColorsFile), androidLaunchColors(hex));
+    }
+  }
+
   final res = p.join(root, 'android', 'app', 'src', 'main', 'res');
   if (Directory(res).existsSync()) {
-    add(
-      p.join(res, 'values', 'colors.xml'),
-      androidLaunchColors(launchColorLight),
-    );
-    add(
-      p.join(res, 'values-night', 'colors.xml'),
-      androidLaunchColors(launchColorDark),
-    );
+    addColor(p.join(res, 'values'), launchColorLight);
+    addColor(p.join(res, 'values-night'), launchColorDark);
     for (final folder in ['drawable', 'drawable-v21']) {
       edit(
         p.join(res, folder, 'launch_background.xml'),

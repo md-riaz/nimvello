@@ -12,7 +12,15 @@ const launchColorDark = '121318';
 
 const _androidColor = '@color/nimvello_launch_background';
 
-/// `res/values[-night]/colors.xml`.
+/// `res/values[-night]/nimvello_colors.xml`. A file of its own, because the
+/// app may already have a `colors.xml`.
+const androidLaunchColorsFile = 'nimvello_colors.xml';
+
+/// Whether [xml], a file of a `res/values` folder, defines the launch color,
+/// which a second definition would break the build with.
+bool definesAndroidLaunchColor(String xml) =>
+    xml.contains('name="nimvello_launch_background"');
+
 String androidLaunchColors(String hex) =>
     '''<?xml version="1.0" encoding="utf-8"?>
 <resources>
