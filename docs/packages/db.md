@@ -98,6 +98,8 @@ Each upgrade step runs in one transaction together with `PRAGMA user_version`. I
 
 This has been tested with the native executor, not with the Web one.
 
+The transaction protects only upgrades that run from now on. A database that an earlier `nimvello_db` version left half upgraded, with a schema change committed but `user_version` not raised, stays that way, and the step runs again. Existing steps that such a database may meet still need `addColumnIfMissing` or `IF NOT EXISTS`, as in [Retry-safe schema changes](#retry-safe-schema-changes).
+
 SQLite refuses or ignores some statements inside a transaction: `VACUUM`, `PRAGMA journal_mode`, `PRAGMA foreign_keys`, and `BEGIN`. Put them in a migration of their own that opts out:
 
 ```dart
