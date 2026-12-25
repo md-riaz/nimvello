@@ -236,4 +236,44 @@ void main() {
       semantics.dispose();
     });
   });
+
+  for (final (name, trailing) in <(String, Widget)>[
+    ('Spacer', const Spacer()),
+    (
+      'Expanded with a Spacer',
+      const Expanded(child: Column(children: [Spacer(), Icon(Icons.help)])),
+    ),
+    (
+      'Expanded with a ListView',
+      Expanded(
+        child: SizedBox(width: 72, child: ListView(children: const [])),
+      ),
+    ),
+  ]) {
+    for (final footer in <Widget?>[null, const Text('status')]) {
+      testWidgets('rail lays out a $name trailing, footer: $footer', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(900, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AdaptiveShell(
+              destinations: const [
+                ShellDestination(icon: Icons.home, label: 'A'),
+                ShellDestination(icon: Icons.star, label: 'B'),
+              ],
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+              railTrailing: trailing,
+              statusFooter: footer,
+              body: const SizedBox(),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }

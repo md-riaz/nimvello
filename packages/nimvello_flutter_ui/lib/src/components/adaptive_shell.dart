@@ -223,12 +223,14 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           widget.railLeading,
         );
         // The rail scrolls on short screens, where a flex child cannot lay
-        // out. A flexed trailing slot is pinned to the bottom instead.
+        // out. A flexed trailing slot stays outside the scrolled part.
         final railTrailing = widget.railTrailing;
-        final flexedTrailing = railTrailing is Flexible;
+        final flexedTrailing =
+            railTrailing is Flexible || railTrailing is Spacer;
         final effectiveRailTrailing = _buildRailTrailing(
-          flexedTrailing ? railTrailing.child : railTrailing,
+          railTrailing,
           widget.statusFooter,
+          flexed: flexedTrailing,
         );
         final showBottomBar = compact && widget.destinations.length >= 2;
         final suppliedAppBar = widget.appBar;
@@ -359,12 +361,17 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     return Column(mainAxisSize: MainAxisSize.min, children: [first, second]);
   }
 
-  Widget? _buildRailTrailing(Widget? railTrailing, Widget? statusFooter) {
+  Widget? _buildRailTrailing(
+    Widget? railTrailing,
+    Widget? statusFooter, {
+    required bool flexed,
+  }) {
     if (railTrailing == null && statusFooter == null) return null;
     if (statusFooter == null) return railTrailing;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    final column = Column(
+      mainAxisSize: flexed ? MainAxisSize.max : MainAxisSize.min,
       children: [?railTrailing, statusFooter],
     );
+    return flexed ? Expanded(child: column) : column;
   }
 }
