@@ -4,6 +4,10 @@
 
 ---
 
+## Startup
+
+`Nimvello.boot()` only does what picks the first route and paints it. Notifications, the auth resume, plugins' `afterFirstFrame` and the app's own tasks run after the first frame. See [Startup performance](performance.md).
+
 ## UI boundary
 
 Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Nimvello.boot. Without a presenter, messages are no-ops and confirmation throws. nimvello_flutter_ui is an optional Material theme foundation; see [nimvello_flutter_ui](packages/ui.md).

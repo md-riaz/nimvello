@@ -32,9 +32,14 @@ Future<void> main() async {
 |---|---|---|
 | `storage` | `storage` | Opening preferences and secure storage |
 | `auth` | `auth` | Restoring the saved session |
-| `notifications` | `notifications` | Notification setup, only when a session was restored and the config asks for it |
-| `plugin` | The plugin's name | Each plugin's `register`, such as `nimvello_db` opening its database |
+| `plugin` | The plugin's name | Each plugin's `register` |
+| `auth` | `resume` | Asking the auth driver to reconnect, after the first frame |
+| `notifications` | `notifications` | Notification setup, after the first frame, when notifications are enabled |
+| `plugin` | `after_first_frame`, with the plugin as `parent` | Each plugin's `afterFirstFrame` |
+| `app` | `translations`, `app_task` | The other languages, and each of boot's `afterFirstFrame` tasks |
 | `app` | Your own name | Steps you pass to `timer.measure` and milestones you pass to `timer.mark` |
+
+The report covers `boot()` up to its return. The steps [after the first frame](../performance.md) arrive at the observer and in `timer.measurements`.
 
 `outcome` is `success`, `failure`, `cancelled`, or `timeout`. A `TimeoutException` counts as a timeout, and a step that throws `BootCancelledException` counts as cancelled. The error itself is rethrown as usual.
 

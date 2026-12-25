@@ -51,6 +51,8 @@ await Nimvello.setLocale('bn');
 
 Every page shows the new language at once, and the app starts with it from then on. `Nimvello.locale` is the current `Locale`.
 
+Only the current and the first language are read before the first frame, and the others right after it, so switch with `setLocale`, not with `Get.updateLocale`.
+
 An app where nobody has chosen yet starts with the first language of the device that is in `locales`, else with the first of `locales`.
 
 ## Validation messages

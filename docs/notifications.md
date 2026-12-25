@@ -95,7 +95,7 @@ await Nimvello.notify.markAllAsRead();
 
 ## Permission, taps and tokens
 
-When a user is signed in, `Nimvello.boot()` and the login start the adapters, listen for messages and load the notifications. With `NotificationConfig(requestPermissionAfterLogin: false)` this happens without a permission prompt and without registering a device token. Call `Nimvello.notify.requestPermission()` at the moment you want to ask, and again on later starts for a user who agreed: the system does not ask twice, and the token is registered.
+When a user is signed in, the login, and `Nimvello.boot()` after the first frame, start the adapters, listen for messages and load the notifications. `Nimvello.ready` completes when boot's start is done. With `NotificationConfig(requestPermissionAfterLogin: false)` this happens without a permission prompt and without registering a device token. Call `Nimvello.notify.requestPermission()` at the moment you want to ask, and again on later starts for a user who agreed: the system does not ask twice, and the token is registered.
 
 A tap on a push or local notification goes to `onNotificationTap` when you pass one to `boot()`, else to the notification's `route`. A tap that arrives before there is a screen, such as the one that launched the app, waits for it.
 

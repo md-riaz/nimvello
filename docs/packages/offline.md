@@ -23,7 +23,7 @@ The two are wired together automatically: an `OfflineQueueInterceptor` on the sh
 nimvello install nimvello_offline
 ```
 
-This adds the dependency and wires `NimvelloOfflinePlugin()` into `Nimvello.boot()`. Connectivity tracking starts at once, and any write that fails with a connection error is queued for replay.
+This adds the dependency and wires `NimvelloOfflinePlugin()` into `Nimvello.boot()`. Connectivity is first checked after the first frame, and until then the app counts as online. Queued writes from an earlier run are sent then. Any write that fails with a connection error is queued for replay.
 
 For a list that also opens and changes without a connection, run `nimvello make:module notes --offline` instead. It installs what it needs and writes the table, the pages, and the sync. See [Offline-first](#offline-first-reactive-local-store--write-sync).
 

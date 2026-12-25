@@ -84,6 +84,8 @@ await Nimvello.boot(
 );
 ```
 
+The database opens with its first query, so that it doesn't delay the first frame. Its migrations run then, and a failed one makes that query and every later one throw; the next launch tries again. Pass `eagerOpen: true` to the plugin (or to `fromSchema`) to open and migrate during boot instead, so that a failure fails the boot.
+
 `AppDatabase.inMemory(appDbSchema)` opens an isolated in-memory SQLite database on native platforms (Dart VM / Flutter tests) with the same version and migrations; on Web it throws `UnsupportedError`.
 
 `DbSchema.fromMigrations(...)` derives the schema version from the highest migration version, with a minimum of 1. Use `DbSchema(version: ..., migrations: ...)` to retain an existing database version that was set independently of its migration list. Switching to a different version on an existing database can trigger an upgrade or downgrade.

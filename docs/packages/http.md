@@ -32,6 +32,17 @@ final client = ApiHttpClient(
 );
 ```
 
+In a Nimvello app, pass `trustedOrigins` and the [timeouts](#timeouts) to `NimvelloConfig`:
+
+```dart
+NimvelloConfig(
+  appName: 'My App',
+  apiBaseUrl: 'https://api.example.com',
+  trustedOrigins: [Uri.parse('https://files.example.com')],
+  receiveTimeout: const Duration(minutes: 2),
+);
+```
+
 On a client that already exists, such as `Nimvello.api`, add to
 `client.trustedOrigins`. Your app decides where
 tokens are stored. `cancelUserScope()` cancels outstanding user-scoped requests
@@ -48,7 +59,7 @@ end the session.
 | `sendTimeout` | 30 seconds | Sending a request body |
 
 Pass `null` to turn one off. With `Nimvello.api`, set
-`Nimvello.api.dio.options.receiveTimeout` and its siblings. Options on a single
+`connectTimeout`, `receiveTimeout` and `sendTimeout` on `NimvelloConfig`. Options on a single
 request win.
 
 Transfers are not held to the inherited limits where those would cut them off.

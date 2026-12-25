@@ -87,6 +87,10 @@ Each native capability has a **port interface** in `ports.dart`, implemented onc
 - Cold-start event buffering until the first listener attaches
 - Graceful degradation — a port that fails is listed in `capabilities.problems`
 
+## Startup order
+
+Before the first frame the plugin claims the single instance, sets the window up and applies a [hidden start](../performance.md#two-stages), which needs the tray. Without a hidden start the tray, hotkeys, protocol links, auto-start, power events and the overlay are set up after the first frame, so their `capabilities` are `false` until `Nimvello.ready`. A call that needs one of them, such as `setTrayTooltip` or `registerHotkey`, waits for the setup. A window that is closed before the tray is ready quits instead of hiding.
+
 ## Resolved packages
 
 | Capability | Package | Version | Notes |
