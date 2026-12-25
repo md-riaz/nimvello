@@ -1,0 +1,29 @@
+import 'package:nimvello_cli/src/linux_runner.dart';
+import 'package:test/test.dart';
+
+const _cmake = r'''
+add_executable(${BINARY_NAME} "main.cc")
+
+target_link_libraries(${BINARY_NAME} PRIVATE flutter)
+''';
+
+void main() {
+  test('links the system unwinder ahead of the engine, once', () {
+    final linked = linkSystemUnwinder(_cmake)!;
+
+    expect(linksSystemUnwinder(_cmake), isFalse);
+    expect(linksSystemUnwinder(linked), isTrue);
+    expect(linked.indexOf('-lgcc_s'), lessThan(linked.indexOf('PRIVATE flu')));
+    expect(linkSystemUnwinder(linked), linked);
+  });
+
+  test('keeps the line endings of the file', () {
+    final linked = linkSystemUnwinder(_cmake.replaceAll('\n', '\r\n'))!;
+
+    expect(linked.replaceAll('\r\n', ''), isNot(contains('\n')));
+  });
+
+  test('leaves a runner it does not know alone', () {
+    expect(linkSystemUnwinder('add_executable(app main.cc)\n'), isNull);
+  });
+}

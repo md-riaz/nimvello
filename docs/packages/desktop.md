@@ -59,7 +59,14 @@ await Nimvello.boot(
 
 ### Linux and Windows
 
-To build on Linux, install Flutter's Linux packages and `libsecret-1-dev`. Users need `libsecret-1-0` and a keyring such as GNOME Keyring. To build on Windows, install the **C++ ATL** component of Visual Studio.
+To build on Linux, install Flutter's Linux packages and `libsecret-1-dev`. Users need `libsecret-1-0` and a keyring such as GNOME Keyring. Without a keyring the app starts, but [nobody can stay signed in](../auth.md#when-secure-storage-is-unavailable). To build on Windows, install the **C++ ATL** component of Visual Studio.
+
+Flutter's Linux engine exports part of its own unwinder, which makes the app abort where a plugin catches a C++ exception, as secure storage does without a keyring ([flutter#196402](https://github.com/flutter/flutter/issues/196402)). `nimvello new` adds the fix to `linux/runner/CMakeLists.txt`. In an existing app, or after `flutter create --platforms=linux`, add it above `target_link_libraries`; `nimvello doctor` reports when it is missing:
+
+```cmake
+target_link_options(${BINARY_NAME} PRIVATE
+  "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+```
 
 ## Architecture
 

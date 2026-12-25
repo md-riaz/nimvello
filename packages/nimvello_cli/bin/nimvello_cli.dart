@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:nimvello_cli/nimvello_cli.dart';
 import 'package:nimvello_cli/src/launch_screen.dart';
+import 'package:nimvello_cli/src/linux_runner.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
@@ -747,6 +748,11 @@ Future<void> _new(List<String> args) async {
       );
     }
     _colorLaunchScreens(root.path);
+    final runner = File(p.join(root.path, linuxRunnerCMake));
+    if (runner.existsSync()) {
+      final linked = linkSystemUnwinder(runner.readAsStringSync());
+      if (linked != null) runner.writeAsStringSync(linked);
+    }
   }
 
   _write(p.join(root.path, 'pubspec.yaml'), _pubspec(packageName, root.path));
@@ -2244,6 +2250,13 @@ void _doctor() {
     mainContent: mainFile.existsSync() ? mainContent : null,
   )) {
     warn(warning);
+  }
+  final runner = File(p.join(Directory.current.path, linuxRunnerCMake));
+  if (runner.existsSync() && !linksSystemUnwinder(runner.readAsStringSync())) {
+    warn(
+      '$linuxRunnerCMake: without a keyring this Linux app aborts at start. '
+      'Add this above `target_link_libraries`:\n\n$linuxUnwinderLink',
+    );
   }
   if (pubspecDeclaresDependency(pubspecContent, 'nimvello_fcm')) {
     if (Directory('android').existsSync() &&

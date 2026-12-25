@@ -27,7 +27,7 @@ Run the same command again to update it. Then use `nimvello` from the generated 
 | `nimvello make:pwa [--force]` | Write a production web manifest and an offline service worker. |
 | `nimvello install:push --fcm \| --local [--force]` | Turn notifications on and write FCM or local-notification setup reminders. |
 | `nimvello install <package> [--no-pub-get] [--no-wire]` | Add an official Nimvello package and wire it into Nimvello.boot() when it can be. |
-| `nimvello doctor` | Check the nimvello dependency, Nimvello.boot() wiring, unwired plugins, the managed AGENTS.md section, and the Flutter/Dart baseline. |
+| `nimvello doctor` | Check the nimvello dependency, Nimvello.boot() wiring, unwired plugins, the Linux runner, the managed AGENTS.md section, and the Flutter/Dart baseline. |
 | `nimvello make:agents` | Write or refresh the managed Nimvello section in AGENTS.md. |
 | `nimvello search <query> [--type <type>] [--limit <n>] [--json]` | Search components, templates, docs topics, packages, and commands. |
 | `nimvello template [<id>] [--dry-run] [--json] [--force]` | List, inspect, or generate a source-owned template. |
