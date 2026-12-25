@@ -588,7 +588,7 @@ void _printHelp() {
 Future<void> _new(List<String> args) async {
   final parsed = _Args(args)
     ..parse(
-      flags: {'with-users', 'no-platforms', 'no-pub-get'},
+      flags: {'with-users', 'no-platforms', 'no-pub-get', 'force'},
       options: {'platforms'},
     );
   if (parsed.positional.isEmpty) _fail('Missing app name.');
@@ -609,9 +609,25 @@ Future<void> _new(List<String> args) async {
   final appName = p.basename(p.normalize(rootName));
   final packageName = _snake(appName);
   final title = _title(packageName);
+  if (isReservedAppName(packageName)) {
+    _fail(
+      "'$packageName' cannot be the name of an app: it is a Dart word, a "
+      'package that the app depends on, or a Flutter class. Choose another '
+      'name.',
+    );
+  }
   if (File(p.join(rootName, 'lib', 'app', 'routes', 'app_router.dart'))
       .existsSync()) {
     _fail('$rootName already holds a Nimvello app. Choose another name.');
+  }
+  if (!parsed.flag('force') &&
+      (File(p.join(rootName, 'pubspec.yaml')).existsSync() ||
+          File(p.join(rootName, 'lib', 'main.dart')).existsSync())) {
+    _fail(
+      '$rootName already holds a project. Choose another name, or pass '
+      '--force to overwrite its pubspec.yaml, lib/main.dart and the other '
+      'app files.',
+    );
   }
   final root = Directory(rootName)..createSync(recursive: true);
   if (platforms != null) {
@@ -729,7 +745,8 @@ void main() {
 }
 ''',
   );
-  _write(p.join(root.path, 'AGENTS.md'), upsertNimvelloAgentsSection(''));
+  final agents = File(p.join(root.path, 'AGENTS.md'));
+  _write(agents.path, upsertNimvelloAgentsSection(_readIfExists(agents)));
   stdout.writeln('Created Nimvello app: $rootName');
   var fetched = false;
   if (pubGet) {

@@ -99,7 +99,7 @@ const nimvelloCommands = <NimvelloCommand>[
   NimvelloCommand(
     'new',
     '<name> [--platforms=<list>] [--with-users] [--no-platforms] '
-        '[--no-pub-get]',
+        '[--no-pub-get] [--force]',
     'Create a Nimvello app for Android, iOS, and web, or for the listed '
         'platforms, optionally starting with a sample users list.',
   ),
@@ -471,6 +471,36 @@ String enableNotifications(String main) => main.replaceFirst(
   ),
   '',
 );
+
+/// Whether an app cannot be called [name]: a reserved word of Dart, a package
+/// in the dependencies of a generated app (pub refuses a package that depends
+/// on itself), or `material`, whose app class would be `MaterialApp`.
+bool isReservedAppName(String name) =>
+    _dartReservedWords.contains(name) ||
+    _appDependencies.contains(name) ||
+    nimvelloPackageCatalog.containsKey(name) ||
+    name == 'material';
+
+const _dartReservedWords = {
+  'assert', 'await', 'break', 'case', 'catch', 'class', 'const', 'continue',
+  'default', 'do', 'else', 'enum', 'extends', 'false', 'final', 'finally',
+  'for', 'if', 'in', 'is', 'new', 'null', 'rethrow', 'return', 'super',
+  'switch', 'this', 'throw', 'true', 'try', 'var', 'void', 'while', 'with',
+  'yield', //
+};
+
+const _appDependencies = {
+  'args', 'async', 'characters', 'clock', 'collection', 'crypto', 'dio',
+  'drift', 'ffi', 'file', 'file_picker', 'flutter', 'flutter_lints',
+  'flutter_localizations', 'flutter_secure_storage', 'flutter_test',
+  'flutter_web_plugins', 'get', 'hooks', 'http', 'http_parser',
+  'image_picker', 'intl', 'jni', 'logger', 'logging', 'matcher',
+  'material_color_utilities', 'material_ui', 'meta', 'mime', 'nimvello',
+  'nimvello_cli', 'nimvello_notifications', 'nimvello_storage', 'path',
+  'path_provider', 'platform', 'shared_preferences', 'sky_engine', 'sqlite3',
+  'stack_trace', 'test_api', 'typed_data', 'vector_math', 'vm_service', 'web',
+  'win32', 'xml', 'yaml', //
+};
 
 /// Lets a release build reach the API: Flutter's Android template asks for
 /// network access in debug and profile builds only.

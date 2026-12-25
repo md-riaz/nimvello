@@ -9,6 +9,43 @@ import 'package:yaml/yaml.dart';
 const _appFilesOnly = ['--no-platforms', '--no-pub-get'];
 
 void main() {
+  test('new does not overwrite another project without --force', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_existing_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+    Future<ProcessResult> run(List<String> args) => Process.run(
+      Platform.resolvedExecutable,
+      [cli, ...args, ..._appFilesOnly],
+      workingDirectory: temp.path,
+    );
+    final app = Directory('${temp.path}/app/lib')..createSync(recursive: true);
+    final pubspec = File('${temp.path}/app/pubspec.yaml')
+      ..writeAsStringSync('name: mine\n');
+    final main = File('${app.path}/main.dart')..writeAsStringSync('// mine\n');
+    final agents = File('${temp.path}/app/AGENTS.md')
+      ..writeAsStringSync('# My rules\n');
+
+    final refused = await run(['new', 'app']);
+    expect(refused.exitCode, 64);
+    expect(refused.stderr, contains('--force'));
+    expect(pubspec.readAsStringSync(), 'name: mine\n');
+    expect(main.readAsStringSync(), '// mine\n');
+    expect(agents.readAsStringSync(), '# My rules\n');
+
+    final forced = await run(['new', 'app', '--force']);
+    expect(forced.exitCode, 0, reason: forced.stderr.toString());
+    expect(pubspec.readAsStringSync(), startsWith('name: app\n'));
+    expect(agents.readAsStringSync(), startsWith('# My rules\n'));
+    expect(agents.readAsStringSync(), contains('nimvello'));
+
+    for (final name in ['material', 'flutter', 'nimvello', 'get', 'class']) {
+      final reserved = await run(['new', name]);
+      expect(reserved.exitCode, 64, reason: name);
+      expect(reserved.stderr, contains('cannot be the name'));
+      expect(Directory('${temp.path}/$name').existsSync(), isFalse);
+    }
+  });
+
   test('new forwards platforms to flutter in the app directory', () async {
     final temp = Directory.systemTemp.createTempSync('nimvello_platforms_');
     addTearDown(() => temp.deleteSync(recursive: true));

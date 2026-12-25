@@ -15,7 +15,7 @@ Run the same command again to update it. Then use `nimvello` from the generated 
 <!-- generated:cli-commands source=packages/nimvello_cli/lib/nimvello_cli.dart — do not edit; run tool/check_docs.sh --write -->
 | Command | What it does |
 |---|---|
-| `nimvello new <name> [--platforms=<list>] [--with-users] [--no-platforms] [--no-pub-get]` | Create a Nimvello app for Android, iOS, and web, or for the listed platforms, optionally starting with a sample users list. |
+| `nimvello new <name> [--platforms=<list>] [--with-users] [--no-platforms] [--no-pub-get] [--force]` | Create a Nimvello app for Android, iOS, and web, or for the listed platforms, optionally starting with a sample users list. |
 | `nimvello list` | List available commands. |
 | `nimvello make:migration <name>` | Generate a database migration. |
 | `nimvello make:repository <name>` | Generate a data repository. |
