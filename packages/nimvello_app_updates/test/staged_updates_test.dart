@@ -109,6 +109,16 @@ class _StagedAdapter extends _PlainAdapter implements StagedUpdateAdapter {
   final events = StreamController<UpdateState>.broadcast();
   final pending = Completer<UpdateAction>();
   int downloads = 0;
+  Completer<UpdateStatus>? checking;
+  UpdateStatus status = UpdateStatus.available;
+
+  @override
+  Future<UpdateCheck> check() async => (
+    status: checking == null ? status : await checking!.future,
+    version: null,
+    canUpdateInApp: true,
+    error: null,
+  );
 
   @override
   Stream<UpdateState> get states => events.stream;
@@ -375,6 +385,88 @@ void main() {
     expect(await updates.install(offer), UpdateAction.unsupported);
     expect(_phase(updates), UpdatePhase.idle);
     expect(await updates.downloadReady.isEmpty, isTrue);
+  });
+
+  /// An adapter whose download was seen to start, with nothing heard after.
+  Future<(NimvelloAppUpdates, _StagedAdapter)> downloading() async {
+    final adapter = _StagedAdapter()..status = UpdateStatus.downloading;
+    final updates = NimvelloAppUpdates(adapter: adapter);
+    addTearDown(updates.dispose);
+    await updates.check();
+    expect(_phase(updates), UpdatePhase.downloading);
+    return (updates, adapter);
+  }
+
+  test('a check finds a download that finished unheard', () async {
+    final (updates, adapter) = await downloading();
+    var ready = 0;
+    updates.downloadReady.listen((_) => ready++);
+    adapter.status = UpdateStatus.readyToInstall;
+
+    await updates.check();
+    await pumpEventQueue();
+
+    expect(_phase(updates), UpdatePhase.downloaded);
+    expect(ready, 1);
+  });
+
+  test('a check finds a download that failed unheard', () async {
+    final (updates, adapter) = await downloading();
+    adapter.status = UpdateStatus.available;
+
+    await updates.check();
+
+    expect(_phase(updates), UpdatePhase.idle);
+  });
+
+  test('a check does not end a request in flight', () async {
+    final adapter = _StagedAdapter();
+    final updates = NimvelloAppUpdates(adapter: adapter);
+    addTearDown(updates.dispose);
+    final download = updates.download(_offer);
+
+    for (final status in [
+      UpdateStatus.available,
+      UpdateStatus.readyToInstall,
+    ]) {
+      adapter.status = status;
+      await updates.check();
+      expect(_phase(updates), UpdatePhase.pending);
+    }
+    adapter.pending.complete(UpdateAction.downloadStarted);
+    await download;
+  });
+
+  test('a check older than the latest state does not replace it', () async {
+    final adapter = _StagedAdapter()..checking = Completer<UpdateStatus>();
+    final updates = NimvelloAppUpdates(adapter: adapter);
+    addTearDown(updates.dispose);
+    final check = updates.check();
+    adapter.pending.complete(UpdateAction.downloadStarted);
+    await updates.download(_offer);
+    adapter.checking!.complete(UpdateStatus.available);
+
+    await check;
+
+    expect(_phase(updates), UpdatePhase.pending);
+  });
+
+  test('a check during a Windows download does not end it', () async {
+    final store = _Store();
+    final updates = _windows();
+    final download = updates.download(_offer);
+    await pumpEventQueue();
+    final reply = store.reply!;
+    await store.progress('download', 0.4);
+    expect(await download, UpdateAction.downloadStarted);
+
+    // The Store still lists the update as available.
+    await updates.check();
+    expect(_phase(updates), UpdatePhase.downloading);
+
+    reply.complete({'outcome': 'downloaded', 'package': store.package});
+    await pumpEventQueue();
+    expect(_phase(updates), UpdatePhase.downloaded);
   });
 
   test('a second call does not reach a custom adapter', () async {

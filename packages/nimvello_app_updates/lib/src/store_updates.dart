@@ -81,6 +81,12 @@ abstract interface class StagedUpdateAdapter implements StoreUpdateAdapter {
   Future<UpdateAction> install(UpdateCheck offer);
 }
 
+/// An adapter whose store request can outlast the call that started it, and
+/// whose checks do not report it.
+abstract interface class _RequestTracking {
+  bool get isRequestRunning;
+}
+
 /// Host storage for the Windows "already downloaded" marker.
 ///
 /// The Microsoft Store does not say whether an offered update is already on the
@@ -156,6 +162,9 @@ class NimvelloAppUpdates {
   final _ready = StreamController<void>.broadcast();
   StreamSubscription<UpdateState>? _states;
 
+  /// Counts the states, to tell whether a check is older than the latest one.
+  int _revision = 0;
+
   bool get isDeferred => shouldDefer?.call() ?? false;
 
   /// The current download or install state. It stays [UpdatePhase.idle] for an
@@ -189,6 +198,7 @@ class NimvelloAppUpdates {
 
   void _setState(UpdateState next, {bool announce = true}) {
     if (_disposed) return;
+    _revision++;
     final wasDownloaded = _state.value.phase == UpdatePhase.downloaded;
     _state.value = next;
     if (announce && !wasDownloaded && next.phase == UpdatePhase.downloaded) {
@@ -202,23 +212,39 @@ class NimvelloAppUpdates {
 
   Future<UpdateCheck> _check() async {
     try {
+      final revision = _revision;
       final result =
           await adapter?.check() ?? _result(UpdateStatus.unsupported);
-      _observe(result.status);
+      _observe(result.status, current: revision == _revision);
       return result;
     } catch (error) {
       return _result(UpdateStatus.failed, error: error);
     }
   }
 
-  void _observe(UpdateStatus status) {
+  /// Whether the answer of a check also replaces a `pending` or `downloading`
+  /// phase, whose end this instance may have missed. Not while a request it
+  /// made is running, nor when a state arrived after the check started.
+  bool _abandoned(bool current) {
+    final store = adapter;
+    return current &&
+        !_updating &&
+        !(store is _RequestTracking &&
+            (store as _RequestTracking).isRequestRunning) &&
+        (_state.value.phase == UpdatePhase.pending ||
+            _state.value.phase == UpdatePhase.downloading);
+  }
+
+  void _observe(UpdateStatus status, {required bool current}) {
     if (adapter is! StagedUpdateAdapter) return;
-    if (status == UpdateStatus.readyToInstall && !_active) {
+    if (status == UpdateStatus.readyToInstall &&
+        (!_active || _abandoned(current))) {
       _setState(const UpdateState(UpdatePhase.downloaded, progress: 1));
     } else if (status == UpdateStatus.downloading) {
       if (!_active) _setState(const UpdateState(UpdatePhase.downloading));
       _watch();
-    } else if (status == UpdateStatus.upToDate && !_active) {
+    } else if (status == UpdateStatus.upToDate && !_active ||
+        status == UpdateStatus.available && _abandoned(current)) {
       _setState(const UpdateState(UpdatePhase.idle));
     }
   }
@@ -358,7 +384,7 @@ UpdateCheck _result(
   error: error,
 );
 
-class _OfficialStoreAdapter implements StagedUpdateAdapter {
+class _OfficialStoreAdapter implements StagedUpdateAdapter, _RequestTracking {
   _OfficialStoreAdapter({required this.android, this.markerStore});
 
   static const _channel = MethodChannel('dev.nimvello/app_updates');
@@ -369,6 +395,13 @@ class _OfficialStoreAdapter implements StagedUpdateAdapter {
   final bool android;
   final UpdateMarkerStore? markerStore;
   String? _marker;
+
+  /// Windows requests that have not been answered. A check there says
+  /// `available` while the Store downloads.
+  int _requests = 0;
+
+  @override
+  bool get isRequestRunning => _requests > 0;
 
   @override
   Stream<UpdateState> get states {
@@ -535,6 +568,7 @@ class _OfficialStoreAdapter implements StagedUpdateAdapter {
 
   Future<UpdateAction> _invokeWindows(String method) async {
     final downloading = method == 'download';
+    _requests++;
     try {
       final reply = await _channel.invokeMapMethod<String, Object?>(method);
       switch (reply?['outcome']) {
@@ -561,6 +595,8 @@ class _OfficialStoreAdapter implements StagedUpdateAdapter {
       if (error.code == 'store_busy') return UpdateAction.deferred;
     } catch (_) {
       // Reported as failed.
+    } finally {
+      _requests--;
     }
     if (downloading) _windows.add(const UpdateState(UpdatePhase.failed));
     return UpdateAction.failed;

@@ -93,7 +93,11 @@ tell them apart (`unsupported` or `upToDate`).
 `install` accepts the offer that was downloaded, or one whose status is
 `readyToInstall`. A cancelled or failed install returns `cancelled` or `failed`
 and leaves the phase at `downloaded`, so the user can try again. Call `check()` on
-resume to find a download that finished while the app was away.
+resume to find a download that finished while the app was away. Its answer also
+replaces a `pending` or `downloading` phase whose end was missed: `readyToInstall`
+makes it `downloaded`, and `available` makes it `idle`. A request that is still
+running is not touched. A custom adapter's `check()` must report `downloading`
+while a download it started is running.
 
 ### Remember a Windows download across restarts
 
