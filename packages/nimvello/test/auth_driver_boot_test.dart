@@ -71,9 +71,23 @@ void main() {
     expect(Nimvello.auth.check, isFalse);
     expect(driver.signOuts, [false]);
   });
+
+  test('a reset leaves the last sink without effect', () async {
+    final driver = FakeAuthDriver();
+    await Nimvello.testBoot(config: config, authDriver: driver);
+    await Nimvello.login('me');
+    final auth = Nimvello.auth;
+
+    await Nimvello.reset();
+    driver.sink!.end(AuthEnd.rejected);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(auth.endReason, isNull);
+    expect(driver.signOuts, isEmpty);
+  });
 }
 
-class _NeverResumes extends FakeAuthDriver {
+base class _NeverResumes extends FakeAuthDriver {
   @override
   Future<void> resume(AuthSession session, AuthSink sink) async {
     await super.resume(session, sink);

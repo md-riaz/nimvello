@@ -9,7 +9,7 @@ import 'auth_user.dart';
 /// await Nimvello.login('any credentials');
 /// driver.sink!.link(AuthLink.degraded);
 /// ```
-class FakeAuthDriver extends AuthDriver {
+base class FakeAuthDriver extends AuthDriver {
   FakeAuthDriver({
     this.principal = const AuthUser(id: 1, name: 'Test'),
     this.secret = 'fake-secret',
@@ -39,6 +39,9 @@ class FakeAuthDriver extends AuthDriver {
   final credentials = <Object>[];
 
   int resumes = 0;
+
+  /// The sinks that [cancel] received.
+  final cancelled = <AuthSink>[];
 
   /// The `revoke` of each [signOut].
   final signOuts = <bool>[];
@@ -71,6 +74,9 @@ class FakeAuthDriver extends AuthDriver {
     resumes++;
     this.sink = sink;
   }
+
+  @override
+  Future<void> cancel(AuthSink sink) async => cancelled.add(sink);
 
   @override
   Future<void> signOut(AuthSession session, {required bool revoke}) async =>

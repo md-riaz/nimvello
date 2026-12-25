@@ -30,6 +30,7 @@ class ApiHttpClient extends GetxService {
   final Set<Uri> trustedOrigins;
 
   static const _tokenKey = '_nimvello_token';
+  static const _bearerKey = '_nimvello_bearer';
 
   /// `false` in `RequestOptions.extra` of a request that is sent with
   /// `userScoped: false`, such as a login or a password reset. Interceptors can
@@ -88,7 +89,9 @@ class ApiHttpClient extends GetxService {
         onRequest: (options, handler) async {
           options.extra.putIfAbsent(requestPathExtra, () => options.path);
           _spareTransfers(options);
-          final token = _trusts(options.uri) ? await readToken?.call() : null;
+          final token = !_trusts(options.uri)
+              ? null
+              : options.extra[_bearerKey] as String? ?? await readToken?.call();
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
             options.extra[_tokenKey] = token;
@@ -203,15 +206,16 @@ class ApiHttpClient extends GetxService {
 
   /// Sends a POST outside the user scope and cancels it after [limit]. A plain
   /// `Future.timeout` would leave the request running, and an interceptor that
-  /// retries it later would send whichever token is stored by then.
-  Future<void> postWithin(Duration limit, String path) async {
+  /// retries it later would send whichever token is stored by then. With a
+  /// [token], that one is sent instead of the stored one.
+  Future<void> postWithin(Duration limit, String path, {String? token}) async {
     final cancelToken = CancelToken();
     final timer = Timer(limit, () => cancelToken.cancel('No answer in time.'));
     try {
       await dio.post<Object?>(
         path,
         cancelToken: cancelToken,
-        options: _options(false),
+        options: Options(extra: {userScopedExtra: false, _bearerKey: ?token}),
       );
     } on DioException catch (error) {
       throw _normalize(error);

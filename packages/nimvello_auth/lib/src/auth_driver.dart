@@ -5,7 +5,7 @@ import 'auth_user.dart';
 /// registrar, a hardware key.
 ///
 /// [TokenApiAuthDriver] is the default. See "Custom drivers" in the auth guide.
-abstract class AuthDriver {
+abstract base class AuthDriver {
   const AuthDriver();
 
   /// How the session takes part in HTTP requests, or `null` when it doesn't:
@@ -17,11 +17,20 @@ abstract class AuthDriver {
 
   /// Signs in with [credentials], whose type the driver defines. Throws when
   /// they are refused. [sink] belongs to the session that this creates.
+  ///
+  /// With an [http], send the request with `userScoped: false`, so that a wrong
+  /// password doesn't end the current session.
   Future<AuthResult> signIn(Object credentials, AuthSink sink);
 
   /// Answers the [challenge] of an [AuthChallenged] result.
   Future<AuthResult> answer(Object challenge, Object answer, AuthSink sink) =>
       throw UnsupportedError('$runtimeType has no challenges to answer.');
+
+  /// Gives up on the [signIn] or [answer] that received [sink], or on the
+  /// challenge that they returned: a logout or another sign-in took over. Stop
+  /// what is still under way, and let that call complete. A session that it
+  /// returns anyway is ended with [signOut].
+  Future<void> cancel(AuthSink sink) async {}
 
   /// Whether the [saved] session is still one, and as what. Runs during boot,
   /// so it must be quick and must not wait for the network; [resume] does that.
@@ -35,6 +44,10 @@ abstract class AuthDriver {
   /// Ends what [signIn] or [resume] started. With [revoke] the user signed out,
   /// so tell the server; without it the server has already ended the session.
   /// Local sign-out goes on when this fails or takes too long.
+  ///
+  /// It also ends a sign-in that was cancelled or couldn't be stored. So end
+  /// only [session], with its own [AuthSession.secret]: the stored token can be
+  /// another session's.
   Future<void> signOut(AuthSession session, {required bool revoke}) async {}
 
   /// Loads the signed-in user anew, or `null` when there is nothing to load.
@@ -52,7 +65,7 @@ class HttpAuth {
   final bool endSessionOnUnauthorized;
 
   /// The paths that sign in and out. Their requests are never kept to be sent
-  /// later.
+  /// later. Nor is a request that is made while a sign-in runs.
   final Set<String> endpoints;
 }
 
@@ -100,6 +113,27 @@ class AuthChallengeException implements Exception {
 
   @override
   String toString() => 'Signing in needs an answer to $challenge.';
+}
+
+/// Thrown by `AuthService.signIn`, `login` and `answer` when a logout or another
+/// sign-in gave up on the attempt.
+final class AuthCancelledException implements Exception {
+  const AuthCancelledException();
+
+  @override
+  String toString() => 'The sign-in was cancelled.';
+}
+
+/// Thrown by `AuthService.signIn`, `login` and `answer` when the server ended
+/// the new session before the sign-in was done. A driver with an [HttpAuth]
+/// gets an `ApiException` with `sessionEnded` instead.
+final class AuthSessionEndedException implements Exception {
+  const AuthSessionEndedException(this.reason);
+
+  final AuthEnd reason;
+
+  @override
+  String toString() => 'The session ended right after the login.';
 }
 
 /// How well a session is connected to its server.

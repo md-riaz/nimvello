@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
+import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 
 import '../core/facade.dart';
@@ -45,9 +46,13 @@ abstract class NimvelloController extends GetxController {
               : null) ??
           exception.toString();
       error.value = message;
-      // The app is leaving for the login page, which says why.
-      final sessionEnded = exception is ApiException && exception.sessionEnded;
-      if (reportError && !sessionEnded) Nimvello.feedback.error(message);
+      // The app is leaving for the login page, which says why, or the user
+      // gave up on the sign-in.
+      final quiet =
+          exception is AuthCancelledException ||
+          exception is AuthSessionEndedException ||
+          exception is ApiException && exception.sessionEnded;
+      if (reportError && !quiet) Nimvello.feedback.error(message);
       if (rethrowError) rethrow;
       return null;
     } finally {

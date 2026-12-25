@@ -109,11 +109,28 @@ class AuthService extends GetxService {
 
   AuthSession? _session;
 
-  /// The sink of the current session, the one of a sign-in that still runs, and
-  /// the one of a sign-in that waits for an answer.
+  /// The sink of the current session, the one of a sign-in that still runs, the
+  /// one of a sign-in that waits for an answer, and the one of a session that is
+  /// being stored.
   _Sink? _sink;
   _Sink? _pendingSink;
   _Sink? _challengeSink;
+  _Sink? _openingSink;
+
+  /// The challenge that [answer] takes.
+  Object? _challenge;
+
+  /// Completes when the session that is being stored is done.
+  Future<void>? _opening;
+
+  /// Goes up with every sign-in, logout and [abandon]. A sign-in that isn't the
+  /// latest one anymore is cancelled.
+  int _attempt = 0;
+
+  /// Goes up with every [logout] and [abandon].
+  int _logouts = 0;
+
+  bool _abandoned = false;
 
   /// Counts the sessions that started or ended, so a late answer can't end or
   /// revive the wrong one.
@@ -169,7 +186,7 @@ class AuthService extends GetxService {
   /// `Nimvello.boot()` calls this once the logout hooks are in place.
   void start() {
     final session = _session;
-    if (session == null || !check || _sink != null) return;
+    if (_abandoned || session == null || !check || _sink != null) return;
     final sink = _sink = _Sink(this);
     unawaited(_resume(session, sink));
   }
@@ -193,58 +210,133 @@ class AuthService extends GetxService {
         ),
       };
 
-  /// Signs in with [credentials], whose type the [driver] defines.
+  /// Whether a sign-in waits for the [driver], or its session is being stored.
+  bool get isSigningIn => _pendingSink != null || _openingSink != null;
+
+  /// Signs in with [credentials], whose type the [driver] defines. It takes the
+  /// place of a sign-in that still runs and of an unanswered challenge.
+  ///
+  /// Throws an [AuthCancelledException] when a [logout] or another sign-in takes
+  /// its place in turn.
   Future<AuthResult> signIn(Object credentials) =>
       _signIn((sink) => driver.signIn(credentials, sink));
 
-  /// Answers the [challenge] of [signIn].
-  Future<AuthResult> answer(Object challenge, Object answer) => _signIn(
-    (sink) => driver.answer(challenge, answer, sink),
-    sink: _challengeSink,
-  );
+  /// Answers the [challenge] of [signIn]. Throws a [StateError] when that
+  /// challenge isn't the one that is waiting anymore.
+  Future<AuthResult> answer(Object challenge, Object answer) async {
+    final sink = _challengeSink;
+    if (sink == null || !identical(challenge, _challenge)) {
+      throw StateError('This challenge is no longer pending. Sign in again.');
+    }
+    if (identical(_pendingSink, sink)) {
+      throw StateError('This challenge is already being answered.');
+    }
+    return _signIn(
+      (sink) => driver.answer(challenge, answer, sink),
+      sink: sink,
+    );
+  }
+
+  /// Gives up on the challenge that waits for an answer, and on an answer that
+  /// still runs.
+  void cancelChallenge() {
+    if (_challengeSink == null) return;
+    _cancelAttempts();
+    state.value = _idleState;
+  }
+
+  /// Cancels the running sign-in and the pending challenge, except [keep].
+  void _cancelAttempts({_Sink? keep}) {
+    _attempt++;
+    final cancelled = {?_pendingSink, ?_challengeSink}
+      ..remove(keep)
+      // It is past the driver: a logout revokes its session.
+      ..remove(_openingSink);
+    _pendingSink = null;
+    if (keep == null) {
+      _challengeSink = null;
+      _challenge = null;
+    }
+    for (final sink in cancelled) {
+      unawaited(
+        Future.sync(() => driver.cancel(sink)).catchError((Object error) {
+          debugPrint('The sign-in was not cancelled: $error');
+        }),
+      );
+    }
+  }
 
   Future<AuthResult> _signIn(
     Future<AuthResult> Function(AuthSink sink) attempt, {
     _Sink? sink,
   }) async {
-    // A logout that still runs would clear the session this login creates.
-    if (_runningLogout case final running?) {
-      try {
-        await running;
-      } catch (_) {
-        // The caller of logout gets the error.
-      }
+    _cancelAttempts(keep: sink);
+    final generation = _attempt;
+    final logouts = _logouts;
+    void throwIfCancelled() {
+      if (generation != _attempt) throw const AuthCancelledException();
     }
-    // A new sign-in gives up on a challenge that wasn't answered.
-    if (sink == null) _challengeSink = null;
+
+    // A logout that still runs would clear the session this login creates.
+    await _waitForSession();
+    throwIfCancelled();
     final pending = _pendingSink = sink ?? _Sink(this);
+    pending.updated = null;
     state.value = SessionState.authenticating;
     final AuthResult result;
     try {
       result = await attempt(pending);
+      // Another session may be on its way out, or being stored.
+      await _waitForSession();
+      if (generation != _attempt) {
+        // The driver signed in although nobody waits for it anymore.
+        if (result case AuthSuccess(:final session)) {
+          await _discard(pending.updated ?? session);
+        }
+        throw const AuthCancelledException();
+      }
       if (result case AuthSuccess(:final session)) {
-        await _open(pending.updated ?? session, pending);
+        final opened = Completer<void>();
+        _opening = opened.future;
+        _openingSink = pending;
+        _pendingSink = null;
+        try {
+          await _open(pending.updated ?? session, pending);
+        } finally {
+          if (identical(_openingSink, pending)) _openingSink = null;
+          if (identical(_opening, opened.future)) _opening = null;
+          opened.complete();
+        }
       }
     } catch (_) {
-      // After a wrong answer the same challenge can be answered again.
-      if (!identical(pending, _challengeSink)) _abandon(pending);
+      // A sign-in that took over, or a logout, owns the state by now.
+      throwIfCancelled();
+      if (identical(_pendingSink, pending)) _pendingSink = null;
       if (currentUser.value == null) link.value = null;
       state.value = _idleState;
       rethrow;
     }
-    if (result is AuthChallenged) {
+    if (result case AuthChallenged(:final challenge)) {
+      _pendingSink = null;
       _challengeSink = pending;
+      _challenge = challenge;
       state.value = _idleState;
       return result;
     }
-    final user = currentUser.value!;
-    try {
-      await onLoginSuccess?.call(user);
-    } catch (_) {
-      // A post-login hook failure (features/notifications) must not fail login.
+    if (logouts != _logouts) throw const AuthCancelledException();
+    final user = currentUser.value;
+    if (user != null) {
+      try {
+        await onLoginSuccess?.call(user);
+      } catch (_) {
+        // A post-login hook failure (features/notifications) must not fail
+        // login.
+      }
     }
-    if (sessionExpired) {
+    if (logouts != _logouts) throw const AuthCancelledException();
+    if (_endReason case final reason?) {
       // The server refused the new session while the hook ran.
+      if (driver.http == null) throw AuthSessionEndedException(reason);
       throw const ApiException(
         message: 'The session ended right after the login.',
         statusCode: 401,
@@ -254,34 +346,101 @@ class AuthService extends GetxService {
     return result;
   }
 
+  /// Waits until no logout runs and no session is being stored.
+  Future<void> _waitForSession() async {
+    while (true) {
+      final running = _runningLogout ?? _opening;
+      if (running == null) return;
+      try {
+        await running;
+      } catch (_) {
+        // The caller of logout gets the error.
+      }
+    }
+  }
+
   SessionState get _idleState => currentUser.value == null
       ? SessionState.guest
       : SessionState.authenticated;
 
-  void _abandon(_Sink sink) {
-    if (identical(_pendingSink, sink)) _pendingSink = null;
-    if (identical(_challengeSink, sink)) _challengeSink = null;
-  }
-
-  /// Saves [session] and makes it the current one, reported on by [sink].
+  /// Saves [session] and makes it the current one, reported on by [sink]. When
+  /// it can't be saved, the sign-in is undone.
   Future<void> _open(AuthSession session, _Sink sink) async {
-    final secret = session.secret;
-    if (secret == null) {
-      await tokenStore.clearToken();
-    } else {
-      await tokenStore.setToken(secret);
+    final previous = currentUser.value == null ? null : _session;
+    String? previousSecret;
+    if (previous != null) {
+      try {
+        previousSecret = await tokenStore.getToken();
+      } catch (_) {
+        previousSecret = previous.secret;
+      }
     }
-    await storage.setJson(_userKey, session.principal.toJson());
-    await _saveExpiry(session);
-    _abandon(sink);
-    _session = session;
+    final previousSink = _sink;
+    // Late reports and answers of the last session must not mix in.
+    _sink = null;
+    _sessions++;
+    var saved = session;
+    try {
+      await _save(saved);
+      // The driver can change the session while it is saved.
+      while (sink.updated != null && !identical(sink.updated, saved)) {
+        await _save(saved = sink.updated!);
+      }
+    } catch (_) {
+      await _discard(saved);
+      try {
+        if (previous == null) {
+          await _clearLocalSession();
+        } else {
+          await _save(
+            AuthSession(
+              principal: currentUser.value ?? previous.principal,
+              secret: previousSecret,
+              expiresAt: previous.expiresAt,
+            ),
+          );
+          if (previousSink != null && _runningLogout == null && !_abandoned) {
+            // Ending the new session may have closed the connection.
+            unawaited(_resume(previous, _sink = _Sink(this)));
+          }
+        }
+      } catch (error) {
+        debugPrint('The last session could not be restored: $error');
+        // It waits for this sign-in to be done, then signs out.
+        if (previous != null) _endSession(AuthEnd.expired).ignore();
+      }
+      rethrow;
+    }
+    // Stored: from here a logout or an end has nothing to wait for.
+    _openingSink = null;
+    _opening = null;
+    _session = saved;
     _sink = sink;
-    currentUser.value = session.principal;
+    currentUser.value = saved.principal;
     _endReason = null;
     _sessions++;
     link.value = sink.lastLink;
     state.value = SessionState.authenticated;
     if (sink.ended case final reason?) _onEnd(sink, reason);
+  }
+
+  /// Ends a session that the [driver] made but that isn't kept.
+  Future<void> _discard(AuthSession session) async {
+    try {
+      await driver.signOut(session, revoke: true).timeout(_remoteLogoutTimeout);
+    } catch (error) {
+      debugPrint('The unused session was not signed out: $error');
+    }
+  }
+
+  Future<void> _save(AuthSession session) async {
+    if (session.secret case final secret?) {
+      await tokenStore.setToken(secret);
+    } else {
+      await tokenStore.clearToken();
+    }
+    await storage.setJson(_userKey, session.principal.toJson());
+    await _saveExpiry(session);
   }
 
   Future<void> _saveExpiry(AuthSession session) async {
@@ -293,18 +452,28 @@ class AuthService extends GetxService {
   }
 
   bool _isCurrent(_Sink sink) =>
-      identical(_sink, sink) && _runningLogout == null && !isLoggingOut;
+      !_abandoned &&
+      identical(_sink, sink) &&
+      _runningLogout == null &&
+      !isLoggingOut;
+
+  /// Whether [sink] belongs to a session that hasn't begun yet.
+  bool _isComing(_Sink sink) =>
+      identical(_pendingSink, sink) ||
+      identical(_challengeSink, sink) ||
+      identical(_openingSink, sink);
 
   void _onLink(_Sink sink, AuthLink value) {
     sink.lastLink = value;
     // Without a session the sign-in that runs is the one to show.
     final signingIn =
-        identical(_pendingSink, sink) && currentUser.value == null;
+        (identical(_pendingSink, sink) || identical(_openingSink, sink)) &&
+        currentUser.value == null;
     if (_isCurrent(sink) || signingIn) link.value = value;
   }
 
   Future<void> _onUpdate(_Sink sink, AuthSession session) async {
-    if (identical(_pendingSink, sink) || identical(_challengeSink, sink)) {
+    if (_isComing(sink)) {
       sink.updated = session;
       return;
     }
@@ -334,11 +503,12 @@ class AuthService extends GetxService {
   }
 
   void _onEnd(_Sink sink, AuthEnd reason) {
-    if (identical(_pendingSink, sink) || identical(_challengeSink, sink)) {
+    if (_isComing(sink)) {
       sink.ended = reason;
       return;
     }
-    if (!_isCurrent(sink) || !check) return;
+    // Another sign-in that runs doesn't keep this session.
+    if (!_isCurrent(sink) || currentUser.value == null) return;
     _endSession(reason).ignore();
   }
 
@@ -350,11 +520,29 @@ class AuthService extends GetxService {
     }
   }
 
-  Future<void> logout() => _runningLogout ?? _endSession(null);
+  /// Ends the session, and cancels a sign-in that runs or waits for an answer.
+  Future<void> logout() {
+    _logouts++;
+    _cancelAttempts();
+    return _runningLogout ?? _endSession(null);
+  }
+
+  /// Leaves this service behind: cancels its sign-ins and ignores what the
+  /// [driver] still reports. Nothing stored changes. `Nimvello.reset()` calls
+  /// this.
+  void abandon() {
+    _abandoned = true;
+    _logouts++;
+    _cancelAttempts();
+    _sink = null;
+    _sessions++;
+    if (api.onUnauthorized == _onUnauthorized) api.onUnauthorized = null;
+  }
 
   /// Ends the session whose [token] the server rejected.
   /// Completes with whether that session is over, before its teardown is done.
   Future<bool> _onUnauthorized(String token) async {
+    if (_abandoned) return false;
     final session = _sessions;
     final String? current;
     try {
@@ -364,7 +552,9 @@ class AuthService extends GetxService {
     }
     // Several requests can fail at once, and a logout may already run.
     if (_runningLogout != null) return true;
-    if (!check) return sessionExpired;
+    if (currentUser.value == null || isLoggingOut) return sessionExpired;
+    // A new session is taking this one's place.
+    if (_openingSink != null) return false;
     // The token of an earlier session, or one that was refreshed since.
     if (session != _sessions || current != token) return false;
     _endSession(AuthEnd.expired).ignore();
@@ -372,12 +562,20 @@ class AuthService extends GetxService {
   }
 
   Future<void> _endSession(AuthEnd? reason) {
+    // A session that is being stored is ended once it is complete.
+    final opening = _opening;
+    final ending = opening == null
+        ? _teardown(reason)
+        : opening.then((_) => _teardown(reason));
+    return _runningLogout = ending.whenComplete(() => _runningLogout = null);
+  }
+
+  Future<void> _teardown(AuthEnd? reason) {
     _endReason = reason;
     link.value = null;
     // A session that the server ended can't be revoked.
     Future<void> signOut() => _signOut(revoke: reason == null);
-    return _runningLogout = _startLogout(signOut)
-        .whenComplete(() => _runningLogout = null);
+    return _startLogout(signOut);
   }
 
   Future<void> _startLogout(Future<void> Function() remoteLogout) {
@@ -437,7 +635,6 @@ class AuthService extends GetxService {
     _sessions++;
     _session = null;
     _sink = null;
-    _challengeSink = null;
     link.value = null;
     currentUser.value = null;
     await storage.remove(_userKey);
@@ -454,6 +651,7 @@ class AuthService extends GetxService {
     if (user == null ||
         session != _sessions ||
         _runningLogout != null ||
+        _openingSink != null ||
         isLoggingOut) {
       return null;
     }

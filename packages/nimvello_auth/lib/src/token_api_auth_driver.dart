@@ -6,7 +6,7 @@ import 'auth_user.dart';
 
 /// Signs in to an API that answers a login with a bearer token, as Laravel
 /// Sanctum does. [AuthConfig] sets its endpoints and how answers are read.
-class TokenApiAuthDriver extends AuthDriver {
+base class TokenApiAuthDriver extends AuthDriver {
   TokenApiAuthDriver({required this.api, this.config = const AuthConfig()});
 
   final ApiHttpClient api;
@@ -65,7 +65,12 @@ class TokenApiAuthDriver extends AuthDriver {
     // An expired token can't be revoked, and without one (a local-only
     // session) there is nothing to revoke.
     if (!revoke || (session.secret?.isEmpty ?? true)) return;
-    await api.postWithin(_signOutTimeout, config.logoutEndpoint);
+    // The session's own token: the stored one can belong to another session.
+    await api.postWithin(
+      _signOutTimeout,
+      config.logoutEndpoint,
+      token: session.secret,
+    );
   }
 
   @override

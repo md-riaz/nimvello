@@ -96,6 +96,8 @@ The coordinator runs in order:
 8. Clears token, user, permissions, and private user cache.
 9. Disposes user-scope and feature-scope dependencies.
 
+A logout cancels a sign-in that still runs or waits for an answer, see [Cancel a sign-in](#cancel-a-sign-in).
+
 A login that starts while a logout runs waits for it, so the new session is not cleared. Don't sign in from a logout hook: the login would wait for the logout that runs the hook.
 
 **Never** call `Nimvello.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
@@ -194,7 +196,7 @@ class SipAccount with NoAccessControl { // no roles, permissions or features
   Map<String, dynamic> toJson() => {'id': address};
 }
 
-class SipAuthDriver extends AuthDriver {
+base class SipAuthDriver extends AuthDriver {
   SipAuthDriver(this.stack);
 
   final SipStack stack;
@@ -228,6 +230,9 @@ class SipAuthDriver extends AuthDriver {
   }
 
   @override
+  Future<void> cancel(AuthSink sink) async => stack.cancelRegister();
+
+  @override
   Future<void> signOut(AuthSession session, {required bool revoke}) async {
     stack.onState = null;
     if (revoke) await stack.unregister();
@@ -252,11 +257,18 @@ class SipAuthDriver extends AuthDriver {
 | `answer` | by `answer()`, for a [second step](#more-than-one-step) |
 | `restore` | during boot. It must be quick and needs no network. `null` ends the session |
 | `resume` | after boot, for a restored session. Nothing waits for it |
-| `signOut` | by a logout, and when the server ended the session (`revoke: false`). A logout waits 10 seconds for it |
+| `cancel` | when a logout or another sign-in gives up on a `signIn`, an `answer` or a challenge. Let the running call complete |
+| `signOut` | by a logout, and when the server ended the session (`revoke: false`). A logout waits 10 seconds for it. Also for a sign-in that was cancelled or couldn't be stored, so end only the session it gets |
 | `fetchPrincipal` | by `me()` |
 | `http` | `null`, the default, when the session has nothing to do with HTTP |
 
+A driver extends `AuthDriver` and is declared `base`, `final` or `sealed`.
+
 `AuthSession.secret` is kept in secure storage and only the driver reads it. With `http` `null` it is never added to a request and a 401 ends nothing. A driver whose secret is the bearer token of your API returns an `HttpAuth`, whose `endpoints` `nimvello_offline` never queues.
+
+Such a driver sends its sign-in requests with `userScoped: false`, as `TokenApiAuthDriver` does, so that a wrong password doesn't end the current session and the request is never kept to be sent later. `nimvello_offline` also queues nothing that is sent while a sign-in runs, but that doesn't cover a request made at other times, for example in `resume`.
+
+A driver without HTTP gets an `AuthSessionEndedException`, with the `AuthEnd` reason, when the server ends the session before the sign-in is done. One with an `HttpAuth` gets an `ApiException` with `sessionEnded`.
 
 A driver that needs no `ApiHttpClient` at boot can use `Nimvello.api` inside its methods.
 
@@ -268,7 +280,7 @@ A driver reports on its session through the `AuthSink` it receives:
 - `update(session)` saves a new secret or user.
 - `end(expired | rejected)` signs the user out, like an [expired token](#when-the-token-expires). `Nimvello.auth.endReason` says which.
 
-A sink belongs to one session. After a logout or another sign-in it is ignored, so a late callback does no harm.
+A sink belongs to one session. After a logout, another sign-in or `Nimvello.reset()` it is ignored, so a late callback does no harm.
 
 `Nimvello.auth.status` holds `state` and `link` together, and `statusStream` its changes. `link` is `null` without a session and for a driver that doesn't report it, like the default one:
 
@@ -291,6 +303,36 @@ switch (await Nimvello.auth.signIn(credentials)) {
     await Nimvello.auth.answer(challenge, code);
 }
 ```
+
+`answer()` takes only the challenge object that is waiting, and throws a `StateError` for any other: after a logout, a newer sign-in or `Nimvello.auth.cancelChallenge()`. Call that when the user leaves the code page. A wrong code leaves the challenge waiting.
+
+### Cancel a sign-in
+
+`logout()` and a newer `signIn()` cancel the sign-in that runs and the challenge that waits. The cancelled call throws an `AuthCancelledException`, which `run()` doesn't report, and `AuthDriver.cancel` is told. A session that the driver returns anyway is signed out.
+
+A sign-in also fails when its session can't be stored. The driver then signs the new session out, and the session from before stays.
+
+### Sign in again in the background
+
+On iOS, secure storage can by default only be read while the device is unlocked. An app that is woken while locked, such as a softphone that registers again for an incoming call, needs its secret readable after the first unlock. Add `flutter_secure_storage` to the app and give `boot()` this storage:
+
+```dart
+WidgetsFlutterBinding.ensureInitialized();
+final storage = await StorageService.initialize(
+  secureStorage: const FlutterSecureStorage(
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
+  ),
+);
+await Nimvello.boot(
+  config: config,
+  storage: storage,
+  authDriver: SipAuthDriver(stack),
+);
+```
+
+The secret still can't be read between a restart and the first unlock. One that was stored before keeps its old protection until the next sign-in. Pass `tokenKey` too if your config sets `tokenStorageKey`.
 
 ### Test a sign-in
 

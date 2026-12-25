@@ -208,9 +208,7 @@ void main() {
 
     await expectLater(
       auth.login('me'),
-      throwsA(
-        isA<ApiException>().having((e) => e.sessionEnded, 'ended', isTrue),
-      ),
+      throwsA(isA<AuthSessionEndedException>()),
     );
     await _settle();
 
@@ -219,20 +217,20 @@ void main() {
   });
 }
 
-class _FailingResume extends FakeAuthDriver {
+base class _FailingResume extends FakeAuthDriver {
   @override
   Future<void> resume(AuthSession session, AuthSink sink) =>
       throw StateError('no stack');
 }
 
-class _Recording extends FakeAuthDriver {
+base class _Recording extends FakeAuthDriver {
   AuthSession? saved;
 
   @override
   Future<AuthSession?> restore(AuthSession saved) async => this.saved = saved;
 }
 
-class _EndsAtOnce extends FakeAuthDriver {
+base class _EndsAtOnce extends FakeAuthDriver {
   @override
   Future<AuthResult> signIn(Object credentials, AuthSink sink) {
     sink.end(AuthEnd.rejected);

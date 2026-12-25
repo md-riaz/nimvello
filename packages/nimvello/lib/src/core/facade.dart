@@ -213,6 +213,7 @@ class Nimvello {
     if (Get.isRegistered<NotificationService>()) {
       Get.find<NotificationService>().abandon();
     }
+    if (Get.isRegistered<AuthService>()) Get.find<AuthService>().abandon();
     Get.reset();
     _plugins.clear();
     _bootReport = null;

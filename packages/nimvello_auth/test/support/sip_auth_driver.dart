@@ -45,7 +45,7 @@ class SipAccount with NoAccessControl {
   Map<String, dynamic> toJson() => {'id': address};
 }
 
-class SipAuthDriver extends AuthDriver {
+base class SipAuthDriver extends AuthDriver {
   SipAuthDriver(this.stack);
 
   final FakeSipStack stack;
