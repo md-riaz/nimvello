@@ -187,6 +187,11 @@ class DesktopCoordinator implements DesktopService {
       }
     }
 
+    // Before attach, which starts holding the close back.
+    final windowPort = _window;
+    if (windowPort is ForcedClosePort) {
+      (windowPort as ForcedClosePort).onForcedClose = _onForcedClose;
+    }
     final window = await attempt('window', () async {
       return _window.attach(onCloseRequested: _onCloseRequested);
     });
@@ -1024,6 +1029,7 @@ class DesktopCoordinator implements DesktopService {
     await _ignoreErrors(() async => _hotkeys?.stop());
     await _ignoreErrors(() async => _overlay?.dispose());
     await _ignoreErrors(() async => _power?.stop());
+    _ledger?.dispose();
     await _ignoreErrors(() async => _sessionEnd?.disarm());
     await _ignoreErrors(() async => _tray?.dispose());
     await _ignoreErrors(_window.detach);
@@ -1064,6 +1070,20 @@ class DesktopCoordinator implements DesktopService {
       unawaited(quit(intent: exitIntent));
     }
     return false;
+  }
+
+  /// A close that would end the app without asking. Quitting in order saves
+  /// the bounds and records why, and hiding would only be undone by the next
+  /// one.
+  void _onForcedClose() {
+    if (_closing || _quitting) return;
+    _emit(
+      const DesktopEvent(
+        type: DesktopEventType.closeRequested,
+        data: {'hidden': false},
+      ),
+    );
+    unawaited(quit());
   }
 
   Future<void> _hideToTray() async {

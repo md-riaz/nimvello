@@ -19,7 +19,7 @@ import 'overlay/overlay_hud.dart';
 import 'permissions/permissions.dart';
 
 /// In-memory [WindowPort].
-class FakeWindowPort implements WindowPort, DisplayPort {
+class FakeWindowPort implements WindowPort, DisplayPort, ForcedClosePort {
   bool attached = false;
   bool visible = true;
   bool focused = true;
@@ -27,6 +27,8 @@ class FakeWindowPort implements WindowPort, DisplayPort {
   bool skipTaskbar = false;
   bool closed = false;
   bool Function()? onCloseRequested;
+  @override
+  void Function()? onForcedClose;
   WindowBounds? currentBounds;
   List<Rect> workAreas = const [];
   Size? minimumSize;

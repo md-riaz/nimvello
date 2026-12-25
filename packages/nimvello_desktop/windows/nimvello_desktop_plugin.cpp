@@ -84,7 +84,9 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
                        &flutter::StandardMethodCodec::GetInstance()),
         session_channel_(registrar->messenger(),
                          "nimvello_desktop/windows/session",
-                         &flutter::StandardMethodCodec::GetInstance()) {
+                         &flutter::StandardMethodCodec::GetInstance()),
+        close_channel_(registrar->messenger(), "nimvello_desktop/windows/close",
+                       &flutter::StandardMethodCodec::GetInstance()) {
     channel_.SetMethodCallHandler(
         [this](const flutter::MethodCall<Value>& call,
                std::unique_ptr<Result> result) { Handle(call, *result); });
@@ -94,7 +96,18 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
           if (message == WM_POWERBROADCAST) ReportPower(wparam);
           // Not WM_QUERYENDSESSION: another app can still cancel then.
           if (message == WM_ENDSESSION && wparam != 0) EndSession(lparam);
-          // Never handled here, so that other plugins still see the message.
+          // A WM_CLOSE that reaches this point destroys the window, and the
+          // engine with it, before Dart could save anything. So Dart closes
+          // the window itself when it is done. A session end is not a
+          // WM_CLOSE, so it is never held.
+          if (message == WM_CLOSE && hold_close_) {
+            // Once, so a second close still ends an app that does not answer.
+            hold_close_ = false;
+            close_channel_.InvokeMethod("closeRequested", nullptr);
+            return 0;
+          }
+          // Otherwise never handled here, so that other plugins still see the
+          // message.
           return std::nullopt;
         });
   }
@@ -168,6 +181,11 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
       // The window messages are already forwarded. This tells Dart that the
       // plugin is here.
       result.Success(Value(true));
+    } else if (method == "holdClose") {
+      const auto* hold = std::get_if<bool>(call.arguments());
+      if (hold == nullptr) return result.Error("bad_arguments");
+      hold_close_ = *hold;
+      result.Success();
     } else if (method == "armSessionEnd") {
       ArmSessionEnd(call, result);
     } else if (method == "disarmSessionEnd") {
@@ -207,6 +225,8 @@ class NimvelloDesktopPlugin : public flutter::Plugin {
   flutter::MethodChannel<Value> channel_;
   flutter::MethodChannel<Value> power_channel_;
   flutter::MethodChannel<Value> session_channel_;
+  flutter::MethodChannel<Value> close_channel_;
+  bool hold_close_ = false;
   std::wstring marker_path_;
   std::string shutdown_marker_;
   std::string close_app_marker_;

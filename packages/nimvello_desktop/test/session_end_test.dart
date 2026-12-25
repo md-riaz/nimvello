@@ -124,6 +124,62 @@ void main() {
     });
   }
 
+  for (final (closeApp, survives) in [(true, true), (false, false)]) {
+    test('${closeApp ? 'an installer' : 'a shutdown'} that leaves the app '
+        'running ${survives ? 'is forgotten' : 'stays recorded'}', () async {
+      final ledger = SessionLedger(
+        marker,
+        end: sessionEnd,
+        closeAppGrace: const Duration(milliseconds: 20),
+      );
+      addTearDown(ledger.dispose);
+      await ledger.begin();
+      await ledger.started(SessionState.visible);
+      final intent = closeApp
+          ? ExitIntent.updateRestart
+          : ExitIntent.systemShutdown;
+      await ledger.endSession(intent);
+      await ledger.setState(SessionState.hidden);
+      expect((await afterKill()).exitIntent, intent);
+
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      final previous = await afterKill();
+      if (survives) {
+        // A crash from now on is not graceful, and the next shutdown is armed.
+        expect(previous.outcome, PreviousSessionOutcome.ungracefulUnknown);
+        expect(previous.lastState, SessionState.hidden);
+        expect(intentIn(sessionEnd.shutdownMarker), 'systemShutdown');
+      } else {
+        expect(previous.exitIntent, ExitIntent.systemShutdown);
+      }
+    });
+  }
+
+  test('a forced close quits in order, even with close to tray', () async {
+    final coordinator = await launch();
+    final events = <DesktopEvent>[];
+    coordinator.events.listen(events.add);
+
+    window.onForcedClose!();
+    await pumpEventQueue();
+
+    expect(window.closed, isTrue);
+    expect((await afterKill()).exitIntent, ExitIntent.userQuit);
+    expect(events.single.type, DesktopEventType.closeRequested);
+    expect(events.single.data, {'hidden': false});
+  });
+
+  test('a forced close keeps an earlier intent', () async {
+    final coordinator = await launch();
+    await coordinator.recordExitIntent(ExitIntent.updateRestart);
+
+    window.onForcedClose!();
+    await pumpEventQueue();
+
+    expect((await afterKill()).exitIntent, ExitIntent.updateRestart);
+  });
+
   test('dispose disarms', () async {
     final coordinator = await launch();
     await coordinator.dispose();

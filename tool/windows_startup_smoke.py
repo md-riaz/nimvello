@@ -334,13 +334,22 @@ def quits(exe, through_dart):
             expect(wait_for(logged("suspending"), 5), "Dart hears of the suspend")
             user32.SendMessageW(window, 0x0218, 0x0012, 0)  # PBT_APMRESUMEAUTOMATIC
             expect(wait_for(logged("resumed"), 5), "Dart hears of the resume")
-            # A bare WM_CLOSE is a forced close, so the app does not hide.
+            # A bare WM_CLOSE is a forced close, so the app does not hide. It
+            # quits in order instead, which the next launch reads.
             user32.PostMessageW(window, 0x0010, 0, 0)
         wait_for(lambda: app.process.poll() is not None, 30)
         code = app.process.poll()
         if code is None:
             diagnose(app.process, log)
         expect(code == 0, f"the app exits with success (exit code {code})")
+    if not through_dart:
+        expect(logged("closeRequested")(), "Dart hears of the close")
+
+    log = Path(tempfile.mkdtemp()) / "next.txt"
+    with App(exe, f"--exit-smoke={log}") as app:
+        expect(wait_for(logged("check="), 30), "the next launch starts")
+        lines = log.read_text().splitlines() if log.exists() else []
+        expect("previous=graceful,userQuit" in lines, f"it reads a user quit ({lines})")
 
 
 def session_end(exe):

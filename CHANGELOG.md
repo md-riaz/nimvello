@@ -11,7 +11,7 @@
 - `nimvello_app_updates`: `check()` now ends a `pending` or `downloading` phase whose download finished or failed unheard.
 - The `nimvello_desktop` session ledger detects a Windows shutdown, restart or sign-out and records `ExitIntent.systemShutdown`, or `updateRestart` when an installer closes the app. See [Session ledger](docs/packages/desktop.md#session-ledger).
 - `DesktopEventType.sessionEnding`. An exhaustive `switch` over `DesktopEventType` needs a case for it.
-- On Windows, a close that cannot be refused, which is how a session end reaches the window, no longer hides the window or quits the app.
+- On Windows, the messages of a session end no longer hide the window or quit the app. A `WM_CLOSE` that cannot be refused now quits in order, even with `closeToTray`, and records `userQuit`. A custom `WindowPort` gets this by implementing `ForcedClosePort`.
 
 ### Fixed
 

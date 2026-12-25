@@ -74,6 +74,15 @@ abstract interface class DisplayPort {
   Future<List<Rect>> getWorkAreas();
 }
 
+/// A [WindowPort] that can hold back a close the app cannot refuse, so that it
+/// can quit in order. On Windows that is a `WM_CLOSE`, as `taskkill` without
+/// `/F` sends it. A session end is not one.
+abstract interface class ForcedClosePort {
+  /// Set before [WindowPort.attach]. The window stays open after the call, and
+  /// the receiver must close it.
+  set onForcedClose(void Function()? callback);
+}
+
 /// The app's main window.
 abstract interface class WindowPort {
   /// Starts intercepting close requests. Returns `false` when the platform has

@@ -526,10 +526,12 @@ When something else ends the process, such as an installer, record the intent ju
 | Windows says | Recorded |
 |---|---|
 | The session is ending: shutdown, restart or sign-out | `systemShutdown` |
-| An installer or the Store is closing the app (`ENDSESSION_CLOSEAPP`) | `updateRestart` |
+| An installer or the Store is closing the app (`ENDSESSION_CLOSEAPP`) | `updateRestart`. If the app is still running a minute later, the installer gave up and the session is active again |
 | It asked to end the session and another app cancelled | Nothing; the session stays active |
 
 An intent your app recorded earlier is kept. The native plugin writes the record before it returns from `WM_ENDSESSION`, so it does not depend on Dart still running. `DesktopEventType.sessionEnding` is reported too, for your own state, but the process can end before your code runs. Close-to-tray does not delay a shutdown. Power loss and a forced end remain `ungracefulUnknown`.
+
+**Forced close.** On Windows, a `WM_CLOSE` that the window cannot refuse, as `taskkill` without `/F` sends it, quits the app even when `closeToTray` is on. The native plugin holds the message while the app saves the window bounds, releases the hotkeys and records the intent, `userQuit` unless one was recorded before. A second `WM_CLOSE` is not held, so an app that does not answer can still be closed. The messages of a session end are not held.
 
 macOS and Linux do not detect a shutdown: record `ExitIntent.systemShutdown` yourself if your app learns of one, otherwise it reads as `ungracefulUnknown`.
 
@@ -548,7 +550,7 @@ AppLifecycleListener(
 
 Hiding to the tray is not an exit. `lastState` tells you whether the session was last `starting`, `visible`, `hidden`, or `suspended`.
 
-**What is stored.** One JSON file in the app's private data directory, with a format version, one boolean, and two of the fixed names above. It has no arguments, links, window titles, or identifiers. The file is replaced atomically, only when the state changes, and there is no timer.
+**What is stored.** One JSON file in the app's private data directory, with a format version, one boolean, and two of the fixed names above. It has no arguments, links, window titles, or identifiers. The file is replaced atomically, only when the state changes. The one timer runs after an installer asked the app to close.
 
 **One writer.** The ledger starts after the single-instance claim, so a second launch never touches it. Where `singleInstance` is off or unsupported, which includes Linux, the ledger stays off and `capabilities.problems['sessionLedger']` says why.
 
@@ -834,7 +836,7 @@ The widget test for this layout resizes the window 120 times and checks that the
 
 Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `testing.dart` with in-memory fakes of every port:
 
-- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, button visibility, and `dockIconVisible`
+- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, button visibility, and `dockIconVisible`; call `onForcedClose` to send a forced close
 - `FakeTrayPort` — exposes `onActivate`/`onShow`/`onQuit` triggers; tracks `iconAsset`, `isTemplate`, `tooltip`, `menuItems`
 - `FakeAutoStartPort` — in-memory enabled flag
 - `FakeSingleInstancePort` — controllable claim success
