@@ -166,10 +166,11 @@ def diagnose(process, log):
         print("  no cdb.exe, so no thread stacks")
         return
     # -pv looks without taking over, so the process stays as it is.
-    command = [str(cdb), "-pv", "-p", str(process.pid), "-c", "~*kn 40; qd"]
+    command = [str(cdb), "-pv", "-p", str(process.pid), "-c", "~0 kn 100; qd"]
     try:
         found = subprocess.run(command, capture_output=True, text=True, timeout=120)
-        print(found.stdout[-20000:])
+        # Thread 0 runs the message loop and the teardown.
+        print(found.stdout[found.stdout.find(" # Child-SP") :][:30000])
     except subprocess.TimeoutExpired:
         print("  cdb did not answer")
 
