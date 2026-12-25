@@ -37,9 +37,9 @@ class NimvelloContext {
     BootTimer? timer,
     String? component,
     void Function(void Function() undo)? onRegister,
-  }) : _timer = timer,
-       _component = component,
-       _onRegister = onRegister;
+  }) : _timer = timer, // ignore: prefer_initializing_formals
+       _component = component, // ignore: prefer_initializing_formals
+       _onRegister = onRegister; // ignore: prefer_initializing_formals
 
   /// Runs [body] and, when the app passed a `BootTimer` to `Nimvello.boot()`,
   /// records it as a step inside this plugin's own boot measurement.

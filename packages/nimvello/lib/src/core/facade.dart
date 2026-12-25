@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/widgets.dart' show Locale, debugPrint;
 import 'package:get/get.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_media/nimvello_media.dart';
@@ -333,6 +333,11 @@ class Nimvello {
       api: api,
       storage: storage,
       config: config.auth,
+      onUserRefreshed: (user) {
+        if (Get.isRegistered<FeatureService>()) {
+          Get.find<FeatureService>().syncFromUserFeatures(user.features);
+        }
+      },
       onLoginSuccess: (user) async {
         // Resolve dependents lazily via Get.find so this hook is unaffected
         // by construction order in boot() (feature/notify are registered
@@ -433,14 +438,12 @@ class Nimvello {
       }
     }
 
-    lifecycle.register(
-      LogoutHook(
-        onBeforeLogout: () async {
-          await _disposeNotificationsForLogout();
-          await _cancelUserScopedRequestsForLogout();
-        },
-      ),
-    );
+    // Two hooks, so that a hanging first one cannot skip the second.
+    lifecycle
+      ..register(LogoutHook(onBeforeLogout: _disposeNotificationsForLogout))
+      ..register(
+        LogoutHook(onBeforeLogout: _cancelUserScopedRequestsForLogout),
+      );
 
     put<MediaService>(MediaService());
 
@@ -468,8 +471,9 @@ Future<void> _disposeNotificationsForLogout() async {
 
   try {
     await Get.find<NotificationService>().disposeForUser();
-  } catch (_) {
+  } catch (error) {
     // Notification runtime may be absent or partly initialized.
+    debugPrint('Notifications were not fully stopped at logout: $error');
   }
 }
 

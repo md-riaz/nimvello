@@ -121,6 +121,12 @@ The logout hooks run too. `nimvello_offline` keeps the writes that weren't sent 
 
 If your API answers 401 for other reasons, set `AuthConfig(endSessionOnUnauthorized: false)`.
 
+### Refreshing the user
+
+`Nimvello.auth.me()` loads the signed-in user anew and applies their feature flags. When the session ends while the server answers, or another user signs in, the late answer is dropped and `me()` returns `null`.
+
+A session is restored at start when both the token and the user are stored. A token without its user is deleted: an iOS keychain can keep it over a reinstall.
+
 ### Session states
 
 ```dart
@@ -142,6 +148,14 @@ Services that need to clean up user data implement logout-aware hooks:
 // beforeLogout — stop listeners, cancel requests
 // afterLogoutNavigation — work that needs UI gone first
 // onLogoutDispose — clear private user data before DI disposal
+```
+
+A logout waits 20 seconds for each hook, then goes on without it. What a hook throws, or a `TimeoutException`, goes to `LifecycleRegistry.onHookError`, which prints by default:
+
+```dart
+Get.find<LifecycleRegistry>().onHookError = (error, stack) {
+  // send it to your crash reporter
+};
 ```
 
 ### Dependency scopes

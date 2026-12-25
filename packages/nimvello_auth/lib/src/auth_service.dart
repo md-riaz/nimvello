@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
@@ -19,6 +20,10 @@ class AuthService extends GetxService {
   /// entitlements or initialize notifications). A failure here must never
   /// fail login itself — see the try/catch around its invocation below.
   final Future<void> Function(Authenticatable user)? onLoginSuccess;
+
+  /// Optional hook invoked when [me] brought a new version of the user. Like
+  /// [onLoginSuccess] it cannot fail its caller.
+  final void Function(Authenticatable user)? onUserRefreshed;
   LogoutHandler? _logoutCoordinator;
   Future<void>? _runningLogout;
 
@@ -31,6 +36,7 @@ class AuthService extends GetxService {
     TokenStore? tokenStore,
     required this.config,
     this.onLoginSuccess,
+    this.onUserRefreshed,
   }) : tokenStore = tokenStore ?? storage {
     ever<SessionState>(state, (value) {
       isAuthenticated.value = value == SessionState.authenticated;
@@ -73,7 +79,8 @@ class AuthService extends GetxService {
   bool get sessionExpired => _sessionExpired;
   bool _sessionExpired = false;
 
-  /// Counts the sessions, so a late answer can't end the wrong one.
+  /// Counts the sessions that started or ended, so a late answer can't end or
+  /// revive the wrong one.
   int _sessions = 0;
 
   Future<AuthService> init() async {
@@ -90,6 +97,16 @@ class AuthService extends GetxService {
         state.value = SessionState.guest;
       }
     } else {
+      // Without its user this is no session, and its token must not be sent.
+      // It happens when a reinstalled iOS app finds it in the keychain.
+      if (token != null && token.isNotEmpty) {
+        try {
+          await _clearLocalSession();
+        } catch (error) {
+          // A keychain error must not stop the app from starting.
+          debugPrint('A token without a user was not deleted: $error');
+        }
+      }
       state.value = SessionState.guest;
     }
     return this;
@@ -230,18 +247,27 @@ class AuthService extends GetxService {
     // Clear the logical session first so the app is logged out even if the
     // secure-token delete surfaces a keychain/keystore error (which we let
     // propagate rather than swallow).
+    _sessions++;
     currentUser.value = null;
     await storage.remove(_userKey);
     await tokenStore.clearToken();
   }
 
+  /// Loads the signed-in user anew. Returns `null`, and changes nothing, when
+  /// the session ended or another one started while the server answered.
   Future<Authenticatable?> me() async {
+    final session = _sessions;
     final response = await api.get<Map<String, dynamic>>(
       config.meEndpoint,
       parser: (value) => Map<String, dynamic>.from(value as Map),
     );
     final payload = response.data;
-    if (payload == null) return null;
+    if (payload == null ||
+        session != _sessions ||
+        _runningLogout != null ||
+        isLoggingOut) {
+      return null;
+    }
 
     final meUserExtractor = config.meUserExtractor;
     final rawUser = meUserExtractor != null
@@ -259,6 +285,11 @@ class AuthService extends GetxService {
     currentUser.value = user;
     state.value = SessionState.authenticated;
     await storage.setJson(_userKey, user.toJson());
+    try {
+      onUserRefreshed?.call(user);
+    } catch (error) {
+      debugPrint('The refreshed user was not applied: $error');
+    }
     return user;
   }
 

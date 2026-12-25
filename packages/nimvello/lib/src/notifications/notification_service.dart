@@ -402,7 +402,7 @@ class NotificationService {
         try {
           await pushAdapter.deleteToken().timeout(_disposeTimeout);
         } finally {
-          await pushAdapter.dispose();
+          await pushAdapter.dispose().timeout(_disposeTimeout);
         }
       }
     } finally {
