@@ -1,33 +1,43 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 
-import 'auth_user.dart';
-import 'session_state.dart';
 import 'auth_config.dart';
+import 'auth_driver.dart';
+import 'auth_status.dart';
+import 'auth_user.dart';
 import 'logout_handler.dart';
+import 'session_state.dart';
+import 'token_api_auth_driver.dart';
 
+/// Owns the session: who is signed in, what is stored of it, and how it ends.
+/// How to sign in is the [driver]'s part.
 class AuthService extends GetxService {
   static const _userKey = 'velora.auth.user';
+  static const _expiresKey = 'velora.auth.expires_at';
 
   final ApiHttpClient api;
   final StorageService storage;
   final TokenStore tokenStore;
   final AuthConfig config;
+  final AuthDriver driver;
 
   /// Optional hook invoked after a successful login (e.g. to sync feature
   /// entitlements or initialize notifications). A failure here must never
   /// fail login itself — see the try/catch around its invocation below.
   final Future<void> Function(Authenticatable user)? onLoginSuccess;
 
-  /// Optional hook invoked when [me] brought a new version of the user. Like
-  /// [onLoginSuccess] it cannot fail its caller.
+  /// Optional hook invoked when [me] or the [driver] brought a new version of
+  /// the user. Like [onLoginSuccess] it cannot fail its caller.
   final void Function(Authenticatable user)? onUserRefreshed;
   LogoutHandler? _logoutCoordinator;
   Future<void>? _runningLogout;
 
-  /// How long [logout] waits for the server before it ends the local session.
+  /// How long [logout] waits for [AuthDriver.signOut] before it ends the local
+  /// session.
   static const _remoteLogoutTimeout = Duration(seconds: 10);
 
   AuthService({
@@ -37,15 +47,30 @@ class AuthService extends GetxService {
     required this.config,
     this.onLoginSuccess,
     this.onUserRefreshed,
-  }) : tokenStore = tokenStore ?? storage {
+    AuthDriver? driver,
+  }) : tokenStore = tokenStore ?? storage,
+       driver = driver ?? TokenApiAuthDriver(api: api, config: config) {
     ever<SessionState>(state, (value) {
       isAuthenticated.value = value == SessionState.authenticated;
+    });
+    everAll([state, link], (_) {
+      status.value = AuthStatus(state.value, link.value);
     });
   }
 
   final Rxn<Authenticatable> currentUser = Rxn<Authenticatable>();
   final Rx<SessionState> state = SessionState.guest.obs;
   final RxBool isAuthenticated = false.obs;
+
+  /// How the session is connected, or `null` without a session and for a
+  /// [driver] that doesn't report it. It never signs the user out.
+  final Rxn<AuthLink> link = Rxn<AuthLink>();
+
+  /// [state] and [link] together.
+  final Rx<AuthStatus> status = const AuthStatus(SessionState.guest).obs;
+
+  /// The changes of [status].
+  Stream<AuthStatus> get statusStream => status.stream;
 
   AuthUser? get user => userAs<AuthUser>();
   T? userAs<T extends Authenticatable>() {
@@ -76,30 +101,58 @@ class AuthService extends GetxService {
 
   /// Whether the server ended the last session, for example because its token
   /// expired. Stays `true` until the next login.
-  bool get sessionExpired => _sessionExpired;
-  bool _sessionExpired = false;
+  bool get sessionExpired => _endReason != null;
+
+  /// Why the server ended the last session, or `null`.
+  AuthEnd? get endReason => _endReason;
+  AuthEnd? _endReason;
+
+  AuthSession? _session;
+
+  /// The sink of the current session, the one of a sign-in that still runs, and
+  /// the one of a sign-in that waits for an answer.
+  _Sink? _sink;
+  _Sink? _pendingSink;
+  _Sink? _challengeSink;
 
   /// Counts the sessions that started or ended, so a late answer can't end or
   /// revive the wrong one.
   int _sessions = 0;
 
+  /// Restores the stored session. Quick, and without the network: call
+  /// [start] to let the [driver] reconnect.
   Future<AuthService> init() async {
-    if (config.endSessionOnUnauthorized) api.onUnauthorized = _onUnauthorized;
-    final token = await tokenStore.getToken();
+    if (driver.http?.endSessionOnUnauthorized ?? false) {
+      api.onUnauthorized = _onUnauthorized;
+    }
+    final secret = await tokenStore.getToken();
     final json = storage.getJson(_userKey);
-    if (token != null && token.isNotEmpty && json != null) {
+    AuthSession? session;
+    var broken = false;
+    if (json != null) {
       try {
-        final parse = config.userParser ?? AuthUser.fromJson;
-        currentUser.value = parse(json);
-        state.value = SessionState.authenticated;
-      } catch (_) {
-        await _clearLocalSession();
-        state.value = SessionState.guest;
+        session = await driver.restore(
+          AuthSession(
+            principal: driver.parsePrincipal(json),
+            secret: secret,
+            expiresAt: DateTime.tryParse(
+              storage.get<String>(_expiresKey) ?? '',
+            ),
+          ),
+        );
+      } catch (error) {
+        debugPrint('The stored session was not restored: $error');
+        broken = true;
       }
+    }
+    if (session != null) {
+      _session = session;
+      currentUser.value = session.principal;
+      state.value = SessionState.authenticated;
     } else {
       // Without its user this is no session, and its token must not be sent.
       // It happens when a reinstalled iOS app finds it in the keychain.
-      if (token != null && token.isNotEmpty) {
+      if (broken || (secret != null && secret.isNotEmpty)) {
         try {
           await _clearLocalSession();
         } catch (error) {
@@ -112,7 +165,48 @@ class AuthService extends GetxService {
     return this;
   }
 
-  Future<Authenticatable> login(Map<String, dynamic> credentials) async {
+  /// Lets the [driver] reconnect the restored session, without waiting for it.
+  /// `Nimvello.boot()` calls this once the logout hooks are in place.
+  void start() {
+    final session = _session;
+    if (session == null || !check || _sink != null) return;
+    final sink = _sink = _Sink(this);
+    unawaited(_resume(session, sink));
+  }
+
+  Future<void> _resume(AuthSession session, _Sink sink) async {
+    try {
+      await driver.resume(session, sink);
+    } catch (error) {
+      debugPrint('The session was not resumed: $error');
+      sink.link(AuthLink.degraded);
+    }
+  }
+
+  /// Signs in and returns the user. Throws an [AuthChallengeException] when the
+  /// [driver] asks for another step; use [signIn] to handle that.
+  Future<Authenticatable> login(Object credentials) async =>
+      switch (await signIn(credentials)) {
+        AuthSuccess(:final session) => session.principal,
+        AuthChallenged(:final challenge) => throw AuthChallengeException(
+          challenge,
+        ),
+      };
+
+  /// Signs in with [credentials], whose type the [driver] defines.
+  Future<AuthResult> signIn(Object credentials) =>
+      _signIn((sink) => driver.signIn(credentials, sink));
+
+  /// Answers the [challenge] of [signIn].
+  Future<AuthResult> answer(Object challenge, Object answer) => _signIn(
+    (sink) => driver.answer(challenge, answer, sink),
+    sink: _challengeSink,
+  );
+
+  Future<AuthResult> _signIn(
+    Future<AuthResult> Function(AuthSink sink) attempt, {
+    _Sink? sink,
+  }) async {
     // A logout that still runs would clear the session this login creates.
     if (_runningLogout case final running?) {
       try {
@@ -121,64 +215,142 @@ class AuthService extends GetxService {
         // The caller of logout gets the error.
       }
     }
+    // A new sign-in gives up on a challenge that wasn't answered.
+    if (sink == null) _challengeSink = null;
+    final pending = _pendingSink = sink ?? _Sink(this);
     state.value = SessionState.authenticating;
-    final Authenticatable user;
+    final AuthResult result;
     try {
-      final response = await api.post<Map<String, dynamic>>(
-        config.loginEndpoint,
-        data: credentials,
-        parser: (value) => Map<String, dynamic>.from(value as Map),
-        userScoped: false,
-      );
-      final payload = response.data ?? const <String, dynamic>{};
-
-      final tokenExtractor = config.tokenExtractor;
-      final token = tokenExtractor != null
-          ? tokenExtractor(payload)
-          : payload['token']?.toString() ?? payload['access_token']?.toString();
-
-      final userExtractor = config.userExtractor;
-      final rawUser = userExtractor != null
-          ? userExtractor(payload)
-          : (payload['user'] is Map
-                ? Map<String, dynamic>.from(payload['user'] as Map)
-                : Map<String, dynamic>.from(payload));
-
-      if (token == null || token.isEmpty || rawUser == null) {
-        throw StateError('Login response must include token and user.');
+      result = await attempt(pending);
+      if (result case AuthSuccess(:final session)) {
+        await _open(pending.updated ?? session, pending);
       }
-
-      final parse = config.userParser ?? AuthUser.fromJson;
-      user = parse(rawUser);
-      await tokenStore.setToken(token);
-      await storage.setJson(_userKey, user.toJson());
-      currentUser.value = user;
-      _sessionExpired = false;
-      _sessions++;
-      state.value = SessionState.authenticated;
     } catch (_) {
-      state.value = currentUser.value == null
-          ? SessionState.guest
-          : SessionState.authenticated;
+      // After a wrong answer the same challenge can be answered again.
+      if (!identical(pending, _challengeSink)) _abandon(pending);
+      if (currentUser.value == null) link.value = null;
+      state.value = _idleState;
       rethrow;
     }
+    if (result is AuthChallenged) {
+      _challengeSink = pending;
+      state.value = _idleState;
+      return result;
+    }
+    final user = currentUser.value!;
     try {
       await onLoginSuccess?.call(user);
     } catch (_) {
       // A post-login hook failure (features/notifications) must not fail login.
     }
-    if (_sessionExpired) {
-      // The server refused the new token in a request of the hook.
+    if (sessionExpired) {
+      // The server refused the new session while the hook ran.
       throw const ApiException(
         message: 'The session ended right after the login.',
         statusCode: 401,
         sessionEnded: true,
       );
     }
-    return user;
+    return result;
   }
 
-  Future<void> logout() => _runningLogout ?? _endSession(expired: false);
+  SessionState get _idleState => currentUser.value == null
+      ? SessionState.guest
+      : SessionState.authenticated;
+
+  void _abandon(_Sink sink) {
+    if (identical(_pendingSink, sink)) _pendingSink = null;
+    if (identical(_challengeSink, sink)) _challengeSink = null;
+  }
+
+  /// Saves [session] and makes it the current one, reported on by [sink].
+  Future<void> _open(AuthSession session, _Sink sink) async {
+    final secret = session.secret;
+    if (secret == null) {
+      await tokenStore.clearToken();
+    } else {
+      await tokenStore.setToken(secret);
+    }
+    await storage.setJson(_userKey, session.principal.toJson());
+    await _saveExpiry(session);
+    _abandon(sink);
+    _session = session;
+    _sink = sink;
+    currentUser.value = session.principal;
+    _endReason = null;
+    _sessions++;
+    link.value = sink.lastLink;
+    state.value = SessionState.authenticated;
+    if (sink.ended case final reason?) _onEnd(sink, reason);
+  }
+
+  Future<void> _saveExpiry(AuthSession session) async {
+    if (session.expiresAt case final expiresAt?) {
+      await storage.set(_expiresKey, expiresAt.toIso8601String());
+    } else {
+      await storage.remove(_expiresKey);
+    }
+  }
+
+  bool _isCurrent(_Sink sink) =>
+      identical(_sink, sink) && _runningLogout == null && !isLoggingOut;
+
+  void _onLink(_Sink sink, AuthLink value) {
+    sink.lastLink = value;
+    // Without a session the sign-in that runs is the one to show.
+    final signingIn =
+        identical(_pendingSink, sink) && currentUser.value == null;
+    if (_isCurrent(sink) || signingIn) link.value = value;
+  }
+
+  Future<void> _onUpdate(_Sink sink, AuthSession session) async {
+    if (identical(_pendingSink, sink) || identical(_challengeSink, sink)) {
+      sink.updated = session;
+      return;
+    }
+    if (!_isCurrent(sink)) return;
+    final generation = _sessions;
+    // Checked before each write: a logout that starts meanwhile clears after it.
+    bool stale() => generation != _sessions || !_isCurrent(sink);
+    _session = session;
+    currentUser.value = session.principal;
+    try {
+      if (session.secret case final secret?) {
+        await tokenStore.setToken(secret);
+      } else {
+        await tokenStore.clearToken();
+      }
+      if (stale()) return;
+      await storage.setJson(_userKey, session.principal.toJson());
+      if (stale()) return;
+      await _saveExpiry(session);
+      if (stale()) return;
+    } catch (error) {
+      // The driver can do nothing about it, and the session goes on.
+      debugPrint('The updated session was not saved: $error');
+      return;
+    }
+    _refreshed(session.principal);
+  }
+
+  void _onEnd(_Sink sink, AuthEnd reason) {
+    if (identical(_pendingSink, sink) || identical(_challengeSink, sink)) {
+      sink.ended = reason;
+      return;
+    }
+    if (!_isCurrent(sink) || !check) return;
+    _endSession(reason).ignore();
+  }
+
+  void _refreshed(Authenticatable user) {
+    try {
+      onUserRefreshed?.call(user);
+    } catch (error) {
+      debugPrint('The refreshed user was not applied: $error');
+    }
+  }
+
+  Future<void> logout() => _runningLogout ?? _endSession(null);
 
   /// Ends the session whose [token] the server rejected.
   /// Completes with whether that session is over, before its teardown is done.
@@ -192,18 +364,19 @@ class AuthService extends GetxService {
     }
     // Several requests can fail at once, and a logout may already run.
     if (_runningLogout != null) return true;
-    if (!check) return _sessionExpired;
+    if (!check) return sessionExpired;
     // The token of an earlier session, or one that was refreshed since.
     if (session != _sessions || current != token) return false;
-    _endSession(expired: true).ignore();
+    _endSession(AuthEnd.expired).ignore();
     return true;
   }
 
-  Future<void> _endSession({required bool expired}) {
-    _sessionExpired = expired;
-    // An expired token can't be revoked.
-    final revoke = expired ? () async {} : _remoteLogout;
-    return _runningLogout = _startLogout(revoke)
+  Future<void> _endSession(AuthEnd? reason) {
+    _endReason = reason;
+    link.value = null;
+    // A session that the server ended can't be revoked.
+    Future<void> signOut() => _signOut(revoke: reason == null);
+    return _runningLogout = _startLogout(signOut)
         .whenComplete(() => _runningLogout = null);
   }
 
@@ -235,12 +408,26 @@ class AuthService extends GetxService {
     }
   }
 
-  Future<void> _remoteLogout() async {
-    // Nothing to revoke without a token (e.g. a mock/local-only session), so
-    // skip the network round-trip that would otherwise block logout.
-    final token = await tokenStore.getToken();
-    if (token == null || token.isEmpty) return;
-    await api.postWithin(_remoteLogoutTimeout, config.logoutEndpoint);
+  Future<void> _signOut({required bool revoke}) async {
+    final user = currentUser.value ?? _session?.principal;
+    if (user == null) return;
+    String? secret;
+    try {
+      secret = await tokenStore.getToken();
+    } catch (error) {
+      // The driver still has to close its connection.
+      debugPrint('The session secret could not be read: $error');
+    }
+    await driver
+        .signOut(
+          AuthSession(
+            principal: user,
+            secret: secret,
+            expiresAt: _session?.expiresAt,
+          ),
+          revoke: revoke,
+        )
+        .timeout(_remoteLogoutTimeout);
   }
 
   Future<void> _clearLocalSession() async {
@@ -248,54 +435,67 @@ class AuthService extends GetxService {
     // secure-token delete surfaces a keychain/keystore error (which we let
     // propagate rather than swallow).
     _sessions++;
+    _session = null;
+    _sink = null;
+    _challengeSink = null;
+    link.value = null;
     currentUser.value = null;
     await storage.remove(_userKey);
+    await storage.remove(_expiresKey);
     await tokenStore.clearToken();
   }
 
   /// Loads the signed-in user anew. Returns `null`, and changes nothing, when
-  /// the session ended or another one started while the server answered.
+  /// the session ended or another one started while the server answered, or
+  /// when the [driver] has nothing to load.
   Future<Authenticatable?> me() async {
     final session = _sessions;
-    final response = await api.get<Map<String, dynamic>>(
-      config.meEndpoint,
-      parser: (value) => Map<String, dynamic>.from(value as Map),
-    );
-    final payload = response.data;
-    if (payload == null ||
+    final user = await driver.fetchPrincipal();
+    if (user == null ||
         session != _sessions ||
         _runningLogout != null ||
         isLoggingOut) {
       return null;
     }
 
-    final meUserExtractor = config.meUserExtractor;
-    final rawUser = meUserExtractor != null
-        ? meUserExtractor(payload)
-        : (payload.containsKey('user')
-              ? (payload['user'] is Map
-                    ? Map<String, dynamic>.from(payload['user'] as Map)
-                    : null)
-              : Map<String, dynamic>.from(payload));
-
-    if (rawUser == null) return null;
-
-    final parse = config.userParser ?? AuthUser.fromJson;
-    final user = parse(rawUser);
     currentUser.value = user;
+    if (_session case final current?) {
+      _session = AuthSession(
+        principal: user,
+        secret: current.secret,
+        expiresAt: current.expiresAt,
+      );
+    }
     state.value = SessionState.authenticated;
     await storage.setJson(_userKey, user.toJson());
     // Logout or another sign-in may have happened during the write.
     if (session != _sessions || _runningLogout != null || isLoggingOut) {
       return null;
     }
-    try {
-      onUserRefreshed?.call(user);
-    } catch (error) {
-      debugPrint('The refreshed user was not applied: $error');
-    }
+    _refreshed(user);
     return user;
   }
 
+  /// The [AuthSession.secret] of the current session.
   Future<String?> token() => tokenStore.getToken();
+}
+
+class _Sink implements AuthSink {
+  _Sink(this._auth);
+
+  final AuthService _auth;
+
+  /// What the driver reported before the session began.
+  AuthLink? lastLink;
+  AuthSession? updated;
+  AuthEnd? ended;
+
+  @override
+  void link(AuthLink link) => _auth._onLink(this, link);
+
+  @override
+  Future<void> update(AuthSession session) => _auth._onUpdate(this, session);
+
+  @override
+  void end(AuthEnd reason) => _auth._onEnd(this, reason);
 }

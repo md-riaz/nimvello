@@ -31,6 +31,25 @@ abstract interface class Authenticatable {
   Map<String, dynamic> toJson();
 }
 
+/// For a user model of an app without roles, permissions and feature flags:
+///
+/// ```dart
+/// class SipAccount with NoAccessControl {
+///   @override
+///   Map<String, dynamic> toJson() => {'id': address};
+/// }
+/// ```
+mixin NoAccessControl implements Authenticatable {
+  @override
+  List<String> get roles => const [];
+
+  @override
+  List<String> get permissions => const [];
+
+  @override
+  List<String> get features => const [];
+}
+
 /// Built-in user model — use as-is when your backend matches the default shape.
 ///
 /// Override with your own class implementing [Authenticatable] when you need custom
