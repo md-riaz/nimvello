@@ -347,7 +347,7 @@ def quits(exe, through_dart):
 
     log = Path(tempfile.mkdtemp()) / "next.txt"
     with App(exe, f"--exit-smoke={log}") as app:
-        expect(wait_for(logged("check="), 30), "the next launch starts")
+        expect(wait_for(logged("check=unsupported"), 30), "the next launch starts")
         lines = log.read_text().splitlines() if log.exists() else []
         expect("previous=graceful,userQuit" in lines, f"it reads a user quit ({lines})")
 
