@@ -180,7 +180,7 @@ class _ReactiveReadDetector extends RecursiveAstVisitor<void> {
     return !_isGetxRxType(type);
   }
 
-  /// Returns true for direct Rx types (RxInt, RxBool, RxList, Rx<T>, …) and
+  /// Returns true for direct Rx types (RxInt, RxBool, RxList, `Rx<T>`, …) and
   /// their private implementation classes (_RxImpl, _RxInt, etc.) by walking
   /// the full supertype chain rather than only checking the immediate type name.
   static bool _isGetxRxType(DartType type) {

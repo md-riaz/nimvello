@@ -52,8 +52,9 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (!isUiFile(context.currentUnit!.file.path, includeModules: true)) return;
     if (node.constructorName.type.name.lexeme != 'Color' ||
         node.constructorName.name != null ||
-        node.argumentList.arguments.length != 1)
+        node.argumentList.arguments.length != 1) {
       return;
+    }
     final argument = node.argumentList.arguments.single.argumentExpression;
     if (argument is IntegerLiteral &&
         argument.literal.lexeme.toLowerCase().startsWith('0x')) {

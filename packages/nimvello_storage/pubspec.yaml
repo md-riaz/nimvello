@@ -1,6 +1,7 @@
 name: nimvello_storage
 description: Secure and local storage primitives for Nimvello applications.
 version: 0.1.0
+publish_to: none
 environment:
   sdk: ^3.13.0
   flutter: '>=3.47.0'
