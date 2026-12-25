@@ -131,18 +131,19 @@ const nimvelloCommands = <NimvelloCommand>[
   ),
   NimvelloCommand(
     'make:notifications',
-    '',
-    'Generate the in-app notification center module.',
+    '[--force]',
+    'Generate a notifications page and badge over Nimvello.notify.',
   ),
   NimvelloCommand(
     'make:pwa',
-    '',
+    '[--force]',
     'Write a production web manifest and an offline service worker.',
   ),
   NimvelloCommand(
     'install:push',
-    '--fcm | --local',
-    'Write FCM or local-notification setup placeholders and reminders.',
+    '--fcm | --local [--force]',
+    'Turn notifications on and write FCM or local-notification setup '
+        'reminders.',
   ),
   NimvelloCommand(
     'install',

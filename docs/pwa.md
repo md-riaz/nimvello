@@ -42,7 +42,7 @@ It also writes **`web/service_worker.js`** and registers it in `web/index.html` 
 - **Everything else same-origin** (`main.dart.js`, CanvasKit, fonts, and the `nimvello_db` WASM assets — `sqlite3.wasm` / `drift_worker.dart.js`) — stale-while-revalidate: serve instantly from cache, refresh the cache in the background.
 - **Old caches** are deleted on `activate`, keyed off a `CACHE` version constant at the top of the file. Bump `CACHE` (e.g. `v1` → `v2`) whenever you want to force every client to discard the old cache on next load — useful if a deploy ever appears stale. That's a decision only you can make (Nimvello can't know when your deploy needs a hard refresh), so the constant is there for you to bump, not automated.
 
-Registration in `index.html` is idempotent — running `make:pwa` again won't duplicate the `<script>` snippet or the cache-clearing logic.
+A `manifest.json` or `service_worker.js` that you changed is kept; `--force` overwrites both. Registration in `index.html` is idempotent — running `make:pwa` again won't duplicate the `<script>` snippet or the cache-clearing logic.
 
 It also prints a short checklist (see below) so you know what's covered and what's still a manual step. You should still swap in your own icon set and colors — the generated manifest is a solid, real-app-shaped starting point, not a finished brand asset. The service worker is a solid default too, but you still own cache-busting: bump `CACHE` yourself when you need to force a refresh, and customize the strategy if your app needs something different.
 

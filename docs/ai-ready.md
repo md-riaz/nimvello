@@ -11,7 +11,7 @@
 | `.ai/module-map.json` | `nimvello new` | Modules and their routes, including the sample `/users` route with `--with-users`. |
 | `.ai/agent-rules.md` | `nimvello new` | Rules an assistant must follow when editing the app. |
 | `.ai/tasks.md` | `nimvello new` | Suggested next tasks. |
-| `.ai/notifications.md` | `nimvello new`, rewritten by `make:notifications` | Notification architecture, mock/noop mode, and the rule that Firebase/local-notification plugins stay out of views and controllers. |
+| `.ai/notifications.md` | `nimvello new`, added by `make:notifications` if missing | Notification architecture around `Nimvello.notify`, and the rule that Firebase/local-notification plugins stay out of views and controllers. |
 
 The templates live in `packages/nimvello_cli/bin/nimvello_cli.dart`. They describe the generated app, not the framework: the architecture they summarize is the one in [Architecture](architecture.md), with plain constructor-injected services.
 

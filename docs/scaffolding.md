@@ -272,7 +272,7 @@ When `nimvello` uses a path or Git dependency, the installed package uses the sa
 | `nimvello_cli make:module <name> <field>:<type>... --crud` | Generate the module with these [fields](#fields) |
 | `nimvello_cli make:module <name> --form` | Add a form page to a module without `--crud` |
 | `nimvello_cli make:module <name> --crud --full` | Generate the module with a service and a data source as well |
-| `nimvello_cli make:notifications` | Generate notification center module |
+| `nimvello_cli make:notifications` | Generate a notifications page and badge over `Nimvello.notify` |
 | `nimvello_cli install:push --fcm` | Add FCM push setup files |
 | `nimvello_cli install:push --local` | Add local notifications setup files |
 | `nimvello_cli install <package>` | Install a Nimvello plugin package: add the dependency, wire it into `Nimvello.boot()`, and run `pub get` |

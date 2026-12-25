@@ -1547,80 +1547,43 @@ String _readIfExists(File file) =>
     file.existsSync() ? file.readAsStringSync() : '';
 
 void _makeNotifications(List<String> args) {
+  final parsed = _Args(args)..parse(flags: {'force'}, maxPositional: 0);
+  final force = parsed.flag('force');
   _enableNotifications();
-  if (args.isNotEmpty) _fail('make:notifications does not accept arguments.');
 
   final base = p.join('lib', 'app', 'modules', 'notifications');
-  _write(p.join(base, 'notifications_feature.dart'), _notificationsFeature());
-  _write(p.join(base, 'notifications_binding.dart'), _notificationsBinding());
-  _write(p.join(base, 'notifications_routes.dart'), _notificationsRoutes());
-  _write(
-    p.join(base, 'presentation', 'notifications_controller.dart'),
-    _notificationsController(),
+  _writeKept(
+    p.join(base, 'pages', 'notifications_page.dart'),
+    _notificationsPage(),
+    force: force,
   );
-  _write(
-    p.join(base, 'presentation', 'views', 'notifications_index_page.dart'),
-    _notificationsIndexPage(),
-  );
-  _write(
-    p.join(base, 'presentation', 'views', 'notification_details_page.dart'),
-    _notificationDetailsPage(),
-  );
-  _write(
-    p.join(base, 'presentation', 'widgets', 'notification_tile.dart'),
-    _notificationTile(),
-  );
-  _write(
-    p.join(base, 'presentation', 'widgets', 'notification_badge.dart'),
+  _writeKept(
+    p.join(base, 'widgets', 'notification_badge.dart'),
     _notificationBadge(),
+    force: force,
   );
-  _write(
-    p.join(base, 'application', 'notification_service.dart'),
-    _notificationService(),
-  );
-  _write(
-    p.join(base, 'domain', 'repositories', 'notification_repository.dart'),
-    _notificationRepositoryContract(),
-  );
-  _write(
-    p.join(base, 'domain', 'entities', 'app_notification.dart'),
-    _appNotificationEntity(),
-  );
-  _write(
-    p.join(base, 'domain', 'entities', 'push_message.dart'),
-    _pushMessageEntity(),
-  );
-  _write(
-    p.join(base, 'domain', 'entities', 'device_token.dart'),
-    _deviceTokenEntity(),
-  );
-  _write(
-    p.join(base, 'data', 'repositories', 'notification_repository_impl.dart'),
-    _notificationRepositoryImpl(),
-  );
-  _write(
-    p.join(base, 'data', 'datasources', 'notification_remote_datasource.dart'),
-    _notificationRemoteDataSource(),
-  );
-  _write(p.join(base, 'data', 'adapters', 'push_adapter.dart'), _pushAdapter());
-  _write(
-    p.join(base, 'data', 'adapters', 'fcm_push_adapter.dart'),
-    _fcmPushAdapter(),
-  );
-  _write(
-    p.join(base, 'data', 'adapters', 'local_notification_adapter.dart'),
-    _localNotificationAdapter(),
-  );
-  _write(
-    p.join(base, 'data', 'adapters', 'noop_push_adapter.dart'),
-    _noopPushAdapter(),
-  );
-  _writeNotificationsAi();
-  _writePushReminderDocs(includeFcm: true, includeLocal: true);
+  _writeNotificationsAi(force: force);
+  _writePushReminderDocs(includeFcm: true, includeLocal: true, force: force);
   stdout.writeln('Created notifications module.');
+  stdout.writeln(
+    'Add a route for NotificationsPage.route that builds '
+    'const NotificationsPage() to your app router.',
+  );
+}
+
+/// Writes [content] to [path], unless the app already has a different file
+/// there and [force] is false.
+void _writeKept(String path, String content, {required bool force}) {
+  if (force) {
+    _write(path, content);
+  } else {
+    _writeModuleFile(path, content);
+  }
 }
 
 void _makePwa(List<String> args) {
+  final parsed = _Args(args)..parse(flags: {'force'}, maxPositional: 0);
+  final force = parsed.flag('force');
   final pubspecFile = File(p.join(Directory.current.path, 'pubspec.yaml'));
   if (!pubspecFile.existsSync()) {
     _fail('Run this inside a Nimvello app (no pubspec.yaml found).');
@@ -1653,14 +1616,16 @@ void _makePwa(List<String> args) {
     );
   }
 
-  _write(
-    p.join('web', 'manifest.json'),
+  final manifestPath = p.join('web', 'manifest.json');
+  _writeKept(
+    manifestPath,
     _pwaManifest(title: title, description: description),
+    force: force || _isFlutterManifest(File(manifestPath), name),
   );
-  _write(p.join('web', 'service_worker.js'), _serviceWorkerJs());
-
-  stdout.writeln(
-    'Wrote web/manifest.json (installable PWA manifest for "$title").',
+  _writeKept(
+    p.join('web', 'service_worker.js'),
+    _serviceWorkerJs(),
+    force: force,
   );
 
   final indexHtmlFile = File(p.join('web', 'index.html'));
@@ -1690,8 +1655,8 @@ void _makePwa(List<String> args) {
         );
         indexHtmlFile.writeAsStringSync(patched);
         stdout.writeln(
-          'Wrote web/service_worker.js and registered it in web/index.html '
-          '(caches the app shell + nimvello_db WASM assets for offline use).',
+          'Registered web/service_worker.js in web/index.html (caches the app '
+          'shell + nimvello_db WASM assets for offline use).',
         );
       }
     }
@@ -1709,6 +1674,23 @@ void _makePwa(List<String> args) {
     'Build and serve over HTTPS to test offline: flutter build web && '
     '(serve build/web). Full guide: docs/pwa.md.',
   );
+}
+
+/// Whether [file] is the manifest that `flutter create` wrote for the app
+/// [name] and nobody changed since, so `make:pwa` may replace it.
+bool _isFlutterManifest(File file, String name) {
+  if (!file.existsSync()) return false;
+  try {
+    final manifest = jsonDecode(file.readAsStringSync());
+    return manifest is Map &&
+        manifest['name'] == name &&
+        manifest['short_name'] == name &&
+        manifest['background_color'] == '#0175C2' &&
+        manifest['theme_color'] == '#0175C2' &&
+        manifest['description'] == 'A new Flutter project.';
+  } on FormatException {
+    return false;
+  }
 }
 
 String _pwaManifest({required String title, required String description}) {
@@ -1837,37 +1819,33 @@ self.addEventListener('fetch', (event) => {
 ''';
 
 void _installPush(List<String> args) {
-  final fcm = args.contains('--fcm');
-  final local = args.contains('--local');
-  if (args.length != 1 || fcm == local) {
+  final parsed = _Args(args)
+    ..parse(flags: {'fcm', 'local', 'force'}, maxPositional: 0);
+  final fcm = parsed.flag('fcm');
+  final local = parsed.flag('local');
+  final force = parsed.flag('force');
+  if (fcm == local) {
     _fail('Use exactly one push installer: install:push --fcm or --local.');
   }
   _enableNotifications();
 
-  _writeNotificationsAi();
-  _writePushReminderDocs(includeFcm: fcm, includeLocal: local);
+  _writeNotificationsAi(force: force);
+  _writePushReminderDocs(includeFcm: fcm, includeLocal: local, force: force);
   if (fcm) {
-    _write(
+    _writeKept(
       p.join('web', 'firebase-messaging-sw.js'),
       _firebaseMessagingServiceWorker(),
+      force: force,
     );
-    stdout.writeln('Installed FCM push placeholders.');
+    stdout.writeln(
+      'Set up FCM push. Run `nimvello install nimvello_fcm` for the adapter.',
+    );
     return;
   }
-
-  _write(
-    p.join(
-      'lib',
-      'app',
-      'modules',
-      'notifications',
-      'data',
-      'adapters',
-      'local_notification_adapter.dart',
-    ),
-    _localNotificationAdapter(),
+  stdout.writeln(
+    'Set up local notifications. Run `nimvello install '
+    'nimvello_local_notifications` for the adapter.',
   );
-  stdout.writeln('Installed local notification placeholder.');
 }
 
 void _install(List<String> args, {bool notes = true}) {
@@ -2344,24 +2322,7 @@ CRUD modules expect RESTful resources:
 - Set `apiBaseUrl` in `lib/main.dart`.
 - Add feature routes to `AppRoutes` and `AppRouter` as modules are created. `make:module --crud` registers routes in the generated router's marked insertion points.
 ''');
-  _write(p.join(dir, 'notifications.md'), '''# Notification Architecture
-
-Nimvello notifications use:
-
-- NotificationService as the single source of truth.
-- NotificationRepository for Laravel API access.
-- FcmPushAdapter for remote push when Firebase is configured.
-- LocalNotificationAdapter for local display.
-- NoopPushAdapter for mock/noop mode during local development.
-- Feature-aware routing and permission-aware display.
-
-Rules:
-
-- Do not store notification state in controllers.
-- Do not directly use FirebaseMessaging inside views/controllers.
-- Do not directly use FlutterLocalNotificationsPlugin inside views/controllers.
-- Use Nimvello.notify when the runtime facade is available, otherwise inject NotificationService from the generated binding.
-''');
+  _write(p.join(dir, 'notifications.md'), _notificationsAi);
 }
 
 String _pubspec(String name, String root) {
@@ -3697,123 +3658,27 @@ class _{{className}}EditPageState extends State<{{className}}EditPage> {
         .replaceAll('{{className}}', className)
         .replaceAll('{{title}}', title);
 
-String _notificationsFeature() => r'''import 'notifications_binding.dart';
-import 'notifications_routes.dart';
-import 'presentation/views/notifications_index_page.dart';
+String _notificationsPage() => r'''import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
 
-class NotificationsFeature {
-  const NotificationsFeature._();
-
-  static const route = NotificationsRoutes.index;
-  static const binding = NotificationsBinding();
-
-  static NotificationsIndexPage page() {
-    return NotificationsIndexPage(controller: binding.controller());
-  }
-}
-''';
-
-String _notificationsBinding() =>
-    r'''import 'application/notification_service.dart';
-import 'data/adapters/local_notification_adapter.dart';
-import 'data/adapters/noop_push_adapter.dart';
-import 'data/datasources/notification_remote_datasource.dart';
-import 'data/repositories/notification_repository_impl.dart';
-import 'presentation/notifications_controller.dart';
-
-class NotificationsBinding {
-  const NotificationsBinding();
-
-  NotificationService service() {
-    final remoteDataSource = NotificationRemoteDataSource();
-    final repository = NotificationRepositoryImpl(remoteDataSource);
-    return NotificationService(
-      repository: repository,
-      pushAdapter: const NoopPushAdapter(),
-      localAdapter: const LocalNotificationAdapter(),
-    );
-  }
-
-  NotificationsController controller() {
-    return NotificationsController(service());
-  }
-}
-''';
-
-String _notificationsRoutes() => r'''class NotificationsRoutes {
-  static const index = '/notifications';
-
-  static String details(String id) => '$index/$id';
-}
-''';
-
-String _notificationsController() =>
-    r'''import '../application/notification_service.dart';
-import '../domain/entities/app_notification.dart';
-
-class NotificationsController {
-  final NotificationService service;
-
-  const NotificationsController(this.service);
-
-  Future<void> init() => service.initForUser();
-  Future<void> refresh() => service.fetch();
-  Future<void> markAsRead(String id) => service.markAsRead(id);
-  Future<void> markAllAsRead() => service.markAllAsRead();
-  Future<void> handleTap(AppNotification notification) => service.handleTap(notification);
-}
-''';
-
-String _notificationsIndexPage() =>
-    r'''import 'package:material_ui/material_ui.dart';
-
-import '../../domain/entities/app_notification.dart';
-import '../notifications_controller.dart';
 import '../widgets/notification_badge.dart';
-import '../widgets/notification_tile.dart';
-import 'notification_details_page.dart';
 
-class NotificationsIndexPage extends StatefulWidget {
-  final NotificationsController controller;
+/// The notifications of the signed-in user. `Nimvello.notify` loads them,
+/// marks them as read and opens their route.
+class NotificationsPage extends StatefulWidget {
+  static const route = '/notifications';
 
-  const NotificationsIndexPage({required this.controller, super.key});
+  const NotificationsPage({super.key});
 
   @override
-  State<NotificationsIndexPage> createState() => _NotificationsIndexPageState();
+  State<NotificationsPage> createState() => _NotificationsPageState();
 }
 
-class _NotificationsIndexPageState extends State<NotificationsIndexPage> {
-  bool _loading = true;
-  Object? _error;
-
+class _NotificationsPageState extends State<NotificationsPage> {
   @override
   void initState() {
     super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      await widget.controller.init();
-    } catch (error) {
-      _error = error;
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _open(AppNotification notification) async {
-    await widget.controller.handleTap(notification);
-    if (!mounted) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => NotificationDetailsPage(notification: notification),
-      ),
-    );
+    Nimvello.notify.fetch();
   }
 
   @override
@@ -3821,116 +3686,46 @@ class _NotificationsIndexPageState extends State<NotificationsIndexPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
-        actions: <Widget>[
-          NotificationBadge(countListenable: widget.controller.service.unreadCount),
+        actions: [
+          const NotificationBadge(child: Icon(Icons.notifications)),
           IconButton(
             tooltip: 'Mark all read',
-            onPressed: () => widget.controller.markAllAsRead(),
+            onPressed: Nimvello.notify.markAllAsRead,
             icon: const Icon(Icons.done_all),
           ),
         ],
       ),
-      body: _buildBody(),
-    );
-  }
-
-  Widget _buildBody() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    final error = _error;
-    if (error != null) return Center(child: Text(error.toString()));
-
-    return ValueListenableBuilder<List<AppNotification>>(
-      valueListenable: widget.controller.service.notifications,
-      builder: (context, notifications, _) {
-        if (notifications.isEmpty) {
-          return RefreshIndicator(
-            onRefresh: () => widget.controller.refresh(),
-            child: ListView(
-              children: const <Widget>[
+      body: RefreshIndicator(
+        onRefresh: Nimvello.notify.fetch,
+        child: Obx(() {
+          final items = Nimvello.notify.notifications.toList();
+          if (items.isEmpty) {
+            return ListView(
+              children: const [
                 SizedBox(height: 160),
                 Center(child: Text('No notifications yet.')),
               ],
-            ),
-          );
-        }
-        return RefreshIndicator(
-          onRefresh: () => widget.controller.refresh(),
-          child: ListView.separated(
-            itemCount: notifications.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            );
+          }
+          return ListView.separated(
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, index) {
-              final notification = notifications[index];
-              return NotificationTile(
-                notification: notification,
-                onTap: () => _open(notification),
-                onMarkRead: () => widget.controller.markAsRead(notification.id),
+              final item = items[index];
+              return ListTile(
+                leading: Icon(
+                  item.isRead
+                      ? Icons.notifications_none
+                      : Icons.notifications_active,
+                ),
+                title: Text(item.title),
+                subtitle: Text(item.body),
+                onTap: () => Nimvello.notify.handleTap(item),
               );
             },
-          ),
-        );
-      },
-    );
-  }
-}
-''';
-
-String _notificationDetailsPage() =>
-    r'''import 'package:material_ui/material_ui.dart';
-
-import '../../domain/entities/app_notification.dart';
-
-class NotificationDetailsPage extends StatelessWidget {
-  final AppNotification notification;
-
-  const NotificationDetailsPage({required this.notification, super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Notification')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: <Widget>[
-          Text(notification.title, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Text(notification.body),
-          const SizedBox(height: 16),
-          if (notification.route != null) Text('Route: ${notification.route}'),
-          if (notification.feature != null) Text('Feature: ${notification.feature}'),
-          if (notification.permission != null) Text('Permission: ${notification.permission}'),
-        ],
+          );
+        }),
       ),
-    );
-  }
-}
-''';
-
-String _notificationTile() => r'''import 'package:material_ui/material_ui.dart';
-
-import '../../domain/entities/app_notification.dart';
-
-class NotificationTile extends StatelessWidget {
-  final AppNotification notification;
-  final VoidCallback? onTap;
-  final VoidCallback? onMarkRead;
-
-  const NotificationTile({
-    required this.notification,
-    this.onTap,
-    this.onMarkRead,
-    super.key,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(notification.isRead ? Icons.notifications_none : Icons.notifications_active),
-      title: Text(notification.title),
-      subtitle: Text(notification.body),
-      onTap: onTap,
-      trailing: notification.isRead
-          ? null
-          : TextButton(onPressed: onMarkRead, child: const Text('Read')),
     );
   }
 }
@@ -3938,376 +3733,25 @@ class NotificationTile extends StatelessWidget {
 
 String _notificationBadge() =>
     r'''import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
 
+/// [child] with the number of unread notifications on it.
 class NotificationBadge extends StatelessWidget {
-  final ValueListenable<int> countListenable;
+  final Widget child;
 
-  const NotificationBadge({required this.countListenable, super.key});
+  const NotificationBadge({required this.child, super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: countListenable,
-      builder: (context, count, _) {
-        if (count == 0) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Center(child: Text(count > 99 ? '99+' : '$count')),
-        );
-      },
-    );
+    return Obx(() {
+      final count = Nimvello.notify.unreadCount.value;
+      return Badge(
+        isLabelVisible: count > 0,
+        label: Text(count > 99 ? '99+' : '$count'),
+        child: child,
+      );
+    });
   }
-}
-''';
-
-String _notificationService() => r'''import 'package:flutter/foundation.dart';
-
-import '../data/adapters/local_notification_adapter.dart';
-import '../data/adapters/push_adapter.dart';
-import '../domain/entities/app_notification.dart';
-import '../domain/repositories/notification_repository.dart';
-
-class NotificationService {
-  final NotificationRepository repository;
-  final PushAdapter pushAdapter;
-  final LocalNotificationAdapter localAdapter;
-
-  final ValueNotifier<List<AppNotification>> notifications = ValueNotifier(<AppNotification>[]);
-  final ValueNotifier<int> unreadCount = ValueNotifier<int>(0);
-  final ValueNotifier<bool> permissionGranted = ValueNotifier<bool>(false);
-  final ValueNotifier<String?> pushToken = ValueNotifier<String?>(null);
-  final ValueNotifier<bool> initialized = ValueNotifier<bool>(false);
-
-  NotificationService({
-    required this.repository,
-    required this.pushAdapter,
-    required this.localAdapter,
-  });
-
-  Future<void> initForUser() async {
-    permissionGranted.value = await pushAdapter.requestPermission();
-    pushToken.value = await pushAdapter.registerDeviceToken();
-    await fetch();
-    initialized.value = true;
-  }
-
-  Future<void> disposeForUser() async {
-    await pushAdapter.dispose();
-    notifications.value = <AppNotification>[];
-    unreadCount.value = 0;
-    pushToken.value = null;
-    initialized.value = false;
-  }
-
-  Future<void> fetch() async {
-    final items = await repository.fetch();
-    notifications.value = items;
-    unreadCount.value = items.where((item) => !item.isRead).length;
-  }
-
-  Future<void> markAsRead(String id) async {
-    await repository.markAsRead(id);
-    notifications.value = notifications.value
-        .map((item) => item.id == id ? item.copyWith(readAt: DateTime.now()) : item)
-        .toList(growable: false);
-    unreadCount.value = notifications.value.where((item) => !item.isRead).length;
-  }
-
-  Future<void> markAllAsRead() async {
-    await repository.markAllAsRead();
-    final now = DateTime.now();
-    notifications.value = notifications.value
-        .map((item) => item.isRead ? item : item.copyWith(readAt: now))
-        .toList(growable: false);
-    unreadCount.value = 0;
-  }
-
-  Future<void> showLocal({required String title, required String body, Map<String, Object?> data = const <String, Object?>{}}) {
-    return localAdapter.show(title: title, body: body, data: data);
-  }
-
-  Future<void> scheduleLocal({required String id, required String title, required String body, required DateTime dateTime}) {
-    return localAdapter.schedule(id: id, title: title, body: body, dateTime: dateTime);
-  }
-
-  Future<void> cancelLocal(String id) => localAdapter.cancel(id);
-  Future<void> cancelAllLocal() => localAdapter.cancelAll();
-
-  Future<void> handleTap(AppNotification notification) async {
-    if (!notification.isRead) await markAsRead(notification.id);
-  }
-}
-''';
-
-String _notificationRepositoryContract() =>
-    r'''import '../entities/app_notification.dart';
-import '../entities/device_token.dart';
-
-abstract class NotificationRepository {
-  Future<List<AppNotification>> fetch();
-  Future<void> markAsRead(String id);
-  Future<void> markAllAsRead();
-  Future<void> registerDevice(DeviceToken token);
-  Future<void> unregisterDevice(String token);
-}
-''';
-
-String _appNotificationEntity() => r'''class AppNotification {
-  final String id;
-  final String type;
-  final String title;
-  final String body;
-  final String? feature;
-  final String? permission;
-  final String? route;
-  final Map<String, Object?> data;
-  final DateTime? readAt;
-  final DateTime? createdAt;
-
-  const AppNotification({
-    required this.id,
-    required this.type,
-    required this.title,
-    required this.body,
-    this.feature,
-    this.permission,
-    this.route,
-    this.data = const <String, Object?>{},
-    this.readAt,
-    this.createdAt,
-  });
-
-  bool get isRead => readAt != null;
-
-  factory AppNotification.fromJson(Map<String, Object?> json) {
-    return AppNotification(
-      id: json['id']?.toString() ?? '',
-      type: json['type']?.toString() ?? 'in_app',
-      title: json['title']?.toString() ?? '',
-      body: json['body']?.toString() ?? '',
-      feature: json['feature']?.toString(),
-      permission: json['permission']?.toString(),
-      route: json['route']?.toString(),
-      data: _map(json['data']),
-      readAt: _date(json['read_at']),
-      createdAt: _date(json['created_at']),
-    );
-  }
-
-  AppNotification copyWith({DateTime? readAt}) {
-    return AppNotification(
-      id: id,
-      type: type,
-      title: title,
-      body: body,
-      feature: feature,
-      permission: permission,
-      route: route,
-      data: data,
-      readAt: readAt ?? this.readAt,
-      createdAt: createdAt,
-    );
-  }
-
-  Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'type': type,
-        'title': title,
-        'body': body,
-        'feature': feature,
-        'permission': permission,
-        'route': route,
-        'data': data,
-        'read_at': readAt?.toIso8601String(),
-        'created_at': createdAt?.toIso8601String(),
-      };
-
-  static Map<String, Object?> _map(Object? value) {
-    if (value is Map) return Map<String, Object?>.from(value);
-    return const <String, Object?>{};
-  }
-
-  static DateTime? _date(Object? value) {
-    if (value == null) return null;
-    return DateTime.tryParse(value.toString());
-  }
-}
-''';
-
-String _pushMessageEntity() => r'''class PushMessage {
-  final String title;
-  final String body;
-  final Map<String, Object?> data;
-
-  const PushMessage({
-    required this.title,
-    required this.body,
-    this.data = const <String, Object?>{},
-  });
-}
-''';
-
-String _deviceTokenEntity() => r'''class DeviceToken {
-  final String token;
-  final String platform;
-  final String provider;
-
-  const DeviceToken({
-    required this.token,
-    required this.platform,
-    this.provider = 'fcm',
-  });
-
-  Map<String, Object?> toJson() => <String, Object?>{
-        'token': token,
-        'platform': platform,
-        'provider': provider,
-      };
-}
-''';
-
-String _notificationRepositoryImpl() =>
-    r'''import '../../domain/entities/app_notification.dart';
-import '../../domain/entities/device_token.dart';
-import '../../domain/repositories/notification_repository.dart';
-import '../datasources/notification_remote_datasource.dart';
-
-class NotificationRepositoryImpl implements NotificationRepository {
-  final NotificationRemoteDataSource remoteDataSource;
-
-  const NotificationRepositoryImpl(this.remoteDataSource);
-
-  @override
-  Future<List<AppNotification>> fetch() => remoteDataSource.fetch();
-
-  @override
-  Future<void> markAsRead(String id) => remoteDataSource.markAsRead(id);
-
-  @override
-  Future<void> markAllAsRead() => remoteDataSource.markAllAsRead();
-
-  @override
-  Future<void> registerDevice(DeviceToken token) => remoteDataSource.registerDevice(token);
-
-  @override
-  Future<void> unregisterDevice(String token) => remoteDataSource.unregisterDevice(token);
-}
-''';
-
-String _notificationRemoteDataSource() =>
-    r'''import 'package:nimvello/nimvello.dart';
-
-import '../../domain/entities/app_notification.dart';
-import '../../domain/entities/device_token.dart';
-
-class NotificationRemoteDataSource {
-  final String notificationsEndpoint;
-  final String deviceEndpoint;
-
-  const NotificationRemoteDataSource({
-    this.notificationsEndpoint = '/notifications',
-    this.deviceEndpoint = '/devices',
-  });
-
-  Future<List<AppNotification>> fetch() async {
-    final response = await Nimvello.api.get<List<AppNotification>>(
-      notificationsEndpoint,
-      parser: (value) {
-        final data = _unwrapData(value);
-        final items = data is List ? data : const <Object?>[];
-        return items.map(_notificationFromJson).toList(growable: false);
-      },
-    );
-    return response.data ?? <AppNotification>[];
-  }
-
-  Future<void> markAsRead(String id) async {
-    await Nimvello.api.patch<Object?>('$notificationsEndpoint/$id/read');
-  }
-
-  Future<void> markAllAsRead() async {
-    await Nimvello.api.patch<Object?>('$notificationsEndpoint/read-all');
-  }
-
-  Future<void> registerDevice(DeviceToken token) async {
-    await Nimvello.api.post<Object?>(deviceEndpoint, data: token.toJson());
-  }
-
-  Future<void> unregisterDevice(String token) async {
-    await Nimvello.api.delete<Object?>(deviceEndpoint, data: <String, Object?>{'token': token});
-  }
-
-  Object? _unwrapData(Object? value) {
-    if (value is Map && value.containsKey('data')) return value['data'];
-    return value;
-  }
-
-  AppNotification _notificationFromJson(Object? value) {
-    final data = _unwrapData(value);
-    if (data is Map) return AppNotification.fromJson(Map<String, Object?>.from(data));
-    return const AppNotification(id: '', type: 'in_app', title: '', body: '');
-  }
-}
-''';
-
-String _pushAdapter() => r'''abstract class PushAdapter {
-  Future<bool> requestPermission();
-  Future<String?> registerDeviceToken();
-  Future<void> dispose();
-}
-''';
-
-String _fcmPushAdapter() => r'''import 'push_adapter.dart';
-
-class FcmPushAdapter implements PushAdapter {
-  const FcmPushAdapter();
-
-  @override
-  Future<bool> requestPermission() async {
-    // Placeholder: add firebase_messaging in the app, then request permission here.
-    return false;
-  }
-
-  @override
-  Future<String?> registerDeviceToken() async {
-    // Placeholder: return FirebaseMessaging.instance.getToken() when FCM is configured.
-    return null;
-  }
-
-  @override
-  Future<void> dispose() async {}
-}
-''';
-
-String _localNotificationAdapter() => r'''class LocalNotificationAdapter {
-  const LocalNotificationAdapter();
-
-  Future<void> show({required String title, required String body, Map<String, Object?> data = const <String, Object?>{}}) async {
-    // Placeholder: wire flutter_local_notifications here when local tray display is enabled.
-  }
-
-  Future<void> schedule({required String id, required String title, required String body, required DateTime dateTime}) async {
-    // Placeholder: schedule with flutter_local_notifications if your app needs reminders.
-  }
-
-  Future<void> cancel(String id) async {}
-  Future<void> cancelAll() async {}
-}
-''';
-
-String _noopPushAdapter() => r'''import 'push_adapter.dart';
-
-class NoopPushAdapter implements PushAdapter {
-  const NoopPushAdapter();
-
-  @override
-  Future<bool> requestPermission() async => true;
-
-  @override
-  Future<String?> registerDeviceToken() async => null;
-
-  @override
-  Future<void> dispose() async {}
 }
 ''';
 
@@ -4333,47 +3777,48 @@ messaging.onBackgroundMessage((payload) => {
 });
 ''';
 
-void _writeNotificationsAi() {
-  _write(p.join('.ai', 'notifications.md'), '''# Notification Architecture
+const _notificationsAi = '''# Notification Architecture
 
-Nimvello notifications use:
+`Nimvello.notify` (a `NotificationService`, registered by `Nimvello.boot`) is the
+single source of truth: the notification list, the unread count, the push token,
+and what a tap opens. Your API is reached through its `NotificationRepository`,
+with the endpoints of `NotificationConfig`.
 
-- NotificationService as the single source of truth.
-- NotificationRepository for Laravel API access.
-- FcmPushAdapter for remote push when Firebase is configured.
-- LocalNotificationAdapter for local display.
-- NoopPushAdapter for mock/noop mode during local development.
-- Feature-aware routing and permission-aware display.
+Adapters come from packages: `nimvello_fcm` for push and
+`nimvello_local_notifications` for local display. Without them both do nothing.
 
 Rules:
 
 - Do not store notification state in controllers.
-- Do not directly use FirebaseMessaging inside views/controllers.
-- Do not directly use FlutterLocalNotificationsPlugin inside views/controllers.
-- Use Nimvello.notify when the runtime facade is available, otherwise inject NotificationService from the generated binding.
-''');
+- Do not copy the notification service, repository, or model into the app.
+- Do not use FirebaseMessaging or FlutterLocalNotificationsPlugin in views or
+  controllers.
+''';
+
+void _writeNotificationsAi({required bool force}) {
+  _writeKept(
+    p.join('.ai', 'notifications.md'),
+    _notificationsAi,
+    force: force,
+  );
 }
 
 void _writePushReminderDocs({
   required bool includeFcm,
   required bool includeLocal,
+  required bool force,
 }) {
-  _write(
-    p.join('docs', 'reminders', 'android.md'),
-    _androidReminder(includeFcm: includeFcm),
-  );
-  _write(
-    p.join('docs', 'reminders', 'ios.md'),
-    _iosReminder(includeFcm: includeFcm),
-  );
-  _write(
-    p.join('docs', 'reminders', 'web.md'),
-    _webReminder(includeFcm: includeFcm),
-  );
-  _write(
-    p.join('docs', 'reminders', 'laravel.md'),
-    _laravelReminder(includeFcm: includeFcm, includeLocal: includeLocal),
-  );
+  for (final MapEntry(:key, :value) in {
+    'android': _androidReminder(includeFcm: includeFcm),
+    'ios': _iosReminder(includeFcm: includeFcm),
+    'web': _webReminder(includeFcm: includeFcm),
+    'laravel': _laravelReminder(
+      includeFcm: includeFcm,
+      includeLocal: includeLocal,
+    ),
+  }.entries) {
+    _writeKept(p.join('docs', 'reminders', '$key.md'), value, force: force);
+  }
 }
 
 String _androidReminder({required bool includeFcm}) =>
@@ -4383,7 +3828,7 @@ String _androidReminder({required bool includeFcm}) =>
 - Confirm Android Gradle plugin and Google Services plugin setup if FCM is enabled: $includeFcm.
 - Add Android 13 notification permission: `<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>`.
 - Create a default notification channel before showing local/foreground notifications.
-- Keep `NoopPushAdapter` bound for mock/noop mode until Firebase credentials are ready.
+- Push does nothing until `nimvello_fcm` is installed and Firebase is configured.
 ''';
 
 String _iosReminder({required bool includeFcm}) =>
@@ -4394,7 +3839,7 @@ String _iosReminder({required bool includeFcm}) =>
 - Enable Background Modes -> Remote notifications for remote push.
 - Upload APNs key to Firebase Console for FCM delivery.
 - Request notification permission after login or at a clear user action.
-- Keep `NoopPushAdapter` bound for mock/noop mode until APNs/FCM setup is ready.
+- Push does nothing until `nimvello_fcm` is installed and APNs/FCM is set up.
 ''';
 
 String _webReminder({required bool includeFcm}) =>
@@ -4417,7 +3862,7 @@ String _laravelReminder({
 - Provide endpoints for `/notifications`, `/notifications/{id}/read`, `/notifications/read-all`, and `/devices`.
 - Store `type`, `feature`, `permission`, `title`, `body`, `route`, `data`, `read_at`, and timestamps.
 - Register device tokens only when FCM is enabled: $includeFcm.
-- Local-only install writes app placeholders and does not require FCM server credentials: $includeLocal.
+- A local-only install does not need FCM server credentials: $includeLocal.
 - Mock/noop mode should return stable notification JSON without sending real push.
 ''';
 

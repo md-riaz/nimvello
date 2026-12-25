@@ -23,9 +23,9 @@ Run the same command again to update it. Then use `nimvello` from the generated 
 | `nimvello make:auth` | Add login and logout: the login page, its route, and a guard that sends guests there. |
 | `nimvello make:theme [--preset <aurora\|meadow\|neutral\|corporate>] [--font <family>] [--force]` | Generate an app theme from a nimvello_flutter_ui preset. |
 | `nimvello make:lang <locale>` | Add a language: copy lang/en.json and add the locale to the app config. |
-| `nimvello make:notifications` | Generate the in-app notification center module. |
-| `nimvello make:pwa` | Write a production web manifest and an offline service worker. |
-| `nimvello install:push --fcm \| --local` | Write FCM or local-notification setup placeholders and reminders. |
+| `nimvello make:notifications [--force]` | Generate a notifications page and badge over Nimvello.notify. |
+| `nimvello make:pwa [--force]` | Write a production web manifest and an offline service worker. |
+| `nimvello install:push --fcm \| --local [--force]` | Turn notifications on and write FCM or local-notification setup reminders. |
 | `nimvello install <package> [--no-pub-get] [--no-wire]` | Add an official Nimvello package and wire it into Nimvello.boot() when it can be. |
 | `nimvello doctor` | Check the nimvello dependency, Nimvello.boot() wiring, unwired plugins, the managed AGENTS.md section, and the Flutter/Dart baseline. |
 | `nimvello make:agents` | Write or refresh the managed Nimvello section in AGENTS.md. |
@@ -104,15 +104,15 @@ flutter test
 
 ## Notification commands
 
-`make:notifications` writes an analyzer-friendly notification module under `lib/app/modules/notifications`, plus `.ai/notifications.md` and platform reminder docs.
+`make:notifications` writes a notifications page and an unread badge under `lib/app/modules/notifications`, plus `.ai/notifications.md` and platform reminder docs. Both widgets use the shipped `Nimvello.notify`; add the route to the page yourself. This command, `install:push`, and `make:pwa` keep a file that you changed unless you pass `--force`.
 
-`install:push --fcm` writes FCM setup placeholders, including `web/firebase-messaging-sw.js`, and reminders for Android, iOS, Web, and Laravel. Placeholder Firebase credentials must be replaced by the app team.
+`install:push --fcm` writes `web/firebase-messaging-sw.js` and reminders for Android, iOS, Web, and Laravel. Install `nimvello_fcm` for the push adapter. Placeholder Firebase credentials must be replaced by the app team.
 
-`install:push --local` writes the local notification adapter placeholder and setup reminders without requiring FCM server credentials. Keep the generated noop/mock adapter bound until real platform push is configured.
+`install:push --local` writes the setup reminders without requiring FCM server credentials. Install `nimvello_local_notifications` for the adapter.
 
 ## PWA command
 
-`make:pwa` writes a production `web/manifest.json` (real name/description, `display: standalone`, `orientation: any`, neutral colors, the existing maskable icon set) in place of the `flutter create` default. It also generates `web/service_worker.js` and registers it in `web/index.html`, so the app shell (and `nimvello_db`'s Web WASM assets) still cache for offline use now that Flutter no longer ships a default service worker. It then prints a checklist covering offline data and how to test the result. Run it from the app root; it requires a `web/` directory (`flutter create --platforms web .` first if you don't have one yet). See [Web & PWA →](pwa.md) for the full guide.
+`make:pwa` writes a production `web/manifest.json` (real name/description, `display: standalone`, `orientation: any`, neutral colors, the existing maskable icon set) in place of an unchanged `flutter create` default. It also generates `web/service_worker.js` and registers it in `web/index.html`, so the app shell (and `nimvello_db`'s Web WASM assets) still cache for offline use now that Flutter no longer ships a default service worker. It then prints a checklist covering offline data and how to test the result. Run it from the app root; it requires a `web/` directory (`flutter create --platforms web .` first if you don't have one yet). See [Web & PWA →](pwa.md) for the full guide.
 
 ## Installing a plugin package
 

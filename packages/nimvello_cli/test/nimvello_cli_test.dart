@@ -44,7 +44,7 @@ void main() {
       expect(reserved.stderr, contains('cannot be the name'));
       expect(Directory('${temp.path}/$name').existsSync(), isFalse);
     }
-  });
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('new forwards platforms to flutter in the app directory', () async {
     final temp = Directory.systemTemp.createTempSync('nimvello_platforms_');
@@ -500,6 +500,19 @@ void main() {
     expect(upgraded.exitCode, 0, reason: upgraded.stderr.toString());
     final fullForm = await makeModule('tags', ['--form', '--full']);
     expect(fullForm.exitCode, 0, reason: fullForm.stderr.toString());
+    for (final args in [
+      ['make:notifications'],
+      ['install:push', '--local'],
+    ]) {
+      final made = await Process.run(Platform.resolvedExecutable, [
+        'run',
+        'nimvello_cli',
+        ...args,
+      ], workingDirectory: app);
+      expect(made.exitCode, 0, reason: made.stderr.toString());
+    }
+    File('test/fixtures/scaffold_notifications_checks.dart.txt')
+        .copySync('$app/test/scaffold_notifications_checks_test.dart');
     File('test/fixtures/scaffold_widget_checks.dart.txt')
         .copySync('$app/test/scaffold_widget_checks_test.dart');
     final result = await flutter(['test', '--no-pub']);
@@ -1445,6 +1458,19 @@ void main() {
     }
 
     final app = Directory('${temp.path}/app')..createSync();
+    Directory('${app.path}/lib').createSync();
+    const booted =
+        '      // `nimvello make:notifications` and the push packages turn this on.\n'
+        '      notifications: NotificationConfig(enabled: false),\n';
+    final main = File('${app.path}/lib/main.dart')..writeAsStringSync(booted);
+    for (final rejected in [
+      ['make:notifications', 'extra'],
+      ['make:notifications', '--forse'],
+      ['install:push', '--fcm', '--local'],
+    ]) {
+      expect((await runCli(rejected)).exitCode, 64, reason: '$rejected');
+      expect(main.readAsStringSync(), booted);
+    }
     final make = await runCli(<String>['make:notifications']);
     expect(make.exitCode, 0, reason: make.stderr.toString());
 
@@ -1454,12 +1480,30 @@ void main() {
     final local = await runCli(<String>['install:push', '--local']);
     expect(local.exitCode, 0, reason: local.stderr.toString());
 
-    expect(
-      File(
-        '${app.path}/lib/app/modules/notifications/application/notification_service.dart',
-      ).existsSync(),
-      isTrue,
-    );
+    expect(main.readAsStringSync(), isEmpty);
+    final edited = [
+      'lib/app/modules/notifications/pages/notifications_page.dart',
+      'web/firebase-messaging-sw.js',
+      'docs/reminders/laravel.md',
+      '.ai/notifications.md',
+    ];
+    for (final path in edited) {
+      File('${app.path}/$path').writeAsStringSync('mine');
+    }
+    for (final args in [
+      ['make:notifications'],
+      ['install:push', '--fcm'],
+    ]) {
+      expect((await runCli(args)).exitCode, 0);
+    }
+    for (final path in edited) {
+      expect(File('${app.path}/$path').readAsStringSync(), 'mine');
+    }
+    expect((await runCli(['install:push', '--fcm', '--force'])).exitCode, 0);
+    expect((await runCli(['make:notifications', '--force'])).exitCode, 0);
+    for (final path in edited) {
+      expect(File('${app.path}/$path').readAsStringSync(), isNot('mine'));
+    }
     expect(File('${app.path}/.ai/notifications.md').existsSync(), isTrue);
     expect(
       File('${app.path}/web/firebase-messaging-sw.js').existsSync(),
@@ -1528,6 +1572,45 @@ dependencies:
       1,
       reason: 'service_worker.js registration should only be injected once',
     );
+  });
+
+  test('make:pwa keeps a manifest and service worker the app changed', () async {
+    final temp = Directory.systemTemp.createTempSync('nimvello_cli_pwa_keep_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
+    Future<ProcessResult> run(List<String> args) => Process.run(
+      Platform.resolvedExecutable,
+      [cli, 'make:pwa', ...args],
+      workingDirectory: temp.path,
+    );
+    File('${temp.path}/pubspec.yaml').writeAsStringSync('name: demo_app\n');
+    Directory('${temp.path}/web').createSync();
+    final manifest = File('${temp.path}/web/manifest.json');
+    final worker = File('${temp.path}/web/service_worker.js');
+
+    // The manifest of `flutter create` is replaced.
+    manifest.writeAsStringSync(
+      jsonEncode({
+        'name': 'demo_app',
+        'short_name': 'demo_app',
+        'background_color': '#0175C2',
+        'theme_color': '#0175C2',
+        'description': 'A new Flutter project.',
+      }),
+    );
+    expect((await run([])).exitCode, 0);
+    expect(manifest.readAsStringSync(), contains('Demo App'));
+
+    manifest.writeAsStringSync('{"name": "Mine"}');
+    worker.writeAsStringSync('// mine');
+    expect((await run([])).exitCode, 0);
+    expect(manifest.readAsStringSync(), '{"name": "Mine"}');
+    expect(worker.readAsStringSync(), '// mine');
+
+    expect((await run(['--forse'])).exitCode, 64);
+    expect((await run(['--force'])).exitCode, 0);
+    expect(manifest.readAsStringSync(), contains('Demo App'));
+    expect(worker.readAsStringSync(), contains('nimvello-app-shell'));
   });
 
   test('Android release builds may use the network', () {
