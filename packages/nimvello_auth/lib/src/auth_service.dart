@@ -30,6 +30,12 @@ class AuthService extends GetxService {
   /// fail login itself — see the try/catch around its invocation below.
   final Future<void> Function(Authenticatable user)? onLoginSuccess;
 
+  /// Ends what the app keeps of a stored user whose session was not restored,
+  /// when somebody else signs in: the same teardown as a logout, without the
+  /// navigation. Runs before the new session is stored. `Nimvello.boot()`
+  /// passes the logout hooks.
+  final Future<void> Function()? onUserReplaced;
+
   /// Optional hook invoked when [me] or the [driver] brought a new version of
   /// the user. Like [onLoginSuccess] it cannot fail its caller.
   final void Function(Authenticatable user)? onUserRefreshed;
@@ -47,6 +53,7 @@ class AuthService extends GetxService {
     required this.config,
     this.onLoginSuccess,
     this.onUserRefreshed,
+    this.onUserReplaced,
     AuthDriver? driver,
   }) : tokenStore = tokenStore ?? storage,
        driver = driver ?? TokenApiAuthDriver(api: api, config: config) {
@@ -82,7 +89,10 @@ class AuthService extends GetxService {
   /// id. See [AuthConfig.userIdExtractor].
   String? get userId {
     final user = currentUser.value;
-    if (user == null) return null;
+    return user == null ? null : _idOf(user);
+  }
+
+  String? _idOf(Authenticatable user) {
     final extract = config.userIdExtractor;
     final json = extract == null ? user.toJson() : const <String, dynamic>{};
     for (final id in [extract?.call(user), json['id'], json['uuid']]) {
@@ -137,15 +147,11 @@ class AuthService extends GetxService {
   int _sessions = 0;
 
   /// The last failure of the secure storage while it handled the session, or
-  /// `null`. It is set while [init] could not read the stored session, and when
-  /// a session could not be stored or deleted, and cleared by the next time one
-  /// of these works.
+  /// `null`. It is set when the stored token could not be read, and when a
+  /// session could not be stored or deleted, and cleared the next time that
+  /// works.
   final Rxn<SecureStorageException> secureStorageError =
       Rxn<SecureStorageException>();
-
-  /// Whether the stored token belongs to no session of this app: it couldn't be
-  /// read at boot, or deleted since. It is not sent, even once it can be read.
-  bool _withheld = false;
 
   /// Restores the stored session. Quick, and without the network: call
   /// [start] to let the [driver] reconnect.
@@ -161,7 +167,6 @@ class AuthService extends GetxService {
     try {
       secret = await tokenStore.getToken();
     } on SecureStorageException catch (error) {
-      _withheld = true;
       secureStorageError.value = error;
       debugPrint('The stored session was not restored. $error');
       state.value = SessionState.guest;
@@ -406,6 +411,9 @@ class AuthService extends GetxService {
     var saved = session;
     var secretStored = false;
     try {
+      if (previous == null && _isAnotherUsers(saved.principal)) {
+        await _replaceStoredUser();
+      }
       await _saveSecret(saved);
       secretStored = true;
       await _saveProfile(saved);
@@ -416,8 +424,8 @@ class AuthService extends GetxService {
     } catch (error) {
       await _discard(saved);
       if (error is SecureStorageException) secureStorageError.value = error;
-      // When not even the secret could be written, nothing stored has changed:
-      // leave it, the token of a locked keyring included.
+      // When the secure storage refused the first change, whatever is stored is
+      // still there: leave it, the token of a locked keyring included.
       final untouched = !secretStored && error is SecureStorageException;
       try {
         if (previous == null) {
@@ -449,7 +457,6 @@ class AuthService extends GetxService {
     _opening = null;
     _session = saved;
     _sink = sink;
-    _withheld = false;
     secureStorageError.value = null;
     currentUser.value = saved.principal;
     _endReason = null;
@@ -457,6 +464,31 @@ class AuthService extends GetxService {
     link.value = sink.lastLink;
     state.value = SessionState.authenticated;
     if (sink.ended case final reason?) _onEnd(sink, reason);
+  }
+
+  /// Whether a user is stored who may not be [next]. Somebody is still stored
+  /// without a session when it couldn't be restored.
+  bool _isAnotherUsers(Authenticatable next) {
+    final json = storage.getJson(_userKey);
+    if (json == null) return false;
+    final String? stored;
+    try {
+      stored = _idOf(driver.parsePrincipal(json));
+    } catch (error) {
+      debugPrint('The stored user could not be read: $error');
+      return true;
+    }
+    return stored == null || stored != _idOf(next);
+  }
+
+  /// Ends what is left of the stored user. The token goes first: a locked
+  /// storage refuses that, and then nothing has changed. The stored user goes
+  /// after the teardown, so that one that was interrupted runs again.
+  Future<void> _replaceStoredUser() async {
+    await tokenStore.clearToken();
+    await onUserReplaced?.call();
+    await storage.remove(_userKey);
+    await storage.remove(_expiresKey);
   }
 
   /// Ends a session that the [driver] made but that isn't kept.
@@ -587,7 +619,7 @@ class AuthService extends GetxService {
     final session = _sessions;
     final String? current;
     try {
-      current = await tokenStore.getToken();
+      current = await _readToken();
     } catch (_) {
       return false;
     }
@@ -685,11 +717,9 @@ class AuthService extends GetxService {
     try {
       await tokenStore.clearToken();
     } on SecureStorageException catch (error) {
-      _withheld = true;
       secureStorageError.value = error;
       rethrow;
     }
-    _withheld = false;
     secureStorageError.value = null;
   }
 
@@ -728,10 +758,24 @@ class AuthService extends GetxService {
   /// The [AuthSession.secret] of the current session. An [ApiHttpClient] reads
   /// its bearer token with this.
   ///
-  /// `null` for a stored token that couldn't be read at boot, or deleted: it is
-  /// nobody's. Throws a [SecureStorageException] when the storage can't be read
-  /// now.
-  Future<String?> token() async => _withheld ? null : tokenStore.getToken();
+  /// `null` without a session, and then the storage is not read: a token that
+  /// is stored all the same is nobody's. Throws a [SecureStorageException], and
+  /// sets [secureStorageError], when it can't be read.
+  Future<String?> token() async =>
+      currentUser.value == null ? null : _readToken();
+
+  Future<String?> _readToken() async {
+    try {
+      final token = await tokenStore.getToken();
+      if (secureStorageError.value?.operation == SecureStorageOperation.read) {
+        secureStorageError.value = null;
+      }
+      return token;
+    } on SecureStorageException catch (error) {
+      secureStorageError.value = error;
+      rethrow;
+    }
+  }
 }
 
 class _Sink implements AuthSink {

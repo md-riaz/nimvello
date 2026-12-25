@@ -17,6 +17,16 @@ void main() {
     expect(linkSystemUnwinder(linked), linked);
   });
 
+  test('does not count a commented-out link', () {
+    for (final off in [
+      '# target_link_options(app PRIVATE "-lgcc_s")\n$_cmake',
+      '#[[ target_link_options(app PRIVATE\n "-lgcc_s") ]]\n$_cmake',
+    ]) {
+      expect(linksSystemUnwinder(off), isFalse);
+      expect(linksSystemUnwinder(linkSystemUnwinder(off)!), isTrue);
+    }
+  });
+
   test('keeps the line endings of the file', () {
     final linked = linkSystemUnwinder(_cmake.replaceAll('\n', '\r\n'))!;
 

@@ -175,8 +175,10 @@ The token is kept in the Keychain, the Keystore or, on Linux, a Secret Service s
 | The app starts | It boots signed out. The stored token and user are left as they are, so a later start restores the session. The token is not sent with requests meanwhile |
 | Signing in | `login()` throws the exception, and the new session is signed out on the server. What was stored before stays, a current session included |
 | Logging out | The app is signed out and `logout()` throws, because the token could not be deleted. It is not sent anymore, and the next start deletes it |
-| The driver updates the session | The session goes on, and the change is not saved |
-| A request can't read the token | It fails with an `ApiException` whose `cause` is the exception. It is not sent without the token |
+| Somebody else signs in while a user is still stored | The [logout hooks](#lifecycle-hooks) run first, without navigation, so that the app's data of the stored user is cleared |
+| The driver updates the session, for example with a new token | The change is not saved. The app keeps reading the token that is stored, so once the server refuses the old one the user has to sign in again |
+| A request of the session can't read the token | It fails with an `ApiException` whose `cause` is the exception. It is not sent without the token |
+| A request with `userScoped: false`, or without a session | It is sent without a token, and secure storage is not read |
 
 `Nimvello.auth.secureStorageError` holds the last such failure, so a page can say why the user is signed out:
 

@@ -70,9 +70,10 @@ void main() {
     );
 
     expect(auth.check, isFalse);
+    // Ada's token would be deleted first, and the locked store refuses.
     expect(
       auth.secureStorageError.value?.operation,
-      SecureStorageOperation.write,
+      SecureStorageOperation.delete,
     );
     expect(server.revoked, ['Bearer new']);
     expect(keyring.token, 'stored');

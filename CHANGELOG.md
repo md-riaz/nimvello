@@ -6,6 +6,7 @@
 
 - The minimum toolchain is Flutter 3.50.0 / Dart 3.14.0.
 - A failing secure storage throws a `SecureStorageException` from every `StorageService` operation on it, instead of the platform's error. Code that catches `PlatformException` there has to catch this one.
+- A request with `userScoped: false` is sent without the stored token, and `AuthService.token()` is `null` without a session.
 
 ### Added
 
@@ -33,6 +34,7 @@
 - A Linux app without a keyring no longer aborts at start. `nimvello new` links the system's unwinder first; existing apps add one line, which `nimvello doctor` prints. See [Linux](docs/packages/desktop.md#linux-and-windows).
 - An app whose secure storage can't be read now boots signed out and keeps what is stored, instead of failing in `boot()`.
 - A request whose token can't be read fails with an `ApiException` instead of never completing.
+- Security: when somebody else signs in while a user is still stored without a session, the logout hooks run first, so that the stored user's data is cleared.
 - Security: the bearer token is only sent to the API's origin and origins you trust.
 - Security: the offline queue no longer stores requests sent with `userScoped: false`, which could keep passwords in plaintext.
 - `nimvello_db` updates rows in place, so a pull or cache refresh no longer deletes cascading child rows or local-only columns. Table names are quoted.

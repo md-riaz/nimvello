@@ -33,8 +33,10 @@ class ApiHttpClient extends GetxService {
   static const _bearerKey = '_nimvello_bearer';
 
   /// `false` in `RequestOptions.extra` of a request that is sent with
-  /// `userScoped: false`, such as a login or a password reset. Interceptors can
-  /// read it, for example to not store such a request.
+  /// `userScoped: false`, such as a login or a password reset. It belongs to no
+  /// session: the token is not read for it, so it goes out although the token
+  /// can't be read. Interceptors can read this, for example to not store such a
+  /// request.
   static const userScopedExtra = 'nimvello_user_scoped';
 
   /// The path that a request was made with, in `RequestOptions.extra`, before
@@ -94,7 +96,9 @@ class ApiHttpClient extends GetxService {
             token = !_trusts(options.uri)
                 ? null
                 : options.extra[_bearerKey] as String? ??
-                      await readToken?.call();
+                      (options.extra[userScopedExtra] == false
+                          ? null
+                          : await readToken?.call());
           } catch (error, stackTrace) {
             // Dio waits for the handler: an error that only escapes this
             // callback would leave the request hanging.

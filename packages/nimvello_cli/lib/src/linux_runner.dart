@@ -22,7 +22,10 @@ target_link_options(${BINARY_NAME} PRIVATE
 ''';
 
 /// Whether [cmake], a [linuxRunnerCMake], links the system's unwinder first.
-bool linksSystemUnwinder(String cmake) => cmake.contains('-lgcc_s');
+bool linksSystemUnwinder(String cmake) => cmake
+    .replaceAll(RegExp(r'#\[\[.*?\]\]', dotAll: true), '')
+    .replaceAll(RegExp('#.*'), '')
+    .contains('-lgcc_s');
 
 /// [cmake], a [linuxRunnerCMake], with [linuxUnwinderLink]. It is unchanged
 /// when the unwinder is linked already, and `null` when the file isn't the one
