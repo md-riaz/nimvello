@@ -3,8 +3,9 @@ import 'package:analyzer/analysis_rule/rule_context.dart';
 import 'package:analyzer/analysis_rule/rule_visitor_registry.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
-import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/error/error.dart';
+
+import 'reactive_read.dart';
 
 /// Flags `Obx(() => Widget(rxField))` arrow-function bodies that pass an
 /// Rx-typed value to a child widget constructor without reading `.value`
@@ -85,21 +86,15 @@ class _Visitor extends SimpleAstVisitor<void> {
     final expr = body.expression;
     if (expr is! InstanceCreationExpression) return;
 
+    // A read elsewhere in the builder, such as `.length`, subscribes.
+    if (hasReactiveRead(expr, controllerFieldsCount: false)) return;
+
     for (final arg in expr.argumentList.arguments) {
       final valueExpr = arg.argumentExpression;
       final type = valueExpr.staticType;
-      if (type != null && _isGetxRxType(type)) {
+      if (type != null && isGetxRxType(type)) {
         rule.reportAtNode(valueExpr);
       }
     }
-  }
-
-  static bool _isGetxRxType(DartType type) {
-    final element = type.element;
-    if (element == null) return false;
-    final name = element.name ?? '';
-    if (!name.startsWith('Rx') && name != 'GetListenable') return false;
-    final uri = element.library?.uri.toString() ?? '';
-    return uri.contains('package:get/');
   }
 }

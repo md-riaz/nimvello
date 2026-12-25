@@ -6,7 +6,8 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/error/error.dart';
 
 /// Flags calls to GetX listener registration functions (`ever`, `once`,
-/// `debounce`, `interval`) made directly inside a Widget's `build()` method.
+/// `debounce`, `interval`) made inside a Widget's `build()` method or inside a
+/// widget builder, such as that of `Builder` or `Obx`.
 ///
 /// Each call to `build()` registers a new listener without removing the
 /// previous one, causing memory leaks and duplicate callbacks that compound
@@ -54,7 +55,6 @@ class EverInWidgetBuild extends AnalysisRule {
   ) {
     final visitor = _Visitor(this);
     registry.addMethodInvocation(this, visitor);
-    registry.addFunctionExpressionInvocation(this, visitor);
   }
 }
 
@@ -68,35 +68,43 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitMethodInvocation(MethodInvocation node) {
     final name = node.methodName.name;
     if (!_listenerFunctions.contains(name)) return;
-    if (_isInsideBuildMethod(node)) {
+    // Only GetX's workers: an app can have its own `once` or `interval`.
+    final uri = node.methodName.element?.library?.uri.toString() ?? '';
+    if (!uri.startsWith('package:get/')) return;
+    if (_runsOnEveryBuild(node)) {
       rule.reportAtNode(node, arguments: [name]);
     }
   }
 
-  @override
-  void visitFunctionExpressionInvocation(FunctionExpressionInvocation node) {
-    // Handles bare `ever(...)` calls (top-level function, not method)
-    final function = node.function;
-    if (function is! SimpleIdentifier) return;
-    final name = function.name;
-    if (!_listenerFunctions.contains(name)) return;
-    if (_isInsideBuildMethod(node)) {
-      rule.reportAtNode(node, arguments: [name]);
-    }
-  }
-
-  static bool _isInsideBuildMethod(AstNode node) {
+  static bool _runsOnEveryBuild(AstNode node) {
     AstNode? current = node.parent;
     while (current != null) {
       if (current is MethodDeclaration) {
         return current.name.lexeme == 'build';
       }
-      // Stop if we enter a nested function or closure — that's a different scope.
-      if (current is FunctionExpression || current is FunctionDeclaration) {
-        return false;
+      if (current is FunctionDeclaration) return false;
+      if (current is FunctionExpression) {
+        // A widget builder runs as part of a build. Any other closure, such as
+        // an event handler, is a different scope.
+        return _isWidgetBuilder(current);
       }
       current = current.parent;
     }
     return false;
+  }
+
+  static bool _isWidgetBuilder(FunctionExpression node) {
+    final parent = node.parent;
+    final Argument argument = parent is NamedArgument ? parent : node;
+    final name = argument.correspondingParameter?.name ?? '';
+    if (!name.endsWith('builder') && !name.endsWith('Builder')) return false;
+    final call = argument.parent?.parent;
+    if (call is InstanceCreationExpression &&
+        call.constructorName.type.name.lexeme == 'Obx') {
+      return true;
+    }
+    final first = node.parameters?.parameters.firstOrNull;
+    return first?.declaredFragment?.element.type.element?.name ==
+        'BuildContext';
   }
 }
