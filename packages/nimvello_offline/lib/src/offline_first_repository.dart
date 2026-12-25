@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:get/get.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
@@ -9,6 +8,7 @@ import 'package:nimvello_db/nimvello_db.dart';
 import 'connectivity_service.dart';
 import 'offline_request.dart';
 import 'offline_request_queue.dart';
+import 'uuid.dart';
 
 /// A local-first, reactive [Repository] over a [DbTable]: reads
 /// come straight from the local reactive store and writes are optimistic
@@ -226,29 +226,13 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   /// [data] with an id: a new UUID when it has none and [ID] is `String`.
   Map<String, dynamic> _withId(Map<String, dynamic> data) {
     if (data[table.primaryKey] != null) return data;
-    if (ID == String) return {...data, table.primaryKey: _uuid()};
+    if (ID == String) return {...data, table.primaryKey: uuid()};
     throw ArgumentError.value(
       data,
       'data',
       'store() needs a "${table.primaryKey}", because the server gives none to '
           'a record that is made offline. Make it a String to get a UUID.',
     );
-  }
-
-  /// A random (version 4) UUID.
-  static String _uuid() {
-    final random = Random.secure();
-    final bytes = List.generate(16, (_) => random.nextInt(256));
-    bytes[6] = bytes[6] & 0x0f | 0x40;
-    bytes[8] = bytes[8] & 0x3f | 0x80;
-    final hex = [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')];
-    return [
-      hex.sublist(0, 4),
-      hex.sublist(4, 6),
-      hex.sublist(6, 8),
-      hex.sublist(8, 10),
-      hex.sublist(10),
-    ].map((part) => part.join()).join('-');
   }
 
   Future<void> _enqueueSync(String method, String path, Object? data) async {

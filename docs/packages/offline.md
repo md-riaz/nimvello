@@ -75,7 +75,17 @@ A write that gets a 401 right after a login is discarded, because the new token 
 
 ## How replay works
 
-`OfflineRequestQueue.flush()` replays queued requests strictly in order, through the same `NimvelloApiService` used everywhere else in the app (so auth headers and interceptors still apply). It never throws, and it never reorders the writes of one user. A write that waits for its user doesn't hold back what a guest writes. A transient failure — no connectivity, a 5xx server error, or a `408`/`429` response — halts the flush immediately and leaves that item and everything behind it queued for the next reconnect. A call during a replay waits for it. A permanent `4xx` response (any other client error except a [401 that ends the session](#when-the-token-expires) — the request can never succeed as-is, a "poison pill") is discarded, and the flush continues with the next item.
+`OfflineRequestQueue.flush()` replays queued requests strictly in order, through the same `NimvelloApiService` used everywhere else in the app (so auth headers and interceptors still apply). It never throws, and it never reorders the writes of one user. A write that waits for its user doesn't hold back what a guest writes. A transient failure — no connectivity, a 5xx server error, or a `408`/`429` response — halts the flush immediately and leaves that item and everything behind it queued for the next reconnect. A call during a replay waits for it. An answer with `success: false` is a refusal, also with a 2xx status. A permanent `4xx` response (any other client error except a [401 that ends the session](#when-the-token-expires) — the request can never succeed as-is, a "poison pill") is discarded, and the flush continues with the next item.
+
+A write whose body isn't JSON, for example with a `DateTime`, or that can't be saved, is not queued: `enqueue` throws, and `OfflineFirstRepository` undoes the local change. A write that you make while a replay runs is queued like any other.
+
+### Your server must apply a write only once
+
+A connection can fail after the server applied a write, and the queue then sends it again. So the queue gives each write a UUID, saves it with the write, and sends it as the `Idempotency-Key` header with every attempt, also the first one.
+
+Your server has to use it: remember the key, per user, with the response, and answer a repeated key with that response without applying the write again. While the first attempt is still running, answer `429`, which the queue retries. A `409` or another `4xx` drops the write. Keep keys for as long as a device can stay offline. Without this on the server, a write can be applied twice.
+
+For a web app on another origin, add `Idempotency-Key` to `Access-Control-Allow-Headers`, otherwise the browser blocks every write.
 
 ### Tell the user about a refused write
 

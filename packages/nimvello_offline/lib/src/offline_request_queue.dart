@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
@@ -5,6 +7,8 @@ import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 
 import 'offline_request.dart';
+import 'replay.dart';
+import 'uuid.dart';
 
 /// Persists write requests made while offline and replays them, in order,
 /// once connectivity is restored.
@@ -36,10 +40,10 @@ class OfflineRequestQueue {
   /// The user whose session expired last.
   String? _expiredUserId;
 
-  /// Whether [flush] is currently replaying the queue. While `true`, the
-  /// [OfflineQueueInterceptor] skips enqueuing new failures, since those
-  /// failures are replays whose errors would otherwise grow the queue
-  /// without bound.
+  /// The writes that are being saved, by their idempotency key.
+  final _saving = <String, Future<void>>{};
+
+  /// Whether [flush] is currently replaying the queue.
   bool get isFlushing => _flushing != null;
 
   OfflineRequestQueue({
@@ -47,7 +51,11 @@ class OfflineRequestQueue {
     required this.api,
     this.auth,
     this.onRejected,
-  });
+  }) {
+    if (!api.dio.interceptors.any((other) => other is ReplayStamp)) {
+      api.addInterceptor(const ReplayStamp());
+    }
+  }
 
   /// The [OfflineRequest.userId] of a write that is made now.
   String? get currentOwner {
@@ -67,28 +75,50 @@ class OfflineRequestQueue {
     final requests = <OfflineRequest>[];
     var assigned = false;
     for (final item in items.whereType<Map>()) {
-      final request = OfflineRequest.fromJson(Map<String, dynamic>.from(item));
-      if (item.containsKey('userId')) {
-        requests.add(request);
-      } else {
+      var request = OfflineRequest.fromJson(Map<String, dynamic>.from(item));
+      if (!item.containsKey('userId')) {
         // Earlier versions didn't say whose write it is. They cleared the queue
         // on logout, so it is the user of the restored session.
-        requests.add(request.by(currentOwner));
+        request = request.by(currentOwner);
         assigned = true;
       }
+      if (request.idempotencyKey == null) {
+        request = request.by(request.userId, idempotencyKey: uuid());
+        assigned = true;
+      }
+      requests.add(request);
     }
     pending.assignAll(requests);
     if (assigned) await _persist();
     return this;
   }
 
+  /// Adds [request] to the queue and saves it. Throws, and doesn't queue it,
+  /// when its data isn't JSON or when it can't be saved.
   Future<void> enqueue(OfflineRequest request) async {
     final owner = request.userId ?? currentOwner;
     // Its session is over, and nothing tells whose it was.
     if (owner == '' && !(auth?.check ?? false)) return;
+    final key = request.idempotencyKey ?? uuid();
+    final queued = request.by(owner, idempotencyKey: key);
+    jsonEncode(queued.toJson()); // Throws before anything changes.
     writeCount++;
-    pending.add(request.by(owner));
-    await _persist();
+    pending.add(queued);
+    final saving = _saving[key] = _persist();
+    try {
+      await saving;
+    } catch (_) {
+      pending.removeWhere((item) => item.idempotencyKey == key);
+      // Another save can have stored it meanwhile.
+      try {
+        await _persist();
+      } catch (_) {
+        // The caller gets the first error.
+      }
+      rethrow;
+    } finally {
+      _saving.remove(key);
+    }
   }
 
   Future<void> clear() async {
@@ -143,6 +173,8 @@ class OfflineRequestQueue {
   /// succeed as-is, so it is discarded rather than blocking the rest of the
   /// queue forever.
   ///
+  /// A 2xx answer with `success: false` is a refusal too.
+  ///
   /// A `401` that ended the session also halts, and the request waits for the
   /// same user to sign in. Right after a login the token can't be the reason,
   /// so the request is discarded: keeping it would end every new session.
@@ -161,8 +193,16 @@ class OfflineRequestQueue {
       while (true) {
         final request = pending.where(_maySend).firstOrNull;
         if (request == null) return;
+        if (_saving[request.idempotencyKey] case final saving?) {
+          // Send it once it is saved. enqueue() drops it when that fails.
+          try {
+            await saving;
+          } catch (_) {}
+          continue;
+        }
+        final ApiResponse<Object?> response;
         try {
-          await _replay(request);
+          response = await _replay(request);
         } catch (e) {
           final statusCode = e is ApiException ? e.statusCode : null;
           if (statusCode == 401 && auth != null) {
@@ -199,7 +239,19 @@ class OfflineRequestQueue {
           return;
         }
         await _remove(request);
+        if (!response.success) {
+          _reject(
+            request,
+            ApiException(
+              message: response.message ?? 'Request refused',
+              statusCode: response.statusCode,
+              errors: response.errors,
+            ),
+          );
+        }
       }
+    } catch (error) {
+      debugPrint('nimvello_offline stopped sending: $error');
     } finally {
       _flushing = null;
       _tokenIsFresh = false;
@@ -208,7 +260,14 @@ class OfflineRequestQueue {
 
   void _reject(OfflineRequest request, ApiException error) {
     final onRejected = this.onRejected;
-    if (onRejected != null) return onRejected(request, error);
+    if (onRejected != null) {
+      try {
+        onRejected(request, error);
+      } catch (e) {
+        debugPrint('nimvello_offline: onRejected failed: $e');
+      }
+      return;
+    }
     debugPrint(
       'nimvello_offline dropped ${request.method} ${request.path}, because the '
       'server refused it: $error. Pass onRejected to tell the user.',
@@ -231,22 +290,27 @@ class OfflineRequestQueue {
     );
     if (index == -1) return;
     pending.removeAt(index);
-    await _persist();
+    try {
+      await _persist();
+    } catch (error) {
+      // It can be sent again after a restart, under the same idempotency key.
+      debugPrint('nimvello_offline could not save the queue: $error');
+    }
   }
 
-  Future<void> _replay(OfflineRequest request) {
-    switch (request.method.toUpperCase()) {
-      case 'POST':
-        return api.post<Object?>(request.path, data: request.data);
-      case 'PUT':
-        return api.put<Object?>(request.path, data: request.data);
-      case 'PATCH':
-        return api.patch<Object?>(request.path, data: request.data);
-      case 'DELETE':
-        return api.delete<Object?>(request.path, data: request.data);
-      default:
-        return api.post<Object?>(request.path, data: request.data);
-    }
+  Future<ApiResponse<Object?>> _replay(OfflineRequest request) {
+    var method = request.method.toUpperCase();
+    if (!const {'PUT', 'PATCH', 'DELETE'}.contains(method)) method = 'POST';
+    final send = switch (method) {
+      'PUT' => api.put<Object?>,
+      'PATCH' => api.patch<Object?>,
+      'DELETE' => api.delete<Object?>,
+      _ => api.post<Object?>,
+    };
+    return replaying(
+      ReplayMark(method, request.path, request.idempotencyKey),
+      () => send(request.path, data: request.data),
+    );
   }
 
   Future<void> _persist() {

@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 
 import 'offline_request.dart';
 import 'offline_request_queue.dart';
+import 'replay.dart';
+import 'uuid.dart';
 
 const _writeMethods = {'POST', 'PUT', 'PATCH', 'DELETE'};
 
@@ -16,6 +19,9 @@ const _writeMethods = {'POST', 'PUT', 'PATCH', 'DELETE'};
 /// caller sees the failure immediately (e.g. to show "saved offline" UI);
 /// the write itself is queued in the background for [OfflineRequestQueue]
 /// to replay.
+///
+/// Every write that it can queue carries an `Idempotency-Key` header, which the
+/// replays send again.
 class OfflineQueueInterceptor extends ApiInterceptor {
   final OfflineRequestQueue queue;
 
@@ -41,6 +47,10 @@ class OfflineQueueInterceptor extends ApiInterceptor {
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     // The session can end before the request fails or is retried.
     options.extra.putIfAbsent(_userKey, () => queue.currentOwner);
+    // The first attempt can reach the server and still fail here.
+    if (_canQueue(options)) {
+      options.headers.putIfAbsent(idempotencyHeader, uuid);
+    }
     handler.next(options);
   }
 
@@ -50,42 +60,45 @@ class OfflineQueueInterceptor extends ApiInterceptor {
         err.type == DioExceptionType.connectionError ||
         err.type == DioExceptionType.connectionTimeout ||
         err.type == DioExceptionType.sendTimeout;
-    final method = err.requestOptions.method.toUpperCase();
+    final options = err.requestOptions;
 
-    if (isConnectionFailure && _writeMethods.contains(method)) {
-      // Replays happen while the queue is flushing; a replay that fails again
-      // must not be re-enqueued, or the queue would grow without bound.
-      final isReplay = queue.isFlushing;
-      final isExcluded =
-          excludedPaths.contains(err.requestOptions.path) ||
-          (shouldQueue != null && !shouldQueue!(err.requestOptions));
-
-      if (!isReplay && !isExcluded) {
-        final rawData = err.requestOptions.data;
-        final isSerializable =
-            rawData == null ||
-            rawData is Map ||
-            rawData is List ||
-            rawData is String ||
-            rawData is num ||
-            rawData is bool;
-
-        if (isSerializable) {
-          final request = OfflineRequest(
-            id: '${DateTime.now().microsecondsSinceEpoch}-${err.requestOptions.path}',
-            method: method,
-            path: err.requestOptions.path,
-            data: rawData,
-            createdAt: DateTime.now(),
-            userId: err.requestOptions.extra[_userKey] as String?,
+    if (isConnectionFailure && _canQueue(options)) {
+      final request = OfflineRequest(
+        id: '${DateTime.now().microsecondsSinceEpoch}-${options.path}',
+        method: options.method.toUpperCase(),
+        path: options.path,
+        data: options.data,
+        createdAt: DateTime.now(),
+        userId: options.extra[_userKey] as String?,
+        idempotencyKey: options.headers[idempotencyHeader]?.toString(),
+      );
+      // Fire-and-forget: persisting the queue must not delay error
+      // propagation to the caller.
+      unawaited(
+        queue.enqueue(request).catchError((Object error) {
+          debugPrint(
+            'nimvello_offline could not queue ${request.method} '
+            '${request.path}: $error',
           );
-          // Fire-and-forget: persisting the queue must not delay error
-          // propagation to the caller.
-          unawaited(queue.enqueue(request));
-        }
-      }
+        }),
+      );
     }
 
     handler.next(err);
+  }
+
+  /// Whether a failed [options] goes to the queue. A replay is there already.
+  bool _canQueue(RequestOptions options) {
+    final data = options.data;
+    return _writeMethods.contains(options.method.toUpperCase()) &&
+        options.extra[replayExtra] != true &&
+        !excludedPaths.contains(options.path) &&
+        (shouldQueue?.call(options) ?? true) &&
+        (data == null ||
+            data is Map ||
+            data is List ||
+            data is String ||
+            data is num ||
+            data is bool);
   }
 }
