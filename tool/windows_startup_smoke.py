@@ -157,6 +157,23 @@ def wait_for(condition, seconds):
     return None
 
 
+def diagnose(process, log):
+    """Says where an app that did not quit is stuck."""
+    print(f"  visible windows: {list(visible_windows(process.pid))}")
+    print(f"  log: {log.read_text().splitlines() if log.exists() else None}")
+    cdb = Path(r"C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe")
+    if not cdb.exists():
+        print("  no cdb.exe, so no thread stacks")
+        return
+    # -pv looks without taking over, so the process stays as it is.
+    command = [str(cdb), "-pv", "-p", str(process.pid), "-c", "~*kn 40; qd"]
+    try:
+        found = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        print(found.stdout[-20000:])
+    except subprocess.TimeoutExpired:
+        print("  cdb did not answer")
+
+
 class App:
     """One process of the app, ended at the end of a with block."""
 
@@ -320,6 +337,8 @@ def quits(exe, through_dart):
             user32.PostMessageW(window, 0x0010, 0, 0)
         wait_for(lambda: app.process.poll() is not None, 30)
         code = app.process.poll()
+        if code is None:
+            diagnose(app.process, log)
         expect(code == 0, f"the app exits with success (exit code {code})")
 
 
