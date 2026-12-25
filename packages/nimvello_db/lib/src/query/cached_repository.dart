@@ -179,11 +179,15 @@ class CachedRepository<T, ID> implements Repository<T, ID> {
           for (final column in columns) {
             validateSqlIdentifier(column, argumentName: 'column');
           }
-          batch.customStatement(
-            upsertSql(cache.table, cache.primaryKey, columns),
-            columns.map((c) => data[c]).toList(),
-            {TableUpdate(cache.table, kind: UpdateKind.insert)},
-          );
+          for (final (sql, args) in upsertStatements(
+            cache.table,
+            cache.primaryKey,
+            data,
+          )) {
+            batch.customStatement(sql, args, {
+              TableUpdate(cache.table, kind: UpdateKind.insert),
+            });
+          }
         }
       });
       // drift's Batch.commit already calls notifyUpdates for every

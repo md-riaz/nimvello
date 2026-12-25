@@ -201,6 +201,31 @@ void main() {
     expect(auth.user?.id, 2);
   });
 
+  test('logout while me() saves the user does not report it', () async {
+    final storage = await _SlowUserStorage().init();
+    final refreshed = <Object>[];
+    final api = _LoginApi();
+    final auth = await AuthService(
+      api: api,
+      storage: storage,
+      config: const AuthConfig(),
+      onUserRefreshed: refreshed.add,
+    ).init();
+    await auth.login({'email': 'first'});
+    final answer = api.slowUser = Completer<Map<String, dynamic>>();
+    final write = storage.hold = Completer<void>();
+
+    final me = auth.me();
+    answer.complete({'id': 1, 'name': 'User 1'});
+    await Future<void>.delayed(Duration.zero);
+    await auth.logout();
+    write.complete();
+
+    expect(await me, isNull);
+    expect(refreshed, isEmpty);
+    expect(storage.getJson('velora.auth.user'), isNull);
+  });
+
   test('a token without its user is dropped at start', () async {
     final storage = await InMemoryStorage().init();
     await storage.setToken('left-over');
@@ -375,4 +400,19 @@ class _ClearSessionHandler implements LogoutHandler {
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
   }) => clearSession();
+}
+
+class _SlowUserStorage extends InMemoryStorage {
+  Completer<void>? hold;
+
+  @override
+  Future<_SlowUserStorage> init() async => this;
+
+  @override
+  Future<void> setJson(String key, Object? value) async {
+    final held = hold;
+    hold = null;
+    await super.setJson(key, value);
+    await held?.future;
+  }
 }

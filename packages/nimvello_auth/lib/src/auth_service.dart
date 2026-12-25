@@ -285,6 +285,10 @@ class AuthService extends GetxService {
     currentUser.value = user;
     state.value = SessionState.authenticated;
     await storage.setJson(_userKey, user.toJson());
+    // Logout or another sign-in may have happened during the write.
+    if (session != _sessions || _runningLogout != null || isLoggingOut) {
+      return null;
+    }
     try {
       onUserRefreshed?.call(user);
     } catch (error) {

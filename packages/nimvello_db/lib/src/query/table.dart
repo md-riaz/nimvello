@@ -163,10 +163,11 @@ class DbTable<T, ID> {
     for (final column in columns) {
       validateSqlIdentifier(column, argumentName: 'column');
     }
-    await db.customInsert(
-      upsertSql(table, primaryKey, columns),
-      variables: columns.map((c) => Variable<Object>(data[c])).toList(),
-    );
+    await db.transaction(() async {
+      for (final (sql, args) in upsertStatements(table, primaryKey, data)) {
+        await db.customStatement(sql, args);
+      }
+    });
     db.notifyUpdates({TableUpdate(table)});
   }
 
@@ -194,11 +195,9 @@ class DbTable<T, ID> {
         }
         for (final MapEntry(key: id, value: row) in byId.entries) {
           if (keep.contains(id)) continue;
-          batch.customStatement(
-            upsertSql(table, primaryKey, row.keys.toList()),
-            row.values.toList(),
-            updates,
-          );
+          for (final (sql, args) in upsertStatements(table, primaryKey, row)) {
+            batch.customStatement(sql, args, updates);
+          }
         }
       });
     });

@@ -95,6 +95,13 @@ void main() {
     expect([for (final row in await table.all()) row['id']], ['b']);
   });
 
+  test('upsert of an existing row takes over another row\'s value', () async {
+    await table.upsert({'id': 'b', 'slug': 'two'});
+    await table.upsert({'id': 'a', 'slug': 'two'});
+    expect([for (final row in await table.all()) row['id']], ['a']);
+    await expectUpdatedInPlace('Old');
+  });
+
   test('replaceAll updates the rows that stay in place', () async {
     await table.replaceAll([
       {'id': 'a', 'title': 'Pulled'},
