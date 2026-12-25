@@ -248,6 +248,54 @@ void main() {
     });
   });
 
+  test('by default an outage of any length is retried, with capped delays', () {
+    fakeAsync((clock) {
+      var attempts = 0;
+      var down = true;
+      final connection = LiveConnection(
+        endpoint: endpoint,
+        connector: (uri, {required headers, protocols}) {
+          attempts++;
+          if (down) throw StateError('unreachable');
+          return FakeChannel();
+        },
+      );
+      connection.connect();
+      clock.elapse(const Duration(hours: 1));
+      expect(connection.state, RealtimeState.reconnecting);
+      expect(attempts, greaterThan(100));
+      down = false;
+      clock.elapse(const Duration(seconds: 30));
+      expect(connection.state, RealtimeState.connected);
+      connection.close();
+      clock.flushMicrotasks();
+    });
+  });
+
+  test('resume forces another attempt once the previous one has failed', () {
+    fakeAsync((clock) {
+      var attempts = 0;
+      final connection = LiveConnection(
+        endpoint: endpoint,
+        connector: (uri, {required headers, protocols}) {
+          attempts++;
+          throw StateError('unreachable');
+        },
+      );
+      connection.connect();
+      clock.flushMicrotasks();
+      expect(attempts, 1);
+      connection.resume();
+      clock.flushMicrotasks();
+      expect(attempts, 2);
+      connection.resume();
+      clock.flushMicrotasks();
+      expect(attempts, 3);
+      connection.close();
+      clock.flushMicrotasks();
+    });
+  });
+
   for (final code in [4401, 4403, 1008]) {
     test('permanent close $code stops retry and discards secret reason', () {
       fakeAsync((clock) {
