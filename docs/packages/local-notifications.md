@@ -32,11 +32,23 @@ This adds the dependency and puts `LocalNotificationsAdapter()` into `plugins: [
 
 ### Android
 
-No manual channel setup is needed — `FlutterLocalNotificationsClient.initialize()` (called by `LocalNotificationsAdapter.init()`, which `NotificationService.initForUser()` calls for you) creates the notification channel (`velora_default_channel` by default) on first use. Make sure your app has a launcher icon at the default path (`@mipmap/ic_launcher`) or pass a custom `androidDefaultIcon` when constructing `FlutterLocalNotificationsClient` yourself. `initialize()` also requests the Android 13+ runtime notification permission itself (via `AndroidFlutterLocalNotificationsPlugin.requestNotificationsPermission()`), so local notifications work even in apps with no push adapter wired up — `Nimvello.notify.requestPermission()` (which only delegates to the *push* adapter) is not required for local notifications to appear.
+No manual channel setup is needed — `FlutterLocalNotificationsClient.initialize()` (called by `LocalNotificationsAdapter.init()`, which `NotificationService.initForUser()` calls for you) creates the notification channel (`velora_default_channel` by default) on first use. Make sure your app has a launcher icon at the default path (`@mipmap/ic_launcher`) or pass a custom `androidDefaultIcon` when constructing `FlutterLocalNotificationsClient` yourself.
 
-### iOS / macOS
+### Permission
 
-`initialize()` requests permission itself via `IOSFlutterLocalNotificationsPlugin`/`MacOSFlutterLocalNotificationsPlugin`'s `requestPermissions(alert: true, badge: true, sound: true)`, guarded so a platform without that implementation is a no-op. `Nimvello.notify.requestPermission()` is still worth calling for push notifications, but local notifications no longer depend on it.
+`initialize()` never prompts. `LocalNotificationsAdapter.requestPermission()` does, on Android 13+, iOS and macOS. `Nimvello.notify` calls it after login when `NotificationConfig.requestPermissionAfterLogin` is true, and from `Nimvello.notify.requestPermission()`. An app that uses `FlutterLocalNotificationsClient` directly calls `requestPermission()` on it.
+
+### Taps
+
+A tap on a local notification, also one that launched the app, routes through `NotificationService.handleTap` like a tap on a push: the payload's `route`, `feature` and `permission` apply, and `notification_id` is marked as read. The local copy of a foreground push message carries these keys.
+
+```dart
+await Nimvello.notify.showLocal(
+  title: 'Order shipped',
+  body: 'Tap to track it',
+  payload: {'route': '/orders/3'},
+);
+```
 
 ## Usage
 
@@ -168,7 +180,7 @@ await notifications.show(NimvelloNativeNotification(
 
 ### Activation stream
 
-The `activations` stream merges cold-start (app launched by a notification tap) and live (app already running) activations. A cold-start activation is retained until the first listener subscribes, so subscribe after `initialize()` is safe; an early subscriber still receives it normally. Duplicate activations within a 2-second window are suppressed. Notification ID, action ID, payload, and text input are preserved.
+The `activations` stream merges cold-start (app launched by a notification tap) and live (app already running) activations. `initialize()` of the native facade asks for the notification permission itself. A cold-start activation is retained until the first listener subscribes, so subscribe after `initialize()` is safe; an early subscriber still receives it normally. Duplicate activations within a 2-second window are suppressed. Notification ID, action ID, payload, and text input are preserved.
 
 For Android device verification, have a background worker post a local notification, terminate the app process through normal Android process termination (do not force-stop it), then tap the notification and confirm the activation handler receives it once. Repeat with an action button and text input when those are configured.
 

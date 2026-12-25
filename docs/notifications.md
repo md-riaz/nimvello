@@ -95,6 +95,16 @@ await Nimvello.notify.markRead(id);
 await Nimvello.notify.markAllRead();
 ```
 
+## Permission, taps and tokens
+
+When a user is signed in, `Nimvello.boot()` and the login start the adapters, listen for messages and load the notifications. With `NotificationConfig(requestPermissionAfterLogin: false)` this happens without a permission prompt and without registering a device token. Call `Nimvello.notify.requestPermission()` at the moment you want to ask, and again on later starts for a user who agreed: the system does not ask twice, and the token is registered.
+
+A tap on a push or local notification goes to `onNotificationTap` when you pass one to `boot()`, else to the notification's `route`. A tap that arrives before there is a screen, such as the one that launched the app, waits for it.
+
+A notification is marked as read at once, and as unread again when the server does not confirm it.
+
+Adapters of your own can add optional interfaces: `PushTokenRefreshSource` (a replaced device token is registered), `LocalNotificationTapSource` (taps are routed) and `LocalNotificationPermissionRequester` (asks apart from `init()`). Make `onMessage` and `onMessageOpenedApp` readable before `init()`, so that nothing `init()` delivers is lost.
+
 ## Rules
 
 - Never call Firebase Messaging or local notification plugins from views or controllers.

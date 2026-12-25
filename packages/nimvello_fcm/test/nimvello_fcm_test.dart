@@ -177,6 +177,22 @@ void main() {
       await sub.cancel();
     });
 
+    test('forwards replaced tokens of a client that reports them', () async {
+      final client = _RefreshingFcmClient();
+      final adapter = FcmAdapter(client: client);
+      final tokens = <String>[];
+      final sub = adapter.onTokenRefresh.listen(tokens.add);
+
+      await adapter.init();
+      client.tokens.add('new-token');
+      await Future<void>.delayed(Duration.zero);
+      await adapter.dispose();
+
+      expect(tokens, ['new-token']);
+      expect(client.tokens.hasListener, isFalse);
+      await sub.cancel();
+    });
+
     test('dispose() cancels the underlying client subscriptions but leaves the '
         'adapter streams open, and a subsequent init() re-subscribes so '
         'events flow again (re-login after logout)', () async {
@@ -284,4 +300,12 @@ class _FakeFcmClient implements FcmClient {
 
   void pushOnMessageOpenedApp(RemoteMessage message) =>
       onMessageOpenedAppController.add(message);
+}
+
+class _RefreshingFcmClient extends _FakeFcmClient
+    implements FcmTokenRefreshClient {
+  final tokens = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get onTokenRefresh => tokens.stream;
 }

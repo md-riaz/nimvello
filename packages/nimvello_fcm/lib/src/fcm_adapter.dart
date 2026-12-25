@@ -46,7 +46,8 @@ import 'push_message_mapper.dart';
 /// the lifetime of the adapter; [init] (re)subscribes to the Firebase
 /// streams every time it runs, so events start flowing again on the next
 /// login.
-class FcmAdapter extends NimvelloPlugin implements PushAdapter {
+class FcmAdapter extends NimvelloPlugin
+    implements PushAdapter, PushTokenRefreshSource {
   final FcmClient? _givenClient;
 
   // Late, because Firebase may be missing when the app creates this adapter.
@@ -57,6 +58,10 @@ class FcmAdapter extends NimvelloPlugin implements PushAdapter {
   final StreamController<PushMessage> _onMessageOpenedAppController =
       StreamController<PushMessage>.broadcast();
 
+  final StreamController<String> _onTokenRefreshController =
+      StreamController<String>.broadcast();
+
+  StreamSubscription<String>? _onTokenRefreshSub;
   StreamSubscription<Object?>? _onMessageSub;
   StreamSubscription<Object?>? _onMessageOpenedAppSub;
 
@@ -80,7 +85,14 @@ class FcmAdapter extends NimvelloPlugin implements PushAdapter {
     // existing subscriptions before wiring up fresh ones.
     await _onMessageSub?.cancel();
     await _onMessageOpenedAppSub?.cancel();
+    await _onTokenRefreshSub?.cancel();
 
+    if (_client case final FcmTokenRefreshClient client) {
+      _onTokenRefreshSub = client.onTokenRefresh.listen(
+        _onTokenRefreshController.add,
+        onError: _onTokenRefreshController.addError,
+      );
+    }
     _onMessageSub = _client.onMessage.listen(
       (message) =>
           _onMessageController.add(pushMessageFromRemoteMessage(message)),
@@ -117,6 +129,9 @@ class FcmAdapter extends NimvelloPlugin implements PushAdapter {
   Future<void> deleteToken() => _client.deleteToken();
 
   @override
+  Stream<String> get onTokenRefresh => _onTokenRefreshController.stream;
+
+  @override
   Stream<PushMessage> get onMessage => _onMessageController.stream;
 
   @override
@@ -132,7 +147,9 @@ class FcmAdapter extends NimvelloPlugin implements PushAdapter {
     // (still-open) streams.
     await _onMessageSub?.cancel();
     await _onMessageOpenedAppSub?.cancel();
+    await _onTokenRefreshSub?.cancel();
     _onMessageSub = null;
     _onMessageOpenedAppSub = null;
+    _onTokenRefreshSub = null;
   }
 }

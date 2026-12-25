@@ -56,6 +56,10 @@ class FlutterLocalNotificationsNativeAdapter
     } else {
       await _client.initialize(onActivation: _handleActivation);
     }
+    // This facade has no call of its own to ask with.
+    if (_client case final LocalNotificationsPermissionClient client) {
+      await client.requestPermission();
+    }
   }
 
   @override

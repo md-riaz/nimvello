@@ -30,6 +30,37 @@ void main() {
     });
   });
 
+  group('taps', () {
+    test('reports live taps and the launch tap, the latter once', () async {
+      client.startupActivation = (
+        id: 1,
+        actionId: null,
+        input: null,
+        payload: '{"route":"/launch"}',
+        data: <String, dynamic>{},
+      );
+      final taps = <Map<String, dynamic>>[];
+      final subscription = adapter.onTap.listen(taps.add);
+
+      await adapter.init();
+      client.deliverActivation((
+        id: 2,
+        actionId: null,
+        input: null,
+        payload: '{"route":"/live"}',
+        data: <String, dynamic>{},
+      ));
+      await adapter.init(); // the next login
+      await Future<void>.delayed(Duration.zero);
+
+      expect(taps, [
+        {'route': '/launch'},
+        {'route': '/live'},
+      ]);
+      await subscription.cancel();
+    });
+  });
+
   group('native notification activations', () {
     test(
       'ignores distinct live activation before buffering startup response',
@@ -373,6 +404,19 @@ void main() {
       },
     );
 
+    test('asks for the permission only when told to', () async {
+      final plugin = _LaunchDetailsPlugin();
+      final client = FlutterLocalNotificationsClient(plugin: plugin);
+
+      await client.initialize();
+      expect(plugin.permissionRequests, 0);
+      expect(plugin.settings?.iOS?.requestAlertPermission, isFalse);
+      expect(plugin.settings?.macOS?.requestAlertPermission, isFalse);
+
+      await client.requestPermission();
+      expect(plugin.permissionRequests, 3);
+    });
+
     test('defaults androidScheduleMode to the safe, inexact mode', () {
       // No platform call is made; this only checks that constructing with
       // no explicit androidScheduleMode doesn't throw, i.e. the safe
@@ -404,6 +448,15 @@ class _ScheduleCall {
 class _LaunchDetailsPlugin implements FlutterLocalNotificationsPlugin {
   int launchDetailsCalls = 0;
   InitializationSettings? settings;
+  int permissionRequests = 0;
+
+  @override
+  T? resolvePlatformSpecificImplementation<
+    T extends FlutterLocalNotificationsPlatform
+  >() {
+    permissionRequests++;
+    return null;
+  }
 
   @override
   Future<bool?> initialize({

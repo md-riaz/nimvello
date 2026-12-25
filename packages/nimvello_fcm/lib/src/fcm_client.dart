@@ -38,12 +38,18 @@ abstract class FcmClient {
   Future<RemoteMessage?> getInitialMessage();
 }
 
+/// An [FcmClient] that also reports replaced tokens. Apart from [FcmClient], so
+/// that existing implementations of it keep working.
+abstract interface class FcmTokenRefreshClient implements FcmClient {
+  Stream<String> get onTokenRefresh;
+}
+
 /// The real [FcmClient], backed by `FirebaseMessaging.instance`.
 ///
 /// Requires `Firebase.initializeApp()` to have already run (typically in
 /// `main()`, before `Nimvello.boot()`) — this class does not initialize
 /// Firebase itself.
-class FirebaseMessagingClient implements FcmClient {
+class FirebaseMessagingClient implements FcmTokenRefreshClient {
   final FirebaseMessaging _messaging;
 
   FirebaseMessagingClient({FirebaseMessaging? messaging})
@@ -65,6 +71,11 @@ class FirebaseMessagingClient implements FcmClient {
   // unregister targets an installation ID rather than an FCM token.
   // ignore: deprecated_member_use
   Future<void> deleteToken() => _messaging.deleteToken();
+
+  @override
+  // onRegistered reports installation IDs, not FCM tokens.
+  // ignore: deprecated_member_use
+  Stream<String> get onTokenRefresh => _messaging.onTokenRefresh;
 
   @override
   Stream<RemoteMessage> get onMessage => FirebaseMessaging.onMessage;

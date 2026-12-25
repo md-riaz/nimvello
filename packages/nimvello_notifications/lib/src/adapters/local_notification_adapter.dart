@@ -95,3 +95,17 @@ class InMemoryLocalNotificationAdapter implements LocalNotificationAdapter {
     shown.clear();
   }
 }
+
+/// A [LocalNotificationAdapter] that reports taps, so that
+/// `NotificationService` can route them.
+abstract interface class LocalNotificationTapSource {
+  /// The payload of each tapped notification, also of the one that launched the
+  /// app. Read before [LocalNotificationAdapter.init].
+  Stream<Map<String, dynamic>> get onTap;
+}
+
+/// A [LocalNotificationAdapter] that asks for the permission apart from
+/// [LocalNotificationAdapter.init], which must not prompt.
+abstract interface class LocalNotificationPermissionRequester {
+  Future<bool> requestPermission();
+}

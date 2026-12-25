@@ -342,11 +342,11 @@ class Nimvello {
         }
 
         final n = config.notifications;
-        if (n.enabled &&
-            n.requestPermissionAfterLogin &&
-            Get.isRegistered<NotificationService>()) {
+        if (n.enabled && Get.isRegistered<NotificationService>()) {
           try {
-            await Get.find<NotificationService>().initForUser();
+            await Get.find<NotificationService>().initForUser(
+              prompt: n.requestPermissionAfterLogin,
+            );
           } catch (_) {
             // Notification init failure must not block/fail the primary login flow.
           }
@@ -418,14 +418,14 @@ class Nimvello {
     if (auth.check && auth.currentUser.value != null) {
       feature.syncFromUserFeatures(auth.currentUser.value!.features);
     }
-    if (auth.check &&
-        config.notifications.enabled &&
-        config.notifications.requestPermissionAfterLogin) {
+    if (auth.check && config.notifications.enabled) {
       try {
         await measure(
           BootPhase.notifications,
           'notifications',
-          notify.initForUser,
+          () => notify.initForUser(
+            prompt: config.notifications.requestPermissionAfterLogin,
+          ),
         );
       } catch (_) {
         // A boot-time notification failure must not leave the locator

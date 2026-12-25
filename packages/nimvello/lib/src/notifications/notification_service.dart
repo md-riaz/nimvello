@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:get/get.dart';
 
 import 'package:nimvello_auth/nimvello_auth.dart';
@@ -56,6 +57,11 @@ class NotificationService {
 
   StreamSubscription<PushMessage>? _foregroundSubscription;
   StreamSubscription<PushMessage>? _openedSubscription;
+  StreamSubscription<String>? _tokenSubscription;
+  StreamSubscription<Map<String, dynamic>>? _localTapSubscription;
+
+  /// The latest tap that waits for the app to be on screen.
+  FutureOr<void> Function()? _pendingOpen;
 
   /// How long a logout waits for each step of [disposeForUser] that needs the
   /// network.
@@ -65,20 +71,36 @@ class NotificationService {
   /// must not bring anything of the last user back.
   int _disposals = 0;
 
-  Future<void> initForUser() async {
-    if (!config.enabled || initialized.value) return;
+  /// Starts the adapters, listens for messages and taps, and loads the
+  /// notifications of the signed-in user.
+  ///
+  /// With [prompt] `false` nothing asks for a permission, and no device token
+  /// is registered until [requestPermission] is called. `Nimvello.boot()` and
+  /// the login pass [NotificationConfig.requestPermissionAfterLogin].
+  Future<void> initForUser({bool prompt = true}) async {
+    if (!config.enabled) return;
+    if (initialized.value) {
+      // Started without asking, and now the caller asks.
+      if (prompt && !permissionGranted.value) await requestPermission();
+      return;
+    }
     final disposals = _disposals;
 
-    await _start('Local notifications', localAdapter.init);
+    // Before init(), which may deliver the tap that launched the app.
+    _listen();
+    await _start('Local notifications', () async {
+      await localAdapter.init();
+      if (prompt) await _requestLocalPermission();
+    });
     await _start('Push notifications', () async {
       await pushAdapter.init();
-      await requestPermission();
+      if (!prompt) return;
+      await _requestPushPermission();
       if (permissionGranted.value) await registerDeviceToken();
     });
     if (disposals != _disposals) return;
-
-    _listenToForegroundMessages();
-    _listenToNotificationOpenedApp();
+    // For an adapter whose streams only exist after init().
+    _listen();
 
     await fetch();
     if (disposals == _disposals) initialized.value = true;
@@ -94,16 +116,34 @@ class NotificationService {
     }
   }
 
+  /// Asks for the permission to show notifications. Once it is granted, the
+  /// device token is registered.
   Future<bool> requestPermission() async {
     if (!config.enabled) {
       permissionGranted.value = false;
       return false;
     }
 
+    await _start('Local notification permission', _requestLocalPermission);
+    final granted = await _requestPushPermission();
+    // initForUser() registers the token itself.
+    if (granted && initialized.value) {
+      await _start('Push token', registerDeviceToken);
+    }
+    return granted;
+  }
+
+  Future<bool> _requestPushPermission() async {
     final disposals = _disposals;
     final granted = await pushAdapter.requestPermission();
     if (disposals == _disposals) permissionGranted.value = granted;
     return granted;
+  }
+
+  Future<void> _requestLocalPermission() async {
+    if (localAdapter case final LocalNotificationPermissionRequester local) {
+      await local.requestPermission();
+    }
   }
 
   Future<void> registerDeviceToken() async {
@@ -111,7 +151,11 @@ class NotificationService {
 
     final disposals = _disposals;
     final token = await pushAdapter.getToken();
-    if (token == null || token.isEmpty || disposals != _disposals) return;
+    if (disposals == _disposals) await _registerToken(token);
+  }
+
+  Future<void> _registerToken(String? token) async {
+    if (token == null || token.isEmpty) return;
 
     pushToken.value = token;
     try {
@@ -120,8 +164,9 @@ class NotificationService {
         provider: pushAdapter.provider,
         platform: NimvelloPlatform.current,
       );
-    } catch (_) {
+    } catch (error) {
       // best-effort; local state still updates
+      debugPrint('The device token was not registered: $error');
     }
   }
 
@@ -133,46 +178,55 @@ class NotificationService {
       final result = await repository.index();
       if (disposals != _disposals) return;
       notifications.assignAll(result);
-    } catch (_) {
+    } catch (error) {
       // best-effort; local state still updates
+      debugPrint('The notifications did not load: $error');
     }
     _recalculateUnread();
   }
 
+  /// Marks the notification as read at once, and as unread again when the
+  /// server does not confirm it.
   Future<void> markAsRead(String id) async {
     if (!config.enabled) return;
 
-    try {
-      await repository.markAsRead(id);
-    } catch (_) {
-      // best-effort; local state still updates
-    }
-
-    final index = notifications.indexWhere((item) => item.id == id);
-    if (index != -1) {
-      notifications[index] = notifications[index].copyWith(
-        readAt: DateTime.now(),
-      );
-    }
-
-    _recalculateUnread();
+    await _markRead((item) => item.id == id, () => repository.markAsRead(id));
   }
 
   Future<void> markAllAsRead() async {
     if (!config.enabled) return;
 
-    try {
-      await repository.markAllAsRead();
-    } catch (_) {
-      // best-effort; local state still updates
-    }
+    await _markRead((_) => true, repository.markAllAsRead);
+  }
+
+  Future<void> _markRead(
+    bool Function(NotificationPayload item) matches,
+    Future<void> Function() send,
+  ) async {
+    final disposals = _disposals;
     final now = DateTime.now();
-    notifications.assignAll(
-      notifications
-          .map((item) => item.copyWith(readAt: now))
-          .toList(growable: false),
-    );
+    final unread = <NotificationPayload, NotificationPayload>{};
+    for (var i = 0; i < notifications.length; i++) {
+      final item = notifications[i];
+      if (item.readAt != null || !matches(item)) continue;
+      final read = item.copyWith(readAt: now);
+      unread[read] = item;
+      notifications[i] = read;
+    }
     _recalculateUnread();
+
+    try {
+      await send();
+    } catch (error) {
+      debugPrint('Notifications were not marked as read: $error');
+      if (disposals != _disposals) return;
+      // An item a fetch() replaced meanwhile already shows the server's state.
+      for (var i = 0; i < notifications.length; i++) {
+        final before = unread[notifications[i]];
+        if (before != null) notifications[i] = before;
+      }
+      _recalculateUnread();
+    }
   }
 
   Future<void> showLocal({
@@ -239,6 +293,8 @@ class NotificationService {
     return true;
   }
 
+  /// Opens what [notification] points to. A tap that arrives before the app is
+  /// on screen, such as the one that launched it, waits for that.
   Future<void> handleTap(NotificationPayload notification) async {
     lastEvent.value = NotificationEvent(
       type: NotificationEventType.tapped,
@@ -249,34 +305,89 @@ class NotificationService {
     final handler = onNotificationTap;
     if (handler != null) {
       if (auth.check && canHandleNotification(notification)) {
-        await markAsRead(notification.id);
+        await _markTapped(notification);
       }
-      await handler(notification);
+      // The handler may use a router of its own, so any widget tree will do.
+      await _whenOnScreen(
+        () => Get.key.currentState != null || _hasWidgets,
+        () => handler(notification),
+      );
       return;
     }
 
     // Built-in fallback routing, using configurable routes (not hardcoded).
-    final routes = config;
+    final String? route;
     if (!auth.check) {
-      nav.to(routes.unauthenticatedRoute);
+      route = config.unauthenticatedRoute;
+    } else if (!canHandleNotification(notification)) {
+      route = config.forbiddenRoute;
+    } else {
+      await _markTapped(notification);
+      route = notification.route;
+    }
+    if (route == null || route.isEmpty) return;
+    final target = route;
+    await _whenOnScreen(
+      () => Get.key.currentState != null,
+      () => nav.to(target),
+    );
+  }
+
+  Future<void> _markTapped(NotificationPayload notification) async {
+    // A local notification of the app has none.
+    if (notification.id.isNotEmpty) await markAsRead(notification.id);
+  }
+
+  bool get _hasWidgets => WidgetsBinding.instance.rootElement != null;
+
+  /// Runs [open] now when [ready], else after the first frame that is. Does not
+  /// wait for that frame, which may never come.
+  Future<void> _whenOnScreen(
+    bool Function() ready,
+    FutureOr<void> Function() open,
+  ) async {
+    // Tests without widgets have no screen to wait for.
+    if (Get.testMode || _isReady(ready)) {
+      await open();
       return;
     }
 
-    if (!canHandleNotification(notification)) {
-      nav.to(routes.forbiddenRoute);
-      return;
-    }
+    final waiting = _pendingOpen != null;
+    _pendingOpen = open;
+    if (!waiting) _openAfterFrame(ready, _disposals);
+  }
 
-    await markAsRead(notification.id);
-
-    final route = notification.route;
-    if (route != null && route.isNotEmpty) {
-      nav.to(route);
+  bool _isReady(bool Function() ready) {
+    try {
+      // Throws without a binding, and then there is no frame to wait for.
+      WidgetsBinding.instance;
+    } catch (_) {
+      return true;
     }
+    return ready();
+  }
+
+  void _openAfterFrame(bool Function() ready, int disposals) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final open = _pendingOpen;
+      // The user of the tap has signed out.
+      if (open == null || disposals != _disposals) return;
+      if (!ready()) return _openAfterFrame(ready, disposals);
+      _pendingOpen = null;
+      try {
+        await open();
+      } catch (error) {
+        debugPrint('A notification tap was not opened: $error');
+      }
+    });
   }
 
   Future<void> disposeForUser() async {
     _disposals++;
+    _pendingOpen = null;
+    // Deleting the token may announce a new one, which nobody wants.
+    await _tokenSubscription?.cancel();
+    _tokenSubscription = null;
     try {
       final token = pushToken.value;
       try {
@@ -297,8 +408,10 @@ class NotificationService {
     } finally {
       await _foregroundSubscription?.cancel();
       await _openedSubscription?.cancel();
+      await _localTapSubscription?.cancel();
       _foregroundSubscription = null;
       _openedSubscription = null;
+      _localTapSubscription = null;
 
       notifications.clear();
       unreadCount.value = 0;
@@ -307,6 +420,22 @@ class NotificationService {
       pushToken.value = null;
       lastEvent.value = null;
     }
+  }
+
+  void _listen() {
+    // A getter that needs init() throws the first time; listen to it later.
+    void attempt(String what, void Function() listen) {
+      try {
+        listen();
+      } catch (error) {
+        debugPrint('$what are not available: $error');
+      }
+    }
+
+    attempt('Push messages', _listenToForegroundMessages);
+    attempt('Push notification taps', _listenToNotificationOpenedApp);
+    attempt('Push token changes', _listenToTokenRefresh);
+    attempt('Local notification taps', _listenToLocalTaps);
   }
 
   void _listenToForegroundMessages() {
@@ -325,7 +454,7 @@ class NotificationService {
         await showLocal(
           title: notification.title,
           body: notification.body,
-          payload: notification.data,
+          payload: _tapPayload(notification),
         );
       }
 
@@ -348,6 +477,42 @@ class NotificationService {
       );
       await handleTap(notification);
     });
+  }
+
+  /// What a tap on the local copy of a push message needs to route like a tap
+  /// on the push itself.
+  Map<String, dynamic> _tapPayload(AppNotification notification) => {
+    ...notification.data,
+    if (notification.id.isNotEmpty) 'notification_id': notification.id,
+    if (notification.route != null) 'route': notification.route,
+    if (notification.feature != null) 'feature': notification.feature,
+    if (notification.permission != null) 'permission': notification.permission,
+  };
+
+  void _listenToTokenRefresh() {
+    if (pushAdapter case final PushTokenRefreshSource source) {
+      _tokenSubscription ??= source.onTokenRefresh.listen((token) async {
+        // Without the permission no token was registered to replace.
+        if (permissionGranted.value) await _registerToken(token);
+      }, onError: (Object error) => debugPrint('No new device token: $error'));
+    }
+  }
+
+  void _listenToLocalTaps() {
+    if (localAdapter case final LocalNotificationTapSource source) {
+      _localTapSubscription ??= source.onTap.listen((payload) async {
+        final notification = AppNotification.fromPushMessage(
+          PushMessage(data: payload),
+        );
+        // Only the id of a server notification can be marked as read, not an
+        // `id` the app put into its own payload.
+        await handleTap(
+          notification.copyWith(
+            id: payload['notification_id']?.toString() ?? '',
+          ),
+        );
+      });
+    }
   }
 
   void _recalculateUnread() {
