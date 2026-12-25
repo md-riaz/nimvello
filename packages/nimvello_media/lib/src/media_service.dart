@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -48,12 +49,7 @@ class MediaService extends GetxService {
         maxHeight: maxHeight,
       );
       if (file == null) return null;
-      return MediaAttachment.local(
-        path: file.path,
-        name: file.name,
-        mimeType: file.mimeType,
-        sizeBytes: await file.length(),
-      );
+      return await _image(file);
     } catch (_) {
       if (rethrowErrors) rethrow;
       return null;
@@ -72,16 +68,7 @@ class MediaService extends GetxService {
         maxWidth: maxWidth,
         maxHeight: maxHeight,
       );
-      return await Future.wait(
-        files.map(
-          (f) async => MediaAttachment.local(
-            path: f.path,
-            name: f.name,
-            mimeType: f.mimeType,
-            sizeBytes: await f.length(),
-          ),
-        ),
-      );
+      return await Future.wait(files.map(_image));
     } catch (_) {
       if (rethrowErrors) rethrow;
       return [];
@@ -101,13 +88,8 @@ class MediaService extends GetxService {
         type: allowedExtensions != null ? FileType.custom : type,
         allowedExtensions: allowedExtensions,
       );
-      final path = f?.path;
-      if (f == null || path == null) return null;
-      return MediaAttachment.local(
-        path: path,
-        name: f.name,
-        sizeBytes: await f.length(),
-      );
+      if (f == null) return null;
+      return await _file(f);
     } catch (_) {
       if (rethrowErrors) rethrow;
       return null;
@@ -124,20 +106,38 @@ class MediaService extends GetxService {
         type: allowedExtensions != null ? FileType.custom : type,
         allowedExtensions: allowedExtensions,
       );
-      return await Future.wait(
-        files
-            .where((f) => f.path != null)
-            .map(
-              (f) async => MediaAttachment.local(
-                path: f.path!,
-                name: f.name,
-                sizeBytes: await f.length(),
-              ),
-            ),
-      );
+      return await Future.wait(files.map(_file));
     } catch (_) {
       if (rethrowErrors) rethrow;
       return [];
     }
+  }
+
+  // A web "path" is a blob URL that cannot be read as a file.
+  Future<MediaAttachment> _image(XFile file) async => kIsWeb
+      ? MediaAttachment.memory(
+          bytes: await file.readAsBytes(),
+          name: file.name,
+          mimeType: file.mimeType,
+        )
+      : MediaAttachment.local(
+          path: file.path,
+          name: file.name,
+          mimeType: file.mimeType,
+          sizeBytes: await file.length(),
+        );
+
+  Future<MediaAttachment> _file(PlatformFile file) async {
+    final path = kIsWeb ? null : file.path;
+    return path == null
+        ? MediaAttachment.memory(
+            bytes: await file.readAsBytes(),
+            name: file.name,
+          )
+        : MediaAttachment.local(
+            path: path,
+            name: file.name,
+            sizeBytes: await file.length(),
+          );
   }
 }

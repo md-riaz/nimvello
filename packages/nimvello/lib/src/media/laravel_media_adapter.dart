@@ -59,11 +59,13 @@ class LaravelMediaAdapter implements UploadAdapter {
     void Function(double progress)? onProgress,
   }) async {
     final localPath = attachment.localPath;
-    if (localPath == null || localPath.isEmpty) {
+    final bytes = attachment.bytes;
+    if (bytes == null && (localPath == null || localPath.isEmpty)) {
       throw ArgumentError.value(
         attachment.id,
         'attachment',
-        'Cannot upload an attachment without a local path (already remote?).',
+        'Cannot upload an attachment without a local path or bytes '
+            '(already remote?).',
       );
     }
 
@@ -75,16 +77,23 @@ class LaravelMediaAdapter implements UploadAdapter {
     final customDio = _customDio;
     if (customDio != null) {
       // Advanced escape hatch: a fully separate client, bypassing the service.
+      final contentType = attachment.mimeType != null
+          ? DioMediaType.parse(attachment.mimeType!)
+          : null;
       final response = await customDio.post<Map<String, dynamic>>(
         endpoint,
         data: FormData.fromMap({
-          'file': await MultipartFile.fromFile(
-            localPath,
-            filename: attachment.name,
-            contentType: attachment.mimeType != null
-                ? DioMediaType.parse(attachment.mimeType!)
-                : null,
-          ),
+          'file': bytes != null
+              ? MultipartFile.fromBytes(
+                  bytes,
+                  filename: attachment.name,
+                  contentType: contentType,
+                )
+              : await MultipartFile.fromFile(
+                  localPath!,
+                  filename: attachment.name,
+                  contentType: contentType,
+                ),
         }),
         onSendProgress: reportProgress,
       );
@@ -92,7 +101,8 @@ class LaravelMediaAdapter implements UploadAdapter {
     } else {
       body = await Get.find<NimvelloApiService>().uploadFile(
         endpoint,
-        filePath: localPath,
+        filePath: bytes == null ? localPath : null,
+        bytes: bytes,
         filename: attachment.name,
         contentType: attachment.mimeType,
         onSendProgress: reportProgress,

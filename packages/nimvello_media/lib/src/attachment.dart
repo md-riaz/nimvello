@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 /// Upload lifecycle of a single [MediaAttachment].
 enum AttachmentStatus { pending, uploading, done, error }
@@ -29,7 +30,8 @@ class PickerConfig {
 /// Immutable model representing a local or remote file attachment.
 ///
 /// Use [MediaAttachment.local] when a file has just been picked from the
-/// device and is pending upload.  Use [MediaAttachment.remote] for
+/// device and is pending upload, or [MediaAttachment.memory] when there is only
+/// its content, as on the web.  Use [MediaAttachment.remote] for
 /// pre-existing server attachments (e.g. loaded from an API).
 ///
 /// `AttachmentsMixin` manages a reactive list of these and drives
@@ -38,6 +40,9 @@ class MediaAttachment {
   final String id;
   final String name;
   final String? localPath;
+
+  /// Content of an attachment that has no [localPath].
+  final Uint8List? bytes;
   final String? mimeType;
   final int? sizeBytes;
   final String? remoteUrl;
@@ -57,6 +62,7 @@ class MediaAttachment {
     required this.id,
     required this.name,
     this.localPath,
+    this.bytes,
     this.mimeType,
     this.sizeBytes,
     this.remoteUrl,
@@ -78,6 +84,20 @@ class MediaAttachment {
     localPath: path,
     mimeType: mimeType ?? _mimeOf(name),
     sizeBytes: sizeBytes,
+    status: AttachmentStatus.pending,
+    progress: 0,
+  );
+
+  factory MediaAttachment.memory({
+    required Uint8List bytes,
+    required String name,
+    String? mimeType,
+  }) => MediaAttachment._(
+    id: _uid(),
+    name: name,
+    bytes: bytes,
+    mimeType: mimeType ?? _mimeOf(name),
+    sizeBytes: bytes.length,
     status: AttachmentStatus.pending,
     progress: 0,
   );
@@ -128,6 +148,7 @@ class MediaAttachment {
   MediaAttachment copyWith({
     String? name,
     String? localPath,
+    Uint8List? bytes,
     String? mimeType,
     int? sizeBytes,
     String? remoteUrl,
@@ -140,6 +161,7 @@ class MediaAttachment {
     id: id,
     name: name ?? this.name,
     localPath: localPath ?? this.localPath,
+    bytes: bytes ?? this.bytes,
     mimeType: mimeType ?? this.mimeType,
     sizeBytes: sizeBytes ?? this.sizeBytes,
     remoteUrl: remoteUrl ?? this.remoteUrl,
