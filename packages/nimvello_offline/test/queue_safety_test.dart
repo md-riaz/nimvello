@@ -84,8 +84,6 @@ void main() {
     await queue.load();
   });
 
-
-
   Future<void> write(String path, {Object? data}) async {
     await expectLater(
       api.post<Object?>(path, data: data ?? {'title': path}),
@@ -131,6 +129,38 @@ void main() {
     slow.complete();
     await flush;
     expect([for (final r in queue.pending) r.path], ['/mine']);
+  });
+
+  test('a request outside the user scope is not queued', () async {
+    server.answer = (_) => null;
+    for (final path in ['/auth/register', '/auth/password/reset']) {
+      await expectLater(
+        api.post<Object?>(
+          path,
+          data: {'password': 'secret'},
+          userScoped: false,
+        ),
+        throwsA(isA<ApiException>()),
+      );
+    }
+    await pumpEventQueue();
+    expect(queue.pending, isEmpty);
+    expect(storage.getJson('velora.offline.queue'), isNull);
+    expect(server.sent.first.headers, isNot(contains('Idempotency-Key')));
+  });
+
+  test('a path can opt in to be queued outside the user scope', () async {
+    api.dio.interceptors.removeWhere((i) => i is OfflineQueueInterceptor);
+    api.addInterceptor(
+      OfflineQueueInterceptor(queue, unscopedPathsToQueue: {'/feedback'}),
+    );
+    server.answer = (_) => null;
+    await expectLater(
+      api.post<Object?>('/feedback', data: {'x': 1}, userScoped: false),
+      throwsA(isA<ApiException>()),
+    );
+    await pumpEventQueue();
+    expect(queue.pending.single.path, '/feedback');
   });
 
   test('every attempt of a write has the same Idempotency-Key', () async {

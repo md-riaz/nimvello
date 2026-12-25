@@ -20,6 +20,9 @@ const _writeMethods = {'POST', 'PUT', 'PATCH', 'DELETE'};
 /// the write itself is queued in the background for [OfflineRequestQueue]
 /// to replay.
 ///
+/// A request with `userScoped: false` is never queued, unless its path is in
+/// [unscopedPathsToQueue]: a registration or a password reset carries secrets.
+///
 /// Every write that it can queue carries an `Idempotency-Key` header, which the
 /// replays send again.
 class OfflineQueueInterceptor extends ApiInterceptor {
@@ -35,8 +38,14 @@ class OfflineQueueInterceptor extends ApiInterceptor {
   /// everything not otherwise excluded.
   final bool Function(RequestOptions options)? shouldQueue;
 
+  /// Paths that are queued although they are sent with `userScoped: false`.
+  /// Their body is stored as plain text, so never add one that carries a
+  /// password or a token.
+  final Set<String> unscopedPathsToQueue;
+
   OfflineQueueInterceptor(
     this.queue, {
+    this.unscopedPathsToQueue = const {},
     this.excludedPaths = const {},
     this.shouldQueue,
   });
@@ -93,6 +102,8 @@ class OfflineQueueInterceptor extends ApiInterceptor {
     return _writeMethods.contains(options.method.toUpperCase()) &&
         options.extra[replayExtra] != true &&
         !excludedPaths.contains(options.path) &&
+        (options.extra[ApiHttpClient.userScopedExtra] != false ||
+            unscopedPathsToQueue.contains(options.path)) &&
         (shouldQueue?.call(options) ?? true) &&
         (data == null ||
             data is Map ||

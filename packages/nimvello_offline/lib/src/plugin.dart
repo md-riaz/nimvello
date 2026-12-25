@@ -45,11 +45,17 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
   /// ```
   final void Function(OfflineRequest request, ApiException error)? onRejected;
 
+  /// Paths that are queued although they are sent with `userScoped: false`,
+  /// which are left out otherwise. Their body is stored as plain text, so never
+  /// add one that carries a password or a token.
+  final Set<String> unscopedPathsToQueue;
+
   NimvelloOfflinePlugin({
     ConnectivitySource? source,
     this.excludedPaths = const {},
     this.shouldQueue,
     this.onRejected,
+    this.unscopedPathsToQueue = const {},
   }) : source = source ?? ConnectivityPlusSource();
 
   @override
@@ -82,6 +88,7 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
           ...excludedPaths,
         },
         shouldQueue: shouldQueue,
+        unscopedPathsToQueue: unscopedPathsToQueue,
       ),
     );
 

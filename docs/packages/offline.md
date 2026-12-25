@@ -79,6 +79,12 @@ A write that gets a 401 right after a login is discarded, because the new token 
 
 A write whose body isn't JSON, for example with a `DateTime`, or that can't be saved, is not queued: `enqueue` throws, and `OfflineFirstRepository` undoes the local change. A write that you make while a replay runs is queued like any other.
 
+### Requests that are never queued
+
+The login, logout, and `me` endpoints, and every request sent with `userScoped: false`, are not queued: a registration, a password reset, or a token refresh carries secrets, and the queue stores bodies as plain text. They fail like without the plugin, so let the user try again.
+
+To queue one that carries no secret, name its path: `NimvelloOfflinePlugin(unscopedPathsToQueue: {'/feedback'})`. A request that you send with `api.dio` is user-scoped unless you pass `options: Options(extra: {ApiHttpClient.userScopedExtra: false})`.
+
 ### Your server must apply a write only once
 
 A connection can fail after the server applied a write, and the queue then sends it again. So the queue gives each write a UUID, saves it with the write, and sends it as the `Idempotency-Key` header with every attempt, also the first one.

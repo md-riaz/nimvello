@@ -25,6 +25,14 @@ class ApiHttpClient extends GetxService {
 
   static const _tokenKey = '_nimvello_token';
 
+  /// `false` in `RequestOptions.extra` of a request that is sent with
+  /// `userScoped: false`, such as a login or a password reset. Interceptors can
+  /// read it, for example to not store such a request.
+  static const userScopedExtra = 'nimvello_user_scoped';
+
+  static Options? _options(bool userScoped) =>
+      userScoped ? null : Options(extra: {userScopedExtra: false});
+
   ApiHttpClient({
     required String baseUrl,
     this.responseConfig = const ResponseConfig(),
@@ -84,6 +92,7 @@ class ApiHttpClient extends GetxService {
         path,
         queryParameters: queryParameters,
         cancelToken: userScoped ? _userCancelToken : null,
+        options: _options(userScoped),
       ),
       parser,
       userScoped: userScoped,
@@ -101,6 +110,7 @@ class ApiHttpClient extends GetxService {
         path,
         data: data,
         cancelToken: userScoped ? _userCancelToken : null,
+        options: _options(userScoped),
       ),
       parser,
       userScoped: userScoped,
@@ -114,7 +124,11 @@ class ApiHttpClient extends GetxService {
     final cancelToken = CancelToken();
     final timer = Timer(limit, () => cancelToken.cancel('No answer in time.'));
     try {
-      await dio.post<Object?>(path, cancelToken: cancelToken);
+      await dio.post<Object?>(
+        path,
+        cancelToken: cancelToken,
+        options: _options(false),
+      );
     } on DioException catch (error) {
       throw _normalize(error);
     } finally {
@@ -133,6 +147,7 @@ class ApiHttpClient extends GetxService {
         path,
         data: data,
         cancelToken: userScoped ? _userCancelToken : null,
+        options: _options(userScoped),
       ),
       parser,
       userScoped: userScoped,
@@ -150,6 +165,7 @@ class ApiHttpClient extends GetxService {
         path,
         data: data,
         cancelToken: userScoped ? _userCancelToken : null,
+        options: _options(userScoped),
       ),
       parser,
       userScoped: userScoped,
@@ -167,6 +183,7 @@ class ApiHttpClient extends GetxService {
         path,
         data: data,
         cancelToken: userScoped ? _userCancelToken : null,
+        options: _options(userScoped),
       ),
       parser,
       userScoped: userScoped,
@@ -207,6 +224,7 @@ class ApiHttpClient extends GetxService {
         data: formData,
         onSendProgress: onSendProgress,
         cancelToken: scope,
+        options: _options(userScoped),
       );
       final data = response.data;
       if (data is Map<String, dynamic>) return data;
