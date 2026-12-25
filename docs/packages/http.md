@@ -19,12 +19,59 @@ final response = await client.get<Map<String, dynamic>>(
 );
 ```
 
-`readToken` is optional. The client reads it for each request and adds an
-Authorization header when it returns a non-empty token. Your app decides where
+`readToken` is optional. The client reads it for each request to the base URL's
+origin (same scheme, host, and port) and adds an Authorization header when it
+returns a non-empty token. Requests to any other origin get no token unless that
+origin is listed:
+
+```dart
+final client = ApiHttpClient(
+  baseUrl: 'https://api.example.com',
+  readToken: tokenStore.getToken,
+  trustedOrigins: [Uri.parse('https://files.example.com')],
+);
+```
+
+On a client that already exists, such as `Nimvello.api`, add to
+`client.trustedOrigins`. Your app decides where
 tokens are stored. `cancelUserScope()` cancels outstanding user-scoped requests
 and starts a fresh scope for the next session. Set `onUnauthorized` to learn when
 the server rejects the token of a user-scoped request. `AuthService` uses it to
 end the session.
+
+## Timeouts
+
+| Constructor argument | Default | Meaning |
+|---|---|---|
+| `connectTimeout` | 15 seconds | Opening the connection |
+| `receiveTimeout` | 30 seconds | Waiting for the response, then between chunks of it |
+| `sendTimeout` | 30 seconds | Sending a request body |
+
+Pass `null` to turn one off. With `Nimvello.api`, set
+`Nimvello.api.dio.options.receiveTimeout` and its siblings. Options on a single
+request win.
+
+Transfers are not held to the inherited limits where those would cut them off.
+An upload (`FormData`, stream, or byte body) has no send or receive timeout. On
+the web, a browser counts the connect and receive timeouts over the whole
+request, so uploads and byte or stream downloads there have neither, and no
+request has a send timeout. A response that stays silent for longer than
+`receiveTimeout`, such as a long poll or an event stream, needs its own
+`Options(receiveTimeout: ...)`.
+
+## Retries
+
+`RetryInterceptor` retries connection errors and timeouts for GET, HEAD,
+OPTIONS, and TRACE. A write may have reached the server before it failed, so it
+is retried only when it carries an `Idempotency-Key` header, has
+`extra[RetryInterceptor.retryKey] == true`, or the interceptor was built with
+`retryNonIdempotent: true`. `FormData` is cloned for each attempt, and a raw
+stream body is never retried.
+
+## Errors
+
+Failures are `ApiException`s. When the server answered but the response could
+not be read (for example, a `parser` threw), `cause` holds the original error.
 
 Apps using the umbrella can keep importing `package:nimvello/nimvello.dart`.
 `Nimvello.boot()` registers a `NimvelloApiService` that wires the HTTP client to the

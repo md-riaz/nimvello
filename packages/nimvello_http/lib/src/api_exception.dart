@@ -24,12 +24,17 @@ class ApiException implements Exception {
   /// report about this one request.
   final bool sessionEnded;
 
+  /// What went wrong while reading a response the server did send, such as the
+  /// error thrown by a parser. `null` for other failures.
+  final Object? cause;
+
   const ApiException({
     required this.message,
     this.statusCode,
     this.errors = const {},
     this.isConnectionError = false,
     this.sessionEnded = false,
+    this.cause,
   });
 
   @override

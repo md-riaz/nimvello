@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart' hide FormData, MultipartFile, Response;
 
 import 'api_exception.dart';
@@ -23,6 +24,11 @@ class ApiHttpClient extends GetxService {
   /// [ApiException.sessionEnded]. The failed request waits for the answer.
   Future<bool> Function(String token)? onUnauthorized;
 
+  /// Origins besides the base URL's that may receive the bearer token, such as
+  /// `Uri.parse('https://files.example.com')`. Scheme, host, and port must all
+  /// match. Only these parts of each entry are used.
+  final Set<Uri> trustedOrigins;
+
   static const _tokenKey = '_nimvello_token';
 
   /// `false` in `RequestOptions.extra` of a request that is sent with
@@ -38,18 +44,26 @@ class ApiHttpClient extends GetxService {
     this.responseConfig = const ResponseConfig(),
     Future<String?> Function()? readToken,
     List<ApiInterceptor> interceptors = const [],
-  }) {
+    Iterable<Uri> trustedOrigins = const [],
+    Duration? connectTimeout = const Duration(seconds: 15),
+    Duration? receiveTimeout = const Duration(seconds: 30),
+    Duration? sendTimeout = const Duration(seconds: 30),
+  }) : trustedOrigins = {...trustedOrigins} {
     dio = Dio(
       BaseOptions(
         baseUrl: baseUrl,
         headers: const {'Accept': 'application/json'},
+        connectTimeout: connectTimeout,
+        receiveTimeout: receiveTimeout,
+        sendTimeout: sendTimeout,
       ),
     );
     // Built-in auth token injector (always first).
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final token = await readToken?.call();
+          _spareTransfers(options);
+          final token = _trusts(options.uri) ? await readToken?.call() : null;
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
             options.extra[_tokenKey] = token;
@@ -61,6 +75,48 @@ class ApiHttpClient extends GetxService {
     for (final interceptor in interceptors) {
       addInterceptor(interceptor);
     }
+  }
+
+  /// Drops the inherited timeouts that would cut off a slow but healthy
+  /// transfer. Timeouts set on the request itself are kept.
+  void _spareTransfers(RequestOptions options) {
+    final data = options.data;
+    final upload = data is FormData || data is Stream || data is List<int>;
+    final download =
+        options.responseType == ResponseType.bytes ||
+        options.responseType == ResponseType.stream;
+    // dart:io counts the send timeout over the whole body, and without a body
+    // there is nothing to time.
+    if ((upload || data == null || kIsWeb) &&
+        options.sendTimeout == dio.options.sendTimeout) {
+      options.sendTimeout = Duration.zero;
+    }
+    // A server may take long to process an upload. A browser also counts the
+    // connect and receive timeouts over the whole request.
+    if ((upload || (kIsWeb && download)) &&
+        options.receiveTimeout == dio.options.receiveTimeout) {
+      options.receiveTimeout = Duration.zero;
+    }
+    if (kIsWeb &&
+        (upload || download) &&
+        options.connectTimeout == dio.options.connectTimeout) {
+      options.connectTimeout = Duration.zero;
+    }
+  }
+
+  bool _trusts(Uri target) {
+    final base = Uri.parse(dio.options.baseUrl);
+    return _sameOrigin(target, base) ||
+        trustedOrigins.any((origin) => _sameOrigin(target, origin));
+  }
+
+  static bool _sameOrigin(Uri a, Uri b) {
+    // A relative web base URL is resolved against the page.
+    final first = Uri.base.resolveUri(a);
+    final second = Uri.base.resolveUri(b);
+    return first.scheme == second.scheme &&
+        first.host == second.host &&
+        first.port == second.port;
   }
 
   /// Add a [ApiInterceptor] at runtime.
@@ -194,12 +250,16 @@ class ApiHttpClient extends GetxService {
   /// success/data envelope unwrapping), so endpoints returning a flat record
   /// (e.g. a media object with `id` / `url`) work directly.
   ///
+  /// Pass either [filePath] or, where there is no file to read (as on the web),
+  /// [bytes] with a [filename].
+  ///
   /// Building [FormData] internally keeps callers (upload adapters) off the raw
   /// [dio] client while still applying the base URL, auth header, cancellation,
   /// and error normalization the service centralizes.
   Future<Map<String, dynamic>> uploadFile(
     String path, {
-    required String filePath,
+    String? filePath,
+    Uint8List? bytes,
     String field = 'file',
     String? filename,
     String? contentType,
@@ -207,16 +267,24 @@ class ApiHttpClient extends GetxService {
     void Function(int sent, int total)? onSendProgress,
     bool userScoped = true,
   }) async {
+    if ((filePath == null) == (bytes == null)) {
+      throw ArgumentError('Pass either filePath or bytes.');
+    }
     final scope = userScoped ? _userCancelToken : null;
+    final type = contentType != null ? DioMediaType.parse(contentType) : null;
     final formData = FormData.fromMap({
       ...fields,
-      field: await MultipartFile.fromFile(
-        filePath,
-        filename: filename,
-        contentType: contentType != null
-            ? DioMediaType.parse(contentType)
-            : null,
-      ),
+      field: bytes != null
+          ? MultipartFile.fromBytes(
+              bytes,
+              filename: filename,
+              contentType: type,
+            )
+          : await MultipartFile.fromFile(
+              filePath!,
+              filename: filename,
+              contentType: type,
+            ),
     });
     try {
       final response = await dio.post<Object?>(
@@ -243,7 +311,18 @@ class ApiHttpClient extends GetxService {
     final scope = userScoped ? _userCancelToken : null;
     try {
       final response = await request();
-      final r = responseConfig;
+      return _decode<T>(response, parser);
+    } on DioException catch (error) {
+      throw _normalize(error, sessionEnded: await _sessionEnded(error, scope));
+    }
+  }
+
+  ApiResponse<T> _decode<T>(
+    Response<Object?> response,
+    T Function(Object? value)? parser,
+  ) {
+    final r = responseConfig;
+    try {
       return ApiResponse<T>.fromJson(
         response.data,
         statusCode: response.statusCode,
@@ -253,8 +332,17 @@ class ApiHttpClient extends GetxService {
         messageKey: r.messageKey,
         errorsKey: r.errorsKey,
       );
-    } on DioException catch (error) {
-      throw _normalize(error, sessionEnded: await _sessionEnded(error, scope));
+    } on ApiException {
+      rethrow;
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        ApiException(
+          message: 'The server response could not be read.',
+          statusCode: response.statusCode,
+          cause: error,
+        ),
+        stackTrace,
+      );
     }
   }
 

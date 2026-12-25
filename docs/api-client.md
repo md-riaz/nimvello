@@ -6,7 +6,7 @@
 
 ## The `Nimvello.api` facade
 
-`Nimvello.api` is a `GetxService` wrapping Dio. It applies your configured base URL, injects the stored bearer token on every request, and turns error responses into `ApiException`.
+`Nimvello.api` is a `GetxService` wrapping Dio. It applies your configured base URL, injects the stored bearer token into requests to that origin, applies [default timeouts](packages/http.md#timeouts), and turns error responses into `ApiException`.
 
 To use these HTTP primitives independently of `Nimvello.boot()`, construct a
 [`ApiHttpClient`](packages/http.md).
