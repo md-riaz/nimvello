@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -15,7 +17,7 @@ import 'uuid.dart';
 ///
 /// With [auth], a write belongs to the user who made it. When the server ends
 /// that user's session, the write waits until they sign in again.
-class OfflineRequestQueue {
+class OfflineRequestQueue extends GetxService {
   static const _storageKey = 'velora.offline.queue';
 
   final StorageService storage;
@@ -25,6 +27,18 @@ class OfflineRequestQueue {
   /// Called when the server refuses a queued write for good, for example with a
   /// 422. The write is dropped, so tell the user.
   final void Function(OfflineRequest request, ApiException error)? onRejected;
+
+  /// Whether there is a connection. Retries only run while there is one.
+  final bool Function()? isOnline;
+
+  /// How long [flush] waits before it tries again after the server failed or
+  /// didn't answer in time. The wait doubles up to [maxRetryDelay].
+  final Duration retryDelay;
+  final Duration maxRetryDelay;
+
+  Timer? _retryTimer;
+  int _retries = 0;
+  bool _disposed = false;
 
   final RxList<OfflineRequest> pending = <OfflineRequest>[].obs;
 
@@ -51,6 +65,9 @@ class OfflineRequestQueue {
     required this.api,
     this.auth,
     this.onRejected,
+    this.isOnline,
+    this.retryDelay = const Duration(seconds: 5),
+    this.maxRetryDelay = const Duration(minutes: 5),
   }) {
     if (!api.dio.interceptors.any((other) => other is ReplayStamp)) {
       api.addInterceptor(const ReplayStamp());
@@ -122,6 +139,7 @@ class OfflineRequestQueue {
   }
 
   Future<void> clear() async {
+    _stopRetrying();
     pending.clear();
     await _persist();
   }
@@ -129,6 +147,7 @@ class OfflineRequestQueue {
   /// Keeps the writes of the signed-in user, whose session is about to end,
   /// for their next login. Drops those that nothing tells the user of.
   Future<void> keepForNextLogin() async {
+    _stopRetrying();
     final userId = _expiredUserId = auth?.userId;
     if (userId == null) {
       pending.removeWhere((request) => request.userId == '');
@@ -138,6 +157,34 @@ class OfflineRequestQueue {
     }
     await _persist();
   }
+
+  /// Stops retrying. [flush] still sends the queue when called.
+  void dispose() {
+    _disposed = true;
+    _stopRetrying();
+  }
+
+  @override
+  void onClose() {
+    dispose();
+    super.onClose();
+  }
+
+  void _stopRetrying() {
+    _retryTimer?.cancel();
+    _retries = 0;
+  }
+
+  void _scheduleRetry() {
+    if (_disposed || !_online || !pending.any(_maySend)) return;
+    var delay = retryDelay * (1 << min(_retries++, 20));
+    if (delay > maxRetryDelay) delay = maxRetryDelay;
+    _retryTimer = Timer(delay, () {
+      if (_online) unawaited(flush());
+    });
+  }
+
+  bool get _online => isOnline?.call() ?? true;
 
   /// Drops the writes of other users than the signed-in one. Does nothing until
   /// that user's id is known. Writes that a guest made stay.
@@ -180,6 +227,9 @@ class OfflineRequestQueue {
   /// so the request is discarded: keeping it would end every new session.
   /// Writes of another user are left alone.
   ///
+  /// While there is a connection, a flush that stopped because the server
+  /// failed, was busy or didn't answer in time runs again after [retryDelay].
+  ///
   /// A call while the queue is being replayed (e.g. two rapid reconnect events)
   /// waits for that replay. Never throws — a failed replay just leaves the queue
   /// as-is.
@@ -188,6 +238,8 @@ class OfflineRequestQueue {
   Future<void> _flush() async {
     // [flush] sets [_flushing] before the first request is sent.
     await null;
+    // This run takes the place of a retry that waits.
+    _retryTimer?.cancel();
     OfflineRequest? retried;
     try {
       while (true) {
@@ -235,9 +287,18 @@ class OfflineRequestQueue {
           }
           // Still offline, server error, or a transient client error
           // (408 Request Timeout / 429 Too Many Requests): halt and keep
-          // the queue for the next reconnect.
+          // the queue for a retry or the next reconnect.
+          if (e is ApiException &&
+              !e.sessionEnded &&
+              (e.isConnectionError ||
+                  statusCode == 408 ||
+                  statusCode == 429 ||
+                  (statusCode != null && statusCode >= 500))) {
+            _scheduleRetry();
+          }
           return;
         }
+        _retries = 0;
         await _remove(request);
         if (!response.success) {
           _reject(

@@ -74,6 +74,7 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
       api: context.find<ApiHttpClient>(),
       auth: session,
       onRejected: onRejected,
+      isOnline: () => connectivity.isOnline.value,
     ).load();
     context.put<OfflineRequestQueue>(queue);
 

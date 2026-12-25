@@ -84,6 +84,8 @@ void main() {
     await queue.load();
   });
 
+  tearDown(() => queue.dispose());
+
   Future<void> write(String path, {Object? data}) async {
     await expectLater(
       api.post<Object?>(path, data: data ?? {'title': path}),
@@ -208,6 +210,69 @@ void main() {
     await queue.flush();
     expect(rejected, [('/bad', 'Taken.')]);
     expect(queue.pending, isEmpty);
+  });
+
+  group('retries while online', () {
+    var online = true;
+
+    /// A queue with one write, which the server answers with [status].
+    Future<void> send(int? status) async {
+      online = true;
+      queue = OfflineRequestQueue(
+        storage: storage,
+        api: api,
+        isOnline: () => online,
+        retryDelay: const Duration(milliseconds: 20),
+        maxRetryDelay: const Duration(milliseconds: 40),
+      );
+      server.answer = (_) => status ?? <String, Object?>{};
+      await queue.enqueue(_request('/notes'));
+      await queue.flush();
+    }
+
+    Future<void> wait() =>
+        Future<void>.delayed(const Duration(milliseconds: 150));
+
+    test('after a server error, with a growing delay, until sent', () async {
+      await send(503);
+      await wait();
+      // 20, 40, 40 ms: not every 20 ms.
+      expect(server.sent.length, inInclusiveRange(3, 5));
+      server.answer = (_) => <String, Object?>{};
+      await wait();
+      expect(queue.pending, isEmpty);
+    });
+
+    test('after a timeout', () async {
+      online = true;
+      await send(408);
+      server.answer = (options) => throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.receiveTimeout,
+      );
+      await wait();
+      expect(server.sent.length, greaterThan(2));
+    });
+
+    for (final (name, stop) in <(String, Future<void> Function())>[
+      ('logout', () => queue.clear()),
+      ('dispose', () async => queue.dispose()),
+      ('going offline', () async => online = false),
+    ]) {
+      test('but not after $name', () async {
+        await send(500);
+        await stop();
+        final sent = server.sent.length;
+        await wait();
+        expect(server.sent, hasLength(sent));
+      });
+    }
+
+    test('but not after a refusal of the token', () async {
+      await send(401);
+      await wait();
+      expect(server.sent, hasLength(1));
+    });
   });
 
   test('flush does not throw when saving or onRejected fails', () async {
