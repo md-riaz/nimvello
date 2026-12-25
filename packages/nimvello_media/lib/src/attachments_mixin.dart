@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
 import 'attachment.dart';
@@ -28,7 +30,7 @@ import 'upload_adapter.dart';
 /// inside an `Obx` when rendering attachment state.
 mixin AttachmentsMixin {
   final attachments = <MediaAttachment>[].obs;
-  final _uploadsInFlight = <String>{};
+  final _uploadsInFlight = <String, Future<void>>{};
 
   /// Override in your controller to swap in the real upload adapter.
   UploadAdapter get uploadAdapter => const MockUploadAdapter();
@@ -64,13 +66,24 @@ mixin AttachmentsMixin {
   /// Upload a single [AttachmentStatus.pending] attachment.
   ///
   /// Transitions through [AttachmentStatus.uploading] → [AttachmentStatus.done]
-  /// (or [AttachmentStatus.error] on failure).  Safe to call concurrently.
-  Future<void> uploadAttachment(String id) async {
+  /// (or [AttachmentStatus.error] on failure).  Safe to call concurrently: a
+  /// call for a running upload completes when that upload does.
+  Future<void> uploadAttachment(String id) {
+    final running = _uploadsInFlight[id];
+    if (running != null) return running;
     final idx = attachments.indexWhere((a) => a.id == id);
-    if (idx < 0) return;
-    if (attachments[idx].status != AttachmentStatus.pending) return;
-    if (!_uploadsInFlight.add(id)) return;
+    if (idx < 0 || attachments[idx].status != AttachmentStatus.pending) {
+      return Future.value();
+    }
+    // Registered before the upload starts, because listeners of the list run
+    // as soon as the status changes.
+    final done = Completer<void>();
+    _uploadsInFlight[id] = done.future;
+    done.complete(_upload(id, idx));
+    return done.future;
+  }
 
+  Future<void> _upload(String id, int idx) async {
     attachments[idx] = attachments[idx].copyWith(
       status: AttachmentStatus.uploading,
       progress: 0,
@@ -109,6 +122,8 @@ mixin AttachmentsMixin {
 
   /// Reset an errored attachment to [AttachmentStatus.pending] and retry.
   Future<void> retryAttachment(String id) async {
+    final running = _uploadsInFlight[id];
+    if (running != null) return running;
     final idx = attachments.indexWhere((a) => a.id == id);
     if (idx >= 0) {
       attachments[idx] = attachments[idx].copyWith(
@@ -119,7 +134,8 @@ mixin AttachmentsMixin {
     }
   }
 
-  /// Upload all [AttachmentStatus.pending] attachments sequentially.
+  /// Upload all [AttachmentStatus.pending] attachments sequentially, then wait
+  /// for uploads started elsewhere.
   ///
   /// Throws [StateError] if any attachment ends in [AttachmentStatus.error] so
   /// callers cannot silently submit with missing files.
@@ -129,6 +145,9 @@ mixin AttachmentsMixin {
             .where((a) => a.status == AttachmentStatus.pending)
             .toList()) {
       await uploadAttachment(a.id);
+    }
+    while (_uploadsInFlight.isNotEmpty) {
+      await Future.wait(_uploadsInFlight.values.toList());
     }
     final failed = attachments
         .where((a) => a.status == AttachmentStatus.error)

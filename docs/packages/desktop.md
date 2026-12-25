@@ -87,6 +87,10 @@ Each native capability has a **port interface** in `ports.dart`, implemented onc
 - Cold-start event buffering until the first listener attaches
 - Graceful degradation — a port that fails is listed in `capabilities.problems`
 
+## Startup order
+
+Before the first frame the plugin claims the single instance, sets the window up and applies a [hidden start](../performance.md#two-stages), which needs the tray. Without a hidden start the tray, hotkeys, protocol links, auto-start, power events and the overlay are set up after the first frame, so their `capabilities` are `false` until `Nimvello.ready`. A call that needs one of them, such as `setTrayTooltip` or `registerHotkey`, waits for the setup. With `closeToTray`, a close before the tray is ready waits for it, then hides the window, or quits if the tray failed.
+
 ## Resolved packages
 
 | Capability | Package | Version | Notes |
@@ -519,6 +523,8 @@ if (previous.outcome == PreviousSessionOutcome.ungracefulUnknown) {
 await NimvelloDesktop.quit(intent: ExitIntent.updateRestart);
 ```
 
+Calls made while `quit()` is in progress share its result, and the first intent given is the one recorded. A failed quit can be tried again.
+
 When something else ends the process, such as an installer, record the intent just before you hand over with `NimvelloDesktop.recordExitIntent(ExitIntent.updateRestart)`.
 
 **Shutdown and sign-out.** On Windows the ledger detects the end of the session itself:
@@ -669,6 +675,7 @@ NimvelloDesktop.events.listen((event) {
 
 - **Availability & conflicts:** Check `NimvelloDesktop.capabilities.hotkeysAvailable` for platform support and `NimvelloDesktop.capabilities.hotkeyConflicts` (keyed by hotkey `id`) for registration conflicts. Use `HotkeyShortcut.tryParse('Ctrl+Shift+Space')` and `toJson()`/`fromJson()` to parse and persist user-configured shortcuts.
 - **Lifecycle:** Hotkeys stay active when hiding to the tray. On system suspend, any active hold is released (`data['cancelled'] == true`) and hotkeys are unregistered; on resume, desired hotkeys are re-registered and `hotkeyConflicts` is refreshed. On `quit()` and `dispose()`, all hotkeys are unregistered cleanly.
+- **Worker failures:** On Windows a command that gets no answer within `WindowsHotkeyAdapter.commandTimeout` (5 seconds) fails. If the hotkey worker stops unexpectedly, held hotkeys report a release, pending commands fail, and later registrations report `unsupported`.
 
 ### Platform support
 
@@ -739,6 +746,10 @@ if (result.succeeded) {
   // Clipboard contents were restored in result.clipboardRestored.
 }
 ```
+
+Pastes and typing on one `TextInjector` run one at a time, so a second paste cannot take the first one's temporary text for the user's clipboard. If the clipboard cannot be snapshotted, nothing is written and the result is `failed`.
+
+The secure-field check runs after modifier keys are released, and a paste checks again right before the shortcut. It **fails open**: when the check returns `SecureFieldStatus.unavailable` the text is still injected. Pass `blockUnverifiedField: true` to return `blockedSecureField` in that case instead. It has no effect with `blockSecureField: false`.
 
 On macOS, `AXUIElement` inspection and synthetic `CGEventPost` injection require Accessibility permission (`AXIsProcessTrusted`); when not granted, `checkFocusedField()` returns `SecureFieldStatus.unavailable`. On Linux and non-desktop platforms, these ports degrade gracefully and report `false` in `DesktopCapabilities` (`foregroundDetection`, `clipboardPaste`, `textInjection`, `secureFieldGuard`).
 

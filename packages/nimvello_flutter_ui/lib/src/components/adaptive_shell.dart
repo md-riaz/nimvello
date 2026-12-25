@@ -222,9 +222,15 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           widget.brandHeader,
           widget.railLeading,
         );
+        // The rail scrolls on short screens, where a flex child cannot lay
+        // out. A flexed trailing slot stays outside the scrolled part.
+        final railTrailing = widget.railTrailing;
+        final flexedTrailing =
+            railTrailing is Flexible || railTrailing is Spacer;
         final effectiveRailTrailing = _buildRailTrailing(
-          widget.railTrailing,
+          railTrailing,
           widget.statusFooter,
+          flexed: flexedTrailing,
         );
         final showBottomBar = compact && widget.destinations.length >= 2;
         final suppliedAppBar = widget.appBar;
@@ -238,7 +244,6 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                     widget.destinations[widget.selectedIndex].label,
               ),
               actions: [...?suppliedAppBar.actions, ...?widget.compactActions],
-              automaticallyImplyLeading: false,
             );
           } else if (breakpoint == ShellBreakpoint.expanded &&
               widget.nativeWindowTitleBar) {
@@ -277,6 +282,8 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                 },
                 leading: effectiveRailLeading,
                 trailing: effectiveRailTrailing,
+                trailingAtBottom: flexedTrailing || widget.statusFooter != null,
+                scrollable: true,
               ),
               VerticalDivider(
                 width: 1,
@@ -317,41 +324,36 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     );
   }
 
-  AppBar _copyAppBar(
-    AppBar source, {
-    Widget? title,
-    List<Widget>? actions,
-    bool? automaticallyImplyLeading,
-  }) => AppBar(
-    leading: source.leading,
-    automaticallyImplyLeading:
-        automaticallyImplyLeading ?? source.automaticallyImplyLeading,
-    title: title,
-    actions: actions ?? source.actions,
-    flexibleSpace: source.flexibleSpace,
-    bottom: source.bottom,
-    elevation: source.elevation,
-    scrolledUnderElevation: source.scrolledUnderElevation,
-    shadowColor: source.shadowColor,
-    surfaceTintColor: source.surfaceTintColor,
-    shape: source.shape,
-    backgroundColor: source.backgroundColor,
-    foregroundColor: source.foregroundColor,
-    iconTheme: source.iconTheme,
-    actionsIconTheme: source.actionsIconTheme,
-    primary: source.primary,
-    centerTitle: source.centerTitle,
-    excludeHeaderSemantics: source.excludeHeaderSemantics,
-    titleSpacing: source.titleSpacing,
-    toolbarOpacity: source.toolbarOpacity,
-    bottomOpacity: source.bottomOpacity,
-    toolbarHeight: source.toolbarHeight,
-    leadingWidth: source.leadingWidth,
-    toolbarTextStyle: source.toolbarTextStyle,
-    titleTextStyle: source.titleTextStyle,
-    systemOverlayStyle: source.systemOverlayStyle,
-    forceMaterialTransparency: source.forceMaterialTransparency,
-  );
+  AppBar _copyAppBar(AppBar source, {Widget? title, List<Widget>? actions}) =>
+      AppBar(
+        leading: source.leading,
+        automaticallyImplyLeading: source.automaticallyImplyLeading,
+        title: title,
+        actions: actions ?? source.actions,
+        flexibleSpace: source.flexibleSpace,
+        bottom: source.bottom,
+        elevation: source.elevation,
+        scrolledUnderElevation: source.scrolledUnderElevation,
+        shadowColor: source.shadowColor,
+        surfaceTintColor: source.surfaceTintColor,
+        shape: source.shape,
+        backgroundColor: source.backgroundColor,
+        foregroundColor: source.foregroundColor,
+        iconTheme: source.iconTheme,
+        actionsIconTheme: source.actionsIconTheme,
+        primary: source.primary,
+        centerTitle: source.centerTitle,
+        excludeHeaderSemantics: source.excludeHeaderSemantics,
+        titleSpacing: source.titleSpacing,
+        toolbarOpacity: source.toolbarOpacity,
+        bottomOpacity: source.bottomOpacity,
+        toolbarHeight: source.toolbarHeight,
+        leadingWidth: source.leadingWidth,
+        toolbarTextStyle: source.toolbarTextStyle,
+        titleTextStyle: source.titleTextStyle,
+        systemOverlayStyle: source.systemOverlayStyle,
+        forceMaterialTransparency: source.forceMaterialTransparency,
+      );
 
   Widget? _combineSlots(Widget? first, Widget? second) {
     if (first == null) return second;
@@ -359,14 +361,17 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     return Column(mainAxisSize: MainAxisSize.min, children: [first, second]);
   }
 
-  Widget? _buildRailTrailing(Widget? railTrailing, Widget? statusFooter) {
+  Widget? _buildRailTrailing(
+    Widget? railTrailing,
+    Widget? statusFooter, {
+    required bool flexed,
+  }) {
     if (railTrailing == null && statusFooter == null) return null;
     if (statusFooter == null) return railTrailing;
-    return Expanded(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [?railTrailing, statusFooter],
-      ),
+    final column = Column(
+      mainAxisSize: flexed ? MainAxisSize.max : MainAxisSize.min,
+      children: [?railTrailing, statusFooter],
     );
+    return flexed ? Expanded(child: column) : column;
   }
 }

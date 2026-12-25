@@ -76,6 +76,23 @@ await Nimvello.boot(
 
 Plugins register in list order, after every core service (auth, API, storage, notifications, media, etc.) is already available — so a plugin's `register` can safely call `context.find<NimvelloApiService>()` or any other core service.
 
+## Work that can wait
+
+The app waits for `register` before its first frame, so it should only do what that frame needs. Put platform channels, network calls and other slow work in `afterFirstFrame`:
+
+```dart
+@override
+Future<void> afterFirstFrame(NimvelloContext context) async {
+  await context.find<OfflineQueueService>().connect();
+}
+```
+
+It runs once, after the first frame, at the same time as the other plugins' and the notification start, so don't rely on an order. `Nimvello.ready` completes when all of them are done. An error is printed and reported to the boot's `BootObserver`; it doesn't fail the boot or reach the app. `Nimvello.testBoot()` runs it before it returns.
+
+A plugin that `extends NimvelloPlugin` gets an empty default. One that `implements NimvelloPlugin` has to add the method. See [Startup performance](performance.md).
+
+When `boot()` fails, for example because a plugin's `register` throws, it removes everything it registered, including what plugins registered with `context.put` and `context.lazyPut`. `Nimvello.isBooted` is `false` again and `boot()` can be retried. A dependency a plugin registers with `Get.put` itself stays, so use the context.
+
 ### Notification adapters are plugins too
 
 A plugin that implements `PushAdapter` or `LocalNotificationAdapter` is used as the app's adapter. The official ones, `FcmAdapter` and `LocalNotificationsAdapter`, work this way, and so can your own:

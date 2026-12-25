@@ -1,3 +1,5 @@
+import 'package:nimvello_http/nimvello_http.dart';
+
 import '../core/facade.dart';
 import 'repository.dart';
 
@@ -34,7 +36,7 @@ class ApiRepository<T, ID> implements Repository<T, ID> {
 
   @override
   Future<T> show(ID id) async {
-    final response = await Nimvello.api.get<T>('$endpoint/$id', parser: parse);
+    final response = await Nimvello.api.get<T>(_path(id), parser: parse);
     return response.data as T;
   }
 
@@ -51,7 +53,7 @@ class ApiRepository<T, ID> implements Repository<T, ID> {
   @override
   Future<T> update(ID id, Map<String, dynamic> data) async {
     final response = await Nimvello.api.put<T>(
-      '$endpoint/$id',
+      _path(id),
       data: data,
       parser: parse,
     );
@@ -60,14 +62,20 @@ class ApiRepository<T, ID> implements Repository<T, ID> {
 
   @override
   Future<void> destroy(ID id) async {
-    await Nimvello.api.delete<Object?>('$endpoint/$id');
+    await Nimvello.api.delete<Object?>(_path(id));
   }
 
+  String _path(ID id) => '$endpoint/${Uri.encodeComponent('$id')}';
+
   /// Reads one record, with or without a `data` envelope. Pass it as the
-  /// `parser` of a request you add.
+  /// `parser` of a request you add. Throws an [ApiException] when the reply
+  /// has no record.
   T parse(Object? value) {
     final data = _unwrap(value);
-    return fromJson(data is Map ? Map<String, dynamic>.from(data) : {});
+    if (data is! Map) {
+      throw const ApiException(message: 'The reply did not contain a record.');
+    }
+    return fromJson(Map<String, dynamic>.from(data));
   }
 
   Object? _unwrap(Object? value) =>

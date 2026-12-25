@@ -4,6 +4,27 @@ import 'package:test/test.dart';
 import 'package:nimvello_realtime/nimvello_realtime.dart';
 
 void main() {
+  test('reports a failed poll and keeps polling', () async {
+    final errors = <Object>[];
+    var fetches = 0;
+    final poller = RealtimePoller<int>(
+      transport: RealtimeTransport.polling,
+      fetch: (_) async {
+        fetches++;
+        throw const FormatException('bad page');
+      },
+      accept: (_) async {},
+      readCursor: () async => null,
+      writeCursor: (_) async {},
+      onError: (error, stackTrace) => errors.add(error),
+    );
+    await poller.poll();
+    await poller.poll();
+    poller.close();
+    expect(fetches, 2);
+    expect(errors, [isA<FormatException>(), isA<FormatException>()]);
+  });
+
   test(
     'drains pages and checkpoints only after every event is accepted',
     () async {

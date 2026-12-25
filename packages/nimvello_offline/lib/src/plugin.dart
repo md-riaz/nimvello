@@ -14,6 +14,7 @@ import 'offline_first_repository.dart';
 import 'offline_queue_interceptor.dart';
 import 'offline_request.dart';
 import 'offline_request_queue.dart';
+import 'replay.dart';
 
 /// The first official Nimvello plugin: connectivity awareness plus an offline
 /// write queue that replays automatically on reconnect.
@@ -27,10 +28,8 @@ import 'offline_request_queue.dart';
 class NimvelloOfflinePlugin extends NimvelloPlugin {
   final ConnectivitySource source;
 
-  /// Additional request paths to never queue, merged with the auth
-  /// endpoints ([AuthConfig.loginEndpoint],
-  /// [AuthConfig.logoutEndpoint], [AuthConfig.meEndpoint]), which
-  /// are always excluded regardless of this set.
+  /// Additional request paths to never queue, merged with the auth driver's
+  /// [HttpAuth.endpoints], which are always excluded regardless of this set.
   final Set<String> excludedPaths;
 
   /// Optional additional predicate for excluding requests from the queue.
@@ -45,11 +44,22 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
   /// ```
   final void Function(OfflineRequest request, ApiException error)? onRejected;
 
+  /// Paths that are queued although they are sent with `userScoped: false`,
+  /// which are left out otherwise. Their body is stored as plain text, so never
+  /// add one that carries a password or a token.
+  final Set<String> unscopedPathsToQueue;
+
+  /// The header that names each write, so that the server applies it only once,
+  /// or `null` to send none. See [OfflineRequestQueue.idempotencyHeader].
+  final String? idempotencyHeader;
+
   NimvelloOfflinePlugin({
     ConnectivitySource? source,
     this.excludedPaths = const {},
     this.shouldQueue,
     this.onRejected,
+    this.unscopedPathsToQueue = const {},
+    this.idempotencyHeader = defaultIdempotencyHeader,
   }) : source = source ?? ConnectivityPlusSource();
 
   @override
@@ -57,7 +67,9 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
 
   @override
   Future<void> register(NimvelloContext context) async {
-    final connectivity = await ConnectivityService(source).init();
+    // Asking the platform can wait: until then the app counts as online, and
+    // a write that cannot be sent is queued anyway.
+    final connectivity = ConnectivityService(source);
     context.put<ConnectivityService>(connectivity);
 
     final session = context.isRegistered<AuthService>()
@@ -68,20 +80,24 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
       api: context.find<ApiHttpClient>(),
       auth: session,
       onRejected: onRejected,
+      idempotencyHeader: idempotencyHeader,
+      isOnline: () => connectivity.isOnline.value,
     ).load();
     context.put<OfflineRequestQueue>(queue);
 
-    final AuthConfig auth = context.config.auth;
+    final Set<String> authPaths;
+    if (session != null) {
+      authPaths = session.driver.http?.endpoints ?? const {};
+    } else {
+      final AuthConfig auth = context.config.auth;
+      authPaths = {auth.loginEndpoint, auth.logoutEndpoint, auth.meEndpoint};
+    }
     context.find<ApiHttpClient>().addInterceptor(
       OfflineQueueInterceptor(
         queue,
-        excludedPaths: {
-          auth.loginEndpoint,
-          auth.logoutEndpoint,
-          auth.meEndpoint,
-          ...excludedPaths,
-        },
+        excludedPaths: {...authPaths, ...excludedPaths},
         shouldQueue: shouldQueue,
+        unscopedPathsToQueue: unscopedPathsToQueue,
       ),
     );
 
@@ -109,11 +125,21 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
         );
       });
     }
+  }
 
-    // Replay anything persisted from a previous session immediately if
-    // we're already online, rather than waiting for a connectivity cycle.
-    if (connectivity.isOnline.value && queue.pending.isNotEmpty) {
-      unawaited(queue.flush());
+  @override
+  Future<void> afterFirstFrame(NimvelloContext context) async {
+    final connectivity = context.find<ConnectivityService>();
+    final queue = context.find<OfflineRequestQueue>();
+    try {
+      await connectivity.init();
+    } finally {
+      // Replay anything persisted from a previous session if we're already
+      // online, rather than waiting for a connectivity cycle. A failed check
+      // counts as online.
+      if (connectivity.isOnline.value && queue.pending.isNotEmpty) {
+        unawaited(queue.flush());
+      }
     }
   }
 }

@@ -6,6 +6,8 @@ environment:
   sdk: ^3.13.0
   flutter: '>=3.47.0'
 dependencies:
+  flutter:
+    sdk: flutter
   get: ^4.7.2
   nimvello_http:
     path: ../nimvello_http
@@ -16,3 +18,4 @@ dev_dependencies:
   dio: ^5.9.0
   flutter_test:
     sdk: flutter
+  flutter_lints: ^6.0.0

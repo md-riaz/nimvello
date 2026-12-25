@@ -59,7 +59,7 @@ abstract interface class RealtimeConnection {
   factory RealtimeConnection({
     required Uri endpoint,
     FutureOr<String?> Function()? tokenProvider,
-    int maxAttempts,
+    int? maxAttempts,
     RealtimeHeartbeat? heartbeat,
   }) = LiveConnection;
 

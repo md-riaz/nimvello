@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:get/get.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
@@ -9,6 +8,7 @@ import 'package:nimvello_db/nimvello_db.dart';
 import 'connectivity_service.dart';
 import 'offline_request.dart';
 import 'offline_request_queue.dart';
+import 'uuid.dart';
 
 /// A local-first, reactive [Repository] over a [DbTable]: reads
 /// come straight from the local reactive store and writes are optimistic
@@ -87,9 +87,11 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   /// updates the records of [fetch], and deletes the others. A record with a
   /// write that still waits stays as it is here.
   ///
-  /// Does nothing while offline, and stops when the session ends. Throws when the request fails, so call it
+  /// Does nothing while offline, and waits for the first connectivity check to
+  /// know that. Stops when the session ends. Throws when the request fails, so call it
   /// inside `run()`.
   Future<void> pull() async {
+    await connectivity.checked();
     if (!connectivity.isOnline.value) return;
     final auth = queue.auth;
     if (auth?.state.value == SessionState.loggingOut) return;
@@ -150,15 +152,22 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   Future<T> store(Map<String, dynamic> data) async {
     data = _withId(data);
     queue.writeCount++;
+    final id = data[table.primaryKey] as ID;
+    final prior = await _row(id);
     // Local write first -- this is what makes watchAll()/watchQuery()/
     // watchFind() re-emit immediately, before the server ever hears about it.
-    final model = await table.create(data);
+    await table.upsert(data);
+    final model = await show(id);
     try {
       await _enqueueSync('POST', endpoint, data);
     } catch (_) {
       // Enqueue failed to persist the outbox request: undo the optimistic
       // local write so the table never diverges from a durable sync request.
-      await table.delete(data[table.primaryKey] as ID);
+      if (prior == null) {
+        await table.delete(id);
+      } else {
+        await _restore(id, prior, data.keys);
+      }
       rethrow;
     }
     return model;
@@ -167,7 +176,7 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   @override
   Future<T> update(ID id, Map<String, dynamic> data) async {
     queue.writeCount++;
-    final prior = await table.find(id);
+    final prior = await _row(id);
     await table.update(id, data);
     try {
       await _enqueueSync('PUT', '$endpoint/$id', data);
@@ -175,9 +184,7 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
       // Restore the prior row so the local table stays consistent with the
       // durable outbox. (If there was no prior row, the update affected
       // nothing and there is nothing to restore.)
-      if (prior != null) {
-        await table.insert(table.toMap(prior));
-      }
+      if (prior != null) await _restore(id, prior, data.keys);
       rethrow;
     }
     return show(id);
@@ -186,7 +193,7 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   @override
   Future<void> destroy(ID id) async {
     queue.writeCount++;
-    final prior = await table.find(id);
+    final prior = await _row(id);
     await table.delete(id);
     try {
       await _enqueueSync('DELETE', '$endpoint/$id', null);
@@ -194,38 +201,40 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
       // Re-insert the row we just deleted so the local table stays consistent
       // with the durable outbox.
       if (prior != null) {
-        await table.insert(table.toMap(prior));
+        // A generated column can't be written, and table_info leaves it out.
+        final columns = await table.db
+            .customSelect('PRAGMA table_info("${table.table}")')
+            .get();
+        await table.upsert({
+          for (final column in columns)
+            column.data['name'] as String: prior[column.data['name']],
+        });
       }
       rethrow;
     }
   }
 
+  /// The stored row, with the columns that [DbTable.toMap] may leave out.
+  Future<Map<String, dynamic>?> _row(ID id) =>
+      table.query().where(table.primaryKey, id).first(table.db);
+
+  /// Puts the [columns] that a write changed back to their [prior] values.
+  Future<void> _restore(
+    ID id,
+    Map<String, dynamic> prior,
+    Iterable<String> columns,
+  ) => table.update(id, {for (final column in columns) column: prior[column]});
+
   /// [data] with an id: a new UUID when it has none and [ID] is `String`.
   Map<String, dynamic> _withId(Map<String, dynamic> data) {
     if (data[table.primaryKey] != null) return data;
-    if (ID == String) return {...data, table.primaryKey: _uuid()};
+    if (ID == String) return {...data, table.primaryKey: uuid()};
     throw ArgumentError.value(
       data,
       'data',
       'store() needs a "${table.primaryKey}", because the server gives none to '
           'a record that is made offline. Make it a String to get a UUID.',
     );
-  }
-
-  /// A random (version 4) UUID.
-  static String _uuid() {
-    final random = Random.secure();
-    final bytes = List.generate(16, (_) => random.nextInt(256));
-    bytes[6] = bytes[6] & 0x0f | 0x40;
-    bytes[8] = bytes[8] & 0x3f | 0x80;
-    final hex = [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')];
-    return [
-      hex.sublist(0, 4),
-      hex.sublist(4, 6),
-      hex.sublist(6, 8),
-      hex.sublist(8, 10),
-      hex.sublist(10),
-    ].map((part) => part.join()).join('-');
   }
 
   Future<void> _enqueueSync(String method, String path, Object? data) async {

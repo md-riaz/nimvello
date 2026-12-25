@@ -85,17 +85,40 @@ class ApiLogInterceptor extends ApiInterceptor {
 /// Only retries connection-level failures (no server response). Errors with a
 /// server response (4xx, 5xx) are passed through immediately.
 ///
+/// A write that failed this way may still have reached the server, so only GET,
+/// HEAD, OPTIONS, and TRACE are repeated by default. Another request is retried
+/// if it carries an `Idempotency-Key` header (unless [autoKeyExtra] says that
+/// the caller didn't set it), sets [retryKey] in its `extra`,
+/// or [retryNonIdempotent] is on. A [FormData] body is cloned for each attempt.
+/// A raw [Stream] body cannot be sent twice and is never retried.
+///
 /// ```dart
 /// RetryInterceptor(maxAttempts: 3, delay: Duration(seconds: 2))
 /// ```
 class RetryInterceptor extends ApiInterceptor {
+  /// Set to `true` in `Options.extra` to retry one request that is not safe to
+  /// repeat by its method.
+  static const retryKey = 'nimvello.retry';
+
+  /// Set to `true` in `RequestOptions.extra` by code that adds an
+  /// `Idempotency-Key` header to requests on its own, such as the offline
+  /// queue. That header then doesn't allow a retry.
+  static const autoKeyExtra = 'nimvello.auto_idempotency_key';
+
+  static const _attemptKey = '_nimvello_retry';
+  static const _safeMethods = {'GET', 'HEAD', 'OPTIONS', 'TRACE'};
+
   final int maxAttempts;
   final Duration delay;
+
+  /// Retries every method. Turn it on only if the server tolerates repeats.
+  final bool retryNonIdempotent;
   late Dio _dio;
 
   RetryInterceptor({
     this.maxAttempts = 3,
     this.delay = const Duration(seconds: 1),
+    this.retryNonIdempotent = false,
   });
 
   @override
@@ -109,25 +132,50 @@ class RetryInterceptor extends ApiInterceptor {
         err.type == DioExceptionType.sendTimeout ||
         err.type == DioExceptionType.receiveTimeout;
 
-    if (!isRetryable) {
-      handler.next(err);
-      return;
-    }
-
-    final attempts = (err.requestOptions.extra['_nimvello_retry'] as int?) ?? 0;
-    if (attempts >= maxAttempts) {
+    final options = err.requestOptions;
+    final attempts = (options.extra[_attemptKey] as int?) ?? 0;
+    if (!isRetryable || attempts >= maxAttempts || !_mayRepeat(options)) {
       handler.next(err);
       return;
     }
 
     await Future<void>.delayed(delay * (attempts + 1));
-    err.requestOptions.extra['_nimvello_retry'] = attempts + 1;
+    options.extra[_attemptKey] = attempts + 1;
 
     try {
-      final response = await _dio.fetch<dynamic>(err.requestOptions);
-      handler.resolve(response);
+      final data = options.data;
+      if (data is FormData && data.isFinalized) {
+        options.data = await _replay(data);
+      }
+      handler.resolve(await _dio.fetch<dynamic>(options));
     } on DioException catch (retryErr) {
-      handler.next(retryErr);
+      // `unknown` means the request could not be replayed, which says less
+      // than the failure that started it.
+      handler.next(retryErr.type == DioExceptionType.unknown ? err : retryErr);
+    } catch (_) {
+      handler.next(err);
     }
+  }
+
+  Future<FormData> _replay(FormData data) async {
+    // dio drops an error thrown while it builds a multipart body and sends the
+    // request without it, so find out first that each file can still be read.
+    for (final file in data.files) {
+      await for (final _ in file.value.clone().finalize()) {
+        break;
+      }
+    }
+    return data.clone();
+  }
+
+  bool _mayRepeat(RequestOptions options) {
+    if (options.data is Stream) return false;
+    return retryNonIdempotent ||
+        _safeMethods.contains(options.method.toUpperCase()) ||
+        options.extra[retryKey] == true ||
+        (options.extra[autoKeyExtra] != true &&
+            options.headers.keys.any(
+              (key) => key.toLowerCase() == 'idempotency-key',
+            ));
   }
 }

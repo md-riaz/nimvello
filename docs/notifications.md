@@ -16,19 +16,17 @@ An app from `nimvello new` starts with notifications off. This command, `install
 
 This writes `lib/app/modules/notifications/` with:
 
-- `NotificationService` — a plain, injected class owning push token registration and the notification list + unread count as `ValueNotifier`s (bind an app-bar badge with `ValueListenableBuilder`)
-- `NotificationRepository` and `NotificationRemoteDataSource` — API layer
-- `NotificationController`, pages, and widgets
-- Noop/mock adapters so everything compiles and runs without Firebase credentials
+- `pages/notifications_page.dart`, a list with pull to refresh, "Mark all read", and tap handling
+- `widgets/notification_badge.dart`, a badge with the unread count
+
+Add a route for `NotificationsPage.route` to your app router. Neither widget keeps state of its own: the service, repository, and model ship with Nimvello. A file that you changed is kept on the next run; pass `--force` to overwrite it.
 
 ## The notification stack
 
 ```text
-Notification UI
+NotificationsPage / NotificationBadge
   ↓
-NotificationController
-  ↓
-NotificationService (plain injected class, owns ValueNotifier<int> unreadCount)
+Nimvello.notify (NotificationService, owns the list and unread count)
   ↓
 NotificationRepository
   ↓
@@ -39,7 +37,7 @@ Nimvello.api
 Your API
 ```
 
-Your backend is the notification source of truth — FCM is transport only. The service owns `unreadCount`, the notification list, and push token registration. Never store any of these in a controller.
+Your backend is the notification source of truth — FCM is transport only. Never store the list, the unread count, or the push token in a controller.
 
 ## Add push support
 
@@ -51,7 +49,7 @@ dart run nimvello_cli install:push --fcm
 dart run nimvello_cli install:push --local
 ```
 
-`install:push --fcm` writes `web/firebase-messaging-sw.js` and `docs/reminders/` with platform-specific checklists for Android, iOS, Web, and Laravel.
+`install:push --fcm` writes `web/firebase-messaging-sw.js` and `docs/reminders/` with platform-specific checklists for Android, iOS, Web, and Laravel. The adapters are packages: `nimvello install nimvello_fcm` or `nimvello install nimvello_local_notifications`.
 
 ## Platform checklist
 
@@ -78,28 +76,38 @@ dart run nimvello_cli install:push --local
     GET    /notifications           paginated list
     POST   /notifications/{id}/read
     POST   /notifications/read-all
-    POST   /device-tokens           register FCM token
-    DELETE /device-tokens/{token}
+    POST   /devices                 register the push token
+    DELETE /devices                 remove it, with `token` in the body
     ```
 
     Payload fields: `type`, `title`, `body`, `route`, `data`, `read_at`, timestamps.
 
 ## Using `Nimvello.notify`
 
-Once the generated service is bound, interact with it through the facade:
+`Nimvello.boot` registers the service. Use it through the facade:
 
 ```dart
 Nimvello.notify.unreadCount;           // Rx<int> — reactive badge count
-Nimvello.notify.notifications;         // RxList<NotificationItem>
-await Nimvello.notify.markRead(id);
-await Nimvello.notify.markAllRead();
+Nimvello.notify.notifications;         // RxList<NotificationPayload>
+await Nimvello.notify.markAsRead(id);
+await Nimvello.notify.markAllAsRead();
 ```
+
+## Permission, taps and tokens
+
+When a user is signed in, the login, and `Nimvello.boot()` after the first frame, start the adapters, listen for messages and load the notifications. `Nimvello.ready` completes when boot's start is done. With `NotificationConfig(requestPermissionAfterLogin: false)` this happens without a permission prompt and without registering a device token. Call `Nimvello.notify.requestPermission()` at the moment you want to ask, and again on later starts for a user who agreed: the system does not ask twice, and the token is registered.
+
+A tap on a push or local notification goes to `onNotificationTap` when you pass one to `boot()`, else to the notification's `route`. A tap that arrives before there is a screen, such as the one that launched the app, waits for it.
+
+A notification is marked as read at once, and as unread again when the server does not confirm it.
+
+Adapters of your own can add optional interfaces: `PushTokenRefreshSource` (a replaced device token is registered), `LocalNotificationTapSource` (taps are routed) and `LocalNotificationPermissionRequester` (asks apart from `init()`). Make `onMessage` and `onMessageOpenedApp` readable before `init()`, so that nothing `init()` delivers is lost.
 
 ## Rules
 
 - Never call Firebase Messaging or local notification plugins from views or controllers.
 - Never store unread counts, notification lists, push tokens, or routing state in controllers.
-- Keep the generated noop/mock adapter bound until real platform push is configured.
+- Without an adapter package, push and local notifications do nothing.
 
 ## Android foreground services
 

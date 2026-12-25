@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:nimvello_core/nimvello_core.dart';
@@ -32,7 +33,10 @@ import 'local_notifications_client.dart';
 /// strings and [DateTime]s, which keeps it trivially testable with a fake
 /// client (see `test/nimvello_local_notifications_test.dart`).
 class LocalNotificationsAdapter extends NimvelloPlugin
-    implements LocalNotificationAdapter {
+    implements
+        LocalNotificationAdapter,
+        LocalNotificationTapSource,
+        LocalNotificationPermissionRequester {
   LocalNotificationsAdapter({LocalNotificationsClient? client})
     : _client = client ?? FlutterLocalNotificationsClient();
 
@@ -78,8 +82,61 @@ class LocalNotificationsAdapter extends NimvelloPlugin
     return hash & 0x7FFFFFFF;
   }
 
+  final _taps = StreamController<Map<String, dynamic>>.broadcast();
+
+  /// The client reports the launch tap at every [init], one per login.
+  bool _launchTapDelivered = false;
+
   @override
-  Future<void> init() => _client.initialize();
+  Stream<Map<String, dynamic>> get onTap => _taps.stream;
+
+  @override
+  Future<void> init() {
+    final client = _client;
+    if (client is! LocalNotificationsStartupClient) {
+      return client.initialize(onActivation: _onActivation);
+    }
+    return client.initializeWithStartup(
+      onActivation: _onActivation,
+      onStartupActivation:
+          ({
+            required int id,
+            String? actionId,
+            String? input,
+            String? payload,
+            Map<String, dynamic> data = const {},
+          }) {
+            if (_launchTapDelivered) return;
+            _launchTapDelivered = true;
+            _onActivation(id: id, payload: payload);
+          },
+    );
+  }
+
+  void _onActivation({
+    required int id,
+    String? actionId,
+    String? input,
+    String? payload,
+    Map<String, dynamic> data = const {},
+  }) => _taps.add(_decodePayload(payload));
+
+  Map<String, dynamic> _decodePayload(String? payload) {
+    if (payload == null || payload.isEmpty) return const {};
+    try {
+      return Map<String, dynamic>.from(jsonDecode(payload) as Map);
+    } on Object {
+      return const {};
+    }
+  }
+
+  @override
+  Future<bool> requestPermission() async {
+    final client = _client;
+    return client is LocalNotificationsPermissionClient
+        ? client.requestPermission()
+        : false;
+  }
 
   @override
   Future<void> show({

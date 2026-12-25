@@ -31,6 +31,7 @@ final class RealtimePoller<T> {
     required this.writeCursor,
     this.interval = const Duration(seconds: 5),
     this.maxRetryDelay = const Duration(minutes: 1),
+    this.onError,
   }) {
     if (interval <= Duration.zero || maxRetryDelay <= Duration.zero) {
       throw ArgumentError('Polling durations must be positive.');
@@ -44,6 +45,10 @@ final class RealtimePoller<T> {
   final RealtimeWriteCursor writeCursor;
   final Duration interval;
   final Duration maxRetryDelay;
+
+  /// Called for each failed poll, whether the cursor store, [fetch], or
+  /// [accept] threw. The poller retries on its own.
+  final void Function(Object error, StackTrace stackTrace)? onError;
   Timer? _timer;
   bool _online = true, _closed = false, _busy = false;
   bool _pollAgain = false;
@@ -117,11 +122,12 @@ final class RealtimePoller<T> {
       _failures = 0;
       _knownCursors.addAll(seenCursors);
       _trimCursors(_knownCursors);
-    } catch (_) {
+    } catch (error, stackTrace) {
       _knownCursors.addAll(seenCursors);
       _trimCursors(_knownCursors);
       _failures++;
       delay = retryDelay;
+      if (!_closed) onError?.call(error, stackTrace);
     } finally {
       _busy = false;
       if (!_closed && _online) {

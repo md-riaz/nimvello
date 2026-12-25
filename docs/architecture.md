@@ -4,6 +4,10 @@
 
 ---
 
+## Startup
+
+`Nimvello.boot()` only does what picks the first route and paints it. Notifications, the auth resume, plugins' `afterFirstFrame` and the app's own tasks run after the first frame. See [Startup performance](performance.md).
+
 ## UI boundary
 
 Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Nimvello.boot. Without a presenter, messages are no-ops and confirmation throws. nimvello_flutter_ui is an optional Material theme foundation; see [nimvello_flutter_ui](packages/ui.md).
@@ -20,7 +24,7 @@ interceptors. The umbrella supplies its API configuration and token reader
 when it creates `Nimvello.api`.
 
 [nimvello_auth](packages/auth.md) owns the auth service, settings, user/session
-types, and the logout-handler contract. The umbrella still owns
+types, the `AuthDriver` contract for [how an app signs in](auth.md#custom-drivers), and the logout-handler contract. The umbrella still owns
 `LogoutCoordinator`, which composes the auth service with routing and
 participant-based lifecycle teardown.
 
@@ -92,7 +96,7 @@ class UsersController extends NimvelloFormController {
 }
 ```
 
-For list screens, `NimvelloPaginatedController<T>` (page-number pagination) and `NimvelloCursorController<T, C>` (cursor pagination) add `items`, `hasMore`, `reload()`, and `loadMore()` on top of the same `loading`/`error`/`run()` base — **the controller itself owns that screen's Rx list**, not a separate service. For forms, `NimvelloFormController` adds a form key, validation rules, and the server's `errors` by field name (see [Forms](forms.md)). This screen-local Rx state (`loading`/`error`/`items`/`errors`) is the only state a controller should own directly; shared or cross-screen data belongs elsewhere — a reactive query, a plain feature service, or a session service depending on its scope — never duplicated across controllers. [Where shared state lives](#where-shared-state-lives) covers which is which.
+For list screens, `NimvelloPaginatedController<T>` (page-number pagination) and `NimvelloCursorController<T, C>` (cursor pagination) add `items`, `hasMore`, `reload()` (which replaces a load that still runs), and `loadMore()` (one page at a time) on top of the same `loading`/`error`/`run()` base — **the controller itself owns that screen's Rx list**, not a separate service. For forms, `NimvelloFormController` adds a form key, validation rules, and the server's `errors` by field name (see [Forms](forms.md)). This screen-local Rx state (`loading`/`error`/`items`/`errors`) is the only state a controller should own directly; shared or cross-screen data belongs elsewhere — a reactive query, a plain feature service, or a session service depending on its scope — never duplicated across controllers. [Where shared state lives](#where-shared-state-lives) covers which is which.
 
 For binding a reactive source — e.g. a `nimvello_db`/`nimvello_offline` `watch*` stream — into that Rx state, `NimvelloController.listenStream(stream, onData)` subscribes and automatically cancels the subscription when the controller is disposed, so a controller never has to hand-manage a `StreamSubscription` field or an `onClose` cancel call itself.
 

@@ -179,12 +179,17 @@ class _ConnectivityStatusBanner extends StatelessWidget {
       final rt = controller.realtimeState.value;
       final hidden = controller.isHiddenToTray.value;
       final activated = controller.lastActivatedItemId.value;
+      final error = controller.error.value;
 
       final Color bg;
       final Color fg;
       final String label;
 
-      if (rt == ReadinessRealtimeState.unauthorized) {
+      if (error.isNotEmpty) {
+        bg = scheme.errorContainer;
+        fg = scheme.onErrorContainer;
+        label = 'Action failed: $error';
+      } else if (rt == ReadinessRealtimeState.unauthorized) {
         bg = scheme.errorContainer;
         fg = scheme.onErrorContainer;
         label = 'Unauthorized — outbox paused until credentials are restored';

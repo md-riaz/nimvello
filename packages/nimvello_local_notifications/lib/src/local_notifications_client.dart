@@ -90,3 +90,10 @@ abstract interface class LocalNotificationsStartupClient
     onStartupActivation,
   });
 }
+
+/// Optional capability for clients whose [initialize] does not prompt, and that
+/// ask for the permission when told to.
+abstract interface class LocalNotificationsPermissionClient
+    implements LocalNotificationsClient {
+  Future<bool> requestPermission();
+}

@@ -19,8 +19,8 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 | `auth` | 2 | 2 | flutter, get, nimvello_auth | core, routing |
 | `config` | 1 | 1 | nimvello_auth, nimvello_core, nimvello_http, nimvello_notifications | — |
 | `core` | 3 | 3 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_media, nimvello_notifications, nimvello_storage | auth, config, features, feedback, http, localization, notifications, permissions, routing, validation |
-| `data` | 3 | 3 | get, nimvello_core | core, support, validation |
-| `features` | 1 | 1 | get | core |
+| `data` | 3 | 3 | get, nimvello_core, nimvello_http | core, support, validation |
+| `features` | 1 | 1 | flutter, get | core |
 | `feedback` | 1 | 1 | — | — |
 | `http` | 1 | 1 | nimvello_http, nimvello_storage | config |
 | `localization` | 1 | 1 | flutter, get | — |
@@ -29,7 +29,7 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 | `permissions` | 1 | 1 | get, nimvello_auth | — |
 | `routing` | 2 | 2 | flutter, get, nimvello_auth | config |
 | `support` | 1 | 1 | — | — |
-| `validation` | 3 | 3 | flutter, get, nimvello_http | core, localization |
+| `validation` | 3 | 3 | flutter, get, nimvello_auth, nimvello_http | core, localization |
 
 Bold pub packages ship native code. Folder pairs that import each other (3): auth ↔ core; core ↔ features; core ↔ validation.
 <!-- /generated:core-inventory -->

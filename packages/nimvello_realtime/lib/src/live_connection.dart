@@ -9,7 +9,7 @@ final class LiveConnection implements RealtimeConnection {
   LiveConnection({
     required Uri endpoint,
     FutureOr<String?> Function()? tokenProvider,
-    int maxAttempts = 5,
+    int? maxAttempts,
     RealtimeHeartbeat? heartbeat,
     ws.WebSocketConnector? connector,
   }) {
@@ -21,7 +21,9 @@ final class LiveConnection implements RealtimeConnection {
         'A ws/wss endpoint without user info or fragment is required.',
       );
     }
-    if (maxAttempts < 1) throw ArgumentError('maxAttempts must be positive.');
+    if (maxAttempts != null && maxAttempts < 1) {
+      throw ArgumentError('maxAttempts must be positive.');
+    }
     _socket = ws.ResilientWebSocket<Object>(
       url: endpoint,
       codec: const _Frames(),
@@ -61,6 +63,9 @@ final class LiveConnection implements RealtimeConnection {
     }, onDone: () => unawaited(_states.close()));
     _socket.errors.listen(
       (error) {
+        // An error without an open socket ends the attempt, so the next
+        // resume() may start another one.
+        if (_socket.state != ws.ConnectionStatus.open) _resuming = false;
         if (error is RealtimeUnauthorized) {
           _unauthorized = true;
           _terminal = true;

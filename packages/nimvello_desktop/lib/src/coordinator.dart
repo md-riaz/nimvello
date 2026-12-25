@@ -83,10 +83,17 @@ class DesktopCoordinator implements DesktopService {
 
   DesktopCapabilities _capabilities = const DesktopCapabilities();
   Future<void>? _initializing;
+  Future<void>? _initializingWindow;
   bool _trayReady = false;
+
+  /// Completes when the tray setup has succeeded or failed.
+  final Completer<void> _traySettled = Completer<void>();
+  bool _closeAwaitsTray = false;
   bool _hotkeysAvailable = false;
   bool _overlayReady = false;
   bool _quitting = false;
+  Future<void>? _quit;
+  ExitIntent? _quitIntent;
   bool _closing = false;
   bool _asleep = false;
   bool _disposed = false;
@@ -130,21 +137,71 @@ class DesktopCoordinator implements DesktopService {
   @override
   Future<void> initialize() => _initializing ??= _initialize();
 
+  /// The part of [initialize] that decides what the first frame looks like and
+  /// whether there is one: the single instance, the window and its geometry,
+  /// and starting hidden, which needs the tray. [initialize] does the rest.
+  Future<void> initializeWindow() =>
+      _initializingWindow ??= _initializeWindow();
+
   Future<void> _initialize() async {
+    await initializeWindow();
+    await _initializeServices();
+  }
+
+  Future<bool> _attempt(
+    Map<String, String> problems,
+    String name,
+    Future<bool> Function() body,
+  ) async {
+    if (_disposed) return false;
+    try {
+      final ok = await body();
+      if (!ok) problems[name] = 'Not supported on this platform.';
+      return ok;
+    } on Object catch (error) {
+      problems[name] = '$error';
+      return false;
+    }
+  }
+
+  Future<void> _setUpTray(Map<String, String> problems) async {
+    final trayPort = _tray;
+    final trayConfig = config.tray;
+    _trayReady =
+        trayPort != null &&
+        trayConfig != null &&
+        await _attempt(
+          problems,
+          'tray',
+          () => trayPort.setup(
+            config: trayConfig,
+            onActivate: () => unawaited(show()),
+            onShow: () => unawaited(show()),
+            onQuit: () => unawaited(quit()),
+          ),
+        );
+
+    if (_trayReady && trayConfig!.customItems.isNotEmpty) {
+      await _attempt(problems, 'trayMenuItems', () async {
+        await trayPort!.setMenuItems(
+          showLabel: trayConfig.showLabel,
+          quitLabel: trayConfig.quitLabel,
+          items: trayConfig.customItems,
+          onShow: () => unawaited(show()),
+          onQuit: () => unawaited(quit()),
+        );
+        return true;
+      });
+    }
+    if (!_traySettled.isCompleted) _traySettled.complete();
+  }
+
+  Future<void> _initializeWindow() async {
     if (_disposed) return;
 
     final problems = <String, String>{};
-    Future<bool> attempt(String name, Future<bool> Function() body) async {
-      if (_disposed) return false;
-      try {
-        final ok = await body();
-        if (!ok) problems[name] = 'Not supported on this platform.';
-        return ok;
-      } on Object catch (error) {
-        problems[name] = '$error';
-        return false;
-      }
-    }
+    Future<bool> attempt(String name, Future<bool> Function() body) =>
+        _attempt(problems, name, body);
 
     // First, so a second copy exits before it creates a tray icon or window
     // listeners of its own.
@@ -237,33 +294,9 @@ class DesktopCoordinator implements DesktopService {
       );
     }
 
-    final trayPort = _tray;
-    final trayConfig = config.tray;
-    _trayReady =
-        trayPort != null &&
-        trayConfig != null &&
-        await attempt(
-          'tray',
-          () => trayPort.setup(
-            config: trayConfig,
-            onActivate: () => unawaited(show()),
-            onShow: () => unawaited(show()),
-            onQuit: () => unawaited(quit()),
-          ),
-        );
-
-    if (_trayReady && trayConfig!.customItems.isNotEmpty) {
-      await attempt('trayMenuItems', () async {
-        await trayPort!.setMenuItems(
-          showLabel: trayConfig.showLabel,
-          quitLabel: trayConfig.quitLabel,
-          items: trayConfig.customItems,
-          onShow: () => unawaited(show()),
-          onQuit: () => unawaited(quit()),
-        );
-        return true;
-      });
-    }
+    // A hidden app is opened from the tray, so it cannot wait.
+    final trayFirst = window && config.startHidden;
+    if (trayFirst) await _setUpTray(problems);
 
     var hidden = false;
     if (window && config.startHidden) {
@@ -272,13 +305,42 @@ class DesktopCoordinator implements DesktopService {
           await _window.hide(skipTaskbar: true);
           return true;
         });
-      } else if (trayConfig == null) {
+      } else if (config.tray == null) {
         problems['startHidden'] = 'Tray is not configured.';
       }
     }
     // The runner shows the window at the first frame, which comes later. It must
     // show it when there is no tray to open the app from.
     await _ignoreErrors(() async => _startup?.setStartHidden(hidden));
+
+    _capabilities = DesktopCapabilities(
+      window: window,
+      tray: _trayReady,
+      singleInstance: singleInstance,
+      foregroundDetection: _foreground != null,
+      clipboardPaste: _clipboard != null,
+      textInjection: _textInjection != null,
+      secureFieldGuard: _secureField != null,
+      titleBarCaptionMode: _titleBarCaptionMode,
+      problems: Map.unmodifiable(problems),
+    );
+    _notifyTitleBarListeners();
+    final state = hidden || await _runnerKeepsHidden()
+        ? SessionState.hidden
+        : SessionState.visible;
+    await _updateLedger((ledger) => ledger.started(state));
+  }
+
+  Future<void> _initializeServices() async {
+    if (_disposed) return;
+
+    final problems = <String, String>{};
+    Future<bool> attempt(String name, Future<bool> Function() body) =>
+        _attempt(problems, name, body);
+
+    if (!(_capabilities.window && config.startHidden)) {
+      await _setUpTray(problems);
+    }
 
     final autoStartPort = _autoStart;
     final autoStart =
@@ -367,28 +429,31 @@ class DesktopCoordinator implements DesktopService {
     _overlayReady =
         overlayPort != null && await attempt('overlay', overlayPort.setup);
 
+    final current = _capabilities;
     _capabilities = DesktopCapabilities(
-      window: window,
+      window: current.window,
       tray: _trayReady,
       autoStart: autoStart,
-      singleInstance: singleInstance,
+      singleInstance: current.singleInstance,
       protocolLinks: links,
       powerEvents: power,
       hotkeysAvailable: _hotkeysAvailable,
-      foregroundDetection: _foreground != null,
-      clipboardPaste: _clipboard != null,
-      textInjection: _textInjection != null,
-      secureFieldGuard: _secureField != null,
+      foregroundDetection: current.foregroundDetection,
+      clipboardPaste: current.clipboardPaste,
+      textInjection: current.textInjection,
+      secureFieldGuard: current.secureFieldGuard,
       overlay: _overlayReady,
       titleBarCaptionMode: _titleBarCaptionMode,
-      problems: Map.unmodifiable(problems),
+      // The window phase and later title bar changes reported theirs already.
+      problems: Map.unmodifiable({...current.problems, ...problems}),
       hotkeyConflicts: Map.unmodifiable(_hotkeyConflicts),
     );
-    _notifyTitleBarListeners();
-    final state = hidden || await _runnerKeepsHidden()
-        ? SessionState.hidden
-        : SessionState.visible;
-    await _updateLedger((ledger) => ledger.started(state));
+  }
+
+  /// Waits for an [initialize] that the app started, so that a call made
+  /// between the two phases does not find its service missing.
+  Future<void> _initialized() async {
+    if (_initializingWindow != null) await initialize();
   }
 
   Future<bool> _runnerKeepsHidden() async {
@@ -467,7 +532,7 @@ class DesktopCoordinator implements DesktopService {
   @override
   Future<void> setTitleBarStyle(TitleBarStyle style) {
     final next = _titleBarUpdate.then((_) async {
-      await initialize();
+      await initializeWindow();
       if (_disposed) return;
       try {
         await _window.setTitleBarStyle(style);
@@ -495,7 +560,7 @@ class DesktopCoordinator implements DesktopService {
       _titleBarUpdate = _titleBarUpdate.then((_) => _applyTitleBarTheme(theme));
 
   Future<void> _applyTitleBarTheme(TitleBarTheme? theme) async {
-    await initialize();
+    await initializeWindow();
     if (_disposed) return;
     final current = _capabilities;
     final problems = Map.of(current.problems);
@@ -622,14 +687,25 @@ class DesktopCoordinator implements DesktopService {
     await _ledger?.recordExit(intent);
   }
 
+  /// Calls made while one is in progress share its result. A failed quit can
+  /// be tried again.
   @override
-  Future<void> quit({ExitIntent? intent}) async {
+  Future<void> quit({ExitIntent? intent}) {
+    _quitIntent ??= intent;
+    return _quit ??= _performQuit().onError<Object>((error, stackTrace) {
+      _quit = null;
+      _quitIntent = null;
+      Error.throwWithStackTrace(error, stackTrace);
+    });
+  }
+
+  Future<void> _performQuit() async {
     await _saveBounds();
     await _enqueueHotkeyUpdate(_quitHotkeys);
     _quitting = true;
     final ledger = _ledger;
     if (ledger != null) {
-      final reason = intent ?? ledger.exitIntent ?? ExitIntent.userQuit;
+      final reason = _quitIntent ?? ledger.exitIntent ?? ExitIntent.userQuit;
       // Quitting must not depend on the record.
       await _ignoreErrors(() => ledger.recordExit(reason));
     }
@@ -655,6 +731,7 @@ class DesktopCoordinator implements DesktopService {
 
   @override
   Future<void> setAutoStart(bool enabled) async {
+    await _initialized();
     final port = _autoStart;
     if (port == null || !_capabilities.autoStart) {
       throw UnsupportedError(
@@ -667,6 +744,7 @@ class DesktopCoordinator implements DesktopService {
 
   @override
   Future<bool> isAutoStartEnabled() async {
+    await _initialized();
     final port = _autoStart;
     if (port == null || !_capabilities.autoStart) return false;
     return port.isEnabled();
@@ -689,6 +767,7 @@ class DesktopCoordinator implements DesktopService {
 
   @override
   Future<void> setTrayIcon(String assetPath, {bool? isTemplate}) async {
+    await _initialized();
     final port = _tray;
     if (port == null || !_trayReady) {
       throw UnsupportedError('Tray is not available');
@@ -698,6 +777,7 @@ class DesktopCoordinator implements DesktopService {
 
   @override
   Future<void> setTrayTooltip(String? tooltip) async {
+    await _initialized();
     final port = _tray;
     if (port == null || !_trayReady) {
       throw UnsupportedError('Tray is not available');
@@ -707,6 +787,7 @@ class DesktopCoordinator implements DesktopService {
 
   @override
   Future<void> setTrayMenuItems(List<TrayMenuItem> items) async {
+    await _initialized();
     final port = _tray;
     if (port == null || !_trayReady) {
       throw UnsupportedError('Tray is not available');
@@ -973,24 +1054,28 @@ class DesktopCoordinator implements DesktopService {
 
   @override
   Future<void> showOverlay(OverlayHudState state) async {
+    await _initialized();
     final port = _requireOverlayPort();
     await port.show(state);
   }
 
   @override
   Future<void> updateOverlay(OverlayHudState state) async {
+    await _initialized();
     final port = _requireOverlayPort();
     await port.update(state);
   }
 
   @override
   Future<void> setOverlayLevel(double? level) async {
+    await _initialized();
     final port = _requireOverlayPort();
     await port.setLevel(clampOverlayUnit(level));
   }
 
   @override
   Future<void> hideOverlay() async {
+    await _initialized();
     if (!_overlayReady) return;
     await _overlay?.hide();
   }
@@ -1012,6 +1097,7 @@ class DesktopCoordinator implements DesktopService {
     _disposed = true;
     // Wait for any in-flight initialization to finish before tearing down.
     try {
+      await _initializingWindow;
       await _initializing;
       await _titleBarUpdate;
       await _hotkeyUpdate;
@@ -1056,6 +1142,19 @@ class DesktopCoordinator implements DesktopService {
     // Once the app has recorded why it exits, a close comes from whatever ends
     // it, such as an installer. Hiding would keep it running.
     final exitIntent = _ledger?.exitIntent;
+    // Too early to know whether the app can hide: the tray comes after the
+    // first frame.
+    if (exitIntent == null &&
+        config.closeToTray &&
+        config.tray != null &&
+        _tray != null &&
+        !_traySettled.isCompleted) {
+      if (!_closeAwaitsTray) {
+        _closeAwaitsTray = true;
+        unawaited(_closeAfterTray());
+      }
+      return false;
+    }
     final hideInstead = config.closeToTray && _trayReady && exitIntent == null;
     _emit(
       DesktopEvent(
@@ -1070,6 +1169,13 @@ class DesktopCoordinator implements DesktopService {
       unawaited(quit(intent: exitIntent));
     }
     return false;
+  }
+
+  Future<void> _closeAfterTray() async {
+    unawaited(_ignoreErrors(initialize));
+    await _traySettled.future;
+    _closeAwaitsTray = false;
+    if (!_disposed) _onCloseRequested();
   }
 
   /// A close that would end the app without asking. Quitting in order saves

@@ -13,6 +13,10 @@ class OfflineRequest {
   /// in whose id isn't known yet.
   final String? userId;
 
+  /// Sent as the `Idempotency-Key` header with every attempt of this write, so
+  /// that the server applies it only once. The queue makes one when `null`.
+  final String? idempotencyKey;
+
   const OfflineRequest({
     required this.id,
     required this.method,
@@ -20,16 +24,18 @@ class OfflineRequest {
     required this.createdAt,
     this.data,
     this.userId,
+    this.idempotencyKey,
   });
 
   /// The same write, made by [userId].
-  OfflineRequest by(String? userId) => OfflineRequest(
+  OfflineRequest by(String? userId, {String? idempotencyKey}) => OfflineRequest(
     id: id,
     method: method,
     path: path,
     data: data,
     createdAt: createdAt,
     userId: userId,
+    idempotencyKey: idempotencyKey ?? this.idempotencyKey,
   );
 
   Map<String, dynamic> toJson() => {
@@ -39,6 +45,7 @@ class OfflineRequest {
     'data': data,
     'createdAt': createdAt.toIso8601String(),
     'userId': userId,
+    'idempotencyKey': idempotencyKey,
   };
 
   factory OfflineRequest.fromJson(Map<String, dynamic> json) {
@@ -51,6 +58,7 @@ class OfflineRequest {
           DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
           DateTime.now(),
       userId: json['userId']?.toString(),
+      idempotencyKey: json['idempotencyKey']?.toString(),
     );
   }
 }

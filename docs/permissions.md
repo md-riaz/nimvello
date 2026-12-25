@@ -54,6 +54,17 @@ Can(
 
 Both widgets are reactive — they rebuild automatically if permissions change after a token refresh.
 
+## Feature flags
+
+`Nimvello.feature` holds what the signed-in user may use (`features` of the user, applied at boot, login and `Nimvello.auth.me()`) together with what the app enables:
+
+```dart
+Nimvello.feature.enable('beta');                      // until logout
+Nimvello.feature.enable('dark', keepOnLogout: true);  // for the app's lifetime
+```
+
+A new user list never removes what `enable()` added. `disable()` removes a flag until it is enabled again or the next user list names it. A logout ends every flag except those with `keepOnLogout`.
+
 ## Permission naming
 
 Permissions follow a `resource.action` convention:

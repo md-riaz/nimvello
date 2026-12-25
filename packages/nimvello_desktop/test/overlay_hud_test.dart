@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
 import 'package:nimvello_desktop/src/overlay/macos.dart';
-import 'package:nimvello_desktop/src/overlay/surface.dart';
 import 'package:nimvello_desktop/src/overlay/windows.dart';
 import 'package:win32/win32.dart' as win32;
 

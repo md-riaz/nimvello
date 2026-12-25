@@ -3,32 +3,6 @@ import 'package:get/get.dart';
 import '../support/paginated_data.dart';
 import '../validation/controller.dart';
 
-/// Base controller for screens backed by a paginated data source.
-///
-/// Subclasses implement [fetchPage] to call their repository.  The controller
-/// handles paging state, incremental loading, and pull-to-refresh out of the
-/// box.
-///
-/// Usage:
-/// ```dart
-/// class UsersController extends NimvelloPaginatedController<UserModel> {
-///   @override
-///   Future<PaginatedData<UserModel>> fetchPage(int page) =>
-///       _service.getUsers(page: page);
-/// }
-///
-/// // In the view:
-/// Obx(() => ListView.builder(
-///   itemCount: controller.items.length + (controller.hasMore ? 1 : 0),
-///   itemBuilder: (ctx, i) {
-///     if (i == controller.items.length) {
-///       controller.loadMore();
-///       return const LoadingIndicator();
-///     }
-///     return UserTile(user: controller.items[i]);
-///   },
-/// ))
-/// ```
 /// Result type for cursor/keyset-based pagination.
 ///
 /// [C] is the cursor type — typically [String] (opaque token) or [int] (ID).
@@ -48,6 +22,51 @@ class CursorPage<T, C> {
   const CursorPage({required this.data, this.nextCursor});
 
   bool get hasMore => nextCursor != null;
+}
+
+/// One page load at a time, and a reload replaces the one that runs.
+mixin _PageLoading on NimvelloController {
+  final isRefreshing = false.obs;
+
+  /// Counts the reloads, so that a page asked for before one is dropped.
+  int _generation = 0;
+
+  /// Apart from [loading], which every [run] of the controller sets.
+  bool _fetching = false;
+
+  Future<void> _reload(void Function() reset) async {
+    final generation = ++_generation;
+    isRefreshing.value = true;
+    reset();
+    clearError();
+    await _loadPage();
+    if (generation == _generation) isRefreshing.value = false;
+  }
+
+  Future<void> _loadPage();
+
+  Future<void> _fetch<R>(
+    Future<R> Function() request,
+    void Function(R result) apply,
+  ) async {
+    final generation = _generation;
+    _fetching = true;
+    await run(() async {
+      final R result;
+      try {
+        result = await request();
+      } catch (_) {
+        if (generation != _generation) return;
+        rethrow;
+      }
+      if (generation == _generation) apply(result);
+    });
+    if (generation == _generation) {
+      _fetching = false;
+    } else if (_fetching) {
+      loading.value = true; // The newer load still runs.
+    }
+  }
 }
 
 /// Base controller for screens backed by a cursor/keyset-paginated data source.
@@ -75,9 +94,9 @@ class CursorPage<T, C> {
 ///   },
 /// ))
 /// ```
-abstract class NimvelloCursorController<T, C> extends NimvelloController {
+abstract class NimvelloCursorController<T, C> extends NimvelloController
+    with _PageLoading {
   final items = <T>[].obs;
-  final isRefreshing = false.obs;
   C? _nextCursor;
   bool _hasMore = true;
 
@@ -94,26 +113,21 @@ abstract class NimvelloCursorController<T, C> extends NimvelloController {
   }
 
   /// Clears and reloads from the beginning.  Safe to call on pull-to-refresh.
-  Future<void> reload() async {
-    if (isRefreshing.value || loading.value) return;
-    isRefreshing.value = true;
+  Future<void> reload() => _reload(() {
     _nextCursor = null;
     _hasMore = true;
     items.clear();
-    clearError();
-    await _loadPage();
-    isRefreshing.value = false;
-  }
+  });
 
   Future<void> loadMore() async {
-    if (loading.value || !_hasMore) return;
+    if (_fetching || !_hasMore) return;
     await _loadPage();
   }
 
-  Future<void> _loadPage() async {
+  @override
+  Future<void> _loadPage() {
     final cursor = _nextCursor;
-    await run(() async {
-      final result = await fetchNextPage(cursor);
+    return _fetch(() => fetchNextPage(cursor), (result) {
       items.addAll(result.data);
       _nextCursor = result.nextCursor;
       _hasMore = result.hasMore;
@@ -121,9 +135,35 @@ abstract class NimvelloCursorController<T, C> extends NimvelloController {
   }
 }
 
-abstract class NimvelloPaginatedController<T> extends NimvelloController {
+/// Base controller for screens backed by a paginated data source.
+///
+/// Subclasses implement [fetchPage] to call their repository.  The controller
+/// handles paging state, incremental loading, and pull-to-refresh out of the
+/// box.
+///
+/// Usage:
+/// ```dart
+/// class UsersController extends NimvelloPaginatedController<UserModel> {
+///   @override
+///   Future<PaginatedData<UserModel>> fetchPage(int page) =>
+///       _service.getUsers(page: page);
+/// }
+///
+/// // In the view:
+/// Obx(() => ListView.builder(
+///   itemCount: controller.items.length + (controller.hasMore ? 1 : 0),
+///   itemBuilder: (ctx, i) {
+///     if (i == controller.items.length) {
+///       controller.loadMore();
+///       return const LoadingIndicator();
+///     }
+///     return UserTile(user: controller.items[i]);
+///   },
+/// ))
+/// ```
+abstract class NimvelloPaginatedController<T> extends NimvelloController
+    with _PageLoading {
   final items = <T>[].obs;
-  final isRefreshing = false.obs;
   int _currentPage = 1;
   int _lastPage = 1;
 
@@ -144,26 +184,21 @@ abstract class NimvelloPaginatedController<T> extends NimvelloController {
   ///
   /// Named `reload` (not `refresh`) to avoid shadowing
   /// `ListNotifier.refresh()` inherited from GetX.
-  Future<void> reload() async {
-    if (isRefreshing.value || loading.value) return;
-    isRefreshing.value = true;
+  Future<void> reload() => _reload(() {
     _currentPage = 1;
     _lastPage = 1;
     items.clear();
-    clearError();
-    await _loadNextPage();
-    isRefreshing.value = false;
-  }
+  });
 
   Future<void> loadMore() async {
-    if (loading.value || !hasMore) return;
-    await _loadNextPage();
+    if (_fetching || !hasMore) return;
+    await _loadPage();
   }
 
-  Future<void> _loadNextPage() async {
+  @override
+  Future<void> _loadPage() {
     final page = _currentPage;
-    await run(() async {
-      final result = await fetchPage(page);
+    return _fetch(() => fetchPage(page), (result) {
       items.addAll(result.data);
       _lastPage = result.lastPage;
       _currentPage = result.currentPage + 1;

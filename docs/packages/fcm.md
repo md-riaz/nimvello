@@ -71,17 +71,17 @@ Once booted, drive everything through `Nimvello.notify` — never reach for `Fir
 
 ```dart
 // Ask the user for permission (also triggered automatically after login if
-// NotificationConfig.requestPermissionAfterLogin is true, the default).
+// NotificationConfig.requestPermissionAfterLogin is true, the default). Once
+// granted, the device token is registered with your backend.
 final granted = await Nimvello.notify.requestPermission();
-
-// Register the device token with your backend.
-await Nimvello.notify.registerDeviceToken();
 
 // React to a message that arrived while the app was foregrounded, or that
 // the user tapped to open the app — go through NotificationService's own
 // handling (initForUser() wires this up), not FirebaseMessaging streams.
 await Nimvello.notify.initForUser();
 ```
+
+A token that Firebase replaces is registered again, as long as the permission is granted. The tap that launched the app is routed once a navigator is on screen.
 
 ## Testing without a device
 

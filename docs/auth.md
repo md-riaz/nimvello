@@ -16,7 +16,7 @@ See [Scaffold auth](scaffolding.md#scaffold-auth) for what it writes. The rest o
 
 ## Configure auth endpoints
 
-`AuthService` works with any bearer-token API. Override the defaults in `NimvelloConfig` if your API's routes differ:
+`AuthService` owns the session: who is signed in, what is stored of it, and how it ends. How to sign in is an `AuthDriver`. The default one, `TokenApiAuthDriver`, works with any bearer-token API; this page describes it until [Custom drivers](#custom-drivers). Override the defaults in `NimvelloConfig` if your API's routes differ:
 
 ```dart
 await Nimvello.boot(
@@ -96,6 +96,8 @@ The coordinator runs in order:
 8. Clears token, user, permissions, and private user cache.
 9. Disposes user-scope and feature-scope dependencies.
 
+A logout cancels a sign-in that still runs or waits for an answer, see [Cancel a sign-in](#cancel-a-sign-in).
+
 A login that starts while a logout runs waits for it, so the new session is not cleared. Don't sign in from a logout hook: the login would wait for the logout that runs the hook.
 
 **Never** call `Nimvello.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
@@ -121,6 +123,12 @@ The logout hooks run too. `nimvello_offline` keeps the writes that weren't sent 
 
 If your API answers 401 for other reasons, set `AuthConfig(endSessionOnUnauthorized: false)`.
 
+### Refreshing the user
+
+`Nimvello.auth.me()` loads the signed-in user anew and applies their feature flags. When the session ends while the server answers, or another user signs in, the late answer is dropped and `me()` returns `null`.
+
+A session is restored at start when both the token and the user are stored. A token without its user is deleted: an iOS keychain can keep it over a reinstall.
+
 ### Session states
 
 ```dart
@@ -144,11 +152,202 @@ Services that need to clean up user data implement logout-aware hooks:
 // onLogoutDispose — clear private user data before DI disposal
 ```
 
+A logout waits 20 seconds for each hook, then goes on without it. What a hook throws, or a `TimeoutException`, goes to `LifecycleRegistry.onHookError`, which prints by default:
+
+```dart
+Get.find<LifecycleRegistry>().onHookError = (error, stack) {
+  // send it to your crash reporter
+};
+```
+
 ### Dependency scopes
 
 **Keep alive during logout:** `AuthService`, `ApiService`, `StorageService`, `NavigationService`, `LogoutCoordinator`, `PermissionService`.
 
 **Dispose during logout:** notification service, tenant/profile services, feature services, repositories, data sources, and controllers.
+
+## Custom drivers
+
+An app that doesn't sign in to a token API passes its own `AuthDriver`. A softphone, for example, is signed in when its SIP registrar accepts a `REGISTER`: digest authentication, no HTTP login and no token, and the registration can drop, lapse or be refused later.
+
+```dart
+await Nimvello.boot(
+  config: const NimvelloConfig(
+    appName: 'Phone',
+    notifications: NotificationConfig(enabled: false), // they load over HTTP
+  ),
+  authDriver: SipAuthDriver(stack),
+);
+
+await Nimvello.login(SipCredentials('sip:ada@pbx.example.com', password));
+```
+
+`apiBaseUrl` can be left out. Guards, logout, permissions and lifecycle hooks work as with the default driver.
+
+The driver, with `stack` standing for your SIP library:
+
+```dart
+class SipAccount with NoAccessControl { // no roles, permissions or features
+  SipAccount(this.address);
+
+  final String address;
+
+  @override
+  Map<String, dynamic> toJson() => {'id': address};
+}
+
+base class SipAuthDriver extends AuthDriver {
+  SipAuthDriver(this.stack);
+
+  final SipStack stack;
+
+  @override
+  Authenticatable parsePrincipal(Map<String, dynamic> json) =>
+      SipAccount(json['id'] as String);
+
+  @override
+  Future<AuthResult> signIn(Object credentials, AuthSink sink) async {
+    final SipCredentials(:address, :password) = credentials as SipCredentials;
+    _listen(sink);
+    final answer = await stack.register(address, password);
+    if (answer != SipState.registered) {
+      throw StateError('Registration failed: ${answer.name}.');
+    }
+    return AuthSuccess(
+      AuthSession(principal: SipAccount(address), secret: password),
+    );
+  }
+
+  @override
+  Future<AuthSession?> restore(AuthSession saved) async =>
+      saved.secret == null ? null : saved;
+
+  @override
+  Future<void> resume(AuthSession session, AuthSink sink) async {
+    _listen(sink);
+    final account = session.principal as SipAccount;
+    await stack.register(account.address, session.secret!);
+  }
+
+  @override
+  Future<void> cancel(AuthSink sink) async => stack.cancelRegister();
+
+  @override
+  Future<void> signOut(AuthSession session, {required bool revoke}) async {
+    stack.onState = null;
+    if (revoke) await stack.unregister();
+  }
+
+  void _listen(AuthSink sink) {
+    stack.onState = (state) => switch (state) {
+      SipState.registering => sink.link(AuthLink.connecting),
+      SipState.registered => sink.link(AuthLink.connected),
+      // A lapsed or unanswered registration is tried again by the stack.
+      SipState.unreachable => sink.link(AuthLink.degraded),
+      SipState.forbidden => sink.end(AuthEnd.rejected),
+    };
+  }
+}
+```
+
+| Member | Called |
+|---|---|
+| `parsePrincipal` | to read the stored user |
+| `signIn` | by `login()` and `signIn()`, with any object as credentials |
+| `answer` | by `answer()`, for a [second step](#more-than-one-step) |
+| `restore` | during boot. It must be quick and needs no network. `null` ends the session |
+| `resume` | after boot, for a restored session. Nothing waits for it |
+| `cancel` | when a logout or another sign-in gives up on a `signIn`, an `answer` or a challenge. Let the running call complete |
+| `signOut` | by a logout, and when the server ended the session (`revoke: false`). A logout waits 10 seconds for it. Also for a sign-in that was cancelled or couldn't be stored, so end only the session it gets |
+| `fetchPrincipal` | by `me()` |
+| `http` | `null`, the default, when the session has nothing to do with HTTP |
+
+A driver extends `AuthDriver` and is declared `base`, `final` or `sealed`.
+
+`AuthSession.secret` is kept in secure storage and only the driver reads it. With `http` `null` it is never added to a request and a 401 ends nothing. A driver whose secret is the bearer token of your API returns an `HttpAuth`, whose `endpoints` `nimvello_offline` never queues.
+
+Such a driver sends its sign-in requests with `userScoped: false`, as `TokenApiAuthDriver` does, so that a wrong password doesn't end the current session and the request is never kept to be sent later. `nimvello_offline` also queues nothing that is sent while a sign-in runs, but that doesn't cover a request made at other times, for example in `resume`.
+
+A driver without HTTP gets an `AuthSessionEndedException`, with the `AuthEnd` reason, when the server ends the session before the sign-in is done. One with an `HttpAuth` gets an `ApiException` with `sessionEnded`.
+
+A driver that needs no `ApiHttpClient` at boot can use `Nimvello.api` inside its methods.
+
+### Connection status
+
+A driver reports on its session through the `AuthSink` it receives:
+
+- `link(connecting | connected | degraded)` sets `Nimvello.auth.link`. A degraded link never signs out or redirects.
+- `update(session)` saves a new secret or user.
+- `end(expired | rejected)` signs the user out, like an [expired token](#when-the-token-expires). `Nimvello.auth.endReason` says which.
+
+A sink belongs to one session. After a logout, another sign-in or `Nimvello.reset()` it is ignored, so a late callback does no harm.
+
+`Nimvello.auth.status` holds `state` and `link` together, and `statusStream` its changes. `link` is `null` without a session and for a driver that doesn't report it, like the default one:
+
+```dart
+Obx(() => Text(
+  Nimvello.auth.link.value == AuthLink.degraded ? 'Reconnecting' : 'Online',
+));
+```
+
+### More than one step
+
+A driver that needs more than the credentials, such as a one-time code, answers `AuthChallenged`. `login()` then throws an `AuthChallengeException`; `signIn()` returns the result instead:
+
+```dart
+switch (await Nimvello.auth.signIn(credentials)) {
+  case AuthSuccess():
+    Nimvello.nav.offAll('/home');
+  case AuthChallenged(:final challenge):
+    final code = await askForCode(challenge);
+    await Nimvello.auth.answer(challenge, code);
+}
+```
+
+`answer()` takes only the challenge object that is waiting, and throws a `StateError` for any other: after a logout, a newer sign-in or `Nimvello.auth.cancelChallenge()`. Call that when the user leaves the code page. A wrong code leaves the challenge waiting.
+
+### Cancel a sign-in
+
+`logout()` and a newer `signIn()` cancel the sign-in that runs and the challenge that waits. The cancelled call throws an `AuthCancelledException`, which `run()` doesn't report, and `AuthDriver.cancel` is told. A session that the driver returns anyway is signed out.
+
+A sign-in also fails when its session can't be stored. The driver then signs the new session out, and the session from before stays.
+
+### Sign in again in the background
+
+On iOS, secure storage can by default only be read while the device is unlocked. An app that is woken while locked, such as a softphone that registers again for an incoming call, needs its secret readable after the first unlock. Add `flutter_secure_storage` to the app and give `boot()` this storage:
+
+```dart
+WidgetsFlutterBinding.ensureInitialized();
+final storage = await StorageService.initialize(
+  secureStorage: const FlutterSecureStorage(
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
+  ),
+);
+await Nimvello.boot(
+  config: config,
+  storage: storage,
+  authDriver: SipAuthDriver(stack),
+);
+```
+
+The secret still can't be read between a restart and the first unlock. One that was stored before keeps its old protection until the next sign-in. Pass `tokenKey` too if your config sets `tokenStorageKey`.
+
+### Test a sign-in
+
+`FakeAuthDriver` is a driver without a server. It records its calls and keeps the latest sink:
+
+```dart
+import 'package:nimvello/testing.dart';
+
+final driver = FakeAuthDriver();
+await Nimvello.testBoot(authDriver: driver);
+await Nimvello.login('any credentials');
+
+driver.sink!.link(AuthLink.degraded);
+expect(Nimvello.auth.check, isTrue);
+```
 
 ## Test as a user
 

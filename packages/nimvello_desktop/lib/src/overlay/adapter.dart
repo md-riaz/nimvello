@@ -28,6 +28,17 @@ class OverlayHudAdapter implements OverlayHudPort {
   bool _visible = false;
   bool _disposed = false;
 
+  /// Attaching the window is asynchronous, so calls run one at a time, in the
+  /// order they were made.
+  Future<void> _queue = Future<void>.value();
+
+  Future<void> _enqueue(Future<void> Function() operation) {
+    final result = _queue.then((_) => operation());
+    // A failed call is reported to its caller and must not block later ones.
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
   TargetPlatform? get _resolvedPlatform {
     if (platformOverride != null) return platformOverride;
     if (Platform.isWindows) return TargetPlatform.windows;
@@ -51,11 +62,14 @@ class OverlayHudAdapter implements OverlayHudPort {
   }
 
   @override
-  Future<void> show(OverlayHudState state) async {
+  Future<void> show(OverlayHudState state) => _enqueue(() => _show(state));
+
+  Future<void> _show(OverlayHudState state) async {
     if (_disposed || !_supported) return;
     final normalized = _applyConfigDefaults(state).normalized();
     final surface = await _ensureSurface();
-    if (surface == null) return;
+    // Disposed while attaching: the queued disposal releases the window.
+    if (surface == null || _disposed) return;
 
     _currentState = normalized;
     final bounds = _resolveBounds(surface, normalized);
@@ -67,7 +81,10 @@ class OverlayHudAdapter implements OverlayHudPort {
   }
 
   @override
-  Future<void> update(OverlayHudState state) async {
+  Future<void> update(OverlayHudState state) =>
+      _enqueue(() async => _update(state));
+
+  void _update(OverlayHudState state) {
     if (_disposed || !_supported) return;
     final normalized = _applyConfigDefaults(state).normalized();
     _currentState = normalized;
@@ -82,7 +99,10 @@ class OverlayHudAdapter implements OverlayHudPort {
   }
 
   @override
-  Future<void> setLevel(double? level) async {
+  Future<void> setLevel(double? level) =>
+      _enqueue(() async => _setLevel(level));
+
+  void _setLevel(double? level) {
     if (_disposed || !_supported) return;
     final current = _currentState;
     if (current == null) return;
@@ -91,11 +111,13 @@ class OverlayHudAdapter implements OverlayHudPort {
       level: clamped,
       clearLevel: clamped == null,
     );
-    await update(updated);
+    _update(updated);
   }
 
   @override
-  Future<void> hide() async {
+  Future<void> hide() => _enqueue(() async => _hide());
+
+  void _hide() {
     if (!_visible) {
       _currentState = null;
       return;
@@ -106,9 +128,14 @@ class OverlayHudAdapter implements OverlayHudPort {
   }
 
   @override
-  Future<void> dispose() async {
-    if (_disposed) return;
+  Future<void> dispose() {
+    if (_disposed) return _queue;
+    // Set at once, so nothing queued before this call can show the window.
     _disposed = true;
+    return _enqueue(() async => _release());
+  }
+
+  void _release() {
     _visible = false;
     _currentState = null;
     _surface?.dispose();
@@ -119,7 +146,13 @@ class OverlayHudAdapter implements OverlayHudPort {
     if (_surface != null && _surface!.isAttached) return _surface;
     final surface = _injectedSurface ?? _createDefaultSurface();
     if (surface == null) return null;
-    final attached = await surface.attach();
+    var attached = false;
+    try {
+      attached = await surface.attach();
+    } on Object {
+      surface.dispose();
+      rethrow;
+    }
     if (!attached) {
       surface.dispose();
       return null;

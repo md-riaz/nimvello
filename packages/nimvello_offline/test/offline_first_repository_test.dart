@@ -6,6 +6,8 @@ import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 
+typedef _Row = Map<String, dynamic>;
+
 void main() {
   setUp(() {
     Get.testMode = true;
@@ -190,6 +192,56 @@ void main() {
       );
       // The optimistic local row must have been undone.
       expect(await table.find('1'), isNull);
+    });
+
+    test('a failed enqueue restores what the write changed', () async {
+      final repo = await buildRepo();
+      await db.customStatement('ALTER TABLE todos ADD COLUMN note TEXT');
+      await db.customStatement(
+        'CREATE TABLE lines (parent TEXT REFERENCES todos(id) '
+        'ON DELETE CASCADE)',
+      );
+      // toMap drops "note", a column that only this device has.
+      final repository = OfflineFirstRepository<_Row, String>(
+        table: DbTable(
+          db: db,
+          table: 'todos',
+          fromMap: (row) => {'id': row['id'], 'title': row['title']},
+          toMap: (model) => model,
+        ),
+        queue: queue,
+        connectivity: repo.connectivity,
+        endpoint: 'todos',
+      );
+      await db.customStatement(
+        "INSERT INTO todos VALUES ('1', 'Before', 'local')",
+      );
+      await db.customStatement("INSERT INTO lines VALUES ('1')");
+      queue.failEnqueue = true;
+
+      Future<void> expectRestored({bool children = true}) async {
+        final row = (await table.find('1'))!;
+        expect(row, {'id': '1', 'title': 'Before', 'note': 'local'});
+        if (children) {
+          expect(
+            await db.customSelect('SELECT * FROM lines').get(),
+            hasLength(1),
+          );
+        }
+      }
+
+      await expectLater(
+        repository.store({'id': '1', 'title': 'Again'}),
+        throwsException,
+      );
+      await expectRestored();
+      await expectLater(
+        repository.update('1', {'title': 'Changed'}),
+        throwsException,
+      );
+      await expectRestored();
+      await expectLater(repository.destroy('1'), throwsException);
+      await expectRestored(children: false);
     });
   });
 }

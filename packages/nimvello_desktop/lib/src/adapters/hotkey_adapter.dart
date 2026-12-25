@@ -26,6 +26,7 @@ const int _kModeHold = 1;
 const int _kStatusRegistered = 0;
 const int _kStatusConflict = 1;
 const int _kStatusFailed = 2;
+const int _kStatusTimedOut = 3;
 
 const int _kMsgCommand = win32.WM_APP + 101;
 const int _kHoldTimerId = 1;
@@ -58,11 +59,29 @@ base class _HotkeyCommand extends Struct {
 /// shortcuts.
 ///
 /// Returns `false` from [start] off-Windows so apps degrade gracefully.
+///
+/// A command that the worker does not answer within [commandTimeout] fails. If
+/// the worker exits or throws, held hotkeys report a release, pending commands
+/// fail, and the adapter goes back to not started.
 class WindowsHotkeyAdapter implements HotkeyPort {
-  WindowsHotkeyAdapter({@visibleForTesting bool? isWindowsOverride})
-    : _isWindows = isWindowsOverride ?? Platform.isWindows;
+  WindowsHotkeyAdapter({
+    @visibleForTesting bool? isWindowsOverride,
+    @visibleForTesting
+    void Function(({SendPort sendPort, String className}) args)? workerOverride,
+    @visibleForTesting
+    ({bool posted, int error}) Function(int hwnd, int command)? postOverride,
+    this.commandTimeout = const Duration(seconds: 5),
+  }) : _isWindows = isWindowsOverride ?? Platform.isWindows,
+       _worker = workerOverride ?? _workerEntryPoint,
+       _post = postOverride ?? _postCommand;
+
+  /// How long to wait for the worker to start or to answer a command.
+  final Duration commandTimeout;
 
   final bool _isWindows;
+  final void Function(({SendPort sendPort, String className})) _worker;
+  final ({bool posted, int error}) Function(int hwnd, int command) _post;
+  final Set<String> _heldIds = {};
   final StreamController<HotkeySignal> _signals =
       StreamController<HotkeySignal>.broadcast();
 
@@ -93,8 +112,18 @@ class WindowsHotkeyAdapter implements HotkeyPort {
     _receivePort = receivePort;
 
     _receiveSub = receivePort.listen((message) {
+      // `onExit` sends null and `onError` sends [error, stack] as strings.
+      if (message == null ||
+          (message is List<Object?> && message.firstOrNull is String)) {
+        if (!ready.isCompleted) {
+          ready.completeError(StateError('Hotkey worker stopped.'));
+        } else {
+          unawaited(_onWorkerLost(receivePort));
+        }
+        return;
+      }
       if (message is! List<Object?> || message.isEmpty) return;
-      final kind = message[0] as int;
+      final kind = message[0]! as int;
       switch (kind) {
         case _kReplyReady:
           if (!ready.isCompleted) {
@@ -120,6 +149,8 @@ class WindowsHotkeyAdapter implements HotkeyPort {
           final id = _winIdToId[winId];
           if (id == null || _signals.isClosed) return;
           final signalKind = HotkeySignalKind.values[signalIndex];
+          if (signalKind == HotkeySignalKind.pressed) _heldIds.add(id);
+          if (signalKind == HotkeySignalKind.released) _heldIds.remove(id);
           _signals.add(HotkeySignal(id: id, kind: signalKind));
       }
     });
@@ -127,11 +158,16 @@ class WindowsHotkeyAdapter implements HotkeyPort {
     try {
       final className =
           'NimvelloDesktopHotkey_${identityHashCode(this)}_${DateTime.now().microsecondsSinceEpoch}';
-      _workerIsolate = await Isolate.spawn(_workerEntryPoint, (
-        sendPort: receivePort.sendPort,
-        className: className,
-      ), debugName: 'NimvelloDesktopHotkeyWorker');
-      _hwndAddress = await ready.future;
+      // Awaited below; an early failure must not be reported as unhandled.
+      ready.future.ignore();
+      _workerIsolate = await Isolate.spawn(
+        _worker,
+        (sendPort: receivePort.sendPort, className: className),
+        onExit: receivePort.sendPort,
+        onError: receivePort.sendPort,
+        debugName: 'NimvelloDesktopHotkeyWorker',
+      );
+      _hwndAddress = await ready.future.timeout(commandTimeout);
       _started = true;
       return true;
     } on Object {
@@ -192,6 +228,10 @@ class WindowsHotkeyAdapter implements HotkeyPort {
 
     _idToWinId.remove(hotkey.id);
     _winIdToId.remove(winId);
+    if (reply.status == _kStatusTimedOut) {
+      // A late worker may still register it, so take it back.
+      unawaited(_sendCommand(command: _kCmdUnregister, winHotkeyId: winId));
+    }
 
     if (reply.status == _kStatusConflict) {
       return HotkeyRegistrationResult(
@@ -239,8 +279,7 @@ class WindowsHotkeyAdapter implements HotkeyPort {
       _idToWinId.clear();
       _winIdToId.clear();
       try {
-        await _sendCommand(command: _kCmdStop)
-            .timeout(const Duration(seconds: 2));
+        await _sendCommand(command: _kCmdStop);
       } on Object {
         // Proceed with local teardown even if the worker already exited.
       }
@@ -252,7 +291,21 @@ class WindowsHotkeyAdapter implements HotkeyPort {
     }
   }
 
+  Future<void> _onWorkerLost(ReceivePort port) async {
+    // A message from a worker that was already torn down.
+    if (!identical(port, _receivePort) || _stopped) return;
+    _started = false;
+    for (final id in _heldIds) {
+      _signals.add(HotkeySignal(id: id, kind: HotkeySignalKind.released));
+    }
+    _idToWinId.clear();
+    _winIdToId.clear();
+    await _cleanupTransport();
+  }
+
   Future<void> _cleanupTransport() async {
+    _heldIds.clear();
+    _hwndAddress = 0;
     for (final completer in _pendingRequests.values) {
       if (!completer.isCompleted) {
         completer.complete((status: _kStatusFailed, error: 0));
@@ -265,7 +318,6 @@ class WindowsHotkeyAdapter implements HotkeyPort {
     _receivePort = null;
     _workerIsolate?.kill(priority: Isolate.beforeNextEvent);
     _workerIsolate = null;
-    _hwndAddress = 0;
   }
 
   int? _allocateWinHotkeyId() {
@@ -302,18 +354,31 @@ class WindowsHotkeyAdapter implements HotkeyPort {
       ..vk = vk
       ..mode = mode;
 
-    final posted = win32.PostMessage(
-      win32.HWND(Pointer.fromAddress(_hwndAddress)),
-      _kMsgCommand,
-      win32.WPARAM(0),
-      win32.LPARAM(cmdPtr.address),
-    );
-    if (!posted.value) {
+    final result = _post(_hwndAddress, cmdPtr.address);
+    if (!result.posted) {
       calloc.free(cmdPtr);
       _pendingRequests.remove(requestId);
-      completer.complete((status: _kStatusFailed, error: posted.error));
+      completer.complete((status: _kStatusFailed, error: result.error));
     }
-    return completer.future;
+    // The command memory belongs to the worker once posted, so a timeout does
+    // not free it.
+    return completer.future.timeout(
+      commandTimeout,
+      onTimeout: () {
+        _pendingRequests.remove(requestId);
+        return (status: _kStatusTimedOut, error: 0);
+      },
+    );
+  }
+
+  static ({bool posted, int error}) _postCommand(int hwnd, int command) {
+    final posted = win32.PostMessage(
+      win32.HWND(Pointer.fromAddress(hwnd)),
+      _kMsgCommand,
+      win32.WPARAM(0),
+      win32.LPARAM(command),
+    );
+    return (posted: posted.value, error: posted.error);
   }
 }
 

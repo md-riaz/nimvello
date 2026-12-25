@@ -14,8 +14,16 @@ abstract class NimvelloPlugin {
   /// Stable, unique identifier, e.g. 'nimvello_offline'. Used for introspection.
   String get name;
 
-  /// Wire the plugin's dependencies into the running app.
+  /// Wire the plugin's dependencies into the running app. The app waits for
+  /// this before its first frame, so only do what that frame needs.
   Future<void> register(NimvelloContext context);
+
+  /// Work that can wait until the app is on screen: platform channels, the
+  /// network, anything slow. `Nimvello.boot()` calls it once, after the first
+  /// frame, for all plugins at the same time, and nothing waits for it except
+  /// `Nimvello.ready`. An error is reported to the boot's `BootObserver` and
+  /// does not reach the app. `Nimvello.testBoot()` calls it before it returns.
+  Future<void> afterFirstFrame(NimvelloContext context) async {}
 }
 
 /// The surface a [NimvelloPlugin] uses to wire itself into the composition root,
@@ -24,10 +32,22 @@ class NimvelloContext {
   final dynamic config;
   final BootTimer? _timer;
   final String? _component;
+  final void Function(void Function() undo)? _onRegister;
 
-  const NimvelloContext(this.config, {BootTimer? timer, String? component})
-    : _timer = timer,
-      _component = component;
+  /// Types whose [lazyPut] builder stayed behind after an undo.
+  static final Set<Type> _undone = {};
+
+  /// [onRegister] receives, for each dependency that [put] or [lazyPut] newly
+  /// registers, a callback that removes it again. `Nimvello.boot()` runs them
+  /// when it fails.
+  const NimvelloContext(
+    this.config, {
+    BootTimer? timer,
+    String? component,
+    void Function(void Function() undo)? onRegister,
+  }) : _timer = timer, // ignore: prefer_initializing_formals
+       _component = component, // ignore: prefer_initializing_formals
+       _onRegister = onRegister; // ignore: prefer_initializing_formals
 
   /// Runs [body] and, when the app passed a `BootTimer` to `Nimvello.boot()`,
   /// records it as a step inside this plugin's own boot measurement.
@@ -46,10 +66,28 @@ class NimvelloContext {
   }
 
   /// Register a permanent singleton, resolvable elsewhere via Get.find / a facade.
-  void put<T>(T dependency) => Get.put<T>(dependency, permanent: true);
+  void put<T>(T dependency) {
+    _recordUndo<T>();
+    Get.put<T>(dependency, permanent: true);
+  }
 
   /// Register a lazy singleton, instantiated only when first resolved.
-  void lazyPut<T>(T Function() builder) => Get.lazyPut<T>(builder, fenix: true);
+  void lazyPut<T>(T Function() builder) {
+    _recordUndo<T>();
+    Get.lazyPut<T>(builder, fenix: true);
+  }
+
+  void _recordUndo<T>() {
+    final record = _onRegister;
+    if (record == null || (Get.isRegistered<T>() && !_undone.remove(T))) return;
+    record(() {
+      Get.delete<T>(force: true);
+      if (!Get.isRegistered<T>()) return;
+      // GetX keeps a lazy builder after a delete. Let the next one replace it.
+      GetInstance().markAsDirty<T>();
+      _undone.add(T);
+    });
+  }
 
   T find<T>() => Get.find<T>();
   bool isRegistered<T>() => Get.isRegistered<T>();

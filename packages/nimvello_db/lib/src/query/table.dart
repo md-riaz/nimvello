@@ -4,6 +4,7 @@ import '../sql_database.dart';
 import 'conflict_algorithm.dart';
 import 'query_builder.dart';
 import 'sql_identifier.dart';
+import 'upsert_sql.dart';
 
 /// A single Eloquent-style table binding: maps rows in [table] to/from a
 /// model type [T] keyed by [ID], via [fromMap] / [toMap].
@@ -30,7 +31,14 @@ class DbTable<T, ID> {
     required this.fromMap,
     required this.toMap,
     this.primaryKey = 'id',
-  });
+  }) {
+    validateSqlIdentifier(table, argumentName: 'table');
+    validateSqlIdentifier(primaryKey, argumentName: 'primaryKey');
+  }
+
+  /// The primary key column, qualified and quoted: SQLite reads a quoted name
+  /// that no column has as a string, except when it names its table.
+  String get _key => '"$table"."$primaryKey"';
 
   /// A fresh, unfiltered fluent [QueryBuilder] over [table].
   QueryBuilder query() => QueryBuilder(table);
@@ -65,7 +73,7 @@ class DbTable<T, ID> {
   /// its table default rather than keeping its previous value. Pass a
   /// different [conflictAlgorithm] (e.g. [ConflictAlgorithm.abort], the
   /// SQLite default) when that data loss / cascade risk isn't acceptable
-  /// for a given write.
+  /// for a given write, or [upsert] to update the row in place.
   ///
   /// Id resolution: if [data] already has a value for [primaryKey] (the
   /// caller-supplied id case, typically a `String` UUID), that value is
@@ -87,7 +95,7 @@ class DbTable<T, ID> {
     }
     final placeholders = List.filled(columns.length, '?').join(', ');
     final sql =
-        'INSERT ${conflictAlgorithm.sqlClause} INTO $table '
+        'INSERT ${conflictAlgorithm.sqlClause} INTO "$table" '
         '(${columns.join(', ')}) VALUES ($placeholders)';
 
     final rowId = await db.customInsert(
@@ -105,7 +113,7 @@ class DbTable<T, ID> {
     }
     final rows = await db
         .customSelect(
-          'SELECT * FROM $table WHERE rowid = ?',
+          'SELECT * FROM "$table" WHERE rowid = ?',
           variables: [Variable<Object>(rowId)],
         )
         .get();
@@ -145,6 +153,24 @@ class DbTable<T, ID> {
     return model;
   }
 
+  /// Inserts [data], or updates the row that has its primary key. Columns that
+  /// aren't in [data] keep their value, and no `ON DELETE` action runs. A row
+  /// that conflicts on another unique column is replaced.
+  ///
+  /// [primaryKey] must be the table's primary key or a unique column.
+  Future<void> upsert(Map<String, dynamic> data) async {
+    final columns = data.keys.toList();
+    for (final column in columns) {
+      validateSqlIdentifier(column, argumentName: 'column');
+    }
+    await db.transaction(() async {
+      for (final (sql, args) in upsertStatements(table, primaryKey, data)) {
+        await db.customStatement(sql, args);
+      }
+    });
+    db.notifyUpdates({TableUpdate(table)});
+  }
+
   /// Makes the table hold [rows] and nothing else, in one transaction that
   /// watchers see as one change. Rows whose primary key, as text, is in [keep]
   /// are neither changed nor deleted.
@@ -163,18 +189,15 @@ class DbTable<T, ID> {
         for (final row in old) {
           final id = row[primaryKey];
           if (byId.containsKey('$id') || keep.contains('$id')) continue;
-          batch.customStatement('DELETE FROM $table WHERE $primaryKey = ?', [
+          batch.customStatement('DELETE FROM "$table" WHERE $_key = ?', [
             id,
           ], updates);
         }
         for (final MapEntry(key: id, value: row) in byId.entries) {
           if (keep.contains(id)) continue;
-          batch.customStatement(
-            'INSERT OR REPLACE INTO $table (${row.keys.join(', ')}) '
-            'VALUES (${List.filled(row.length, '?').join(', ')})',
-            row.values.toList(),
-            updates,
-          );
+          for (final (sql, args) in upsertStatements(table, primaryKey, row)) {
+            batch.customStatement(sql, args, updates);
+          }
         }
       });
     });
@@ -188,7 +211,7 @@ class DbTable<T, ID> {
       validateSqlIdentifier(column, argumentName: 'column');
     }
     final setClause = columns.map((c) => '$c = ?').join(', ');
-    final sql = 'UPDATE $table SET $setClause WHERE $primaryKey = ?';
+    final sql = 'UPDATE "$table" SET $setClause WHERE $_key = ?';
     final variables = [
       ...columns.map((c) => Variable<Object>(data[c])),
       Variable<Object>(id),
@@ -208,20 +231,18 @@ class DbTable<T, ID> {
   /// Deletes the row identified by [id]. Returns the number of rows affected
   /// (`0` or `1`).
   Future<int> delete(ID id) => _deleteRows(
-    'DELETE FROM $table WHERE $primaryKey = ?',
+    'DELETE FROM "$table" WHERE $_key = ?',
     [Variable<Object>(id)],
   );
 
   /// Deletes every row in [table] and returns the number of rows deleted.
   Future<int> deleteAll() {
-    validateSqlIdentifier(table, argumentName: 'table');
     return _deleteRows('DELETE FROM "$table"');
   }
 
   /// Deletes rows where [column] equals [value] and returns the number deleted.
   /// A `null` value matches SQL `NULL`.
   Future<int> deleteWhere(String column, Object? value) {
-    validateSqlIdentifier(table, argumentName: 'table');
     validateSqlIdentifier(column, argumentName: 'column');
     final sql = 'DELETE FROM "$table" WHERE "$table"."$column"';
     if (value == null) {

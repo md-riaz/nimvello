@@ -58,7 +58,9 @@ class QueryBuilder {
     : _wheres = const <_WhereClause>[],
       _orderBy = null,
       _limit = null,
-      _offset = null;
+      _offset = null {
+    validateSqlIdentifier(table, argumentName: 'table');
+  }
 
   QueryBuilder._(
     this.table,
@@ -143,7 +145,7 @@ class QueryBuilder {
   /// The number of rows matching the accumulated where conditions (ignores
   /// [orderBy] / [limit] / [offset]).
   Future<int> count(SqlDatabase db) async {
-    final sql = StringBuffer('SELECT COUNT(*) AS count FROM $table');
+    final sql = StringBuffer('SELECT COUNT(*) AS count FROM "$table"');
     final where = _whereClause;
     if (where != null) sql.write(' WHERE $where');
     final rows = await db
@@ -190,7 +192,7 @@ class QueryBuilder {
   }
 
   String _selectSql() {
-    final sql = StringBuffer('SELECT * FROM $table');
+    final sql = StringBuffer('SELECT * FROM "$table"');
     final where = _whereClause;
     if (where != null) sql.write(' WHERE $where');
     if (_orderBy != null) sql.write(' ORDER BY $_orderBy');

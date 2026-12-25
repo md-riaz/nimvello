@@ -16,10 +16,12 @@ import 'local_notifications_client.dart';
 /// `TZDateTime` conversion) so that the adapter's id mapping logic stays
 /// plugin-agnostic and unit-testable.
 ///
-/// [initialize] also requests OS notification permission (Android 13+,
-/// iOS, macOS) -- see its dartdoc.
+/// [initialize] does not prompt. Ask for the OS notification permission
+/// (Android 13+, iOS, macOS) with [requestPermission].
 class FlutterLocalNotificationsClient
-    implements LocalNotificationsStartupClient {
+    implements
+        LocalNotificationsStartupClient,
+        LocalNotificationsPermissionClient {
   FlutterLocalNotificationsClient({
     FlutterLocalNotificationsPlugin? plugin,
     this._androidDefaultIcon = '@mipmap/ic_launcher',
@@ -114,7 +116,12 @@ class FlutterLocalNotificationsClient
     }
 
     final androidSettings = AndroidInitializationSettings(_androidDefaultIcon);
-    const darwinSettings = DarwinInitializationSettings();
+    // The plugin's default is to prompt right here.
+    const darwinSettings = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
 
     WindowsInitializationSettings? windowsSettings;
     if (!kIsWeb && Platform.isWindows) {
@@ -164,33 +171,41 @@ class FlutterLocalNotificationsClient
         );
       }
     }
-    await _requestPermissions();
   }
 
-  Future<void> _requestPermissions() async {
+  @override
+  Future<bool> requestPermission() async {
+    var refused = false;
     try {
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.requestNotificationsPermission();
+      refused |=
+          await _plugin
+              .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin
+              >()
+              ?.requestNotificationsPermission() ==
+          false;
     } catch (_) {}
 
     try {
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin
-          >()
-          ?.requestPermissions(alert: true, badge: true, sound: true);
+      refused |=
+          await _plugin
+              .resolvePlatformSpecificImplementation<
+                IOSFlutterLocalNotificationsPlugin
+              >()
+              ?.requestPermissions(alert: true, badge: true, sound: true) ==
+          false;
     } catch (_) {}
 
     try {
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-            MacOSFlutterLocalNotificationsPlugin
-          >()
-          ?.requestPermissions(alert: true, badge: true, sound: true);
+      refused |=
+          await _plugin
+              .resolvePlatformSpecificImplementation<
+                MacOSFlutterLocalNotificationsPlugin
+              >()
+              ?.requestPermissions(alert: true, badge: true, sound: true) ==
+          false;
     } catch (_) {}
+    return !refused;
   }
 
   @override

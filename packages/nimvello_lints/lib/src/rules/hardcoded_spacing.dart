@@ -50,8 +50,9 @@ class _Visitor extends SimpleAstVisitor<void> {
     for (final argument in node.argumentList.arguments) {
       if (sizedBox &&
           (argument is! NamedArgument ||
-              !{'width', 'height'}.contains(argument.name.lexeme)))
+              !{'width', 'height'}.contains(argument.name.lexeme))) {
         continue;
+      }
       final value = argument.argumentExpression;
       final literal = value is PrefixExpression && value.operator.lexeme == '-'
           ? value.operand

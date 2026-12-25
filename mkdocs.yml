@@ -71,6 +71,7 @@ nav:
     - 5. Permissions: permissions.md
     - 6. Notifications: notifications.md
     - 7. Scaffold a Module: scaffolding.md
+    - 8. Startup Performance: performance.md
   - Reference:
     - Forms: forms.md
     - CLI Commands: commands.md

@@ -57,6 +57,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
     final resolved =
         config ?? context.configExtension<DesktopConfigExtension>()?.config;
     final DesktopService service;
+    final DesktopCoordinator? coordinator;
     final DesktopPermissions permissions;
     if (_isDesktop) {
       if (resolved == null) {
@@ -70,7 +71,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
       final sessionMarker = FileSessionMarkerAdapter.applicationSupport(
         appId: resolved.appId,
       );
-      service = DesktopCoordinator(
+      service = coordinator = DesktopCoordinator(
         config: resolved,
         window: WindowManagerAdapter(),
         tray: TrayManagerAdapter(),
@@ -103,6 +104,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         port: permissionPort ?? PermissionsAdapter(),
       );
     } else {
+      coordinator = null;
       service = _InertDesktopService(resolved?.titleBarTheme);
       permissions = DesktopPermissions(
         port: permissionPort ?? const UnsupportedPermissionPort(),
@@ -114,8 +116,14 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
     // The desktop service is app-wide (tray, window, protocol links), not
     // user-scoped, so it is intentionally not disposed on logout: it could not
     // be revived after re-login.
-    await service.initialize();
+    // Only the window before the first frame; tray, hotkeys, links and the
+    // overlay follow in afterFirstFrame().
+    await (coordinator?.initializeWindow() ?? service.initialize());
   }
+
+  @override
+  Future<void> afterFirstFrame(NimvelloContext context) =>
+      context.find<DesktopService>().initialize();
 
   static bool get _isDesktop =>
       Platform.isWindows || Platform.isMacOS || Platform.isLinux;

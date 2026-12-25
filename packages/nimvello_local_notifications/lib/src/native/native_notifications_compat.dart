@@ -13,7 +13,8 @@ import 'native_notifications.dart';
   'Use NimvelloNativeNotifications directly. '
   'This compatibility adapter will be removed in a future release.',
 )
-class NativeNotificationsCompat implements LocalNotificationAdapter {
+class NativeNotificationsCompat
+    implements LocalNotificationAdapter, LocalNotificationTapSource {
   NativeNotificationsCompat(this._native);
 
   final NimvelloNativeNotifications _native;
@@ -25,6 +26,11 @@ class NativeNotificationsCompat implements LocalNotificationAdapter {
     _nextShowId = _nextShowId >= 0x7FFFFFFF ? 1 : _nextShowId + 1;
     return id;
   }
+
+  @override
+  Stream<Map<String, dynamic>> get onTap => _native.activations
+      .where((activation) => activation.actionId == null)
+      .map((activation) => activation.payload);
 
   @override
   Future<void> init() => _native.initialize();

@@ -31,6 +31,7 @@ import 'push_adapter.dart';
 ///   },
 ///   onMessage: FirebaseMessaging.onMessage.map(_fromFcm),
 ///   onMessageOpenedApp: FirebaseMessaging.onMessageOpenedApp.map(_fromFcm),
+///   onTokenRefresh: FirebaseMessaging.instance.onTokenRefresh,
 /// );
 /// ```
 ///
@@ -41,12 +42,13 @@ import 'push_adapter.dart';
 ///   pushAdapter: pushAdapter,
 /// );
 /// ```
-class FcmPushAdapter implements PushAdapter {
+class FcmPushAdapter implements PushAdapter, PushTokenRefreshSource {
   final Future<String?> Function() _getToken;
   final Future<void> Function() _deleteToken;
   final Future<bool> Function() _requestPermission;
   final Stream<PushMessage> _onMessage;
   final Stream<PushMessage> _onMessageOpenedApp;
+  final Stream<String> _onTokenRefresh;
   final Future<void> Function()? _onDispose;
 
   FcmPushAdapter({
@@ -55,8 +57,12 @@ class FcmPushAdapter implements PushAdapter {
     required this._requestPermission,
     required this._onMessage,
     required this._onMessageOpenedApp,
+    this._onTokenRefresh = const Stream<String>.empty(),
     this._onDispose,
   });
+
+  @override
+  Stream<String> get onTokenRefresh => _onTokenRefresh;
 
   @override
   String get provider => 'fcm';

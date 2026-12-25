@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 import '../core/lifecycle.dart';
@@ -35,6 +36,10 @@ class NimvelloMenuItem {
 class FeatureService extends GetxService with LogoutAwareDefaults {
   final Map<String, NimvelloFeature> _registered = {};
   final RxSet<String> _enabled = <String>{}.obs;
+
+  /// What the app enabled, and whether a logout keeps it.
+  final Map<String, bool> _byApp = {};
+  final Set<String> _byUser = {};
   final List<Future<void> Function()> _userScopeDisposers = [];
   final bool Function(String permission) permissionCheck;
 
@@ -54,12 +59,27 @@ class FeatureService extends GetxService with LogoutAwareDefaults {
     _userScopeDisposers.add(disposer);
   }
 
-  void enable(String featureId) => _enabled.add(featureId);
+  /// Enables a feature for the app, whatever the user's features are. A logout
+  /// ends this too, unless [keepOnLogout] is set.
+  void enable(String featureId, {bool keepOnLogout = false}) {
+    _byApp[featureId] = keepOnLogout;
+    _enabled.add(featureId);
+  }
 
-  void disable(String featureId) => _enabled.remove(featureId);
+  /// Disables a feature until it is enabled again, or the next
+  /// [syncFromUserFeatures] names it.
+  void disable(String featureId) {
+    _byApp.remove(featureId);
+    _byUser.remove(featureId);
+    _enabled.remove(featureId);
+  }
 
+  /// Replaces the features of the user. Those from [enable] stay.
   void syncFromUserFeatures(Iterable<String> features) {
-    _enabled.assignAll(features);
+    _byUser
+      ..clear()
+      ..addAll(features);
+    _enabled.assignAll({..._byApp.keys, ..._byUser});
   }
 
   bool enabled(String featureId) => _enabled.contains(featureId);
@@ -84,7 +104,9 @@ class FeatureService extends GetxService with LogoutAwareDefaults {
 
   Future<void> flushUserScope() async {
     final enabledScope = Set<String>.from(_enabled);
-    _enabled.clear();
+    _byUser.clear();
+    _byApp.removeWhere((_, keepOnLogout) => !keepOnLogout);
+    _enabled.assignAll(_byApp.keys);
 
     await _dispose(_userScopeDisposers);
     _userScopeDisposers.clear();
@@ -103,9 +125,10 @@ class FeatureService extends GetxService with LogoutAwareDefaults {
   Future<void> _dispose(Iterable<Future<void> Function()> disposers) async {
     for (final disposer in disposers) {
       try {
-        await disposer();
-      } catch (_) {
+        await disposer().timeout(const Duration(seconds: 10));
+      } catch (error) {
         // Feature teardown must not block local logout completion.
+        debugPrint('A feature was not disposed: $error');
       }
     }
   }

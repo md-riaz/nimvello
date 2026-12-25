@@ -24,10 +24,11 @@ class ApiResponse<T> {
   }) {
     if (json is Map<String, dynamic>) {
       final rawData = json.containsKey(dataKey) ? json[dataKey] : json;
+      final message = json[messageKey];
       return ApiResponse<T>(
         success: json[successKey] is bool ? json[successKey] as bool : true,
         data: parser == null ? rawData as T? : parser(rawData),
-        message: json[messageKey] as String?,
+        message: message?.toString(),
         errors: _parseErrors(json[errorsKey]),
         statusCode: statusCode,
       );

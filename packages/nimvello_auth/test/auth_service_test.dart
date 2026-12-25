@@ -172,6 +172,74 @@ void main() {
     expect(api.onUnauthorized, isNull);
   });
 
+  test('a late answer of me() cannot bring a signed out user back', () async {
+    final (_, auth, _) = await _signedIn();
+    final api = auth.api as _LoginApi;
+    final answer = api.slowUser = Completer<Map<String, dynamic>>();
+
+    final me = auth.me();
+    await auth.logout();
+    answer.complete({'id': 1, 'name': 'User 1'});
+
+    expect(await me, isNull);
+    expect(auth.currentUser.value, isNull);
+    expect(auth.check, isFalse);
+    expect(auth.storage.getJson('velora.auth.user'), isNull);
+  });
+
+  test('a late answer of me() cannot replace the next user', () async {
+    final (_, auth, _) = await _signedIn();
+    final api = auth.api as _LoginApi;
+    final answer = api.slowUser = Completer<Map<String, dynamic>>();
+
+    final me = auth.me();
+    await auth.logout();
+    await auth.login({'email': 'second'});
+    answer.complete({'id': 1, 'name': 'User 1'});
+
+    expect(await me, isNull);
+    expect(auth.user?.id, 2);
+  });
+
+  test('logout while me() saves the user does not report it', () async {
+    final storage = await _SlowUserStorage().init();
+    final refreshed = <Object>[];
+    final api = _LoginApi();
+    final auth = await AuthService(
+      api: api,
+      storage: storage,
+      config: const AuthConfig(),
+      onUserRefreshed: refreshed.add,
+    ).init();
+    await auth.login({'email': 'first'});
+    final answer = api.slowUser = Completer<Map<String, dynamic>>();
+    final write = storage.hold = Completer<void>();
+
+    final me = auth.me();
+    answer.complete({'id': 1, 'name': 'User 1'});
+    await Future<void>.delayed(Duration.zero);
+    await auth.logout();
+    write.complete();
+
+    expect(await me, isNull);
+    expect(refreshed, isEmpty);
+    expect(storage.getJson('velora.auth.user'), isNull);
+  });
+
+  test('a token without its user is dropped at start', () async {
+    final storage = await InMemoryStorage().init();
+    await storage.setToken('left-over');
+
+    final auth = await AuthService(
+      api: ApiHttpClient(baseUrl: 'https://example.test'),
+      storage: storage,
+      config: const AuthConfig(),
+    ).init();
+
+    expect(auth.check, isFalse);
+    expect(await auth.token(), isNull);
+  });
+
   testWidgets('a server that does not answer cannot block a logout', (
     tester,
   ) async {
@@ -251,6 +319,15 @@ class _LoginApi extends ApiHttpClient {
   _LoginApi() : super(baseUrl: 'https://example.test');
 
   int logins = 0;
+  Completer<Map<String, dynamic>>? slowUser;
+
+  @override
+  Future<ApiResponse<T>> get<T>(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    T Function(Object? value)? parser,
+    bool userScoped = true,
+  }) async => ApiResponse(success: true, data: parser!(await slowUser!.future));
 
   @override
   Future<ApiResponse<T>> post<T>(
@@ -323,4 +400,19 @@ class _ClearSessionHandler implements LogoutHandler {
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
   }) => clearSession();
+}
+
+class _SlowUserStorage extends InMemoryStorage {
+  Completer<void>? hold;
+
+  @override
+  Future<_SlowUserStorage> init() async => this;
+
+  @override
+  Future<void> setJson(String key, Object? value) async {
+    final held = hold;
+    hold = null;
+    await super.setJson(key, value);
+    await held?.future;
+  }
 }

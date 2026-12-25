@@ -26,9 +26,7 @@ ROOT = Path(
 # Paths that change how every package is checked.
 GLOBAL = (
     ".github/workflows/",
-    "tool/affected_packages.py",
-    "tool/check_baseline.sh",
-    "tool/pub_get_all.sh",
+    "tool/",
     "analysis_options.yaml",
     "third_party/",
 )

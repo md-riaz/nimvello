@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 
 import 'offline_request.dart';
 import 'offline_request_queue.dart';
+import 'replay.dart';
+import 'uuid.dart';
 
 const _writeMethods = {'POST', 'PUT', 'PATCH', 'DELETE'};
 
@@ -16,6 +19,15 @@ const _writeMethods = {'POST', 'PUT', 'PATCH', 'DELETE'};
 /// caller sees the failure immediately (e.g. to show "saved offline" UI);
 /// the write itself is queued in the background for [OfflineRequestQueue]
 /// to replay.
+///
+/// A request made while a sign-in runs is never queued either.
+///
+/// A request with `userScoped: false` is never queued, unless its path is in
+/// [unscopedPathsToQueue]: a registration or a password reset carries secrets.
+///
+/// Every write that it can queue carries an `Idempotency-Key` header, or the one
+/// that [OfflineRequestQueue.idempotencyHeader] names, which the replays send
+/// again. A header added here doesn't make `RetryInterceptor` repeat the write.
 class OfflineQueueInterceptor extends ApiInterceptor {
   final OfflineRequestQueue queue;
 
@@ -29,18 +41,38 @@ class OfflineQueueInterceptor extends ApiInterceptor {
   /// everything not otherwise excluded.
   final bool Function(RequestOptions options)? shouldQueue;
 
+  /// Paths that are queued although they are sent with `userScoped: false`.
+  /// Their body is stored as plain text, so never add one that carries a
+  /// password or a token.
+  final Set<String> unscopedPathsToQueue;
+
   OfflineQueueInterceptor(
     this.queue, {
+    this.unscopedPathsToQueue = const {},
     this.excludedPaths = const {},
     this.shouldQueue,
   });
 
   static const _userKey = '_nimvello_offline_user';
+  static const _idempotencyKey = '_nimvello_offline_key';
+  static const _signInKey = '_nimvello_offline_sign_in';
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     // The session can end before the request fails or is retried.
     options.extra.putIfAbsent(_userKey, () => queue.currentOwner);
+    // A custom driver's sign-in can carry a password, and nothing tells its
+    // request from another.
+    if (queue.auth?.isSigningIn ?? false) options.extra[_signInKey] = true;
+    // The first attempt can reach the server and still fail here.
+    if (_canQueue(options)) {
+      final key = options.extra.putIfAbsent(_idempotencyKey, uuid);
+      final header = queue.idempotencyHeader;
+      if (header != null && !options.headers.containsKey(header)) {
+        options.headers[header] = key;
+        options.extra[RetryInterceptor.autoKeyExtra] = true;
+      }
+    }
     handler.next(options);
   }
 
@@ -50,42 +82,57 @@ class OfflineQueueInterceptor extends ApiInterceptor {
         err.type == DioExceptionType.connectionError ||
         err.type == DioExceptionType.connectionTimeout ||
         err.type == DioExceptionType.sendTimeout;
-    final method = err.requestOptions.method.toUpperCase();
+    final options = err.requestOptions;
 
-    if (isConnectionFailure && _writeMethods.contains(method)) {
-      // Replays happen while the queue is flushing; a replay that fails again
-      // must not be re-enqueued, or the queue would grow without bound.
-      final isReplay = queue.isFlushing;
-      final isExcluded =
-          excludedPaths.contains(err.requestOptions.path) ||
-          (shouldQueue != null && !shouldQueue!(err.requestOptions));
-
-      if (!isReplay && !isExcluded) {
-        final rawData = err.requestOptions.data;
-        final isSerializable =
-            rawData == null ||
-            rawData is Map ||
-            rawData is List ||
-            rawData is String ||
-            rawData is num ||
-            rawData is bool;
-
-        if (isSerializable) {
-          final request = OfflineRequest(
-            id: '${DateTime.now().microsecondsSinceEpoch}-${err.requestOptions.path}',
-            method: method,
-            path: err.requestOptions.path,
-            data: rawData,
-            createdAt: DateTime.now(),
-            userId: err.requestOptions.extra[_userKey] as String?,
+    if (isConnectionFailure && _canQueue(options)) {
+      final request = OfflineRequest(
+        id: '${DateTime.now().microsecondsSinceEpoch}-${_path(options)}',
+        method: options.method.toUpperCase(),
+        path: _path(options),
+        data: options.data,
+        createdAt: DateTime.now(),
+        userId: options.extra[_userKey] as String?,
+        idempotencyKey:
+            (options.headers[queue.idempotencyHeader ??
+                        defaultIdempotencyHeader] ??
+                    options.extra[_idempotencyKey])
+                ?.toString(),
+      );
+      // Fire-and-forget: persisting the queue must not delay error
+      // propagation to the caller.
+      unawaited(
+        queue.enqueue(request).catchError((Object error) {
+          debugPrint(
+            'nimvello_offline could not queue ${request.method} '
+            '${request.path}: $error',
           );
-          // Fire-and-forget: persisting the queue must not delay error
-          // propagation to the caller.
-          unawaited(queue.enqueue(request));
-        }
-      }
+        }),
+      );
     }
 
     handler.next(err);
+  }
+
+  /// The path as the caller gave it: a replay runs the interceptors again.
+  String _path(RequestOptions options) =>
+      options.extra[ApiHttpClient.requestPathExtra] as String? ?? options.path;
+
+  /// Whether a failed [options] goes to the queue. A replay is there already.
+  bool _canQueue(RequestOptions options) {
+    final data = options.data;
+    return _writeMethods.contains(options.method.toUpperCase()) &&
+        options.extra[replayExtra] != true &&
+        options.extra[_signInKey] != true &&
+        !excludedPaths.contains(options.path) &&
+        !excludedPaths.contains(_path(options)) &&
+        (options.extra[ApiHttpClient.userScopedExtra] != false ||
+            unscopedPathsToQueue.contains(_path(options))) &&
+        (shouldQueue?.call(options) ?? true) &&
+        (data == null ||
+            data is Map ||
+            data is List ||
+            data is String ||
+            data is num ||
+            data is bool);
   }
 }

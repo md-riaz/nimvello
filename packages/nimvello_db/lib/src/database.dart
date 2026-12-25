@@ -68,8 +68,8 @@ class AppDatabase extends GetxService {
     );
   }
 
-  /// The open [SqlDatabase] handle. Only valid after [open] has
-  /// completed.
+  /// The [SqlDatabase] handle. Only valid after [open] has completed or
+  /// [openOnFirstQuery] was called.
   SqlDatabase get db {
     final database = _db;
     if (database == null) {
@@ -81,24 +81,32 @@ class AppDatabase extends GetxService {
     return database;
   }
 
+  /// Makes [db] usable without opening the database: the first query opens it
+  /// and runs the migrations. When a migration fails, that query and every
+  /// later one throw.
+  AppDatabase openOnFirstQuery() {
+    _db = _createDatabase();
+    return this;
+  }
+
+  SqlDatabase _createDatabase() => SqlDatabase(
+    executor ??
+        defaultNimvelloDbExecutor(
+          databaseName,
+          location: location,
+          directoryResolver: directoryResolver,
+        ),
+    schemaVersion: version,
+    runner: _runner,
+  );
+
   /// Opens the database via the injected [executor], or the platform default
   /// ([defaultNimvelloDbExecutor]) when none was supplied, wiring the migration
   /// runner to drift's `onCreate` / `onUpgrade` (see [SqlDatabase]).
   /// Returns `this` for fluent chaining, mirroring
   /// `StorageService.init()` / `OfflineRequestQueue.load()`.
   Future<AppDatabase> open() async {
-    final queryExecutor =
-        executor ??
-        defaultNimvelloDbExecutor(
-          databaseName,
-          location: location,
-          directoryResolver: directoryResolver,
-        );
-    final database = SqlDatabase(
-      queryExecutor,
-      schemaVersion: version,
-      runner: _runner,
-    );
+    final database = _createDatabase();
     // Force the connection open (and any pending migrations to run) now,
     // rather than lazily on the first query -- so open() truly doesn't
     // complete until migrations have finished, matching the old sqflite

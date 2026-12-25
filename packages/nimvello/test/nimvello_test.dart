@@ -258,9 +258,11 @@ void main() {
 
     service.syncFromUserFeatures(['reports']);
     expect(service.enabled('reports'), isTrue);
-    expect(service.enabled('billing'), isFalse);
+    // Enabled by the app, so a sync of the user's features keeps it.
+    expect(service.enabled('billing'), isTrue);
 
     await service.flushUserScope();
+    expect(service.enabled('billing'), isFalse);
     expect(service.enabled('reports'), isFalse);
 
     var userScopeDisposed = 0;
@@ -1153,6 +1155,9 @@ class _LocalAdapterPlugin extends _FakeLocalNotificationAdapter
 
   @override
   Future<void> register(NimvelloContext context) async {}
+
+  @override
+  Future<void> afterFirstFrame(NimvelloContext context) async {}
 }
 
 class _PushAdapterPlugin extends NoopPushAdapter implements NimvelloPlugin {
@@ -1161,6 +1166,9 @@ class _PushAdapterPlugin extends NoopPushAdapter implements NimvelloPlugin {
 
   @override
   Future<void> register(NimvelloContext context) async {}
+
+  @override
+  Future<void> afterFirstFrame(NimvelloContext context) async {}
 }
 
 class _BrokenPushAdapter extends NoopPushAdapter {
