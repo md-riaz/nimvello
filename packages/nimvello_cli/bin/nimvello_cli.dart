@@ -247,7 +247,9 @@ void _makeTheme(List<String> arguments) {
   final fontArgument = font == null
       ? ''
       : 'textTheme: ThemeData(fontFamily: ${jsonEncode(font).replaceAll(r'$', r'\$')}).textTheme';
-  _write(path, '''// Flutter UI re-exports material_ui; the direct import is kept on purpose.
+  _write(
+    path,
+    '''// Flutter UI re-exports material_ui; the direct import is kept on purpose.
 // ignore: unnecessary_import
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
@@ -258,7 +260,8 @@ class AppTheme {
   static ThemeData light() => ThemePreset.$preset.light($fontArgument);
   static ThemeData dark() => ThemePreset.$preset.dark($fontArgument);
 }
-''');
+''',
+  );
   stdout.writeln('Created $path');
 }
 
