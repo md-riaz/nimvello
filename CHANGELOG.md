@@ -4,6 +4,13 @@
 
 ### Added
 
+- `AuthDriver` for sign-in without a token API, such as SIP REGISTER. `TokenApiAuthDriver` is the default, and stored sessions are restored as before. See [Custom drivers](docs/auth.md).
+- Connection status (`link`, `status`, `statusStream`), session end from the driver through `AuthSink`, multi-step sign-in, `FakeAuthDriver` and `NoAccessControl`. `apiBaseUrl` is optional.
+- `NimvelloPlugin.afterFirstFrame`, `Nimvello.ready`, `boot(afterFirstFrame:, deferStartup:)`. See [Performance](docs/performance.md).
+- Default, configurable HTTP timeouts and `trustedOrigins` on `NimvelloConfig` and `ApiHttpClient`, and `ApiException.cause`.
+- Byte-based attachments and uploads, so picked files upload on web. `RealtimePoller.onError`.
+- Overridable strings for `ResponsiveDataTable` and `InlineAlert`, and `OverlayWindowSurface` is exported.
+- `nimvello new` themes the Android, iOS and web launch screens and prints startup timings in debug and profile.
 - `DbMigrationContext.hasColumn` and `addColumnIfMissing` let a migration run again against a partly upgraded database. See [Retry-safe schema changes](docs/packages/db.md#retry-safe-schema-changes).
 - `nimvello_app_updates` can download and install an update in separate steps, with progress, on Google Play and the Microsoft Store: `download`, `install`, `state`, `StagedUpdateAdapter` and `UpdateMarkerStore`. See [Download first, install later](docs/packages/app-updates.md#download-first-install-later).
 - `nimvello_app_updates`: `downloadReady` now comes from `state`, so it can emit on Windows and for custom staged adapters. `update` returns `deferred` while a download or install is running.
@@ -15,11 +22,30 @@
 
 ### Fixed
 
+- Security: the bearer token is only sent to the API's origin and origins you trust.
+- Security: the offline queue no longer stores requests sent with `userScoped: false`, which could keep passwords in plaintext.
+- `nimvello_db` updates rows in place, so a pull or cache refresh no longer deletes cascading child rows or local-only columns. Table names are quoted.
+- The offline queue stays consistent after a failed write, sends an `Idempotency-Key`, and retries while online.
+- A `boot()` that fails can be retried. A push tap that launched the app is no longer dropped, and local notification taps route.
+- A late `me()` reply can't revive a session. Feature flags are resynced after `me()`, and login keeps app-enabled flags.
+- `RetryInterceptor` no longer repeats writes. Bad responses become `ApiException`.
+- Paginated controllers no longer load a page twice or ignore `reload()`. `ApiRepository` rejects replies without a record and encodes ids.
+- Desktop overlay, quit, paste and hotkey reliability. Adaptive layout, theme copy and RTL fixes in `nimvello_flutter_ui`.
+- `uploadAll()` waits for running uploads, and realtime no longer closes for good after a short outage.
+- `nimvello new` no longer overwrites an existing project, `make:notifications` output compiles, and other generators keep files you changed.
+- `nimvello_lints` has fewer false positives. CI fails on analyzer warnings and builds the web examples.
 - `nimvello_desktop` on Windows no longer keeps the process running after its windows close. The global hotkey worker waited in `GetMessage`, where the engine cannot stop it, so shutdown never finished.
 - `nimvello_desktop` on Windows no longer unregisters a channel handler while the engine is being destroyed, which could crash the app at exit. It replaces the `power_state_monitor` dependency, which did the same, with its own handling of `WM_POWERBROADCAST`. Flutter removes that plugin from `windows/flutter/generated_plugins.cmake` and `generated_plugin_registrant.cc` on the next build; commit those files.
 
 ### Breaking
 
+- `boot()` returns before notifications, auth resume and plugin background work; await `Nimvello.ready` after `runApp`. A class that `implements NimvelloPlugin` must add `afterFirstFrame`. A direct `boot()` in a test or background isolate needs `deferStartup: false`.
+- `nimvello_db` opens and migrates on the first query. Pass `eagerOpen: true` to open during boot.
+- `login()` takes `Object`. A class that overrides `login(Map)` or implements `AuthService` needs updating.
+- HTTP requests now time out, and writes are retried only when they opt in.
+- `RealtimeConnection.maxAttempts` is `int?` and unlimited by default.
+- Logout waits at most 20 s per hook. `init()` deletes a token that has no stored user. `initForUser` takes a `prompt` argument.
+- `nimvello new` needs `--force` in an existing project and rejects reserved names. `make:notifications` writes different files. `make:module` and `install` reject unknown arguments.
 - `nimvello_db` runs every migration step in a transaction together with its `PRAGMA user_version`, so a failed or interrupted upgrade resumes at the last completed step. A migration that uses `VACUUM`, `PRAGMA journal_mode`, `PRAGMA foreign_keys`, or its own `BEGIN` must override `DbMigration.transactional` to return `false`. A class that `implements DbMigration` instead of extending it must add the getter. See [Failed and interrupted migrations](docs/packages/db.md#failed-and-interrupted-migrations).
 
 ## 0.1.0
