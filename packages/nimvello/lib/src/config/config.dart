@@ -10,6 +10,8 @@ export 'package:nimvello_core/nimvello_core.dart' show NimvelloConfigExtension;
 
 class NimvelloConfig implements NimvelloCoreConfig {
   final String appName;
+
+  /// The base URL of the app's API. Leave it out for an app without one.
   final String apiBaseUrl;
   final AuthConfig auth;
   final NotificationConfig notifications;
@@ -32,7 +34,7 @@ class NimvelloConfig implements NimvelloCoreConfig {
 
   const NimvelloConfig({
     required this.appName,
-    required this.apiBaseUrl,
+    this.apiBaseUrl = '',
     this.auth = const AuthConfig(),
     this.notifications = const NotificationConfig(),
     this.response = const ResponseConfig(),

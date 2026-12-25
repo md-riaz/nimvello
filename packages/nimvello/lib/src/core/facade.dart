@@ -77,7 +77,7 @@ class Nimvello {
   /// ```
   static T? userAs<T extends Authenticatable>() => auth.userAs<T>();
 
-  static Future<Authenticatable> login(Map<String, dynamic> credentials) =>
+  static Future<Authenticatable> login(Object credentials) =>
       auth.login(credentials);
 
   static Future<void> logout() => auth.logout();
@@ -148,6 +148,7 @@ class Nimvello {
     FeedbackPresenter? feedback,
     List<NimvelloPlugin> plugins = const [],
     BootTimer? timer,
+    AuthDriver? authDriver,
   }) async {
     await reset();
     Get.testMode = true;
@@ -164,6 +165,7 @@ class Nimvello {
       plugins: plugins,
       storage: storage ?? InMemoryStorage(),
       timer: timer,
+      authDriver: authDriver,
     );
   }
 
@@ -230,6 +232,10 @@ class Nimvello {
     /// Measures startup when given. Read the result from [bootReport], or
     /// receive it live through the timer's [BootObserver].
     BootTimer? timer,
+
+    /// How the app signs in. Defaults to a [TokenApiAuthDriver], configured by
+    /// [NimvelloConfig.auth].
+    AuthDriver? authDriver,
   }) async {
     _bootReport = null;
     final undo = <void Function()>[];
@@ -245,6 +251,7 @@ class Nimvello {
         onNotificationTap: onNotificationTap,
         plugins: plugins,
         timer: timer,
+        authDriver: authDriver,
       );
       _bootReport = timer?.complete();
     } on Object catch (error) {
@@ -273,6 +280,7 @@ class Nimvello {
     required NotificationTapHandler? onNotificationTap,
     required List<NimvelloPlugin> plugins,
     required BootTimer? timer,
+    required AuthDriver? authDriver,
   }) async {
     Future<T> measure<T>(
       BootPhase phase,
@@ -322,6 +330,8 @@ class Nimvello {
       config: config,
       storage: storage,
       interceptors: interceptors,
+      // A driver without HTTP keeps its secret away from requests.
+      sendToken: authDriver == null || authDriver.http != null,
     );
     put<NimvelloApiService>(api);
     put<ApiHttpClient>(api);
@@ -333,6 +343,7 @@ class Nimvello {
       api: api,
       storage: storage,
       config: config.auth,
+      driver: authDriver,
       onUserRefreshed: (user) {
         if (Get.isRegistered<FeatureService>()) {
           Get.find<FeatureService>().syncFromUserFeatures(user.features);
@@ -463,6 +474,8 @@ class Nimvello {
       _plugins.add(p);
     }
     api.onUnauthorized ??= onUnauthorized;
+    // Last, so that a driver that ends the session finds the logout hooks.
+    auth.start();
   }
 }
 

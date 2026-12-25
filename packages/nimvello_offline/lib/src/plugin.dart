@@ -27,10 +27,8 @@ import 'offline_request_queue.dart';
 class NimvelloOfflinePlugin extends NimvelloPlugin {
   final ConnectivitySource source;
 
-  /// Additional request paths to never queue, merged with the auth
-  /// endpoints ([AuthConfig.loginEndpoint],
-  /// [AuthConfig.logoutEndpoint], [AuthConfig.meEndpoint]), which
-  /// are always excluded regardless of this set.
+  /// Additional request paths to never queue, merged with the auth driver's
+  /// [HttpAuth.endpoints], which are always excluded regardless of this set.
   final Set<String> excludedPaths;
 
   /// Optional additional predicate for excluding requests from the queue.
@@ -78,16 +76,17 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
     ).load();
     context.put<OfflineRequestQueue>(queue);
 
-    final AuthConfig auth = context.config.auth;
+    final Set<String> authPaths;
+    if (session != null) {
+      authPaths = session.driver.http?.endpoints ?? const {};
+    } else {
+      final AuthConfig auth = context.config.auth;
+      authPaths = {auth.loginEndpoint, auth.logoutEndpoint, auth.meEndpoint};
+    }
     context.find<ApiHttpClient>().addInterceptor(
       OfflineQueueInterceptor(
         queue,
-        excludedPaths: {
-          auth.loginEndpoint,
-          auth.logoutEndpoint,
-          auth.meEndpoint,
-          ...excludedPaths,
-        },
+        excludedPaths: {...authPaths, ...excludedPaths},
         shouldQueue: shouldQueue,
         unscopedPathsToQueue: unscopedPathsToQueue,
       ),

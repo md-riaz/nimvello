@@ -1,0 +1,4 @@
+/// Test doubles for apps that use Nimvello.
+library;
+
+export 'package:nimvello_auth/testing.dart';

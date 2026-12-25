@@ -265,7 +265,7 @@ class OfflineRequestQueue extends GetxService {
               }
               return;
             }
-            if (auth!.config.endSessionOnUnauthorized) {
+            if (auth!.driver.http?.endSessionOnUnauthorized ?? false) {
               // While the app boots, nothing can end the session yet.
               if (api.onUnauthorized == null) return;
               // The token was replaced meanwhile. Try once with the new one.
