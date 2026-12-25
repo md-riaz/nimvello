@@ -99,7 +99,8 @@ class OverlayHudAdapter implements OverlayHudPort {
   }
 
   @override
-  Future<void> setLevel(double? level) => _enqueue(() async => _setLevel(level));
+  Future<void> setLevel(double? level) =>
+      _enqueue(() async => _setLevel(level));
 
   void _setLevel(double? level) {
     if (_disposed || !_supported) return;

@@ -29,9 +29,7 @@ void main() {
     controller.addAttachment(
       MediaAttachment.local(path: '/a.txt', name: 'a.txt'),
     );
-    unawaited(
-      controller.uploadAttachment(controller.attachments.single.id),
-    );
+    unawaited(controller.uploadAttachment(controller.attachments.single.id));
     final expectation = expectLater(controller.uploadAll(), throwsStateError);
     adapter.release.completeError(Exception('no'));
     await expectation;

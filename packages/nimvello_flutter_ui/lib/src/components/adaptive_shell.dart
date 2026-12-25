@@ -322,39 +322,36 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     );
   }
 
-  AppBar _copyAppBar(
-    AppBar source, {
-    Widget? title,
-    List<Widget>? actions,
-  }) => AppBar(
-    leading: source.leading,
-    automaticallyImplyLeading: source.automaticallyImplyLeading,
-    title: title,
-    actions: actions ?? source.actions,
-    flexibleSpace: source.flexibleSpace,
-    bottom: source.bottom,
-    elevation: source.elevation,
-    scrolledUnderElevation: source.scrolledUnderElevation,
-    shadowColor: source.shadowColor,
-    surfaceTintColor: source.surfaceTintColor,
-    shape: source.shape,
-    backgroundColor: source.backgroundColor,
-    foregroundColor: source.foregroundColor,
-    iconTheme: source.iconTheme,
-    actionsIconTheme: source.actionsIconTheme,
-    primary: source.primary,
-    centerTitle: source.centerTitle,
-    excludeHeaderSemantics: source.excludeHeaderSemantics,
-    titleSpacing: source.titleSpacing,
-    toolbarOpacity: source.toolbarOpacity,
-    bottomOpacity: source.bottomOpacity,
-    toolbarHeight: source.toolbarHeight,
-    leadingWidth: source.leadingWidth,
-    toolbarTextStyle: source.toolbarTextStyle,
-    titleTextStyle: source.titleTextStyle,
-    systemOverlayStyle: source.systemOverlayStyle,
-    forceMaterialTransparency: source.forceMaterialTransparency,
-  );
+  AppBar _copyAppBar(AppBar source, {Widget? title, List<Widget>? actions}) =>
+      AppBar(
+        leading: source.leading,
+        automaticallyImplyLeading: source.automaticallyImplyLeading,
+        title: title,
+        actions: actions ?? source.actions,
+        flexibleSpace: source.flexibleSpace,
+        bottom: source.bottom,
+        elevation: source.elevation,
+        scrolledUnderElevation: source.scrolledUnderElevation,
+        shadowColor: source.shadowColor,
+        surfaceTintColor: source.surfaceTintColor,
+        shape: source.shape,
+        backgroundColor: source.backgroundColor,
+        foregroundColor: source.foregroundColor,
+        iconTheme: source.iconTheme,
+        actionsIconTheme: source.actionsIconTheme,
+        primary: source.primary,
+        centerTitle: source.centerTitle,
+        excludeHeaderSemantics: source.excludeHeaderSemantics,
+        titleSpacing: source.titleSpacing,
+        toolbarOpacity: source.toolbarOpacity,
+        bottomOpacity: source.bottomOpacity,
+        toolbarHeight: source.toolbarHeight,
+        leadingWidth: source.leadingWidth,
+        toolbarTextStyle: source.toolbarTextStyle,
+        titleTextStyle: source.titleTextStyle,
+        systemOverlayStyle: source.systemOverlayStyle,
+        forceMaterialTransparency: source.forceMaterialTransparency,
+      );
 
   Widget? _combineSlots(Widget? first, Widget? second) {
     if (first == null) return second;

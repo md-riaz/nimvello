@@ -112,7 +112,9 @@ void main() {
   group('MasterDetail widening', () {
     testWidgets('moves the pushed detail into the pane', (tester) async {
       _resize(tester, 500);
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: _masterDetail())));
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: _masterDetail())),
+      );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 

@@ -37,10 +37,7 @@ void main() {
         await sentTo('https://files.invalid/a', trusted: trusted),
         'Bearer secret',
       );
-      expect(
-        await sentTo('http://files.invalid/a', trusted: trusted),
-        isNull,
-      );
+      expect(await sentTo('http://files.invalid/a', trusted: trusted), isNull);
     });
   });
 

@@ -127,17 +127,20 @@ void main() {
       expect(adapter.currentState, isNull);
     });
 
-    test('dispose while attaching never shows and releases the window', () async {
-      final show = adapter.show(state);
-      await Future<void>.delayed(Duration.zero);
-      final dispose = adapter.dispose();
-      surface.gate.complete(true);
-      await Future.wait([show, dispose]);
+    test(
+      'dispose while attaching never shows and releases the window',
+      () async {
+        final show = adapter.show(state);
+        await Future<void>.delayed(Duration.zero);
+        final dispose = adapter.dispose();
+        surface.gate.complete(true);
+        await Future.wait([show, dispose]);
 
-      expect(surface.showCalls, 0);
-      expect(surface.disposed, isTrue);
-      expect(adapter.isVisible, isFalse);
-    });
+        expect(surface.showCalls, 0);
+        expect(surface.disposed, isTrue);
+        expect(adapter.isVisible, isFalse);
+      },
+    );
 
     test('concurrent shows attach one window', () async {
       final first = adapter.show(state);
@@ -225,19 +228,25 @@ void main() {
       expect(clipboard.plainText, 'original');
     });
 
-    test('a failing snapshot returns failed and leaves the clipboard', () async {
-      clipboard.failOnSnapshot = true;
+    test(
+      'a failing snapshot returns failed and leaves the clipboard',
+      () async {
+        clipboard.failOnSnapshot = true;
 
-      final result = await injector.pastePreservingClipboard('temp');
+        final result = await injector.pastePreservingClipboard('temp');
 
-      expect(result.outcome, TextInjectionOutcome.failed);
-      expect(result.error, contains('snapshot failed'));
-      expect(clipboard.writeCalls, 0);
-      expect(text.pasteShortcutCalls, 0);
+        expect(result.outcome, TextInjectionOutcome.failed);
+        expect(result.error, contains('snapshot failed'));
+        expect(clipboard.writeCalls, 0);
+        expect(text.pasteShortcutCalls, 0);
 
-      clipboard.failOnSnapshot = false;
-      expect((await injector.pastePreservingClipboard('x')).succeeded, isTrue);
-    });
+        clipboard.failOnSnapshot = false;
+        expect(
+          (await injector.pastePreservingClipboard('x')).succeeded,
+          isTrue,
+        );
+      },
+    );
 
     test('a password field focused during the wait blocks typing', () async {
       text.onWait = () => secureField.status = SecureFieldStatus.secure;

@@ -230,9 +230,7 @@ class WindowsHotkeyAdapter implements HotkeyPort {
     _winIdToId.remove(winId);
     if (reply.status == _kStatusTimedOut) {
       // A late worker may still register it, so take it back.
-      unawaited(
-        _sendCommand(command: _kCmdUnregister, winHotkeyId: winId),
-      );
+      unawaited(_sendCommand(command: _kCmdUnregister, winHotkeyId: winId));
     }
 
     if (reply.status == _kStatusConflict) {
