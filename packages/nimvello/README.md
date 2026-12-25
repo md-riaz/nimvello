@@ -40,13 +40,9 @@ attachments with sensible defaults — but every default is overridable.
 
 ## Getting started
 
-```yaml
-dependencies:
-  nimvello:
-    path: packages/nimvello   # for a checkout
+```sh
+flutter pub add nimvello
 ```
-
-For a hosted release, run `flutter pub add nimvello` from your app directory.
 
 Boot Nimvello once in `main.dart` before `runApp`:
 

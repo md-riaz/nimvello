@@ -43,6 +43,8 @@ Your backend is the notification source of truth — FCM is transport only. The 
 
 ## Add push support
 
+The two packages behind this, `nimvello_fcm` and `nimvello_local_notifications`, are not on pub.dev yet. They need an app that [takes Nimvello from Git](scaffolding.md#start-a-new-app).
+
 ```sh
 # Firebase Cloud Messaging (Android, iOS, Web)
 dart run nimvello_cli install:push --fcm

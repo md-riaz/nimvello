@@ -24,8 +24,7 @@ drift is normally used with generated table classes (`@DriftDatabase(tables: [..
 
 ```yaml
 dependencies:
-  nimvello_db:
-    path: packages/nimvello_db # or the pub.dev version once published
+  nimvello_db: ^0.1.0
 ```
 
 Or let the CLI do it:

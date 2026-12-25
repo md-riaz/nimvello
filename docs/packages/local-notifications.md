@@ -24,6 +24,8 @@ The package is intentionally small:
 
 ## Install
 
+It is not on pub.dev yet, so this needs an app that [takes Nimvello from Git](../scaffolding.md#start-a-new-app).
+
 ```bash
 nimvello install nimvello_local_notifications
 ```

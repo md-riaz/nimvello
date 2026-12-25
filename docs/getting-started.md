@@ -10,18 +10,8 @@ Starting from scratch? `nimvello new` does everything on this page for you: [bui
 
 Nimvello requires Flutter 3.47.0 or newer (Dart 3.13.0 or newer). See [Toolchain baseline](toolchain.md).
 
-Nimvello is distributed as a git dependency while in developer preview:
-
-```yaml title="pubspec.yaml"
-dependencies:
-  nimvello:
-    git:
-      url: https://github.com/md-riaz/nimvello
-      path: packages/nimvello
-```
-
 ```bash
-flutter pub get
+flutter pub add nimvello
 ```
 
 ## Configure and boot

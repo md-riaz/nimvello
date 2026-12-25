@@ -4,10 +4,10 @@ Run a users list with sample data, show an email under each name, then connect t
 
 ## Run the users list
 
-Install [Flutter and Chrome](https://docs.flutter.dev/platform-integration/web/setup), Git, and the [required Flutter and Dart versions](toolchain.md). Then install the Nimvello CLI once:
+Install [Flutter and Chrome](https://docs.flutter.dev/platform-integration/web/setup) and the [required Flutter and Dart versions](toolchain.md). Then install the Nimvello CLI once:
 
 ```sh
-dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
+dart pub global activate nimvello_cli
 ```
 
 If Dart warns that its `bin` directory isn't on your `PATH`, add the directory it names. Now create the app and run it:

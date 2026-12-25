@@ -4,6 +4,6 @@ Offline-first data layer for Nimvello apps: connectivity awareness, a write outb
 
 Wired as `Nimvello.boot(plugins: [NimvelloOfflinePlugin()])`; `nimvello install nimvello_offline` does this for you.
 
-Requires Flutter >=3.47.0 / Dart >=3.13.0. Not published to pub.dev yet; use a git or path dependency.
+Requires Flutter >=3.47.0 / Dart >=3.13.0.
 
 Full guide: [`docs/packages/offline.md`](../../docs/packages/offline.md).
