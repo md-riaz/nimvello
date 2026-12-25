@@ -74,7 +74,7 @@
             ],
             "labels": [
               "Supply descriptive ResponsiveDataColumn.label values and rowLabel for selection announcements; without rowLabel, selection labels fall back to row N. Label custom cell content and rowActions, including icon-button tooltips.",
-              "Built-in English text includes Loading, Select all rows, the Select prefix for row checkboxes, Sort, and sort-state labels (not sorted, sorted ascending, sorted descending, and compact ascending/descending suffixes). These have no per-instance localization override. Supply rowLabel to replace the row N fallback and empty to replace No results."
+              "Built-in text is English (Loading, No results, Select all rows, the Select prefix for row checkboxes, the row N fallback, Sort, and sort-state labels). Pass labels: ResponsiveDataTableLabels(...) to localize it."
             ],
             "themeOverrides": [
               "Use the surrounding Theme colorScheme and textTheme plus the DesignTokens ThemeExtension for spacingSm, spacingXs, radiusSm, and radiusMd. This is a custom table, not a Material DataTable; dataTableTheme does not style it.",
@@ -84,6 +84,10 @@
         },
         {
           "name": "ResponsiveDataColumn",
+          "file": "src/components/data_table.dart"
+        },
+        {
+          "name": "ResponsiveDataTableLabels",
           "file": "src/components/data_table.dart"
         },
         {

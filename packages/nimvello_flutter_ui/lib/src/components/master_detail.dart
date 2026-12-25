@@ -11,6 +11,10 @@ import 'package:material_ui/material_ui.dart';
 /// Below [breakpoint], only the master pane is rendered. Selecting an item via
 /// the `onSelect` callback passed to [masterBuilder] pushes a route containing
 /// [detailBuilder] onto the nearest [Navigator].
+///
+/// If the layout becomes wide while that route is on top, it is removed and the
+/// selection is shown in the detail pane. The detail widget is built anew
+/// there, so hold state that must survive in a parent.
 class MasterDetail<T extends Object> extends StatefulWidget {
   /// Builds the master pane. Call `onSelect(item)` when an item is chosen.
   final Widget Function(BuildContext context, ValueChanged<T> onSelect)
@@ -81,6 +85,56 @@ class MasterDetail<T extends Object> extends StatefulWidget {
 class _MasterDetailState<T extends Object> extends State<MasterDetail<T>> {
   T? _internalSelected;
 
+  Route<void>? _route;
+  T? _routeItem;
+
+  /// The item whose route was removed, until the next layout confirms that the
+  /// pane can show it.
+  T? _movedItem;
+  double _windowWidth = 0;
+
+  /// Window width that this widget did not get at its last layout. A covered
+  /// route is not laid out, so this is how a resize is noticed under the detail
+  /// route.
+  double _outsideWidth = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _windowWidth = MediaQuery.sizeOf(context).width;
+    if (_windowWidth - _outsideWidth >= widget.breakpoint) {
+      _removeRouteAfterFrame();
+    }
+  }
+
+  void _removeRouteAfterFrame() {
+    if (_route == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final route = _route;
+      // Routes opened from the detail stay, and so does the detail under them.
+      if (!mounted || route == null || !route.isCurrent) return;
+      setState(() {
+        _movedItem = _routeItem;
+        _route = null;
+      });
+      route.navigator!.removeRoute(route);
+    });
+  }
+
+  void _push(BuildContext context, T item) {
+    final route =
+        widget.detailRouteBuilder?.call(
+          context,
+          widget.detailBuilder(context, item),
+        ) ??
+        MaterialPageRoute<void>(
+          builder: (routeContext) => widget.detailBuilder(routeContext, item),
+        );
+    _route = route;
+    _routeItem = item;
+    Navigator.of(context).push(route);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -95,17 +149,7 @@ class _MasterDetailState<T extends Object> extends State<MasterDetail<T>> {
     }
     widget.onSelected?.call(item);
 
-    if (!isWide) {
-      final route =
-          widget.detailRouteBuilder?.call(
-            context,
-            widget.detailBuilder(context, item),
-          ) ??
-          MaterialPageRoute<void>(
-            builder: (routeContext) => widget.detailBuilder(routeContext, item),
-          );
-      Navigator.of(context).push(route);
-    }
+    if (!isWide) _push(context, item);
   }
 
   @override
@@ -114,6 +158,17 @@ class _MasterDetailState<T extends Object> extends State<MasterDetail<T>> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= widget.breakpoint;
+        _outsideWidth = _windowWidth - constraints.maxWidth;
+        if (_route?.isActive == false) _route = null;
+        if (isWide) _removeRouteAfterFrame();
+        final moved = _movedItem;
+        _movedItem = null;
+        if (moved != null && !isWide) {
+          // Less room than estimated, so the detail needs its route back.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && context.mounted) _push(context, moved);
+          });
+        }
         final master = widget.masterBuilder(
           context,
           (item) => _handleSelect(context, item, isWide),

@@ -69,6 +69,62 @@ class ResponsiveDataColumn<T> {
   }) : assert(flex > 0, 'ResponsiveDataColumn.flex must be positive.');
 }
 
+/// The built-in text of a [ResponsiveDataTable]. Override it to localize.
+@immutable
+class ResponsiveDataTableLabels {
+  /// Announced while the first rows load.
+  final String loading;
+
+  /// Shown when there are no rows and no `empty` widget.
+  final String noResults;
+
+  /// Labels the select-all checkbox.
+  final String selectAllRows;
+
+  /// Labels a row checkbox, given the row's description.
+  final String Function(String row) selectRow;
+
+  /// Describes a row without a `rowLabel`, given its position from 1.
+  final String Function(int number) rowNumber;
+
+  /// Tooltip of the sort menu in the compact layout.
+  final String sort;
+
+  /// Announced after a sortable header that is not the current sort.
+  final String notSorted;
+
+  /// Announced after the header sorted ascending.
+  final String sortedAscending;
+
+  /// Announced after the header sorted descending.
+  final String sortedDescending;
+
+  /// Suffix of the ascending column in the compact sort menu.
+  final String ascending;
+
+  /// Suffix of the descending column in the compact sort menu.
+  final String descending;
+
+  /// Creates a set of labels. Unset ones are in English.
+  const ResponsiveDataTableLabels({
+    this.loading = 'Loading',
+    this.noResults = 'No results',
+    this.selectAllRows = 'Select all rows',
+    this.selectRow = _selectRow,
+    this.rowNumber = _rowNumber,
+    this.sort = 'Sort',
+    this.notSorted = 'not sorted',
+    this.sortedAscending = 'sorted ascending',
+    this.sortedDescending = 'sorted descending',
+    this.ascending = 'ascending',
+    this.descending = 'descending',
+  });
+
+  static String _selectRow(String row) => 'Select $row';
+
+  static String _rowNumber(int number) => 'row $number';
+}
+
 /// A responsive, controlled data table for CRUD and admin screens.
 ///
 /// Presentational only: it does not fetch, sort, filter, or page. The caller
@@ -152,6 +208,9 @@ class ResponsiveDataTable<T> extends StatefulWidget {
   /// How many skeleton rows to show while loading with no rows.
   final int skeletonRows;
 
+  /// Built-in text, such as screen-reader labels.
+  final ResponsiveDataTableLabels labels;
+
   /// Creates a data table.
   const ResponsiveDataTable({
     super.key,
@@ -172,6 +231,7 @@ class ResponsiveDataTable<T> extends StatefulWidget {
     this.compactBreakpoint = 600,
     this.minColumnWidth = 120,
     this.skeletonRows = 3,
+    this.labels = const ResponsiveDataTableLabels(),
   });
 
   @override
@@ -259,7 +319,7 @@ class _ResponsiveDataTableState<T> extends State<ResponsiveDataTable<T>> {
   }
 
   String _describe(T row, int index) =>
-      widget.rowLabel?.call(row) ?? 'row ${index + 1}';
+      widget.rowLabel?.call(row) ?? widget.labels.rowNumber(index + 1);
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +360,7 @@ class _ResponsiveDataTableState<T> extends State<ResponsiveDataTable<T>> {
     if (widget.rows.isEmpty) {
       if (widget.loading) {
         return Semantics(
-          label: 'Loading',
+          label: widget.labels.loading,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -322,7 +382,7 @@ class _ResponsiveDataTableState<T> extends State<ResponsiveDataTable<T>> {
         child:
             empty ??
             Text(
-              'No results',
+              widget.labels.noResults,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -389,7 +449,7 @@ class _ResponsiveDataTableState<T> extends State<ResponsiveDataTable<T>> {
                       value: allSelected ? true : (someSelected ? null : false),
                       tristate: true,
                       onChanged: (_) => _toggleAll(),
-                      semanticLabel: 'Select all rows',
+                      semanticLabel: widget.labels.selectAllRows,
                     )
                   : null,
             ),
@@ -452,8 +512,10 @@ class _ResponsiveDataTableState<T> extends State<ResponsiveDataTable<T>> {
       return Semantics(header: true, child: content);
     }
     final direction = sorted
-        ? (widget.sort!.ascending ? 'sorted ascending' : 'sorted descending')
-        : 'not sorted';
+        ? (widget.sort!.ascending
+              ? widget.labels.sortedAscending
+              : widget.labels.sortedDescending)
+        : widget.labels.notSorted;
     return Semantics(
       container: true,
       header: true,
@@ -487,7 +549,7 @@ class _ResponsiveDataTableState<T> extends State<ResponsiveDataTable<T>> {
             child: Checkbox(
               value: isSelected,
               onChanged: (_) => _toggle(row),
-              semanticLabel: 'Select ${_describe(row, index)}',
+              semanticLabel: widget.labels.selectRow(_describe(row, index)),
             ),
           )
         : null;
@@ -609,12 +671,12 @@ class _ResponsiveDataTableState<T> extends State<ResponsiveDataTable<T>> {
                   value: allSelected ? true : (someSelected ? null : false),
                   tristate: true,
                   onChanged: (_) => _toggleAll(),
-                  semanticLabel: 'Select all rows',
+                  semanticLabel: widget.labels.selectAllRows,
                 ),
               const Spacer(),
               if (sortable.isNotEmpty)
                 PopupMenuButton<String>(
-                  tooltip: 'Sort',
+                  tooltip: widget.labels.sort,
                   icon: Icon(Icons.sort, color: scheme.onSurfaceVariant),
                   onSelected: (id) =>
                       _requestSort(sortable.firstWhere((c) => c.id == id)),
@@ -626,7 +688,7 @@ class _ResponsiveDataTableState<T> extends State<ResponsiveDataTable<T>> {
                         child: Text(
                           widget.sort?.columnId == column.id
                               ? '${column.label} '
-                                    '(${widget.sort!.ascending ? 'ascending' : 'descending'})'
+                                    '(${widget.sort!.ascending ? widget.labels.ascending : widget.labels.descending})'
                               : column.label,
                         ),
                       ),

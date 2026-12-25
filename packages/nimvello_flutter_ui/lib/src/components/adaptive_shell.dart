@@ -222,8 +222,12 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           widget.brandHeader,
           widget.railLeading,
         );
+        // The rail scrolls on short screens, where a flex child cannot lay
+        // out. A flexed trailing slot is pinned to the bottom instead.
+        final railTrailing = widget.railTrailing;
+        final flexedTrailing = railTrailing is Flexible;
         final effectiveRailTrailing = _buildRailTrailing(
-          widget.railTrailing,
+          flexedTrailing ? railTrailing.child : railTrailing,
           widget.statusFooter,
         );
         final showBottomBar = compact && widget.destinations.length >= 2;
@@ -238,7 +242,6 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                     widget.destinations[widget.selectedIndex].label,
               ),
               actions: [...?suppliedAppBar.actions, ...?widget.compactActions],
-              automaticallyImplyLeading: false,
             );
           } else if (breakpoint == ShellBreakpoint.expanded &&
               widget.nativeWindowTitleBar) {
@@ -277,6 +280,8 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                 },
                 leading: effectiveRailLeading,
                 trailing: effectiveRailTrailing,
+                trailingAtBottom: flexedTrailing || widget.statusFooter != null,
+                scrollable: true,
               ),
               VerticalDivider(
                 width: 1,
@@ -321,11 +326,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     AppBar source, {
     Widget? title,
     List<Widget>? actions,
-    bool? automaticallyImplyLeading,
   }) => AppBar(
     leading: source.leading,
-    automaticallyImplyLeading:
-        automaticallyImplyLeading ?? source.automaticallyImplyLeading,
+    automaticallyImplyLeading: source.automaticallyImplyLeading,
     title: title,
     actions: actions ?? source.actions,
     flexibleSpace: source.flexibleSpace,
@@ -362,11 +365,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   Widget? _buildRailTrailing(Widget? railTrailing, Widget? statusFooter) {
     if (railTrailing == null && statusFooter == null) return null;
     if (statusFooter == null) return railTrailing;
-    return Expanded(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [?railTrailing, statusFooter],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [?railTrailing, statusFooter],
     );
   }
 }

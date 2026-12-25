@@ -539,6 +539,15 @@ class ThemePreset {
   final StatusColors? lightStatusColors;
   final StatusColors? darkStatusColors;
   final InputDecorationStyle? inputStyle;
+
+  /// How the color scheme is derived from [seedColor]. A seed color passed to
+  /// [light], [dark], or [copyWith] replaces
+  /// [DynamicSchemeVariant.monochrome] with `tonalSpot`, which would otherwise
+  /// ignore its hue.
+  final DynamicSchemeVariant dynamicSchemeVariant;
+
+  /// Whether list tiles are dense.
+  final bool denseListTiles;
   const ThemePreset({
     required this.name,
     required this.seedColor,
@@ -555,6 +564,8 @@ class ThemePreset {
     this.lightStatusColors,
     this.darkStatusColors,
     this.inputStyle,
+    this.dynamicSchemeVariant = DynamicSchemeVariant.tonalSpot,
+    this.denseListTiles = false,
   });
   ThemePreset copyWith({
     String? name,
@@ -572,6 +583,8 @@ class ThemePreset {
     StatusColors? lightStatusColors,
     StatusColors? darkStatusColors,
     InputDecorationStyle? inputStyle,
+    DynamicSchemeVariant? dynamicSchemeVariant,
+    bool? denseListTiles,
   }) => ThemePreset(
     name: name ?? this.name,
     seedColor: seedColor ?? this.seedColor,
@@ -588,7 +601,19 @@ class ThemePreset {
     lightStatusColors: lightStatusColors ?? this.lightStatusColors,
     darkStatusColors: darkStatusColors ?? this.darkStatusColors,
     inputStyle: inputStyle ?? this.inputStyle,
+    dynamicSchemeVariant:
+        dynamicSchemeVariant ??
+        (seedColor == null || seedColor == this.seedColor
+            ? this.dynamicSchemeVariant
+            : _variantForNewSeed),
+    denseListTiles: denseListTiles ?? this.denseListTiles,
   );
+
+  DynamicSchemeVariant get _variantForNewSeed =>
+      dynamicSchemeVariant == DynamicSchemeVariant.monochrome
+      ? DynamicSchemeVariant.tonalSpot
+      : dynamicSchemeVariant;
+
   static const aurora = ThemePreset(
     name: 'aurora',
     seedColor: Color(0xFF5B4FE6),
@@ -601,12 +626,14 @@ class ThemePreset {
     name: 'neutral',
     seedColor: Color(0xFF71717A),
     radius: 4,
+    dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
   );
   static const corporate = ThemePreset(
     name: 'corporate',
     seedColor: Color(0xFF2563EB),
     radius: 6,
     spacingMd: 12,
+    denseListTiles: true,
   );
   ThemeData light({
     ColorScheme? colorScheme,
@@ -694,9 +721,9 @@ class ThemePreset {
         ColorScheme.fromSeed(
           seedColor: overrideSeed ?? seedColor,
           brightness: brightness,
-          dynamicSchemeVariant: identical(this, neutral) && overrideSeed == null
-              ? DynamicSchemeVariant.monochrome
-              : DynamicSchemeVariant.tonalSpot,
+          dynamicSchemeVariant: overrideSeed == null
+              ? dynamicSchemeVariant
+              : _variantForNewSeed,
         );
     final effectiveSurfacePalette =
         overrideSurfacePalette ??
@@ -728,7 +755,7 @@ class ThemePreset {
                 radiusSm: effectiveRadiusSm,
                 radiusMd: effectiveRadiusMd,
                 radiusLg: effectiveRadiusLg,
-                spacingMd: spacingMd ?? (identical(this, corporate) ? 12 : 16),
+                spacingMd: spacingMd ?? 16,
               );
     final effectiveFontFamily = overrideFontFamily ?? fontFamily;
     final textTheme =
@@ -831,7 +858,7 @@ class ThemePreset {
         indicatorColor: colorScheme.primary,
       ),
       listTileTheme: ListTileThemeData(
-        dense: identical(this, corporate),
+        dense: denseListTiles,
         iconColor: colorScheme.onSurfaceVariant,
         textColor: colorScheme.onSurface,
       ),

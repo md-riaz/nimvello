@@ -33,6 +33,12 @@ class InlineAlert extends StatelessWidget {
   /// is tapped. The alert does not hide itself — the caller decides.
   final VoidCallback? onClose;
 
+  /// Tooltip of the close button.
+  final String closeLabel;
+
+  /// Announced to screen readers for [status]. Defaults to its English name.
+  final String? statusLabel;
+
   /// Creates a Nimvello alert.
   const InlineAlert({
     super.key,
@@ -41,6 +47,8 @@ class InlineAlert extends StatelessWidget {
     this.title,
     this.icon,
     this.onClose,
+    this.closeLabel = 'Dismiss',
+    this.statusLabel,
   });
 
   @override
@@ -53,12 +61,14 @@ class InlineAlert extends StatelessWidget {
 
     return Semantics(
       liveRegion: true,
-      label: status.name,
+      label: statusLabel ?? status.name,
       child: Container(
         decoration: BoxDecoration(
           color: colors.color.withValues(alpha: 0.10),
           borderRadius: radius,
-          border: Border(left: BorderSide(color: colors.color, width: 4)),
+          border: BorderDirectional(
+            start: BorderSide(color: colors.color, width: 4),
+          ),
         ),
         padding: EdgeInsets.all(tokens.spacingMd),
         child: Row(
@@ -91,7 +101,7 @@ class InlineAlert extends StatelessWidget {
             ),
             if (onClose != null)
               IconButton(
-                tooltip: 'Dismiss',
+                tooltip: closeLabel,
                 onPressed: onClose,
                 icon: Icon(
                   Icons.close,
