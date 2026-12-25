@@ -146,6 +146,7 @@ void main() {
       pushAdapter: push,
       onNotificationTap: (notification) async =>
           opened.complete(notification.id),
+      deferStartup: false,
     );
     push.emitOpenedApp(const PushMessage(id: 'warm'));
 

@@ -25,6 +25,21 @@ class NimvelloConfig implements NimvelloCoreConfig {
   /// missing texts. Empty when the app isn't translated.
   final List<String> locales;
 
+  /// How long a request may take to connect, or `null` for no limit.
+  final Duration? connectTimeout;
+
+  /// How long a request waits for the next data of the answer, or `null` for no
+  /// limit. Uploads are exempt.
+  final Duration? receiveTimeout;
+
+  /// How long sending a request body may take, or `null` for no limit. Uploads
+  /// are exempt.
+  final Duration? sendTimeout;
+
+  /// Origins besides [apiBaseUrl]'s that may receive the bearer token, such as
+  /// `Uri.parse('https://files.example.com')`.
+  final List<Uri> trustedOrigins;
+
   /// Typed config extensions. Retrieve with [extension<T>()].
   final List<NimvelloConfigExtension> extensions;
 
@@ -39,6 +54,10 @@ class NimvelloConfig implements NimvelloCoreConfig {
     this.notifications = const NotificationConfig(),
     this.response = const ResponseConfig(),
     this.locales = const [],
+    this.connectTimeout = const Duration(seconds: 15),
+    this.receiveTimeout = const Duration(seconds: 30),
+    this.sendTimeout = const Duration(seconds: 30),
+    this.trustedOrigins = const [],
     this.extensions = const [],
     this.errorFormatter,
   });

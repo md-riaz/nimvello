@@ -16,6 +16,10 @@ class NimvelloApiService extends ApiHttpClient {
   }) : super(
          baseUrl: config.apiBaseUrl,
          responseConfig: config.response,
+         connectTimeout: config.connectTimeout,
+         receiveTimeout: config.receiveTimeout,
+         sendTimeout: config.sendTimeout,
+         trustedOrigins: config.trustedOrigins,
          readToken: sendToken ? storage.getToken : null,
        );
 }

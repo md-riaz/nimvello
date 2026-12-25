@@ -1155,6 +1155,9 @@ class _LocalAdapterPlugin extends _FakeLocalNotificationAdapter
 
   @override
   Future<void> register(NimvelloContext context) async {}
+
+  @override
+  Future<void> afterFirstFrame(NimvelloContext context) async {}
 }
 
 class _PushAdapterPlugin extends NoopPushAdapter implements NimvelloPlugin {
@@ -1163,6 +1166,9 @@ class _PushAdapterPlugin extends NoopPushAdapter implements NimvelloPlugin {
 
   @override
   Future<void> register(NimvelloContext context) async {}
+
+  @override
+  Future<void> afterFirstFrame(NimvelloContext context) async {}
 }
 
 class _BrokenPushAdapter extends NoopPushAdapter {

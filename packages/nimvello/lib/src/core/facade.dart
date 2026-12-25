@@ -1,4 +1,7 @@
-import 'package:flutter/widgets.dart' show Locale, debugPrint;
+import 'dart:async';
+
+import 'package:flutter/widgets.dart'
+    show Locale, WidgetsBinding, WidgetsFlutterBinding, debugPrint;
 import 'package:get/get.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_media/nimvello_media.dart';
@@ -34,6 +37,20 @@ class Nimvello {
   static bool get isBooted => Get.isRegistered<NimvelloConfig>();
 
   static final List<NimvelloPlugin> _plugins = [];
+
+  /// Goes up with every boot and reset, so that the deferred steps of an
+  /// earlier boot stop.
+  static int _generation = 0;
+  static Completer<void>? _ready;
+
+  /// Completes when the steps that [boot] runs after the first frame are done,
+  /// whether they succeeded or not: notifications (including the answer to a
+  /// permission prompt), the plugins' [NimvelloPlugin.afterFirstFrame], the
+  /// other translations and the `afterFirstFrame` tasks. Completed when nothing
+  /// is booted.
+  ///
+  /// Don't await it before `runApp`: the steps wait for the first frame.
+  static Future<void> get ready => _ready?.future ?? Future<void>.value();
 
   /// Plugins registered during the last [boot] call, in registration order.
   static List<NimvelloPlugin> get plugins => List.unmodifiable(_plugins);
@@ -105,6 +122,8 @@ class Nimvello {
         'Add it to NimvelloConfig.locales',
       );
     }
+    // Only the start and fallback locale are read before the first frame.
+    if (!Get.translations.containsKey(locale)) await loadTranslations([locale]);
     Get.locale = toLocale(locale);
     _locale.value = Get.locale;
     rebuildApp();
@@ -166,6 +185,7 @@ class Nimvello {
       storage: storage ?? InMemoryStorage(),
       timer: timer,
       authDriver: authDriver,
+      deferStartup: false,
     );
   }
 
@@ -189,6 +209,10 @@ class Nimvello {
   }
 
   static Future<void> reset() async {
+    _endStartup();
+    if (Get.isRegistered<NotificationService>()) {
+      Get.find<NotificationService>().abandon();
+    }
     Get.reset();
     _plugins.clear();
     _bootReport = null;
@@ -199,6 +223,10 @@ class Nimvello {
     Get.clearTranslations();
   }
 
+  /// Wires the app up. It returns as soon as the first page can be chosen and
+  /// painted: storage, the current and the fallback locale, the stored session
+  /// and [NimvelloPlugin.register]. Call `runApp` right after it. Everything
+  /// else runs after the first frame; see [ready].
   static Future<void> boot({
     required NimvelloConfig config,
     StorageService? storage,
@@ -236,7 +264,19 @@ class Nimvello {
     /// How the app signs in. Defaults to a [TokenApiAuthDriver], configured by
     /// [NimvelloConfig.auth].
     AuthDriver? authDriver,
+
+    /// The app's own startup work that the first frame doesn't need, run after
+    /// it, all at the same time. An error is reported like a plugin's, see
+    /// [NimvelloPlugin.afterFirstFrame].
+    List<Future<void> Function()> afterFirstFrame = const [],
+
+    /// Pass `false` where no widget will ever be shown, such as a background
+    /// isolate: then boot runs the deferred steps itself before it returns.
+    bool deferStartup = true,
   }) async {
+    if (deferStartup) WidgetsFlutterBinding.ensureInitialized();
+    _endStartup();
+    final generation = _generation;
     _bootReport = null;
     final undo = <void Function()>[];
     try {
@@ -254,6 +294,20 @@ class Nimvello {
         authDriver: authDriver,
       );
       _bootReport = timer?.complete();
+      final ready = _ready = Completer<void>();
+      Future<void> start() => _start(
+        generation: generation,
+        ready: ready,
+        config: config,
+        plugins: List.of(_plugins),
+        tasks: List.of(afterFirstFrame),
+        timer: timer,
+      );
+      if (deferStartup) {
+        _onFirstFrame(generation, start);
+      } else {
+        await start();
+      }
     } on Object catch (error) {
       _bootReport = timer?.complete(error: error);
       // Take back what was registered, so that a retry starts from nothing.
@@ -267,6 +321,90 @@ class Nimvello {
       _plugins.clear();
       rethrow;
     }
+  }
+
+  static void _endStartup() {
+    _generation++;
+    if (_ready case final ready? when !ready.isCompleted) ready.complete();
+    _ready = null;
+  }
+
+  static void _onFirstFrame(int generation, Future<void> Function() start) {
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      if (generation != _generation) return;
+      // A frame before runApp painted nothing.
+      if (binding.rootElement == null) {
+        return _onFirstFrame(generation, start);
+      }
+      unawaited(start());
+    });
+    // Booting behind a splash page that is already up.
+    if (binding.rootElement != null) binding.ensureVisualUpdate();
+  }
+
+  /// The part of startup that the first frame doesn't need.
+  static Future<void> _start({
+    required int generation,
+    required Completer<void> ready,
+    required NimvelloConfig config,
+    required List<NimvelloPlugin> plugins,
+    required List<Future<void> Function()> tasks,
+    required BootTimer? timer,
+  }) async {
+    Future<void> step(
+      BootPhase phase,
+      String component,
+      Future<void> Function() body, {
+      String? parent,
+    }) async {
+      if (generation != _generation) return;
+      try {
+        if (timer == null) {
+          await body();
+        } else {
+          await timer.measure(component, body, phase: phase, parent: parent);
+        }
+      } catch (error, stackTrace) {
+        if (generation != _generation) return;
+        debugPrint(
+          'Startup step ${parent ?? component} failed: $error\n$stackTrace',
+        );
+      }
+    }
+
+    // Returns at once; the driver reconnects on its own.
+    await step(BootPhase.auth, 'resume', () async => auth.start());
+    await Future.wait([
+      if (config.notifications.enabled)
+        step(BootPhase.notifications, 'notifications', () async {
+          // Also false while a logout runs.
+          if (!auth.check) return;
+          await notify.initForUser(
+            prompt: config.notifications.requestPermissionAfterLogin,
+          );
+        }),
+      for (final p in plugins)
+        step(
+          BootPhase.plugin,
+          'after_first_frame',
+          () => p.afterFirstFrame(
+            NimvelloContext(config, timer: timer, component: p.name),
+          ),
+          parent: p.name,
+        ),
+      if (config.locales.any((l) => !Get.translations.containsKey(l)))
+        step(
+          BootPhase.app,
+          'translations',
+          () => loadTranslations([
+            for (final l in config.locales)
+              if (!Get.translations.containsKey(l)) l,
+          ]),
+        ),
+      for (final task in tasks) step(BootPhase.app, 'app_task', task),
+    ]);
+    if (!ready.isCompleted) ready.complete();
   }
 
   static Future<void> _bootServices({
@@ -317,14 +455,10 @@ class Nimvello {
     );
     put<StorageService>(storage);
 
-    if (config.locales.isNotEmpty) {
-      await loadTranslations(config.locales);
-      Get.fallbackLocale = toLocale(config.locales.first);
-      Get.locale = toLocale(
-        pickLocale(config.locales, storage.get<String>(_localeKey)),
-      );
-      _locale.value = Get.locale;
-    }
+    // Read while the session is restored below; neither needs the other.
+    final locales = config.locales.isEmpty
+        ? Future<void>.value()
+        : _loadLocale(config.locales, storage.get<String>(_localeKey));
 
     final api = NimvelloApiService(
       config: config,
@@ -369,7 +503,9 @@ class Nimvello {
         }
       },
     );
-    final auth = await measure(BootPhase.auth, 'auth', authService.init);
+    final restore = measure(BootPhase.auth, 'auth', authService.init);
+    await Future.wait<void>([locales, restore]);
+    final auth = await restore;
     put<AuthService>(auth);
     // A 401 during boot can't end the session yet: the logout hooks below are
     // missing and there is no page to leave. The next request ends it.
@@ -434,21 +570,6 @@ class Nimvello {
     if (auth.check && auth.currentUser.value != null) {
       feature.syncFromUserFeatures(auth.currentUser.value!.features);
     }
-    if (auth.check && config.notifications.enabled) {
-      try {
-        await measure(
-          BootPhase.notifications,
-          'notifications',
-          () => notify.initForUser(
-            prompt: config.notifications.requestPermissionAfterLogin,
-          ),
-        );
-      } catch (_) {
-        // A boot-time notification failure must not leave the locator
-        // partially initialized.
-      }
-    }
-
     // Two hooks, so that a hanging first one cannot skip the second.
     lifecycle
       ..register(LogoutHook(onBeforeLogout: _disposeNotificationsForLogout))
@@ -474,8 +595,14 @@ class Nimvello {
       _plugins.add(p);
     }
     api.onUnauthorized ??= onUnauthorized;
-    // Last, so that a driver that ends the session finds the logout hooks.
-    auth.start();
+  }
+
+  static Future<void> _loadLocale(List<String> locales, String? saved) async {
+    final current = pickLocale(locales, saved);
+    await loadTranslations({locales.first, current}.toList());
+    Get.fallbackLocale = toLocale(locales.first);
+    Get.locale = toLocale(current);
+    _locale.value = Get.locale;
   }
 }
 

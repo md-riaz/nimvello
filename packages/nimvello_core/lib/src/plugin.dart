@@ -14,8 +14,16 @@ abstract class NimvelloPlugin {
   /// Stable, unique identifier, e.g. 'nimvello_offline'. Used for introspection.
   String get name;
 
-  /// Wire the plugin's dependencies into the running app.
+  /// Wire the plugin's dependencies into the running app. The app waits for
+  /// this before its first frame, so only do what that frame needs.
   Future<void> register(NimvelloContext context);
+
+  /// Work that can wait until the app is on screen: platform channels, the
+  /// network, anything slow. `Nimvello.boot()` calls it once, after the first
+  /// frame, for all plugins at the same time, and nothing waits for it except
+  /// `Nimvello.ready`. An error is reported to the boot's `BootObserver` and
+  /// does not reach the app. `Nimvello.testBoot()` calls it before it returns.
+  Future<void> afterFirstFrame(NimvelloContext context) async {}
 }
 
 /// The surface a [NimvelloPlugin] uses to wire itself into the composition root,

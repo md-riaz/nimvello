@@ -71,8 +71,14 @@ class NotificationService {
   /// must not bring anything of the last user back.
   int _disposals = 0;
 
+  /// The start that runs now, whether it asks for a permission, and the part
+  /// of it that talks to the adapters.
+  Future<void>? _starting;
+  bool _startingWithPrompt = false;
+  Future<void>? _startingAdapters;
+
   /// Starts the adapters, listens for messages and taps, and loads the
-  /// notifications of the signed-in user.
+  /// notifications of the signed-in user. A call while one runs joins it.
   ///
   /// With [prompt] `false` nothing asks for a permission, and no device token
   /// is registered until [requestPermission] is called. `Nimvello.boot()` and
@@ -84,26 +90,55 @@ class NotificationService {
       if (prompt && !permissionGranted.value) await requestPermission();
       return;
     }
+    if (_starting case final running?) {
+      final asked = _startingWithPrompt;
+      final disposals = _disposals;
+      await running;
+      if (prompt && !asked && disposals == _disposals) {
+        if (!permissionGranted.value) await requestPermission();
+      }
+      return;
+    }
+
+    _startingWithPrompt = prompt;
+    final start = _initialize(prompt);
+    _starting = start;
+    try {
+      await start;
+    } finally {
+      if (identical(_starting, start)) _starting = null;
+    }
+  }
+
+  Future<void> _initialize(bool prompt) async {
     final disposals = _disposals;
 
     // Before init(), which may deliver the tap that launched the app.
     _listen();
-    await _start('Local notifications', () async {
-      await localAdapter.init();
-      if (prompt) await _requestLocalPermission();
-    });
-    await _start('Push notifications', () async {
-      await pushAdapter.init();
-      if (!prompt) return;
-      await _requestPushPermission();
-      if (permissionGranted.value) await registerDeviceToken();
-    });
+    final adapters = _startingAdapters = _startAdapters(prompt, disposals);
+    await adapters;
     if (disposals != _disposals) return;
     // For an adapter whose streams only exist after init().
     _listen();
 
     await fetch();
     if (disposals == _disposals) initialized.value = true;
+  }
+
+  Future<void> _startAdapters(bool prompt, int disposals) async {
+    // A logout can come at any await, and then nothing more may be asked for.
+    bool stale() => disposals != _disposals;
+    await _start('Local notifications', () async {
+      await localAdapter.init();
+      if (prompt && !stale()) await _requestLocalPermission();
+    });
+    if (stale()) return;
+    await _start('Push notifications', () async {
+      await pushAdapter.init();
+      if (!prompt || stale()) return;
+      await _requestPushPermission();
+      if (!stale() && permissionGranted.value) await registerDeviceToken();
+    });
   }
 
   /// Runs [start] and goes on without it when it fails: an adapter doesn't
@@ -382,9 +417,27 @@ class NotificationService {
     });
   }
 
+  /// Drops the listeners and whatever still runs, and tells the server
+  /// nothing. `Nimvello.reset()` calls this.
+  void abandon() {
+    _disposals++;
+    _pendingOpen = null;
+    _starting = null;
+    _tokenSubscription?.cancel().ignore();
+    _foregroundSubscription?.cancel().ignore();
+    _openedSubscription?.cancel().ignore();
+    _localTapSubscription?.cancel().ignore();
+  }
+
   Future<void> disposeForUser() async {
     _disposals++;
     _pendingOpen = null;
+    final starting = _startingAdapters;
+    _starting = null;
+    _startingAdapters = null;
+    // Let a start in flight finish, so that it cannot undo the teardown below.
+    // It may wait for a permission dialog, so not for long.
+    await starting?.timeout(_disposeTimeout, onTimeout: () {});
     // Deleting the token may announce a new one, which nobody wants.
     await _tokenSubscription?.cancel();
     _tokenSubscription = null;
