@@ -11,6 +11,7 @@
 
 ### Added
 
+- `nimvello new` writes a `README.md` for the app, `make:module --offline` prints what the server has to do, and `nimvello doctor` checks the Linux build tools.
 - `SecureStorageException` and `AuthService.secureStorageError`. See [When secure storage is unavailable](docs/auth.md#when-secure-storage-is-unavailable).
 - `AuthDriver` for sign-in without a token API, such as SIP REGISTER. `TokenApiAuthDriver` is the default, and stored sessions are restored as before. See [Custom drivers](docs/auth.md).
 - Connection status (`link`, `status`, `statusStream`), session end from the driver through `AuthSink`, multi-step sign-in, `FakeAuthDriver` and `NoAccessControl`. `apiBaseUrl` is optional.

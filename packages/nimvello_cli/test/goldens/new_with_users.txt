@@ -128,6 +128,61 @@ Rules:
 - No secrets in this file or in `.ai/`.
 - After a change run `dart format .`, `flutter analyze`, and the tests for what you touched.
 <!-- nimvello:agents:end -->
+--- added app/README.md
+# App
+
+A [Nimvello](https://github.com/md-riaz/nimvello) Flutter app.
+
+## Run
+
+```sh
+flutter pub get
+flutter run --dart-define=API_BASE_URL=https://your.server/api
+flutter test
+```
+
+If there are no platform folders yet, make them first with
+`flutter create --platforms=<list> .`.
+
+## API_BASE_URL
+
+The address of your API. `lib/main.dart` reads it at build time, so pass the same
+`--dart-define` to `flutter build`. Without it the app calls
+`https://api.example.com/api`, which is a placeholder.
+
+## Commands
+
+Run these from this folder. Without a global install of the CLI, write
+`dart run nimvello_cli` in place of `nimvello`.
+
+| Command | What it does |
+|---|---|
+| `nimvello make:module posts --crud` | Add a feature with list, detail, and form pages |
+| `nimvello make:module notes --offline` | Add one that also works without a connection, and print what the server has to do |
+| `nimvello make:auth` | Add login and logout |
+| `nimvello install <package>` | Add a Nimvello package |
+| `nimvello doctor` | Check the app's setup |
+| `nimvello help` | List all commands |
+
+## Platform needs
+
+- **Android:** Android 7.0 (API 24) or newer. A release build needs the
+  `android.permission.INTERNET` permission in
+  `android/app/src/main/AndroidManifest.xml`. `nimvello new` adds it; add it
+  yourself if you made the folder later.
+- **iOS:** build on macOS with Xcode.
+- **Web:** serve the app over HTTPS or from `localhost`, which secure storage
+  needs. An API on another origin has to allow the app's origin and the
+  `Authorization` and `Content-Type` headers (CORS).
+- **macOS:** the network entitlement `com.apple.security.network.client`, which
+  `nimvello new` adds, and Keychain access before you add a login:
+  `nimvello docs desktop`.
+- **Linux:** to build, `clang cmake ninja-build pkg-config libgtk-3-dev
+  liblzma-dev libsecret-1-dev`. Users need `libsecret-1-0` and a keyring such as
+  GNOME Keyring to stay signed in. `nimvello doctor` checks the build tools and
+  the runner.
+- **Windows:** Visual Studio with "Desktop development with C++" and the C++ ATL
+  component.
 --- added app/analysis_options.yaml
 include: package:flutter_lints/flutter.yaml
 
@@ -578,6 +633,7 @@ fc264d6505ac1ab7  app/.ai/api-contract.md
 293f36699074458e  app/.ai/project-context.md
 11d1fc2c065399fa  app/.ai/tasks.md
 2517e498644ea385  app/AGENTS.md
+fe6371a39d2321ea  app/README.md
 37c8a649bfdba99b  app/analysis_options.yaml
 7df3c6aae691a04b  app/lang/en.json
 0b09706c4c3b025f  app/lib/app/modules/dashboard/controllers/dashboard_controller.dart

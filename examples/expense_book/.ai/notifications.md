@@ -6,7 +6,7 @@ Nimvello notifications use:
 - NotificationRepository for Laravel API access.
 - FcmPushAdapter for remote push when Firebase is configured.
 - LocalNotificationAdapter for local display.
-- NoopPushAdapter for mock/noop mode during local development.
+- Without a push adapter, Nimvello uses `NoopPushAdapter`.
 - Feature-aware routing and permission-aware display.
 
 Rules:

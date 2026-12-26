@@ -293,7 +293,7 @@ Two rules keep reactions safe:
 
 ## A concrete example: the generated `users` module
 
-This is what `dart run nimvello_cli make:module users --crud` actually produces (see [Scaffolding](scaffolding.md) for the full file tree):
+This is what `nimvello make:module users --crud` actually produces (see [Scaffolding](scaffolding.md) for the full file tree):
 
 ```dart
 // 1. Repository — the only layer that calls Nimvello.api.

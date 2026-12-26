@@ -42,6 +42,7 @@ const _flutterStub = r'''#!/bin/sh
 echo "flutter $*" >> "$STUB_LOG"
 [ "$1" = create ] || exit 0
 res=android/app/src/main/res
+[ -f README.md ] || printf '# app\n\nA new Flutter project.\n' > README.md
 mkdir -p android/app/src/main $res/values $res/values-night $res/drawable $res/drawable-v21
 mkdir -p ios/Runner/Base.lproj ios/Runner/Assets.xcassets macos/Runner web
 printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <application android:label="app"/>\n</manifest>\n' > android/app/src/main/AndroidManifest.xml
@@ -130,6 +131,7 @@ void main() {
       s.write('app/pubspec.yaml', 'name: mine\n');
       s.write('app/lib/main.dart', '// mine\n');
       s.write('app/AGENTS.md', '# My rules\n');
+      s.write('app/README.md', '# My app\n');
       await s.run(['new', 'app', ..._quiet]);
       await s.run(['new', 'app', '--force', ..._quiet]);
     });

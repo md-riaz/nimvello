@@ -2,6 +2,25 @@
 /// online module.
 library;
 
+/// What the server of `make:module <name> --offline` has to do. It restates
+/// `OfflineFirstRepository` and `OfflineRequestQueue` of `nimvello_offline`.
+String offlineServerContract(String name) =>
+    '''
+
+Server contract (paths are relative to API_BASE_URL):
+- GET /$name answers all of the user's records, as a list or {"data": [...]}.
+  Do not paginate: the app deletes its records that the answer leaves out,
+  except those with a change that still waits.
+- POST /$name creates a record. The app makes its id, a UUID, and sends it in
+  the body. Keep that id. PUT and DELETE /$name/{id} change and delete it.
+- Every write has an Idempotency-Key header. Remember the key per user with your
+  answer, and answer a repeat with it without applying the write again. While
+  the first one still runs, answer 429.
+- After a 408, 429, or 5xx the app tries again. A 401 follows your auth setup.
+  Another 4xx, or "success": false, drops the write.
+- For a web app on another origin (CORS), allow GET, POST, PUT, DELETE and the
+  headers Authorization, Content-Type, and Idempotency-Key.\nDetails: `nimvello docs offline`.''';
+
 String offlineModel(String className) =>
     '''class ${className}Model {
   final String id;

@@ -39,14 +39,14 @@ tool/check_docs.sh         # verifies docs against shipped code
 tool/pub_get_all.sh --upgrade-locks
 ```
 
-In an app, `dart run nimvello_cli doctor` prints the required and detected Flutter/Dart versions and warns when either is below the baseline.
+In an app, `nimvello doctor` prints the required and detected Flutter/Dart versions and warns when either is below the baseline.
 
 ## Upgrading an app to this baseline
 
 1. `flutter upgrade`, then confirm with `flutter --version`.
 2. Set the `environment` block shown above in your `pubspec.yaml`.
 3. `flutter pub upgrade --major-versions`, then `flutter analyze` and `flutter test`.
-4. `dart run nimvello_cli doctor`.
+4. `nimvello doctor`.
 
 Dart 3.13 reports `unawaited_return_in_try_block` when a future returned inside a `try` needs to be awaited.
 

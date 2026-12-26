@@ -13,7 +13,7 @@ dart pub global activate --source git https://github.com/md-riaz/nimvello.git --
 nimvello new my_app
 ```
 
-The first line installs the CLI and is needed once. `nimvello new` runs `flutter create` for Android, iOS, and web, writes the app, and fetches its packages. It also gives Android release builds network access, which Flutter's template grants to debug builds only. Pass `--platforms=android,windows` to choose others; on macOS, `nimvello new` also adds the network entitlement. See [Build a Nimvello app for desktop](packages/desktop.md#build-a-nimvello-app-for-desktop). Pass `--no-platforms --no-pub-get` to write the app files only, which needs no Flutter. In a folder that already has a `pubspec.yaml` or `lib/main.dart`, `nimvello new` stops; `--force` overwrites the app files there and keeps the rest of `AGENTS.md`. It also refuses names that would break the app, such as `flutter`, `get`, `material`, or a Dart reserved word. Its `main()` prints [startup timings](performance.md) in debug and profile builds, and its Android, iOS and web launch screens have the background of its theme. The app includes a constructor-injected dashboard, a theme file, its texts in `lang/en.json` (see [Localization](localization.md)), `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). The generated `pubspec.yaml` declares `nimvello_flutter_ui` for the app's adaptive navigation and `nimvello_cli` as a dev dependency.
+The first line installs the CLI and is needed once. `nimvello new` runs `flutter create` for Android, iOS, and web, writes the app, and fetches its packages. It also gives Android release builds network access, which Flutter's template grants to debug builds only. Pass `--platforms=android,windows` to choose others; on macOS, `nimvello new` also adds the network entitlement. See [Build a Nimvello app for desktop](packages/desktop.md#build-a-nimvello-app-for-desktop). Pass `--no-platforms --no-pub-get` to write the app files only, which needs no Flutter. In a folder that already has a `pubspec.yaml` or `lib/main.dart`, `nimvello new` stops; `--force` overwrites the app files there and keeps the rest of `AGENTS.md`. It also refuses names that would break the app, such as `flutter`, `get`, `material`, or a Dart reserved word. Its `main()` prints [startup timings](performance.md) in debug and profile builds, and its Android, iOS and web launch screens have the background of its theme. The app includes a constructor-injected dashboard, a theme file, its texts in `lang/en.json` (see [Localization](localization.md)), `.ai/` context files, and an `AGENTS.md` with the managed lookup section described in [Agent Tooling](agent-tooling.md). It also writes a `README.md` that says how to run the app, set `API_BASE_URL`, and what each platform needs; a README that was there before is kept. The generated `pubspec.yaml` declares `nimvello_flutter_ui` for the app's adaptive navigation and `nimvello_cli` as a dev dependency.
 
 In `main()`, initialize Flutter before loading any configuration that needs platform bindings. Await `Nimvello.boot()`, then do any app-specific setup that needs Nimvello (such as registering feature flags or restoring app state). Resolve the startup route after its dependencies are ready, and pass it as `initialRoute` to the app widget in `runApp`. The default is `/dashboard` and the route starts directly after bootstrap. The app's `material_ui` `MaterialApp` uses `Get.key` so that `Nimvello.nav` and the generated `AppRouter.onGenerateRoute` use the same navigator.
 
@@ -47,7 +47,7 @@ The command keeps files that already exist, so it is safe to run again. When the
 ## Scaffold a theme
 
 ```sh
-dart run nimvello_cli make:theme --preset meadow --font "Inter"
+nimvello make:theme --preset meadow --font "Inter"
 ```
 
 Writes `lib/resources/theme/app_theme.dart` with light and dark themes from
@@ -61,7 +61,7 @@ theme file.
 Generate a complete feature module for any resource:
 
 ```sh
-dart run nimvello_cli make:module users --crud
+nimvello make:module users --crud
 ```
 
 Writes `lib/app/modules/users/` containing:
@@ -179,6 +179,7 @@ nimvello make:module notes --offline title body:text:nullable
 
 This writes the same seven files as `--crud`, for records that live in the [local database](packages/db.md) first. The list opens without a connection, and what the user creates, edits, or deletes meanwhile is sent when the connection is back.
 
+- With `--offline`, it prints what your server has to do: take the app's ids, apply a write only once by its `Idempotency-Key`, allow the headers in CORS, and list all records without pages. See [Offline-first](packages/offline.md#your-server-must-apply-a-write-only-once).
 - It installs `nimvello_db` and `nimvello_offline` if the app lacks them, and has the app say when the server refuses a change that was sent later.
 - `lib/database/migrations/create_notes_migration.dart` makes the table, and `lib/database/schema.dart` lists it. A logout empties the table.
 - The repository extends [`OfflineFirstRepository`](packages/offline.md#offline-first-reactive-local-store--write-sync). The index page listens to the table, and `pull()` syncs with the server when the page opens and on a refresh.
@@ -240,15 +241,15 @@ A `--full` module has `UsersCreatePage` and `UsersEditPage` in place of `UsersFo
 ## Run a health check
 
 ```sh
-dart run nimvello_cli doctor
+nimvello doctor
 ```
 
-Read-only checks against the current directory: `pubspec.yaml` exists and depends on `nimvello`; `lib/main.dart` exists and calls `Nimvello.boot(...)`; any installable plugin package (see `nimvello install`, below) that's already a pubspec dependency but isn't actually wired into `Nimvello.boot(plugins: [...])`; and the detected Dart/Flutter versions against the required baseline (Dart >=3.14.0, Flutter >=3.50.0 — see [Toolchain baseline](toolchain.md)). A missing/misconfigured `nimvello` dependency is a hard failure (nonzero exit); everything else — missing `main.dart`, a missing `Nimvello.boot()` call, an unwired plugin, a Flutter or Dart SDK that is missing or below the baseline — is reported as a warning and still exits `0`.
+Read-only checks against the current directory: `pubspec.yaml` exists and depends on `nimvello`; `lib/main.dart` exists and calls `Nimvello.boot(...)`; any installable plugin package (see `nimvello install`, below) that's already a pubspec dependency but isn't actually wired into `Nimvello.boot(plugins: [...])`; and the detected Dart/Flutter versions against the required baseline (Dart >=3.14.0, Flutter >=3.50.0 — see [Toolchain baseline](toolchain.md)). On Linux, in an app with a `linux/` folder, it also looks for `clang++`, `cmake`, `ninja`, `pkg-config`, GTK 3, and `libsecret-1`. A missing/misconfigured `nimvello` dependency is a hard failure (nonzero exit); everything else — missing `main.dart`, a missing `Nimvello.boot()` call, an unwired plugin, a Flutter or Dart SDK that is missing or below the baseline — is reported as a warning and still exits `0`.
 
 ## Install a plugin package
 
 ```sh
-dart run nimvello_cli install nimvello_offline
+nimvello install nimvello_offline
 ```
 
 Adds the package to `pubspec.yaml`, wires its plugin into `Nimvello.boot(plugins: [...])` in `lib/main.dart`, and runs `pub get` — the Laravel-style "install and it's wired for you" step. Pass `--no-wire` to skip editing `main.dart` or `--no-pub-get` to skip fetching dependencies.
@@ -263,20 +264,20 @@ When `nimvello` uses a path or Git dependency, the installed package uses the sa
 
 | Command | What it does |
 |---|---|
-| `nimvello_cli new <name>` | Create an app that is ready to run |
-| `nimvello_cli make:auth` | Add login, its route and guard, and logout |
-| `nimvello_cli make:theme [--preset <preset>] [--font <family>] [--force]` | Generate light and dark themes from a preset |
-| `nimvello_cli make:lang <locale>` | Add a language from `lang/en.json` |
-| `nimvello_cli make:module <name> --crud` | Generate a full CRUD module |
-| `nimvello_cli make:module <name> --offline` | Generate a CRUD module that works without a connection |
-| `nimvello_cli make:module <name> <field>:<type>... --crud` | Generate the module with these [fields](#fields) |
-| `nimvello_cli make:module <name> --form` | Add a form page to a module without `--crud` |
-| `nimvello_cli make:module <name> --crud --full` | Generate the module with a service and a data source as well |
-| `nimvello_cli make:notifications` | Generate a notifications page and badge over `Nimvello.notify` |
-| `nimvello_cli install:push --fcm` | Add FCM push setup files |
-| `nimvello_cli install:push --local` | Add local notifications setup files |
-| `nimvello_cli install <package>` | Install a Nimvello plugin package: add the dependency, wire it into `Nimvello.boot()`, and run `pub get` |
-| `nimvello_cli doctor` | Check the `nimvello` dependency, `Nimvello.boot()` wiring, unwired installed plugins, and the Flutter/Dart versions against the required baseline |
+| `nimvello new <name>` | Create an app that is ready to run |
+| `nimvello make:auth` | Add login, its route and guard, and logout |
+| `nimvello make:theme [--preset <preset>] [--font <family>] [--force]` | Generate light and dark themes from a preset |
+| `nimvello make:lang <locale>` | Add a language from `lang/en.json` |
+| `nimvello make:module <name> --crud` | Generate a full CRUD module |
+| `nimvello make:module <name> --offline` | Generate a CRUD module that works without a connection |
+| `nimvello make:module <name> <field>:<type>... --crud` | Generate the module with these [fields](#fields) |
+| `nimvello make:module <name> --form` | Add a form page to a module without `--crud` |
+| `nimvello make:module <name> --crud --full` | Generate the module with a service and a data source as well |
+| `nimvello make:notifications` | Generate a notifications page and badge over `Nimvello.notify` |
+| `nimvello install:push --fcm` | Add FCM push setup files |
+| `nimvello install:push --local` | Add local notifications setup files |
+| `nimvello install <package>` | Install a Nimvello plugin package: add the dependency, wire it into `Nimvello.boot()`, and run `pub get` |
+| `nimvello doctor` | Check the `nimvello` dependency, `Nimvello.boot()` wiring, unwired installed plugins, the Linux runner and build tools, and the Flutter/Dart versions against the required baseline |
 
 See [CLI Commands →](commands.md) for the full reference including package-level `flutter analyze` and `flutter test` commands.
 

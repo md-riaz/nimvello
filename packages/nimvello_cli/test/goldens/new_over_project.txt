@@ -502,6 +502,7 @@ fc264d6505ac1ab7  app/.ai/api-contract.md
 293f36699074458e  app/.ai/project-context.md
 11d1fc2c065399fa  app/.ai/tasks.md
 9d0978d94e4ccb11  app/AGENTS.md
+2e3d42327b97a91b  app/README.md
 37c8a649bfdba99b  app/analysis_options.yaml
 7df3c6aae691a04b  app/lang/en.json
 0b09706c4c3b025f  app/lib/app/modules/dashboard/controllers/dashboard_controller.dart

@@ -11,6 +11,21 @@ Created lib/database/migrations/create_notes_migration.dart
 Added CreateNotesMigration to lib/database/schema.dart.
 Registered /notes in lib/app/routes/app_router.dart and the app navigation.
 Created CRUD module: notes
+
+Server contract (paths are relative to API_BASE_URL):
+- GET /notes answers all of the user's records, as a list or {"data": [...]}.
+  Do not paginate: the app deletes its records that the answer leaves out,
+  except those with a change that still waits.
+- POST /notes creates a record. The app makes its id, a UUID, and sends it in
+  the body. Keep that id. PUT and DELETE /notes/{id} change and delete it.
+- Every write has an Idempotency-Key header. Remember the key per user with your
+  answer, and answer a repeat with it without applying the write again. While
+  the first one still runs, answer 429.
+- After a 408, 429, or 5xx the app tries again. A 401 follows your auth setup.
+  Another 4xx, or "success": false, drops the write.
+- For a web app on another origin (CORS), allow GET, POST, PUT, DELETE and the
+  headers Authorization, Content-Type, and Idempotency-Key.
+Details: `nimvello docs offline`.
 --- tools
 flutter pub get
 --- changed .ai/module-map.json
@@ -784,6 +799,21 @@ exit: 0
 CRUD routes for /notes are already registered.
 Created CRUD module: notes
 
+Server contract (paths are relative to API_BASE_URL):
+- GET /notes answers all of the user's records, as a list or {"data": [...]}.
+  Do not paginate: the app deletes its records that the answer leaves out,
+  except those with a change that still waits.
+- POST /notes creates a record. The app makes its id, a UUID, and sends it in
+  the body. Keep that id. PUT and DELETE /notes/{id} change and delete it.
+- Every write has an Idempotency-Key header. Remember the key per user with your
+  answer, and answer a repeat with it without applying the write again. While
+  the first one still runs, answer 429.
+- After a 408, 429, or 5xx the app tries again. A 401 follows your auth setup.
+  Another 4xx, or "success": false, drops the write.
+- For a web app on another origin (CORS), allow GET, POST, PUT, DELETE and the
+  headers Authorization, Content-Type, and Idempotency-Key.
+Details: `nimvello docs offline`.
+
 === tree
 f7958f20329f5b53  .ai/agent-rules.md
 fc264d6505ac1ab7  .ai/api-contract.md
@@ -794,6 +824,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
+fe6371a39d2321ea  README.md
 37c8a649bfdba99b  analysis_options.yaml
 211fcddd9be1beff  lang/en.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
