@@ -751,7 +751,7 @@ typedef Callback = void Function(int);
       final app = p.join(dir.path, 'shop');
       final main = File(p.join(app, 'lib', 'main.dart')).readAsStringSync();
       expect(main, contains('return MaterialApp('));
-      expect(main, contains('feedback: const MaterialFeedback()'));
+      expect(main, contains('feedback: const MaterialFeedbackPresenter()'));
       final theme = File(
         p.join(app, 'lib', 'resources', 'theme', 'app_theme.dart'),
       ).readAsStringSync();

@@ -12,6 +12,7 @@
 ### Added
 
 - `nimvello new` writes a `README.md` for the app, `make:module --offline` prints what the server has to do, and `nimvello doctor` checks the Linux build tools.
+- `MaterialFeedbackPresenter` in `package:nimvello/material.dart` and `FakeFeedback` in `package:nimvello/testing.dart`. `nimvello new` and the examples use the shipped presenter. An app generated earlier keeps working; to switch, delete its `MaterialFeedback` class, `messengerKey` and `scaffoldMessengerKey`, import `package:nimvello/material.dart`, pass `feedback: const MaterialFeedbackPresenter()`, and keep `navigatorKey: Get.key`. `nimvello` now depends on `material_ui`. One difference from the old generated class: `confirm` before the app's navigator is mounted throws a `StateError` instead of answering `false`.
 - `SecureStorageException` and `AuthService.secureStorageError`. See [When secure storage is unavailable](docs/auth.md#when-secure-storage-is-unavailable).
 - `AuthDriver` for sign-in without a token API, such as SIP REGISTER. `TokenApiAuthDriver` is the default, and stored sessions are restored as before. See [Custom drivers](docs/auth.md).
 - Connection status (`link`, `status`, `statusStream`), session end from the driver through `AuthSink`, multi-step sign-in, `FakeAuthDriver` and `NoAccessControl`. `apiBaseUrl` is optional.

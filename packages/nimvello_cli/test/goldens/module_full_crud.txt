@@ -801,7 +801,7 @@ b68cf939e2250213  lib/app/modules/posts/posts_routes.dart
 fe7ff60aa8a07d31  lib/app/modules/posts/services/posts_service.dart
 3de302b18eb16569  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-8d96ffdfff7352ea  lib/main.dart
+96381acbb43709ac  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
 7d688d64fd904e99  test/modules/posts/posts_controller_test.dart

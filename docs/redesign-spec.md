@@ -77,7 +77,7 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 | WP | Goal | Done when |
 |---|---|---|
 | 1.1 (done) | Put this spec and the convention in `docs/`, link it from `AGENTS.md` and `docs/architecture.md` | `tool/check_docs.sh` passes |
-| 1.2 | Ship `MaterialFeedbackPresenter` and `FakeFeedback` | The generator and all examples drop their own presenters |
+| 1.2 (done) | Ship `MaterialFeedbackPresenter` and `FakeFeedback` | The generator and all examples drop their own presenters |
 | 1.3 | Fix generated routing: `Get.currentRoute` and `Get.arguments` stay empty, and `authOnly`/`guestOnly` cannot run under the generated `MaterialApp` | A widget test on a generated app covers route, arguments, duplicate push and a guard. The CLI prints no advice that cannot work |
 | 1.4 | Generators and examples use `Nimvello.nav` and `Nimvello.feedback` | No `Navigator`, `showDialog` or `Get.to` in generated output (`bin/nimvello_cli.dart`, `bin/offline_module.dart`) |
 | 1.5 ∥ | CLI tells the truth | `make:module` refuses outside an app; `install` reports wiring only when it wired; `make:module --crud` leaves language files alone when it keeps a module; a malformed language file changes nothing; `make:agents --dry-run` writes nothing |

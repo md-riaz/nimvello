@@ -219,7 +219,7 @@ e3da9e21db3e3121  lib/app/modules/auth/auth_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 b535a98f83c01098  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-8d96ffdfff7352ea  lib/main.dart
+96381acbb43709ac  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart

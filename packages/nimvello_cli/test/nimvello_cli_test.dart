@@ -387,7 +387,7 @@ void main() {
     final created = await run(['new', 'sample', ..._appFilesOnly]);
     expect(created.exitCode, 0, reason: created.stderr.toString());
     final main = File('${app.path}/sample/lib/main.dart').readAsStringSync();
-    expect(main, contains('scaffoldMessengerKey: messengerKey'));
+    expect(main, contains('feedback: const MaterialFeedbackPresenter()'));
     expect(main, contains('navigatorKey: Get.key'));
     expect(
       File('${app.path}/sample/test/widget_test.dart').readAsStringSync(),

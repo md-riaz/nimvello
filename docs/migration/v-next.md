@@ -1,6 +1,6 @@
 # Next major migration
 
-Core is UI-agnostic. Register an app-owned `FeedbackPresenter` with `Nimvello.boot(feedback: ...)`; `Nimvello.feedback` exposes it. Without one, messages are ignored and confirmation throws. See [architecture](../architecture.md).
+Core is UI-agnostic. Register a `FeedbackPresenter` (the shipped `MaterialFeedbackPresenter` or your own) with `Nimvello.boot(feedback: ...)`; `Nimvello.feedback` exposes it. Without one, messages are ignored and confirmation throws. See [architecture](../architecture.md).
 
 | Removed or renamed | Replacement |
 |---|---|

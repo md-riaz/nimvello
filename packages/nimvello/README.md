@@ -27,7 +27,7 @@ attachments with sensible defaults — but every default is overridable.
   notification centre with a no-op adapter for dev/testing
 - **Media attachments** — pick → upload → submit flow with progress, retry, and
   a built-in `LaravelMediaAdapter` for Laravel Media Library endpoints
-- **Feedback** — app-injected `FeedbackPresenter` for messages and confirmations
+- **Feedback** — app-injected `FeedbackPresenter` for messages and confirmations, with `MaterialFeedbackPresenter` in `package:nimvello/material.dart` and `FakeFeedback` in `package:nimvello/testing.dart`
 - **Storage** — `StorageService` wrapping `SharedPreferences` and
   `FlutterSecureStorage` with typed JSON helpers and generic `setSecure` /
   `getSecure` / `removeSecure` key-value storage

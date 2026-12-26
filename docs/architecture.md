@@ -14,7 +14,7 @@ Every capability has one entry point, one contract, a fake and typed failures. T
 
 ## UI boundary
 
-Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Nimvello.boot. Without a presenter, messages are no-ops and confirmation throws. nimvello_flutter_ui is an optional Material theme foundation; see [nimvello_flutter_ui](packages/ui.md).
+Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Nimvello.boot. Without a presenter, messages are no-ops and confirmation throws. `package:nimvello/material.dart` has `MaterialFeedbackPresenter`, a library apart from `nimvello.dart` so that the main export stays UI-free. It shows snack bars and dialogs on the navigator of `Get.key`, or of the `navigatorKey` you pass; before that navigator is mounted it drops messages and `confirm` throws. In tests, `FakeFeedback` from `package:nimvello/testing.dart` records them: `Nimvello.testBoot(feedback: FakeFeedback(confirms: true))`. nimvello_flutter_ui is an optional Material theme foundation; see [nimvello_flutter_ui](packages/ui.md).
 
 [nimvello_core](packages/core.md) owns the shared plugin and logout lifecycle
 contracts. The umbrella composes configuration and HTTP integration.

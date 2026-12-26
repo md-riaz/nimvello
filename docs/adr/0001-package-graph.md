@@ -21,7 +21,7 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 | `core` | 3 | 3 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_media, nimvello_notifications, nimvello_storage | auth, config, features, feedback, http, localization, notifications, permissions, routing, validation |
 | `data` | 3 | 3 | get, nimvello_core, nimvello_http | core, support, validation |
 | `features` | 1 | 1 | flutter, get | core |
-| `feedback` | 1 | 1 | — | — |
+| `feedback` | 3 | 1 | get, material_ui | — |
 | `http` | 1 | 1 | nimvello_http, nimvello_storage | config |
 | `localization` | 1 | 1 | flutter, get | — |
 | `media` | 1 | 1 | dio, get, nimvello_media | http |
@@ -41,7 +41,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 <!-- generated:package-graph source=packages/*/pubspec.yaml — do not edit; run tool/check_docs.sh --write -->
 | Package | Depends on (local) | Depends on (pub) |
 |---|---|---|
-| `nimvello` | `nimvello_auth`, `nimvello_core`, `nimvello_http`, `nimvello_media`, `nimvello_notifications`, `nimvello_storage` | `dio`, `get` |
+| `nimvello` | `nimvello_auth`, `nimvello_core`, `nimvello_http`, `nimvello_media`, `nimvello_notifications`, `nimvello_storage` | `dio`, `get`, `material_ui` |
 | `nimvello_app_updates` | — | `in_app_update_flutter`, `material_ui`, `url_launcher` |
 | `nimvello_auth` | `nimvello_http`, `nimvello_storage` | `get` |
 | `nimvello_cli` | — | `path`, `pub_semver`, `yaml` |
