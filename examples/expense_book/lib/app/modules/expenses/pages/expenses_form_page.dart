@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Obx;
+import 'package:nimvello/nimvello.dart' show Nimvello, NimvelloTrans, Obx;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DateFormField;
 
@@ -40,12 +40,12 @@ class _ExpensesFormPageState extends State<ExpensesFormPage> {
         ? await controller.create(data)
         : await controller.updateRecord(id, data);
     if (saved == null || !mounted) return;
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
     } else {
-      navigator.pushReplacementNamed<void, void>(ExpensesRoutes.index);
+      Nimvello.nav.off<void>(ExpensesRoutes.index);
     }
   }
 

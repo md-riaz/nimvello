@@ -176,7 +176,7 @@ class NotesRepository extends OfflineFirstRepository<NotesModel, String> {
 }
 --- added lib/app/modules/notes/pages/notes_form_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Obx;
+import 'package:nimvello/nimvello.dart' show NimvelloTrans, Nimvello, Obx;
 
 import '../notes_controller.dart';
 import '../notes_model.dart';
@@ -215,12 +215,12 @@ class _NotesFormPageState extends State<NotesFormPage> {
         ? await controller.create(data)
         : await controller.updateRecord(id, data);
     if (saved == null || !mounted) return;
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
     } else {
-      navigator.pushReplacementNamed<void, void>(NotesRoutes.index);
+      Nimvello.nav.off<void>(NotesRoutes.index);
     }
   }
 
@@ -266,7 +266,7 @@ class _NotesFormPageState extends State<NotesFormPage> {
 }
 --- added lib/app/modules/notes/pages/notes_index_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+import 'package:nimvello/nimvello.dart' show NimvelloTrans, ConfirmationRequest, Nimvello;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
 
@@ -297,20 +297,19 @@ class _NotesIndexPageState extends State<NotesIndexPage> {
     if (!widget.controller.loading.value) widget.controller.pull();
   }
 
-  void _open(String route) => Navigator.of(context).pushNamed<void>(route);
+  void _open(String route) => Nimvello.nav.to<void>(route);
 
   Future<void> _delete(String id) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('common.confirm_delete'.trans()),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text('common.cancel'.trans())),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text('common.delete'.trans())),
-        ],
+    final confirmed = await Nimvello.feedback.confirm(
+      ConfirmationRequest(
+        title: 'common.delete'.trans(),
+        message: 'common.confirm_delete'.trans(),
+        confirmLabel: 'common.delete'.trans(),
+        cancelLabel: 'common.cancel'.trans(),
+        destructive: true,
       ),
     );
-    if (confirmed == true) await widget.controller.destroy(id);
+    if (confirmed) await widget.controller.destroy(id);
   }
 
   @override
@@ -514,16 +513,13 @@ class AppRouter {
     if (destinations.length < 2) return body;
     final routes = destinations.keys.toList();
     final selected = routes.indexOf(route);
-    return Builder(
-      builder: (context) => AdaptiveShell(
-        destinations: destinations.values.toList(),
-        selectedIndex: selected,
-        onDestinationSelected: (index) {
-          if (index == selected) return;
-          Navigator.of(context).pushNamedAndRemoveUntil<void>(routes[index], (_) => false);
-        },
-        body: body,
-      ),
+    return AdaptiveShell(
+      destinations: destinations.values.toList(),
+      selectedIndex: selected,
+      onDestinationSelected: (index) {
+        if (index != selected) Nimvello.nav.offAll<void>(routes[index]);
+      },
+      body: body,
     );
   }
 
@@ -797,10 +793,10 @@ dd3dd1f9702f94f3  lib/app/modules/notes/notes_controller.dart
 d58b6f5652b990f5  lib/app/modules/notes/notes_model.dart
 e4f4aa9922bea457  lib/app/modules/notes/notes_module.dart
 6770eff4957a2ef3  lib/app/modules/notes/notes_repository.dart
-f26f9a8e8da05fd5  lib/app/modules/notes/pages/notes_form_page.dart
-aa081b5d8c9b2d02  lib/app/modules/notes/pages/notes_index_page.dart
+72beab0b81b6702d  lib/app/modules/notes/pages/notes_form_page.dart
+61857516db921338  lib/app/modules/notes/pages/notes_index_page.dart
 127ba61943158fcd  lib/app/modules/notes/pages/notes_show_page.dart
-28f7ee1346876dc6  lib/app/routes/app_router.dart
+0bd92f9fcaaa4c16  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
 e6fa57b9c66c2a1c  lib/database/migrations/create_notes_migration.dart
 2c42fd25f25529af  lib/database/schema.dart

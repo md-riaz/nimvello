@@ -1031,6 +1031,7 @@ void _makeModule(List<String> raw) {
           Directory(p.join(base, 'services')).existsSync());
   // The small CRUD scaffold already has a form page.
   final form = args.contains('--form') && (full || !crud);
+  final formRoute = _FormRoute(name, className, full: full);
   final controllerPath = full
       ? 'controllers/${name}_controller.dart'
       : '${name}_controller.dart';
@@ -1178,10 +1179,7 @@ void _makeModule(List<String> raw) {
       _formControllerTest(name, className, testImportBase),
     );
   }
-  final formPage = full
-      ? 'const ${className}FormPage()'
-      : '${className}FormPage(controller: widget.controller)';
-  var retainedSource = false;
+  final kept = <String>{};
   for (final entry in files.entries) {
     final path = p.join(base, entry.key);
     final wireForm = form && entry.key == indexPath;
@@ -1194,15 +1192,13 @@ void _makeModule(List<String> raw) {
             })['']
           : null,
     )) {
-      retainedSource = true;
+      kept.add(entry.key);
       if (wireForm) {
         stdout.writeln(
-          'If the form is not already linked, add this import to $path:\n'
-          "import '${name}_form_page.dart';\n"
-          'Then add an Open form button to AppBar.actions and use this '
-          'as its onPressed callback:\n'
-          '() => Navigator.of(context).push(MaterialPageRoute<void>('
-          'builder: (_) => $formPage))',
+          'If the form is not already linked, add an Open form button to '
+          'AppBar.actions in $path and use this as its onPressed callback, '
+          'with Nimvello imported from package:nimvello/nimvello.dart:\n'
+          "() => Nimvello.nav.to<void>('${formRoute.path}')",
         );
       }
     }
@@ -1215,12 +1211,53 @@ void _makeModule(List<String> raw) {
       title,
       full: full,
       textIds: offline,
-      retainedSource: retainedSource,
+      retainedSource: kept.isNotEmpty,
+    );
+  }
+  if (form) {
+    // The route builds the page, and in a small module its controller.
+    _wireFormRoute(
+      formRoute,
+      compatible:
+          !kept.contains('pages/${name}_form_page.dart') &&
+          (full || !kept.contains(routesPath)),
     );
   }
   _addToModuleMap(name, '/$name');
   stdout.writeln('Created ${crud ? 'CRUD ' : ''}module: $name');
   if (args.contains('--offline')) stdout.writeln(offlineServerContract(name));
+}
+
+/// The route of the page that `make:module --form` adds, with what
+/// `app_router.dart` needs to open it.
+class _FormRoute {
+  _FormRoute(String name, String className, {required bool full})
+    // In a `--full` module, `/create` belongs to the CRUD create page.
+    : path = '/$name/${full ? 'form' : 'create'}',
+      pattern = "(['', '$name', '${full ? 'form' : 'create'}'], _)",
+      page = '${className}FormPage',
+      imports = [
+        if (!full) "import '../modules/$name/${name}_module.dart';",
+        "import '../modules/$name/pages/${name}_form_page.dart';",
+      ].join('\n'),
+      builder = full
+          ? '''MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => const ${className}FormPage(),
+      )'''
+          : '''page(
+        settings,
+        create: ${className}Module.controller,
+        builder: (controller) => ${className}FormPage(controller: controller),
+      )''';
+
+  final String path;
+  final String pattern;
+  final String page;
+  final String imports;
+  final String builder;
+
+  String get routeCase => '      $pattern => $builder,';
 }
 
 /// The fields among the arguments of `make:module`, or only `name`.
@@ -1459,11 +1496,22 @@ void _wireCrudRoutes(
 }) {
   final path = p.join('lib', 'app', 'routes', 'app_router.dart');
   final file = File(path);
-  final source =
-      FileSystemEntity.typeSync(path, followLinks: false) ==
-          FileSystemEntityType.file
-      ? file.readAsStringSync()
-      : '';
+  var source = _readRouter(path);
+  // A small module that had only `--form` has the create route already, in the
+  // exact words of the CLI. The CRUD routes replace it.
+  if (!full) {
+    final form = _FormRoute(name, className, full: false);
+    final newline = source.contains('\r\n') ? '\r\n' : '\n';
+    final added = [
+      for (final text in [form.imports, form.routeCase])
+        '${text.replaceAll('\n', newline)}$newline',
+    ];
+    if (added.every(source.contains)) {
+      for (final text in added) {
+        source = source.replaceFirst(text, '');
+      }
+    }
+  }
   final moduleImport = '../modules/$name/${name}_module.dart';
   final indexRoute = '${className}Routes.index';
   final indexCase = "(['', '$name'], _)";
@@ -1533,15 +1581,11 @@ void _wireCrudRoutes(
 
   final appRoutes = File(p.join('lib', 'app', 'routes', 'app_routes.dart'));
   final reservedPath = RegExp('''["']/$name(?:["'/])''');
-  final inserts = {
+  final updated = _insertAtMarkers(source, {
     _crudImportsMarker: imports,
     _crudRoutesMarker: routes,
     _crudDestinationsMarker: destination,
-  };
-  final markers = {
-    for (final marker in inserts.keys)
-      marker: RegExp('^${RegExp.escape(marker)}(?=\\r?\$)', multiLine: true),
-  };
+  });
   if (retainedSource ||
       source.contains(moduleImport) ||
       source.contains('${className}Routes') ||
@@ -1552,7 +1596,7 @@ void _wireCrudRoutes(
       reservedPath.hasMatch(source) ||
       (appRoutes.existsSync() &&
           reservedPath.hasMatch(appRoutes.readAsStringSync())) ||
-      markers.values.any((pattern) => pattern.allMatches(source).length != 1)) {
+      updated == null) {
     stdout.writeln(
       'Register /$name, /$name/create, /$name/<id> and '
       '/$name/<id>/edit in your app router using ${className}Module.controller. '
@@ -1560,17 +1604,63 @@ void _wireCrudRoutes(
     );
     return;
   }
-
-  final newline = source.contains('\r\n') ? '\r\n' : '\n';
-  var updated = source;
-  for (final entry in inserts.entries) {
-    updated = updated.replaceFirst(
-      markers[entry.key]!,
-      '${entry.value.replaceAll('\n', newline)}$newline${entry.key}',
-    );
-  }
   file.writeAsStringSync(updated);
   stdout.writeln('Registered /$name in $path and the app navigation.');
+}
+
+String _readRouter(String path) =>
+    FileSystemEntity.typeSync(path, followLinks: false) ==
+        FileSystemEntityType.file
+    ? File(path).readAsStringSync()
+    : '';
+
+/// [source] with each text of [inserts] above its marker line, or `null` when a
+/// marker is not there exactly once.
+String? _insertAtMarkers(String source, Map<String, String> inserts) {
+  final newline = source.contains('\r\n') ? '\r\n' : '\n';
+  var updated = source;
+  for (final MapEntry(key: marker, value: text) in inserts.entries) {
+    final line = RegExp('^${RegExp.escape(marker)}(?=\\r?\$)', multiLine: true);
+    if (line.allMatches(source).length != 1) return null;
+    updated = updated.replaceFirst(
+      line,
+      '${text.replaceAll('\n', newline)}$newline$marker',
+    );
+  }
+  return updated;
+}
+
+void _wireFormRoute(_FormRoute route, {required bool compatible}) {
+  final path = p.join('lib', 'app', 'routes', 'app_router.dart');
+  final source = _readRouter(path);
+  if (source.contains(route.pattern) && source.contains(route.page)) {
+    stdout.writeln('The route ${route.path} is already registered.');
+    return;
+  }
+  final updated = _insertAtMarkers(source, {
+    // The CRUD routes of a --full module do not import the form page.
+    _crudImportsMarker: route.imports,
+    _crudRoutesMarker: route.routeCase,
+  });
+  final taken = RegExp('''["']${route.path}["'/?]''');
+  if (!compatible ||
+      updated == null ||
+      source.contains(route.pattern) ||
+      !source.contains('return switch ((segments, id)) {') ||
+      taken.hasMatch(source) ||
+      taken.hasMatch(
+        _readIfExists(File(p.join('lib', 'app', 'routes', 'app_routes.dart'))),
+      )) {
+    stdout.writeln(
+      'Register ${route.path} in your app router, or the button that opens the '
+      'form finds no page. In a generated router, this case does it:\n'
+      '${route.routeCase}\n'
+      'with these imports:\n${route.imports}',
+    );
+    return;
+  }
+  File(path).writeAsStringSync(updated);
+  stdout.writeln('Registered ${route.path} in $path.');
 }
 
 void _makeAuth(List<String> arguments) {
@@ -2779,16 +2869,13 @@ ${withUsers ? usersDestination : ''}    // nimvello:crud-destinations
     if (destinations.length < 2) return body;
     final routes = destinations.keys.toList();
     final selected = routes.indexOf(route);
-    return Builder(
-      builder: (context) => AdaptiveShell(
-        destinations: destinations.values.toList(),
-        selectedIndex: selected,
-        onDestinationSelected: (index) {
-          if (index == selected) return;
-          Navigator.of(context).pushNamedAndRemoveUntil<void>(routes[index], (_) => false);
-        },
-        body: body,
-      ),
+    return AdaptiveShell(
+      destinations: destinations.values.toList(),
+      selectedIndex: selected,
+      onDestinationSelected: (index) {
+        if (index != selected) Nimvello.nav.offAll<void>(routes[index]);
+      },
+      body: body,
     );
   }
 
@@ -3194,13 +3281,23 @@ String _indexPage(
   final page = _indexPageTemplate(name, className, title, crud);
   if (!form) return page;
   final button =
-      "IconButton(tooltip: 'Open form', icon: const Icon(Icons.edit_note), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ${className}FormPage()))),";
+      "IconButton(tooltip: 'Open form', icon: const Icon(Icons.edit_note), onPressed: () => Nimvello.nav.to<void>('/$name/form')),";
   return _substitute(
-    "import '${name}_form_page.dart';\n$page",
+    crud ? page : _importNimvello(page),
     crud ? 'actions: <Widget>[' : "appBar: AppBar(title: const Text('$title'))",
     crud
         ? 'actions: <Widget>[$button'
         : "appBar: AppBar(title: const Text('$title'), actions: [$button])",
+  );
+}
+
+/// An index without CRUD, which has no import of Nimvello yet.
+String _importNimvello(String page) {
+  const material = "import 'package:material_ui/material_ui.dart';\n";
+  return _substitute(
+    page,
+    material,
+    "${material}import 'package:nimvello/nimvello.dart' show Nimvello;\n",
   );
 }
 
@@ -3381,16 +3478,11 @@ String _smallIndexPage(
     _indexPageTemplate(name, className, title, crud),
   );
   if (!form) return page;
-  final model = "import '../${name}_model.dart';\n";
   const build = '  @override\n  Widget build(';
   final create =
       '''
   Future<void> _create() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ${className}FormPage(controller: widget.controller),
-      ),
-    );
+    await Nimvello.nav.to<void>('/$name/create');
     if (!mounted) return;
     setState(() {
       _items = widget.controller.load();
@@ -3401,18 +3493,14 @@ String _smallIndexPage(
   final appBar = "AppBar(title: const Text('$title')";
   const button =
       "IconButton(tooltip: 'Create', onPressed: _create, icon: const Icon(Icons.add))";
-  var result = _substitute(
-    page,
-    model,
-    "${model}import '${name}_form_page.dart';\n",
-  );
+  var result = _importNimvello(page);
   result = _substitute(result, build, '$create$build');
   return _substitute(result, appBar, '$appBar, actions: [$button]');
 }
 
 String _smallFormPage(String name, String className, String title) =>
     '''import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show Obx;
+import 'package:nimvello/nimvello.dart' show Nimvello, Obx;
 
 import '../${name}_controller.dart';
 import '../${name}_model.dart';
@@ -3451,12 +3539,12 @@ class _${className}FormPageState extends State<${className}FormPage> {
         ? await controller.create(data)
         : await controller.updateRecord(id, data);
     if (saved == null || !mounted) return;
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
     } else {
-      navigator.pushReplacementNamed<void, void>(${className}Routes.index);
+      Nimvello.nav.off<void>(${className}Routes.index);
     }
   }
 
@@ -3564,7 +3652,7 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
   }
 
   return r'''import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show Obx;
+import 'package:nimvello/nimvello.dart' show ConfirmationRequest, Nimvello, Obx;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
 
@@ -3599,22 +3687,21 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
 
   Future<void> _open(String route) async {
     if (widget.controller.loading.value) return;
-    await Navigator.of(context).pushNamed<void>(route);
+    await Nimvello.nav.to<void>(route);
     if (mounted) _refresh();
   }
 
   Future<void> _delete(int id) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete this record?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
-        ],
+    final confirmed = await Nimvello.feedback.confirm(
+      ConfirmationRequest(
+        title: 'Delete',
+        message: 'Delete this record?',
+        confirmLabel: 'Delete',
+        cancelLabel: 'Cancel',
+        destructive: true,
       ),
     );
-    if (confirmed != true || !mounted || widget.controller.loading.value) return;
+    if (!confirmed || !mounted || widget.controller.loading.value) return;
     final deleted = await widget.controller.destroy(id);
     if (widget.controller.error.value.isNotEmpty) return;
     if (deleted && mounted) _refresh();
@@ -3767,7 +3854,7 @@ class _{{className}}ShowPageState extends State<{{className}}ShowPage> {
 
 String _createPage(String name, String className, String title) =>
     r'''import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show Obx;
+import 'package:nimvello/nimvello.dart' show Nimvello, Obx;
 
 import '../controllers/{{name}}_controller.dart';
 import '../{{name}}_routes.dart';
@@ -3796,12 +3883,12 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
       'name': _nameController.text.trim(),
     });
     if (widget.controller.error.value.isNotEmpty || created == null || !mounted) return;
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
     } else {
-      navigator.pushReplacementNamed<void, void>({{className}}Routes.index);
+      Nimvello.nav.off<void>({{className}}Routes.index);
     }
   }
 
@@ -3837,7 +3924,7 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
 
 String _editPage(String name, String className, String title) =>
     r'''import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show Obx;
+import 'package:nimvello/nimvello.dart' show Nimvello, Obx;
 
 import '../controllers/{{name}}_controller.dart';
 import '../models/{{name}}_model.dart';
@@ -3871,12 +3958,12 @@ class _{{className}}EditPageState extends State<{{className}}EditPage> {
       'name': _name,
     });
     if (widget.controller.error.value.isNotEmpty || updated == null || !mounted) return;
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
     } else {
-      navigator.pushReplacementNamed<void, void>({{className}}Routes.index);
+      Nimvello.nav.off<void>({{className}}Routes.index);
     }
   }
 

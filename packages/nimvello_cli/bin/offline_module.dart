@@ -68,6 +68,7 @@ class ${className}Repository extends OfflineFirstRepository<${className}Model, S
 
 String offlineIndexPage(String name, String className, String title) =>
     '''import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart' show ConfirmationRequest, Nimvello;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
 
@@ -98,20 +99,19 @@ class _${className}IndexPageState extends State<${className}IndexPage> {
     if (!widget.controller.loading.value) widget.controller.pull();
   }
 
-  void _open(String route) => Navigator.of(context).pushNamed<void>(route);
+  void _open(String route) => Nimvello.nav.to<void>(route);
 
   Future<void> _delete(String id) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete this record?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
-        ],
+    final confirmed = await Nimvello.feedback.confirm(
+      ConfirmationRequest(
+        title: 'Delete',
+        message: 'Delete this record?',
+        confirmLabel: 'Delete',
+        cancelLabel: 'Cancel',
+        destructive: true,
       ),
     );
-    if (confirmed == true) await widget.controller.destroy(id);
+    if (confirmed) await widget.controller.destroy(id);
   }
 
   @override

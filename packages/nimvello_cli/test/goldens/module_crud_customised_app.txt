@@ -52,7 +52,7 @@ Created CRUD module: posts
 }
 --- added lib/app/modules/posts/pages/posts_form_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Obx;
+import 'package:nimvello/nimvello.dart' show NimvelloTrans, Nimvello, Obx;
 
 import '../posts_controller.dart';
 import '../posts_model.dart';
@@ -91,12 +91,12 @@ class _PostsFormPageState extends State<PostsFormPage> {
         ? await controller.create(data)
         : await controller.updateRecord(id, data);
     if (saved == null || !mounted) return;
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
     } else {
-      navigator.pushReplacementNamed<void, void>(PostsRoutes.index);
+      Nimvello.nav.off<void>(PostsRoutes.index);
     }
   }
 
@@ -142,7 +142,7 @@ class _PostsFormPageState extends State<PostsFormPage> {
 }
 --- added lib/app/modules/posts/pages/posts_index_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Obx;
+import 'package:nimvello/nimvello.dart' show NimvelloTrans, ConfirmationRequest, Nimvello, Obx;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
 
@@ -177,22 +177,21 @@ class _PostsIndexPageState extends State<PostsIndexPage> {
 
   Future<void> _open(String route) async {
     if (widget.controller.loading.value) return;
-    await Navigator.of(context).pushNamed<void>(route);
+    await Nimvello.nav.to<void>(route);
     if (mounted) _refresh();
   }
 
   Future<void> _delete(int id) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('common.confirm_delete'.trans()),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text('common.cancel'.trans())),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text('common.delete'.trans())),
-        ],
+    final confirmed = await Nimvello.feedback.confirm(
+      ConfirmationRequest(
+        title: 'common.delete'.trans(),
+        message: 'common.confirm_delete'.trans(),
+        confirmLabel: 'common.delete'.trans(),
+        cancelLabel: 'common.cancel'.trans(),
+        destructive: true,
       ),
     );
-    if (confirmed != true || !mounted || widget.controller.loading.value) return;
+    if (!confirmed || !mounted || widget.controller.loading.value) return;
     final deleted = await widget.controller.destroy(id);
     if (widget.controller.error.value.isNotEmpty) return;
     if (deleted && mounted) _refresh();
@@ -491,14 +490,14 @@ bceedd0aefe2ed9b  lang/en.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
-fae2d681ef9347d7  lib/app/modules/posts/pages/posts_form_page.dart
-f95feade7c7ccda6  lib/app/modules/posts/pages/posts_index_page.dart
+a353173adcf176ef  lib/app/modules/posts/pages/posts_form_page.dart
+0f0e8c29c41ed2f5  lib/app/modules/posts/pages/posts_index_page.dart
 29a5592aab49bce9  lib/app/modules/posts/pages/posts_show_page.dart
 079d5dcaf6cce9f5  lib/app/modules/posts/posts_controller.dart
 5fb7e47f25046c27  lib/app/modules/posts/posts_model.dart
 4f69e4434cbebce0  lib/app/modules/posts/posts_module.dart
 e69b4d1b84e53310  lib/app/modules/posts/posts_repository.dart
-f415bd185c3141f1  lib/app/routes/app_router.dart
+699d07667123fe59  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
 3dad4bc80f3629d4  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart

@@ -2,6 +2,7 @@ $ nimvello make:module posts --full --crud --form
 exit: 0
 --- stdout
 Registered /posts in lib/app/routes/app_router.dart and the app navigation.
+Registered /posts/form in lib/app/routes/app_router.dart.
 Created CRUD module: posts
 --- changed .ai/module-map.json
 {
@@ -238,7 +239,7 @@ class PostsModel {
 }
 --- added lib/app/modules/posts/pages/posts_create_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Obx;
+import 'package:nimvello/nimvello.dart' show NimvelloTrans, Nimvello, Obx;
 
 import '../controllers/posts_controller.dart';
 import '../posts_routes.dart';
@@ -267,12 +268,12 @@ class _PostsCreatePageState extends State<PostsCreatePage> {
       'name': _nameController.text.trim(),
     });
     if (widget.controller.error.value.isNotEmpty || created == null || !mounted) return;
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
     } else {
-      navigator.pushReplacementNamed<void, void>(PostsRoutes.index);
+      Nimvello.nav.off<void>(PostsRoutes.index);
     }
   }
 
@@ -303,7 +304,7 @@ class _PostsCreatePageState extends State<PostsCreatePage> {
 }
 --- added lib/app/modules/posts/pages/posts_edit_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Obx;
+import 'package:nimvello/nimvello.dart' show NimvelloTrans, Nimvello, Obx;
 
 import '../controllers/posts_controller.dart';
 import '../models/posts_model.dart';
@@ -337,12 +338,12 @@ class _PostsEditPageState extends State<PostsEditPage> {
       'name': _name,
     });
     if (widget.controller.error.value.isNotEmpty || updated == null || !mounted) return;
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
     } else {
-      navigator.pushReplacementNamed<void, void>(PostsRoutes.index);
+      Nimvello.nav.off<void>(PostsRoutes.index);
     }
   }
 
@@ -421,9 +422,8 @@ class _PostsFormPageState extends State<PostsFormPage> {
   );
 }
 --- added lib/app/modules/posts/pages/posts_index_page.dart
-import 'posts_form_page.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Obx;
+import 'package:nimvello/nimvello.dart' show NimvelloTrans, ConfirmationRequest, Nimvello, Obx;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
 
@@ -458,22 +458,21 @@ class _PostsIndexPageState extends State<PostsIndexPage> {
 
   Future<void> _open(String route) async {
     if (widget.controller.loading.value) return;
-    await Navigator.of(context).pushNamed<void>(route);
+    await Nimvello.nav.to<void>(route);
     if (mounted) _refresh();
   }
 
   Future<void> _delete(int id) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('common.confirm_delete'.trans()),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text('common.cancel'.trans())),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text('common.delete'.trans())),
-        ],
+    final confirmed = await Nimvello.feedback.confirm(
+      ConfirmationRequest(
+        title: 'common.delete'.trans(),
+        message: 'common.confirm_delete'.trans(),
+        confirmLabel: 'common.delete'.trans(),
+        cancelLabel: 'common.cancel'.trans(),
+        destructive: true,
       ),
     );
-    if (confirmed != true || !mounted || widget.controller.loading.value) return;
+    if (!confirmed || !mounted || widget.controller.loading.value) return;
     final deleted = await widget.controller.destroy(id);
     if (widget.controller.error.value.isNotEmpty) return;
     if (deleted && mounted) _refresh();
@@ -491,7 +490,7 @@ class _PostsIndexPageState extends State<PostsIndexPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text('posts.title'.trans()),
-        actions: <Widget>[IconButton(tooltip: 'common.open_form'.trans(), icon: const Icon(Icons.edit_note), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PostsFormPage()))),
+        actions: <Widget>[IconButton(tooltip: 'common.open_form'.trans(), icon: const Icon(Icons.edit_note), onPressed: () => Nimvello.nav.to<void>('/posts/form')),
           IconButton(tooltip: 'common.refresh'.trans(), onPressed: _refresh, icon: const Icon(Icons.refresh)),
           Obx(() => IconButton(
             tooltip: 'common.create'.trans(),
@@ -665,6 +664,7 @@ import '../modules/posts/pages/posts_index_page.dart';
 import '../modules/posts/pages/posts_create_page.dart';
 import '../modules/posts/pages/posts_show_page.dart';
 import '../modules/posts/pages/posts_edit_page.dart';
+import '../modules/posts/pages/posts_form_page.dart';
 // nimvello:crud-imports
 import 'app_routes.dart';
 
@@ -719,6 +719,10 @@ class AppRouter {
         create: PostsModule.controller,
         builder: (controller) => PostsEditPage(controller: controller, id: id),
       ),
+      (['', 'posts', 'form'], _) => MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => const PostsFormPage(),
+      ),
       // nimvello:crud-routes
       _ => null,
     };
@@ -738,16 +742,13 @@ class AppRouter {
     if (destinations.length < 2) return body;
     final routes = destinations.keys.toList();
     final selected = routes.indexOf(route);
-    return Builder(
-      builder: (context) => AdaptiveShell(
-        destinations: destinations.values.toList(),
-        selectedIndex: selected,
-        onDestinationSelected: (index) {
-          if (index == selected) return;
-          Navigator.of(context).pushNamedAndRemoveUntil<void>(routes[index], (_) => false);
-        },
-        body: body,
-      ),
+    return AdaptiveShell(
+      destinations: destinations.values.toList(),
+      selectedIndex: selected,
+      onDestinationSelected: (index) {
+        if (index != selected) Nimvello.nav.offAll<void>(routes[index]);
+      },
+      body: body,
     );
   }
 
@@ -857,15 +858,15 @@ e61a28e917144c9d  lib/app/modules/posts/controllers/posts_form_controller.dart
 24e1d9350a630954  lib/app/modules/posts/data/posts_remote_data_source.dart
 fcb37629ca24df5b  lib/app/modules/posts/data/posts_repository.dart
 5fb7e47f25046c27  lib/app/modules/posts/models/posts_model.dart
-58c8ddcdaddd527e  lib/app/modules/posts/pages/posts_create_page.dart
-771e21276df241c4  lib/app/modules/posts/pages/posts_edit_page.dart
+6b9ab4c73cb69b92  lib/app/modules/posts/pages/posts_create_page.dart
+b603aa2cd8b3600a  lib/app/modules/posts/pages/posts_edit_page.dart
 726153774970abd4  lib/app/modules/posts/pages/posts_form_page.dart
-bd6c698cbc294fe9  lib/app/modules/posts/pages/posts_index_page.dart
+745b2fb8c7651dd0  lib/app/modules/posts/pages/posts_index_page.dart
 6de430157dc5b0e8  lib/app/modules/posts/pages/posts_show_page.dart
 fdf95454247161fc  lib/app/modules/posts/posts_module.dart
 b68cf939e2250213  lib/app/modules/posts/posts_routes.dart
 fe7ff60aa8a07d31  lib/app/modules/posts/services/posts_service.dart
-3de302b18eb16569  lib/app/routes/app_router.dart
+30eebf7dff983958  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
 3dad4bc80f3629d4  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart

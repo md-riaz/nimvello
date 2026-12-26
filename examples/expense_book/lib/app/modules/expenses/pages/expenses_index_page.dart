@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+import 'package:nimvello/nimvello.dart'
+    show ConfirmationRequest, Nimvello, NimvelloTrans;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
 
@@ -30,26 +31,19 @@ class _ExpensesIndexPageState extends State<ExpensesIndexPage> {
     if (!widget.controller.loading.value) widget.controller.pull();
   }
 
-  void _open(String route) => Navigator.of(context).pushNamed<void>(route);
+  void _open(String route) => Nimvello.nav.to<void>(route);
 
   Future<void> _delete(String id) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('common.confirm_delete'.trans()),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('common.cancel'.trans()),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text('common.delete'.trans()),
-          ),
-        ],
+    final confirmed = await Nimvello.feedback.confirm(
+      ConfirmationRequest(
+        title: 'common.delete'.trans(),
+        message: 'common.confirm_delete'.trans(),
+        confirmLabel: 'common.delete'.trans(),
+        cancelLabel: 'common.cancel'.trans(),
+        destructive: true,
       ),
     );
-    if (confirmed == true) await widget.controller.destroy(id);
+    if (confirmed) await widget.controller.destroy(id);
   }
 
   @override

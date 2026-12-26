@@ -103,7 +103,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
-33a25bd343633e22  lib/app/routes/app_router.dart
+6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 7bd6fae0860618f5  pubspec.yaml

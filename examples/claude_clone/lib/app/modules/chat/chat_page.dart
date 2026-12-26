@@ -275,7 +275,7 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
                 icon: Icons.drive_file_rename_outline,
                 label: 'Rename',
                 onTap: () {
-                  Navigator.pop(context);
+                  Nimvello.nav.back<void>();
                   controller.renameConversation();
                 },
               ),
@@ -283,7 +283,7 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
                 icon: isStarred ? Icons.star : Icons.star_border,
                 label: isStarred ? 'Remove star' : 'Star conversation',
                 onTap: () {
-                  Navigator.pop(context);
+                  Nimvello.nav.back<void>();
                   controller.toggleStar();
                 },
               ),
@@ -291,7 +291,7 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
                 icon: Icons.delete_sweep_outlined,
                 label: 'Clear history',
                 onTap: () {
-                  Navigator.pop(context);
+                  Nimvello.nav.back<void>();
                   controller.clearHistory();
                 },
               ),
@@ -300,7 +300,7 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
                 label: 'Delete conversation',
                 color: scheme.error,
                 onTap: () {
-                  Navigator.pop(context);
+                  Nimvello.nav.back<void>();
                   controller.deleteConversation();
                 },
               ),
