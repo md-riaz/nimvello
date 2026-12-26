@@ -518,7 +518,9 @@ class AppApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: Get.key,
-      navigatorObservers: [GetObserver()],
+      // Feeds Get.currentRoute and Get.arguments, so that Nimvello.nav
+      // doesn't push the route that is already open.
+      navigatorObservers: [GetObserver(null, Get.routing)],
       title: 'App',
       debugShowCheckedModeBanner: false,
       locale: Nimvello.locale,
@@ -1125,7 +1127,7 @@ e89e695dfac7ed2e  app/lib/app/modules/dashboard/pages/dashboard_page.dart
 cf8dbb4b61eb6d72  app/lib/app/modules/users/users_module.dart
 117951152b393b30  app/lib/app/routes/app_router.dart
 7b2b97b15c4f0112  app/lib/app/routes/app_routes.dart
-b63bb6b0444066e4  app/lib/main.dart
+c3861fe00001babc  app/lib/main.dart
 d27d9ebcf9f8c8bd  app/lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  app/pubspec.yaml
 7d931ee99aff398a  app/test/modules/auth/auth_flow_test.dart

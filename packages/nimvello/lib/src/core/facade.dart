@@ -134,7 +134,10 @@ class Nimvello {
   // Route guard shorthands — use directly in GetPage.middlewares:
   //
   //   GetPage(name: '/home',  page: () => HomePage(),  middlewares: Nimvello.authOnly)
-  //   GetPage(name: '/login', page: () => LoginPage(), middlewares: Nimvello.guestOnly)
+  //   GetPage(name: '/login', page: () => LoginPage(), middlewares: Nimvello.guestOnly())
+  //
+  // Only GetMaterialApp runs them. An app with a MaterialApp checks
+  // Nimvello.auth.check where its router builds the page.
   // ---------------------------------------------------------------------------
 
   /// Requires the user to be authenticated; redirects to login otherwise.
