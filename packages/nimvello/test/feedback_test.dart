@@ -2,6 +2,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nimvello/nimvello.dart' hide NotificationConfig;
+import 'package:nimvello/testing.dart';
 import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 class _Presenter implements FeedbackPresenter {
@@ -88,5 +89,23 @@ void main() {
     Get.reset();
     await Nimvello.boot(config: config);
     expect(() => Nimvello.feedback.confirm(request), throwsStateError);
+  });
+
+  test('FakeFeedback records what testBoot code shows', () async {
+    final feedback = FakeFeedback();
+    await Nimvello.testBoot(feedback: feedback);
+    addTearDown(Nimvello.reset);
+
+    final controller = _Controller();
+    await controller.run(() async => 1, successMessage: 'saved');
+    await controller.run<int>(() async => throw StateError('failed'));
+
+    expect(feedback.successes, ['saved']);
+    expect(feedback.errors.single, contains('failed'));
+    expect(await Nimvello.feedback.confirm(request), isFalse);
+    feedback.confirms = true;
+    expect(await Nimvello.feedback.confirm(request), isTrue);
+    expect(feedback.confirmations, [request, request]);
+    expect(() => feedback.errors.add('x'), throwsUnsupportedError);
   });
 }

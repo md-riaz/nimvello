@@ -275,7 +275,7 @@ a43ea595cdc9d1c0  lib/app/modules/posts/posts_module.dart
 e69b4d1b84e53310  lib/app/modules/posts/posts_repository.dart
 33a25bd343633e22  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-8d96ffdfff7352ea  lib/main.dart
+96381acbb43709ac  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
 7d688d64fd904e99  test/modules/posts/posts_controller_test.dart

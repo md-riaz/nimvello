@@ -39,13 +39,12 @@ Set up local notifications. Run `nimvello install nimvello_local_notifications` 
 --- changed lib/main.dart
 import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
 import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/material.dart';
 import 'package:nimvello/nimvello.dart';
 
 import 'app/routes/app_router.dart';
 import 'app/routes/app_routes.dart';
 import 'resources/theme/app_theme.dart';
-
-final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 // Everything awaited before runApp delays the first frame. Don't add awaits
 // here: put slow work in boot's `afterFirstFrame`, or in the
@@ -56,7 +55,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Nimvello.boot(
     timer: timer,
-    feedback: const MaterialFeedback(),
+    feedback: const MaterialFeedbackPresenter(),
     config: const NimvelloConfig(
       appName: 'App',
       apiBaseUrl: String.fromEnvironment(
@@ -82,43 +81,6 @@ class PrintStartup extends BootObserver {
       debugPrint('$measurement');
 }
 
-class MaterialFeedback implements FeedbackPresenter {
-  const MaterialFeedback();
-
-  void _show(String message) {
-    messengerKey.currentState?.showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  @override
-  void success(String message) => _show(message);
-
-  @override
-  void error(String message) => _show(message);
-
-  @override
-  Future<bool> confirm(ConfirmationRequest request) async {
-    final context = Get.key.currentContext;
-    if (context == null) return false;
-    return await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(request.title),
-        content: Text(request.message),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(request.cancelLabel)),
-          TextButton(
-            style: request.destructive
-                ? TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error)
-                : null,
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(request.confirmLabel),
-          ),
-        ],
-      ),
-    ) ?? false;
-  }
-}
-
 class AppApp extends StatelessWidget {
   const AppApp({this.initialRoute = AppRoutes.dashboard, super.key});
 
@@ -127,7 +89,6 @@ class AppApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      scaffoldMessengerKey: messengerKey,
       navigatorKey: Get.key,
       navigatorObservers: [GetObserver()],
       title: 'App',
@@ -178,7 +139,7 @@ da78519615fc9d5b  docs/reminders/web.md
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 33a25bd343633e22  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-394fd902cfa6271d  lib/main.dart
+156d82004c45cfd7  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart

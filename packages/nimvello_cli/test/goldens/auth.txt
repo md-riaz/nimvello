@@ -456,7 +456,7 @@ e3da9e21db3e3121  lib/app/modules/auth/auth_module.dart
 e89e695dfac7ed2e  lib/app/modules/dashboard/pages/dashboard_page.dart
 6b6fd7bcffc9975d  lib/app/routes/app_router.dart
 e711150b14e44868  lib/app/routes/app_routes.dart
-8d96ffdfff7352ea  lib/main.dart
+96381acbb43709ac  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
 7d931ee99aff398a  test/modules/auth/auth_flow_test.dart

@@ -13,6 +13,7 @@ import 'package:sample/app/modules/labels/pages/labels_index_page.dart';
 import 'package:sample/app/modules/posts/posts_module.dart';
 import 'package:sample/app/routes/app_router.dart';
 import 'package:sample/main.dart';
+import 'package:nimvello/material.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart' show AdaptiveShell, ResponsiveDataTable;
 
@@ -102,7 +103,7 @@ class ProbeController extends NimvelloController {
 }
 
 void main() {
-  setUp(() => Nimvello.testBoot(locales: ['en'], feedback: const MaterialFeedback()));
+  setUp(() => Nimvello.testBoot(locales: ['en'], feedback: const MaterialFeedbackPresenter()));
   tearDown(Nimvello.reset);
 
   testWidgets('the app accepts an initial route chosen after boot', (
@@ -370,7 +371,7 @@ void main() {
           ),
         );
 
-    expect(await confirm(destructive: true), isFalse);
+    await expectLater(confirm(destructive: true), throwsStateError);
     await tester.pumpWidget(const SampleApp());
 
     final destructive = confirm(destructive: true);
@@ -410,7 +411,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saved'), findsOneWidget);
     expect(find.text('Try again'), findsNothing);
-    messengerKey.currentState!.hideCurrentSnackBar();
+    ScaffoldMessenger.of(Get.key.currentContext!).hideCurrentSnackBar();
     await tester.pumpAndSettle();
     expect(find.text('Try again'), findsOneWidget);
   });

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/material.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:sample/app/modules/auth/pages/login_page.dart';
 import 'package:sample/main.dart';
@@ -64,7 +65,7 @@ void main() {
   late Backend backend;
 
   setUp(() async {
-    await Nimvello.testBoot(locales: ['en'], feedback: const MaterialFeedback());
+    await Nimvello.testBoot(locales: ['en'], feedback: const MaterialFeedbackPresenter());
     backend = Backend();
     Nimvello.api.dio.httpClientAdapter = backend;
   });

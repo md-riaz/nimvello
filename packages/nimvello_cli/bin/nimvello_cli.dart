@@ -2591,13 +2591,12 @@ linter:
 String _main(String packageName, String title, String initialRoute) =>
     r'''import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
 import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/material.dart';
 import 'package:nimvello/nimvello.dart';
 
 import 'app/routes/app_router.dart';
 import 'app/routes/app_routes.dart';
 import 'resources/theme/app_theme.dart';
-
-final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 // Everything awaited before runApp delays the first frame. Don't add awaits
 // here: put slow work in boot's `afterFirstFrame`, or in the
@@ -2608,7 +2607,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Nimvello.boot(
     timer: timer,
-    feedback: const MaterialFeedback(),
+    feedback: const MaterialFeedbackPresenter(),
     config: const NimvelloConfig(
       appName: '{{title}}',
       apiBaseUrl: String.fromEnvironment(
@@ -2636,43 +2635,6 @@ class PrintStartup extends BootObserver {
       debugPrint('$measurement');
 }
 
-class MaterialFeedback implements FeedbackPresenter {
-  const MaterialFeedback();
-
-  void _show(String message) {
-    messengerKey.currentState?.showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  @override
-  void success(String message) => _show(message);
-
-  @override
-  void error(String message) => _show(message);
-
-  @override
-  Future<bool> confirm(ConfirmationRequest request) async {
-    final context = Get.key.currentContext;
-    if (context == null) return false;
-    return await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(request.title),
-        content: Text(request.message),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(request.cancelLabel)),
-          TextButton(
-            style: request.destructive
-                ? TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error)
-                : null,
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(request.confirmLabel),
-          ),
-        ],
-      ),
-    ) ?? false;
-  }
-}
-
 class {{appClass}} extends StatelessWidget {
   const {{appClass}}({this.initialRoute = AppRoutes.{{initialRoute}}, super.key});
 
@@ -2681,7 +2643,6 @@ class {{appClass}} extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      scaffoldMessengerKey: messengerKey,
       navigatorKey: Get.key,
       navigatorObservers: [GetObserver()],
       title: '{{title}}',
