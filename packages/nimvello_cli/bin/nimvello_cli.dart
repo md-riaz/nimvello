@@ -1354,7 +1354,8 @@ class _Translator {
 
 Map<String, dynamic> _readLanguageFile(File file) {
   try {
-    final content = jsonDecode(file.readAsStringSync());
+    // Decoded here, so that other bytes than UTF-8 are a FormatException too.
+    final content = jsonDecode(utf8.decode(file.readAsBytesSync()));
     if (content is Map<String, dynamic>) return content;
   } on FormatException {
     // Reported below.
@@ -1506,9 +1507,15 @@ void _wireCrudRoutes(
         builder: (controller) => $className${editPage}Page(controller: controller, id: id),
       ),''';
   // The map of an app from an earlier version is const.
+  // Only looks for the name. A module with plain texts does not read lang/, so
+  // a file that is not UTF-8 must not stop it here.
+  final english = File(p.join('lang', 'en.json'));
   final translated =
       source.contains(_destinationsGetter) &&
-      _readIfExists(File(p.join('lang', 'en.json'))).contains('"$name"');
+      english.existsSync() &&
+      utf8
+          .decode(english.readAsBytesSync(), allowMalformed: true)
+          .contains('"$name"');
   final destination =
       '''    $indexRoute: ShellDestination(
       icon: Icons.folder_outlined,

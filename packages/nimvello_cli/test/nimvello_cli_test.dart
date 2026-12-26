@@ -29,10 +29,13 @@ void main() {
       return file;
     }
 
+    // Latin-1 keeps every byte, so it also reads a file that is not UTF-8.
     Map<String, String> snapshot() => {
       for (final entry in app.listSync(recursive: true).whereType<File>())
-        entry.path: entry.readAsStringSync(),
+        entry.path: entry.readAsStringSync(encoding: latin1),
     };
+    // `{"a":"é"}` saved as Latin-1.
+    final notUtf8 = latin1.encode('{"a":"\u00e9"}');
 
     setUp(() => app = Directory.systemTemp.createTempSync('nimvello_truth_'));
     tearDown(() => app.deleteSync(recursive: true));
@@ -85,8 +88,8 @@ void main() {
       file('lib/main.dart', 'void main() { Nimvello.boot(); }\n');
       file('lang/en.json', '{}\n');
       file('lang/aa.json', '{}\n');
-      for (final broken in ['{oops', '[]']) {
-        file('lang/bn.json', broken);
+      for (final broken in [utf8.encode('{oops'), utf8.encode('[]'), notUtf8]) {
+        file('lang/bn.json', '').writeAsBytesSync(broken);
         final before = snapshot();
         for (final args in [
           ['make:module', 'posts', '--crud'],
@@ -101,10 +104,29 @@ void main() {
         }
       }
       file('lang/bn.json').deleteSync();
-      file('lang/en.json', '{oops');
-      final before = snapshot();
-      expect((await run(['make:lang', 'bn'])).exitCode, 64);
-      expect(snapshot(), before);
+      for (final broken in [utf8.encode('{oops'), notUtf8]) {
+        file('lang/en.json', '').writeAsBytesSync(broken);
+        final before = snapshot();
+        final result = await run(['make:lang', 'bn']);
+        expect(result.exitCode, 64);
+        expect(result.stderr, contains('en.json is not a JSON object'));
+        expect(snapshot(), before);
+      }
+    });
+
+    test('a module with plain texts does not need lang/ to be UTF-8', () async {
+      file('pubspec.yaml', _appPubspec);
+      file(
+        'lib/app/routes/app_router.dart',
+        'static Map<String, ShellDestination> get _destinations => {\n',
+      );
+      expect((await run(['make:module', 'posts', '--crud'])).exitCode, 0);
+      file('lang/en.json', '').writeAsBytesSync(notUtf8);
+
+      final result = await run(['make:module', 'posts', '--crud']);
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(file('lang/en.json').readAsBytesSync(), notUtf8);
     });
 
     test('make:agents --dry-run writes nothing', () async {
