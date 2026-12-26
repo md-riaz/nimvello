@@ -1153,7 +1153,10 @@ void _makeModule(List<String> raw) {
     for (final MapEntry(:key, :value) in sources.entries)
       key: withFields(value, fields),
   };
-  translator.addTextsOf(plain);
+  // A rerun that adds no file keeps the module, so also its language files.
+  if (sources.keys.any((path) => !File(p.join(base, path)).existsSync())) {
+    translator.addTextsOf(plain);
+  }
   final files = translator.translate(plain);
   final testBase = p.join('test', 'modules', name);
   if (offline) _addOfflineTable(name, fields);

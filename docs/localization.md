@@ -33,7 +33,7 @@ In an app with `lang/en.json`, `make:auth` and `make:module` put the texts of th
 }
 ```
 
-Every other file in `lang/` gets the same English texts, ready to translate. A text that is already there stays. A module that was made with plain texts keeps them when you run the command again. A language file that is not a JSON object stops the command before it changes anything.
+Every other file in `lang/` gets the same English texts, ready to translate. A text that is already there stays. A module that was made with plain texts keeps them when you run the command again. A run that adds no new file to a module leaves `lang/` as it is. A language file that is not a JSON object stops the command before it changes anything.
 
 ## Add a language
 

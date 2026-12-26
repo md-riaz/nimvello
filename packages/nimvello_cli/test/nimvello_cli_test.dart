@@ -51,6 +51,17 @@ void main() {
       }
     });
 
+    test('a rerun that keeps a module leaves lang/ alone', () async {
+      file('pubspec.yaml', 'name: app\ndependencies:\n  nimvello: any\n');
+      final lang = file('lang/en.json', '{}');
+      final make = ['make:module', 'posts', '--crud'];
+      expect((await run(make)).exitCode, 0);
+      const own = '{"posts":{"title":"Mine"}}';
+      lang.writeAsStringSync(own);
+      expect((await run(make)).exitCode, 0);
+      expect(lang.readAsStringSync(), own);
+    });
+
     test('install reports wiring only when it wired', () async {
       for (final (main, wired) in [
         (null, false),
