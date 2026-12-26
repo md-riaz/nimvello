@@ -433,12 +433,18 @@ class AuthService extends GetxService {
       if (previous == null && _isAnotherUsers(saved.principal)) {
         await _replaceStoredUser();
       }
-      await _saveSecret(saved, onLost: () => secretLost = true);
+      await _saveSecret(
+        saved,
+        // No logout runs while a sign-in is stored, so this read is safe.
+        before: previous != null ? previousSecret : await _storedSecret(),
+        onLost: () => secretLost = true,
+      );
       secretStored = true;
       await _saveProfile(saved);
       // The driver can change the session while it is saved.
       while (sink.updated != null && !identical(sink.updated, saved)) {
-        await _save(saved = sink.updated!);
+        final before = saved.secret;
+        await _save(saved = sink.updated!, before: before);
       }
     } catch (error) {
       await _discard(saved);
@@ -535,29 +541,41 @@ class AuthService extends GetxService {
     }
   }
 
-  Future<void> _save(AuthSession session) async {
-    await _saveSecret(session);
+  Future<String?> _storedSecret() async {
+    try {
+      return await tokenStore.getToken();
+    } catch (_) {
+      return null; // Nothing to put back.
+    }
+  }
+
+  Future<void> _save(AuthSession session, {required String? before}) async {
+    await _saveSecret(session, before: before);
     await _saveProfile(session);
   }
 
   /// A write that fails can have deleted the token before it, as the Keychain
-  /// plugin does, so that one is put back. [onLost] is called when that fails.
+  /// plugin does, so [before], the token that was there, is put back unless the
+  /// write is [stale] by then. [onLost] is called when that fails.
+  ///
+  /// Nothing is awaited ahead of the write: a logout that starts meanwhile would
+  /// clear the store first.
   Future<void> _saveSecret(
     AuthSession session, {
+    required String? before,
+    bool Function()? stale,
     void Function()? onLost,
   }) async {
     final secret = session.secret;
     if (secret == null) return tokenStore.clearToken();
-    String? before;
-    try {
-      before = await tokenStore.getToken();
-    } catch (_) {
-      // Nothing to put back.
-    }
     try {
       await tokenStore.setToken(secret);
     } on SecureStorageException {
-      if (before != null && !await _putBack(before)) onLost?.call();
+      if (before != null &&
+          !(stale?.call() ?? false) &&
+          !await _putBack(before)) {
+        onLost?.call();
+      }
       rethrow;
     }
   }
@@ -622,11 +640,17 @@ class AuthService extends GetxService {
     final generation = _sessions;
     // Checked before each write: a logout that starts meanwhile clears after it.
     bool stale() => generation != _sessions || !_isCurrent(sink);
+    final before = _session?.secret;
     _session = session;
     currentUser.value = session.principal;
     var secretLost = false;
     try {
-      await _saveSecret(session, onLost: () => secretLost = true);
+      await _saveSecret(
+        session,
+        before: before,
+        stale: stale,
+        onLost: () => secretLost = true,
+      );
       if (stale()) return;
       await storage.setJson(_userKey, session.principal.toJson());
       if (stale()) return;
