@@ -13,9 +13,13 @@ class OfflineRequest {
   /// in whose id isn't known yet.
   final String? userId;
 
-  /// Whether nothing says yet whose write this is: it was saved by a version
-  /// that didn't, and the session couldn't be read since. It is not sent.
+  /// Whether nothing says whose write this is: it was saved by a version that
+  /// didn't, and the id of the stored user can't be told. It is not sent.
   final bool ownerUnknown;
+
+  /// `false` for a write that was sent with `userScoped: false`: it is replayed
+  /// the same way, without the token.
+  final bool userScoped;
 
   /// Sent as the `Idempotency-Key` header with every attempt of this write, so
   /// that the server applies it only once. The queue makes one when `null`.
@@ -30,6 +34,7 @@ class OfflineRequest {
     this.userId,
     this.idempotencyKey,
     this.ownerUnknown = false,
+    this.userScoped = true,
   });
 
   /// The same write, made by [userId].
@@ -40,6 +45,7 @@ class OfflineRequest {
     data: data,
     createdAt: createdAt,
     userId: userId,
+    userScoped: userScoped,
     idempotencyKey: idempotencyKey ?? this.idempotencyKey,
   );
 
@@ -52,6 +58,7 @@ class OfflineRequest {
     createdAt: createdAt,
     userId: userId,
     ownerUnknown: ownerUnknown,
+    userScoped: userScoped,
     idempotencyKey: idempotencyKey,
   );
 
@@ -62,6 +69,7 @@ class OfflineRequest {
     'data': data,
     'createdAt': createdAt.toIso8601String(),
     if (!ownerUnknown) 'userId': userId,
+    if (!userScoped) 'userScoped': false,
     'idempotencyKey': idempotencyKey,
   };
 
@@ -76,6 +84,7 @@ class OfflineRequest {
           DateTime.now(),
       userId: json['userId']?.toString(),
       ownerUnknown: !json.containsKey('userId'),
+      userScoped: json['userScoped'] != false,
       idempotencyKey: json['idempotencyKey']?.toString(),
     );
   }

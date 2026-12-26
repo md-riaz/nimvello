@@ -21,11 +21,17 @@ target_link_options(${BINARY_NAME} PRIVATE
   "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
 ''';
 
+/// `-lgcc_s` where `--as-needed`, the default of many linkers, doesn't apply.
+/// Nothing needs it where it is linked, so it would be dropped otherwise.
+final _forcedUnwinder = RegExp(
+  r'--no-as-needed(?:(?!--as-needed|--pop-state|\))[\s\S])*?-lgcc_s\b',
+);
+
 /// Whether [cmake], a [linuxRunnerCMake], links the system's unwinder first.
 bool linksSystemUnwinder(String cmake) => cmake
     .replaceAll(RegExp(r'#\[\[.*?\]\]', dotAll: true), '')
     .replaceAll(RegExp('#.*'), '')
-    .contains('-lgcc_s');
+    .contains(_forcedUnwinder);
 
 /// [cmake], a [linuxRunnerCMake], with [linuxUnwinderLink]. It is unchanged
 /// when the unwinder is linked already, and `null` when the file isn't the one

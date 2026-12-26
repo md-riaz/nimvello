@@ -68,6 +68,8 @@ target_link_options(${BINARY_NAME} PRIVATE
   "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
 ```
 
+A plain `-lgcc_s` is not enough: a linker that defaults to `--as-needed` drops it.
+
 ## Architecture
 
 ```

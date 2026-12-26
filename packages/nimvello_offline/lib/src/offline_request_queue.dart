@@ -110,16 +110,17 @@ class OfflineRequestQueue extends GetxService {
     if (items is! List) return this;
     final requests = <OfflineRequest>[];
     var assigned = false;
-    // A session that couldn't be read says nothing about who made a write.
-    final unreadable =
-        auth?.currentUser.value == null &&
-        auth?.secureStorageError.value != null;
+    // Without a session a stored user is still the one who made the writes.
+    final auth = this.auth;
+    final stored =
+        auth != null && auth.currentUser.value == null && auth.hasStoredUser;
+    final owner = stored ? auth.storedUserId : currentOwner;
     for (final item in items.whereType<Map>()) {
       var request = OfflineRequest.fromJson(Map<String, dynamic>.from(item));
-      if (request.ownerUnknown && !unreadable) {
+      if (request.ownerUnknown && !(stored && owner == null)) {
         // Earlier versions didn't say whose write it is. They cleared the queue
-        // on logout, so it is the user of the restored session.
-        request = request.by(currentOwner);
+        // on logout, so it is the stored user's, or a guest's without one.
+        request = request.by(owner);
         assigned = true;
       }
       if (request.idempotencyKey == null) {
@@ -448,7 +449,11 @@ class OfflineRequestQueue extends GetxService {
     );
     return api.withRequestOptions(
       options,
-      () => send(request.path, data: request.data),
+      () => send(
+        request.path,
+        data: request.data,
+        userScoped: request.userScoped,
+      ),
     );
   }
 

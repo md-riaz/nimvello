@@ -481,11 +481,11 @@ class Nimvello {
       storage: storage,
       config: config.auth,
       driver: authDriver,
-      onUserReplaced: () async {
-        await lifecycle.beforeLogout();
-        await lifecycle.afterLogoutNavigation();
-        await lifecycle.onLogoutDispose();
-      },
+      onUserReplaced: () async => [
+        ...await lifecycle.beforeLogout(),
+        ...await lifecycle.afterLogoutNavigation(),
+        ...await lifecycle.onLogoutDispose(),
+      ],
       onUserRefreshed: (user) {
         if (Get.isRegistered<FeatureService>()) {
           Get.find<FeatureService>().syncFromUserFeatures(user.features);

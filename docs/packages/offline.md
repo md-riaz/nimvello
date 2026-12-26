@@ -87,7 +87,7 @@ A write whose body isn't JSON, for example with a `DateTime`, or that can't be s
 
 The login, logout, and `me` endpoints, and every request sent with `userScoped: false`, are not queued: a registration, a password reset, or a token refresh carries secrets, and the queue stores bodies as plain text. They fail like without the plugin, so let the user try again. Neither is a write made while a sign-in runs, because a [custom driver's](../auth.md#custom-drivers) sign-in request can carry a password.
 
-To queue one that carries no secret, name its path: `NimvelloOfflinePlugin(unscopedPathsToQueue: {'/feedback'})`. A request that you send with `api.dio` is user-scoped unless you pass `options: Options(extra: {ApiHttpClient.userScopedExtra: false})`.
+To queue one that carries no secret, name its path: `NimvelloOfflinePlugin(unscopedPathsToQueue: {'/feedback'})`. It is replayed with `userScoped: false` too, so without the token. A request that you send with `api.dio` is user-scoped unless you pass `options: Options(extra: {ApiHttpClient.userScopedExtra: false})`.
 
 ### Your server must apply a write only once
 

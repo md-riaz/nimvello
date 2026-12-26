@@ -135,6 +135,71 @@ void main() {
     expect(hooks, isEmpty);
   });
 
+  test('a failed teardown refuses somebody else until it works', () async {
+    storeAda();
+    keyring.locked = true;
+    await boot();
+    keyring.locked = false;
+    server.user = '{"id":8,"name":"Bob"}';
+    var fails = true;
+    Get.find<LifecycleRegistry>()
+      ..onHookError = (_, _) {}
+      ..register(
+        LogoutHook(
+          onBeforeLogout: () async {
+            if (fails) throw StateError('database is busy');
+          },
+        ),
+      );
+
+    await expectLater(
+      Nimvello.login({'email': 'bob@test'}),
+      throwsA(isA<UserTeardownException>()),
+    );
+
+    expect(Nimvello.auth.check, isFalse);
+    expect(Nimvello.storage.getJson('velora.auth.user')?['id'], 7);
+    expect(keyring.values, isEmpty);
+
+    fails = false;
+    hooks.clear();
+    await Nimvello.login({'email': 'bob@test'});
+
+    expect(hooks, ['before', 'dispose']);
+    expect(Nimvello.user?.toJson()['id'], 8);
+  });
+
+  test('a failed write that deleted the token puts it back', () async {
+    await boot();
+    await Nimvello.login({'email': 'ada@test'});
+    keyring.failingWrites = 1;
+    server.token = 'bob';
+    server.user = '{"id":8,"name":"Bob"}';
+
+    await expectLater(
+      Nimvello.login({'email': 'bob@test'}),
+      throwsA(isA<SecureStorageException>()),
+    );
+
+    expect(Nimvello.user?.toJson()['id'], 7);
+    expect(keyring.values['velora.auth.token'], 'ada');
+  });
+
+  test('a token that cannot be put back ends the session', () async {
+    await boot();
+    await Nimvello.login({'email': 'ada@test'});
+    keyring.failingWrites = 2;
+
+    await expectLater(
+      Nimvello.login({'email': 'ada@test'}),
+      throwsA(isA<SecureStorageException>()),
+    );
+    await pumpEventQueue();
+
+    expect(Nimvello.auth.check, isFalse);
+    expect(Nimvello.auth.sessionExpired, isTrue);
+  });
+
   test('a still locked keyring refuses somebody else untouched', () async {
     storeAda();
     keyring.locked = true;
@@ -162,6 +227,9 @@ class _Keyring {
   bool locked = false;
   int reads = 0;
 
+  /// How many writes delete the value and then fail, as on Darwin.
+  int failingWrites = 0;
+
   void install() => _handle((call) async {
     if (call.method == 'read') reads++;
     if (locked) throw PlatformException(code: 'KeyringLocked');
@@ -169,6 +237,11 @@ class _Keyring {
     final key = arguments['key'] as String;
     switch (call.method) {
       case 'write':
+        if (failingWrites > 0) {
+          failingWrites--;
+          values.remove(key);
+          throw PlatformException(code: 'WriteFailed');
+        }
         values[key] = arguments['value'] as String;
       case 'delete':
         values.remove(key);
@@ -188,6 +261,7 @@ class _Keyring {
 class _Server implements dio.HttpClientAdapter {
   final List<(String, Object?)> sent = [];
   String user = '{"id":7,"name":"Ada"}';
+  String token = 'ada';
 
   @override
   Future<dio.ResponseBody> fetch(
@@ -197,7 +271,7 @@ class _Server implements dio.HttpClientAdapter {
   ) async {
     sent.add((options.path, options.headers['Authorization']));
     return dio.ResponseBody.fromString(
-      options.path == '/auth/login' ? '{"token":"ada","user":$user}' : '{}',
+      options.path == '/auth/login' ? '{"token":"$token","user":$user}' : '{}',
       200,
       headers: {
         dio.Headers.contentTypeHeader: [dio.Headers.jsonContentType],

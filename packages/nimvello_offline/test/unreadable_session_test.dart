@@ -50,7 +50,10 @@ void main() {
             clearOnLogout: ['todos'],
           ),
         ),
-        NimvelloOfflinePlugin(source: ToggleConnectivitySource()),
+        NimvelloOfflinePlugin(
+          source: ToggleConnectivitySource(),
+          unscopedPathsToQueue: const {'/feedback'},
+        ),
       ],
       deferStartup: false,
     );
@@ -73,12 +76,35 @@ void main() {
               .single
           as Map<String, dynamic>;
 
-  test('a write of nobody known stays unassigned and unsent', () async {
+  test('a write stays the stored user\'s, and unsent without them', () async {
     await NimvelloOffline.queue.flush();
 
-    expect(NimvelloOffline.queue.pending.single.ownerUnknown, isTrue);
-    expect(storedWrite(), isNot(contains('userId')));
+    expect(NimvelloOffline.queue.pending.single.userId, '7');
+    expect(storedWrite()['userId'], '7');
     expect(server.sent, isEmpty);
+  });
+
+  test('a write sent without the token is replayed without it', () async {
+    locked = false;
+    await Nimvello.login({'email': 'ada@test'});
+    await NimvelloOffline.queue.flush();
+    server
+      ..sent.clear()
+      ..authorizations.clear()
+      ..offline = true;
+
+    await expectLater(
+      Nimvello.api.post<Object?>('/feedback', userScoped: false),
+      throwsA(isA<ApiException>()),
+    );
+    await pumpEventQueue();
+    expect(storedWrite()['userScoped'], false);
+
+    server.offline = false;
+    await NimvelloOffline.queue.flush();
+
+    expect(server.sent.last, '/feedback');
+    expect(server.authorizations.last, isNull);
   });
 
   test('somebody else signing in clears the data of the stored user', () async {
@@ -98,12 +124,15 @@ void main() {
     await Nimvello.login({'email': 'ada@test'});
 
     expect(await todos(), 1);
-    expect(NimvelloOffline.queue.pending.single.ownerUnknown, isTrue);
+    await NimvelloOffline.queue.flush();
+    expect(server.sent, ['/auth/login', '/notes']);
   });
 }
 
 class _Server implements dio.HttpClientAdapter {
   final List<String> sent = [];
+  final List<Object?> authorizations = [];
+  bool offline = false;
   int userId = 7;
 
   @override
@@ -112,7 +141,14 @@ class _Server implements dio.HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    if (offline) {
+      throw dio.DioException.connectionError(
+        requestOptions: options,
+        reason: 'offline',
+      );
+    }
     sent.add(options.path);
+    authorizations.add(options.headers['Authorization']);
     return dio.ResponseBody.fromString(
       '{"token":"t","user":{"id":$userId,"name":"User"}}',
       200,

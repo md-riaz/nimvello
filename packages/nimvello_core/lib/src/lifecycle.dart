@@ -76,21 +76,29 @@ class LifecycleRegistry extends GetxService {
     _logoutAware.remove(service);
   }
 
-  Future<void> beforeLogout() => _run((service) => service.beforeLogout());
+  // Each phase runs every hook, and completes with what the failed ones threw.
+  // A logout goes on regardless; a caller that needs the cleanup done checks.
 
-  Future<void> afterLogoutNavigation() {
+  Future<List<Object>> beforeLogout() =>
+      _run((service) => service.beforeLogout());
+
+  Future<List<Object>> afterLogoutNavigation() {
     return _run((service) => service.afterLogoutNavigation());
   }
 
-  Future<void> onLogoutDispose() =>
+  Future<List<Object>> onLogoutDispose() =>
       _run((service) => service.onLogoutDispose());
 
-  Future<void> _run(Future<void> Function(LogoutAware service) hook) async {
+  Future<List<Object>> _run(
+    Future<void> Function(LogoutAware service) hook,
+  ) async {
+    final failures = <Object>[];
     for (final service in List<LogoutAware>.from(_logoutAware)) {
       try {
         await hook(service).timeout(hookTimeout);
       } catch (error, stackTrace) {
         // Logout hooks must not block local session teardown.
+        failures.add(error);
         try {
           onHookError(error, stackTrace);
         } catch (_) {
@@ -98,5 +106,6 @@ class LifecycleRegistry extends GetxService {
         }
       }
     }
+    return failures;
   }
 }

@@ -27,6 +27,18 @@ void main() {
     }
   });
 
+  test('does not count a link that --as-needed can drop', () {
+    for (final dropped in [
+      'target_link_libraries(app PRIVATE -lgcc_s)\n$_cmake',
+      'target_link_options(app PRIVATE "LINKER:-lgcc_s")\n$_cmake',
+      'target_link_options(app PRIVATE\n'
+          '  "LINKER:--no-as-needed,--as-needed,-lgcc_s")\n$_cmake',
+    ]) {
+      expect(linksSystemUnwinder(dropped), isFalse, reason: dropped);
+      expect(linksSystemUnwinder(linkSystemUnwinder(dropped)!), isTrue);
+    }
+  });
+
   test('keeps the line endings of the file', () {
     final linked = linkSystemUnwinder(_cmake.replaceAll('\n', '\r\n'))!;
 
