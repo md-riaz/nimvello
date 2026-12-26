@@ -149,5 +149,5 @@ Installable packages:
 Packages marked *automatic* are `NimvelloPlugin`s and get spliced into `plugins: [...]`. Packages marked *manual* only get the pubspec dependency; the command prints the remaining wiring steps. A package comes from the same place as the app's `nimvello`: its Git repository, its path, or pub.dev.
 
 ```bash
-dart run nimvello_cli install nimvello_offline
+nimvello install nimvello_offline
 ```

@@ -45,7 +45,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
-fe6371a39d2321ea  README.md
+272ce46e41c0e9ca  README.md
 37c8a649bfdba99b  analysis_options.yaml
 7df3c6aae691a04b  lang/en.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart

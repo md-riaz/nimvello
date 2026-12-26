@@ -175,7 +175,8 @@ Run these from this folder. Without a global install of the CLI, write
   needs. An API on another origin has to allow the app's origin and the
   `Authorization` and `Content-Type` headers (CORS).
 - **macOS:** the network entitlement `com.apple.security.network.client`, which
-  `nimvello new` adds, and Keychain access before you add a login:
+  `nimvello new` adds when it makes the macOS folder (add it yourself if you
+  made the folder later), and Keychain access before you add a login:
   `nimvello docs desktop`.
 - **Linux:** to build, `clang cmake ninja-build pkg-config libgtk-3-dev
   liblzma-dev libsecret-1-dev`. Users need `libsecret-1-0` and a keyring such as
@@ -810,7 +811,7 @@ fc264d6505ac1ab7  app/.ai/api-contract.md
 293f36699074458e  app/.ai/project-context.md
 11d1fc2c065399fa  app/.ai/tasks.md
 2517e498644ea385  app/AGENTS.md
-fe6371a39d2321ea  app/README.md
+272ce46e41c0e9ca  app/README.md
 37c8a649bfdba99b  app/analysis_options.yaml
 97ec10ec0f58dc2b  app/android/app/src/main/AndroidManifest.xml
 1cd50ad313983d61  app/android/app/src/main/res/drawable-v21/launch_background.xml

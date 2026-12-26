@@ -2570,7 +2570,8 @@ Run these from this folder. Without a global install of the CLI, write
   needs. An API on another origin has to allow the app's origin and the
   `Authorization` and `Content-Type` headers (CORS).
 - **macOS:** the network entitlement `com.apple.security.network.client`, which
-  `nimvello new` adds, and Keychain access before you add a login:
+  `nimvello new` adds when it makes the macOS folder (add it yourself if you
+  made the folder later), and Keychain access before you add a login:
   `nimvello docs desktop`.
 - **Linux:** to build, `clang cmake ninja-build pkg-config libgtk-3-dev
   liblzma-dev libsecret-1-dev`. Users need `libsecret-1-0` and a keyring such as
