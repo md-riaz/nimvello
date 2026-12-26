@@ -53,8 +53,8 @@ class LogoutHook implements LogoutAware {
 class LifecycleRegistry extends GetxService {
   final List<LogoutAware> _logoutAware = [];
 
-  /// Hook calls that have not ended yet, by participant and phase.
-  final Map<(LogoutAware, Symbol), Future<void>> _atWork = {};
+  /// Hook calls that have not ended yet.
+  final Set<Future<void>> _atWork = {};
 
   /// How long a logout waits for one hook before it goes on without it. A hook
   /// that is still running then is not stopped.
@@ -82,37 +82,43 @@ class LifecycleRegistry extends GetxService {
   // Each phase runs every hook, and completes with what the failed ones threw.
   // A logout goes on regardless; a caller that needs the cleanup done checks.
 
+  /// Waits for hook calls that timed out and still run, and completes with a
+  /// [TimeoutException] when one still does: what it was to remove is not gone,
+  /// and it may remove it at any later moment. A logout does not wait for this.
+  Future<List<Object>> settle() async {
+    try {
+      await Future.wait(_atWork.toList()).timeout(hookTimeout);
+      return const [];
+    } on TimeoutException catch (error) {
+      return [error];
+    }
+  }
+
   Future<List<Object>> beforeLogout() =>
-      _run(#beforeLogout, (service) => service.beforeLogout());
+      _run((service) => service.beforeLogout());
 
   Future<List<Object>> afterLogoutNavigation() {
-    return _run(
-      #afterLogoutNavigation,
-      (service) => service.afterLogoutNavigation(),
-    );
+    return _run((service) => service.afterLogoutNavigation());
   }
 
   Future<List<Object>> onLogoutDispose() =>
-      _run(#onLogoutDispose, (service) => service.onLogoutDispose());
+      _run((service) => service.onLogoutDispose());
 
   Future<List<Object>> _run(
-    Symbol phase,
     Future<void> Function(LogoutAware service) hook,
   ) async {
     final failures = <Object>[];
     for (final service in List<LogoutAware>.from(_logoutAware)) {
       try {
-        final key = (service, phase);
-        // A call that timed out is still at work. Until it ends, what it was to
-        // remove is not gone, and it must not run twice at once.
-        await _atWork[key]?.timeout(hookTimeout);
         final call = hook(service);
-        _atWork[key] = call
-            .then<void>((_) {}, onError: (Object _) {})
-            .whenComplete(() {
-              // A block: returning the removed future would wait for itself.
-              _atWork.remove(key);
-            });
+        late final Future<void> tracked;
+        tracked = call.then<void>((_) {}, onError: (Object _) {}).whenComplete(
+          () {
+            // A block: returning the removed future would wait for itself.
+            _atWork.remove(tracked);
+          },
+        );
+        _atWork.add(tracked);
         await call.timeout(hookTimeout);
       } catch (error, stackTrace) {
         // Logout hooks must not block local session teardown.

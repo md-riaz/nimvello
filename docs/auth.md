@@ -152,7 +152,7 @@ Services that need to clean up user data implement logout-aware hooks:
 // onLogoutDispose — clear private user data before DI disposal
 ```
 
-A logout waits 20 seconds for each hook, then goes on without it. That call keeps running, and until it ends the next run of the same hook waits for it, and counts as timed out if it has to wait too long. A sign-in that [replaces a stored user](#when-secure-storage-is-unavailable) is refused instead. Notification teardown is best-effort in both. What a hook throws, or a `TimeoutException`, goes to `LifecycleRegistry.onHookError`, which prints by default:
+A logout waits 20 seconds for each hook, then goes on without it. That call keeps running. A later logout runs the hook again all the same, but a sign-in that replaces a stored user is refused until the call has ended. A sign-in that [replaces a stored user](#when-secure-storage-is-unavailable) is refused instead. Notification teardown is best-effort in both. What a hook throws, or a `TimeoutException`, goes to `LifecycleRegistry.onHookError`, which prints by default:
 
 ```dart
 Get.find<LifecycleRegistry>().onHookError = (error, stack) {

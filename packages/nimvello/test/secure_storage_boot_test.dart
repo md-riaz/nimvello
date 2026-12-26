@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart' as dio;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -166,6 +168,39 @@ void main() {
     await Nimvello.login({'email': 'bob@test'});
 
     expect(hooks, ['before', 'dispose']);
+    expect(Nimvello.user?.toJson()['id'], 8);
+  });
+
+  test('a cleanup that still runs refuses somebody else', () async {
+    storeAda();
+    keyring.locked = true;
+    await boot();
+    keyring.locked = false;
+    server.user = '{"id":8,"name":"Bob"}';
+    final release = Completer<void>();
+    var calls = 0;
+    Get.find<LifecycleRegistry>()
+      ..hookTimeout = const Duration(milliseconds: 10)
+      ..onHookError = (_, _) {}
+      ..register(
+        LogoutHook(
+          onBeforeLogout: () async {
+            if (++calls == 1) await release.future;
+          },
+        ),
+      );
+
+    for (var i = 0; i < 2; i++) {
+      await expectLater(
+        Nimvello.login({'email': 'bob@test'}),
+        throwsA(isA<UserTeardownException>()),
+      );
+    }
+    expect(calls, 1, reason: 'the retry must not get past the running one');
+
+    release.complete();
+    await Nimvello.login({'email': 'bob@test'});
+
     expect(Nimvello.user?.toJson()['id'], 8);
   });
 

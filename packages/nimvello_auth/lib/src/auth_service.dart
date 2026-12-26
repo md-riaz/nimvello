@@ -164,6 +164,10 @@ class AuthService extends GetxService {
   /// revive the wrong one.
   int _sessions = 0;
 
+  /// The token last read from or written to the store: what a failed write puts
+  /// back. The session's own secret may never have been stored.
+  String? _storedToken;
+
   /// The last failure of the secure storage while it handled the session, or
   /// `null`. It is set when the stored token could not be read, and when a
   /// session could not be stored or deleted, and cleared the next time that
@@ -183,7 +187,7 @@ class AuthService extends GetxService {
     }
     final String? secret;
     try {
-      secret = await tokenStore.getToken();
+      secret = _storedToken = await tokenStore.getToken();
     } on SecureStorageException catch (error) {
       secureStorageError.value = error;
       debugPrint('The stored session was not restored. $error');
@@ -470,6 +474,7 @@ class AuthService extends GetxService {
             previousSecret == null
                 ? await tokenStore.clearToken()
                 : await tokenStore.setToken(previousSecret);
+            _storedToken = previousSecret;
             await _saveProfile(restored);
           }
           if (secretLost) {
@@ -567,9 +572,14 @@ class AuthService extends GetxService {
     void Function()? onLost,
   }) async {
     final secret = session.secret;
-    if (secret == null) return tokenStore.clearToken();
+    if (secret == null) {
+      await tokenStore.clearToken();
+      _storedToken = null;
+      return;
+    }
     try {
       await tokenStore.setToken(secret);
+      _storedToken = secret;
     } on SecureStorageException {
       if (before != null &&
           !(stale?.call() ?? false) &&
@@ -640,7 +650,7 @@ class AuthService extends GetxService {
     final generation = _sessions;
     // Checked before each write: a logout that starts meanwhile clears after it.
     bool stale() => generation != _sessions || !_isCurrent(sink);
-    final before = _session?.secret;
+    final before = _storedToken;
     _session = session;
     currentUser.value = session.principal;
     var secretLost = false;

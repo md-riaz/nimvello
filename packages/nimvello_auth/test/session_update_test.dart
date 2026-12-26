@@ -30,9 +30,34 @@ void main() {
 
     expect(tokens.value, isNull);
   });
+
+  test('refreshes that cannot be saved keep the session', () async {
+    final storage = InMemoryStorage();
+    await storage.init();
+    final tokens = _Tokens();
+    final driver = _Driver();
+    final auth = await AuthService(
+      api: ApiHttpClient(baseUrl: ''),
+      storage: storage,
+      tokenStore: tokens,
+      config: const AuthConfig(),
+      driver: driver,
+    ).init();
+    await auth.login('ada');
+
+    tokens.refusesWrites = true;
+    for (final secret in ['second', 'third']) {
+      driver.refresh(secret);
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    expect(auth.check, isTrue);
+    expect(tokens.value, 'first');
+  });
 }
 
 class _Tokens implements TokenStore {
+  bool refusesWrites = false;
   String? value;
   Completer<void>? stall;
 
@@ -45,7 +70,12 @@ class _Tokens implements TokenStore {
   }
 
   @override
-  Future<void> setToken(String token) async => value = token;
+  Future<void> setToken(String token) async {
+    if (refusesWrites) {
+      throw const SecureStorageException(SecureStorageOperation.write, 'full');
+    }
+    value = token;
+  }
 
   @override
   Future<void> clearToken() async => value = null;

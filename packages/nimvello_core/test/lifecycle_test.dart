@@ -4,10 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_core/nimvello_core.dart';
 
 void main() {
-  test('a hook that is still running counts as not done', () async {
-    final release = Completer<void>();
-    var calls = 0;
-    final registry = LifecycleRegistry()
+  late Completer<void> release;
+  late int calls;
+  late LifecycleRegistry registry;
+
+  setUp(() {
+    release = Completer<void>();
+    calls = 0;
+    registry = LifecycleRegistry()
       ..hookTimeout = const Duration(milliseconds: 10)
       ..onHookError = (_, _) {}
       ..register(
@@ -17,13 +21,19 @@ void main() {
           },
         ),
       );
+  });
 
+  test('a logout runs a hook again although an earlier call hangs', () async {
     expect(await registry.beforeLogout(), [isA<TimeoutException>()]);
-    expect(await registry.beforeLogout(), [isA<TimeoutException>()]);
-    expect(calls, 1, reason: 'it must not run twice at once');
-
-    release.complete();
     expect(await registry.beforeLogout(), isEmpty);
     expect(calls, 2);
+  });
+
+  test('settle reports a call that is still running', () async {
+    await registry.beforeLogout();
+    expect(await registry.settle(), [isA<TimeoutException>()]);
+
+    release.complete();
+    expect(await registry.settle(), isEmpty);
   });
 }
