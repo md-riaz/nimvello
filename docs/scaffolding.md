@@ -17,7 +17,7 @@ The first line installs the CLI and is needed once. `nimvello new` runs `flutter
 
 In `main()`, initialize Flutter before loading any configuration that needs platform bindings. Await `Nimvello.boot()`, then do any app-specific setup that needs Nimvello (such as registering feature flags or restoring app state). Resolve the startup route after its dependencies are ready, and pass it as `initialRoute` to the app widget in `runApp`. The default is `/dashboard` and the route starts directly after bootstrap. The app's `material_ui` `MaterialApp` uses `Get.key` so that `Nimvello.nav` and the generated `AppRouter.onGenerateRoute` use the same navigator.
 
-The generated `MaterialFeedback` uses the app's `ScaffoldMessenger` to queue success and error snackbars. Its confirmation dialog shows the supplied title, message, and button labels. Destructive confirmations use the theme's error color for the confirm action. Canceling or dismissing returns `false`.
+The generated app passes `MaterialFeedbackPresenter` from `package:nimvello/material.dart` to `Nimvello.boot`. It uses the app's `ScaffoldMessenger` to queue success and error snackbars. Its confirmation dialog shows the supplied title, message, and button labels. Destructive confirmations use the theme's error color for the confirm action. Canceling or dismissing returns `false`.
 
 Use `nimvello list` or `nimvello --help` to list commands, and `nimvello new --help` (or `-h`) for command usage.
 
