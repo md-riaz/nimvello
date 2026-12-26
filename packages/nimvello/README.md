@@ -17,7 +17,7 @@ attachments with sensible defaults — but every default is overridable.
   composable interceptors, retry logic, and normalised error handling
 - **Response parsing** — configurable JSON envelope keys so you can match any
   backend's response shape, not just a specific one
-- **Routing guards** — `Nimvello.authOnly` / `Nimvello.guestOnly` middleware
+- **Routing guards** — `Nimvello.authOnly` / `Nimvello.guestOnly()` middleware for `GetPage` routes
   shorthands for GetX routes; bring your own guard logic via `NimvelloRouteGuard`
 - **Permissions** — reactive role/permission helpers backed by whatever your
   server returns in the user payload
@@ -143,6 +143,8 @@ PaginatedData.fromJson(
 ---
 
 ## Route guards
+
+These are `GetPage` middlewares, so they run only in a `GetMaterialApp`. An app from `nimvello new` uses a `MaterialApp`, where `nimvello make:auth` guards the routes in `AppRouter.onGenerateRoute`.
 
 ```dart
 GetPage(

@@ -66,7 +66,19 @@ Nimvello.auth.state;         // Rx<SessionState>
 
 ## Protect routes
 
-With `GetPage` routes, `Nimvello.authOnly` redirects guests to `/login`:
+An app from `nimvello new` builds its pages in `AppRouter.onGenerateRoute`, and [`nimvello make:auth`](scaffolding.md#scaffold-auth) guards them there:
+
+```dart
+_ when !Nimvello.auth.check => page(
+  settings,
+  create: AuthModule.loginController,
+  builder: (controller) => LoginPage(controller: controller),
+),
+```
+
+It guards every case below it, so a new route is protected unless you put it above. The login page stands in under the name of the route that was asked for, so after your own sign-in code use `Nimvello.nav.offAll`: `to` and `off` ignore the route that is already open.
+
+`Nimvello.authOnly`, `guestOnly()` and `guard()` are `GetPage` middlewares. They run only in an app that declares its routes as `GetPage`s in a `GetMaterialApp`; `MaterialApp` never calls them. There, `Nimvello.authOnly` redirects guests to `/login`:
 
 ```dart
 GetPage(

@@ -225,7 +225,7 @@ ff651aa81f744f91  lib/app/modules/blog_posts/blog_posts_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 33a25bd343633e22  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-96381acbb43709ac  lib/main.dart
+3dad4bc80f3629d4  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
 bc8c4fe393b20a57  test/modules/blog_posts/blog_posts_controller_test.dart
