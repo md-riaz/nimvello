@@ -155,9 +155,9 @@ class NimvelloDbPlugin extends NimvelloPlugin {
       context.onBeforeLogout(() async {
         // Run every clearOnLogout delete inside a single transaction: if a
         // later DELETE throws, earlier ones roll back too, rather than
-        // leaving some tables cleared and others not -- a logout goes on
-        // after a failure here, so a partial one would otherwise leave
-        // residual data.
+        // leaving some tables cleared and others not -- logout's caller
+        // swallows exceptions from this hook, so a partial failure here
+        // would otherwise complete "successfully" with residual data.
         final clearedTables = <String>{};
         await db.db.transaction(() async {
           for (final table in clearOnLogout) {

@@ -6,4 +6,3 @@ export 'src/auth_user.dart';
 export 'src/session_state.dart';
 export 'src/auth_config.dart';
 export 'src/logout_handler.dart';
-export 'src/user_teardown_exception.dart';

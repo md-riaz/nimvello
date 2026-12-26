@@ -7,8 +7,6 @@
 - The minimum toolchain is Flutter 3.50.0 / Dart 3.14.0.
 - A failing secure storage throws a `SecureStorageException` from every `StorageService` operation on it, instead of the platform's error. Code that catches `PlatformException` there has to catch this one.
 - A request with `userScoped: false` is sent without the stored token, and `AuthService.token()` is `null` without a session. A queued offline write of one is replayed without it too.
-- A sign-in of somebody else than the stored user is refused with a `UserTeardownException` when a logout hook fails. The `LifecycleRegistry` phases complete with the failures, and `AuthService.onUserReplaced` returns them.
-- A token write that fails after deleting the stored one puts it back, or ends the session.
 - Offline writes saved by an earlier version belong to the stored user, also when their session could not be restored.
 
 ### Added

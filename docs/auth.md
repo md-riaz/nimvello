@@ -152,7 +152,7 @@ Services that need to clean up user data implement logout-aware hooks:
 // onLogoutDispose — clear private user data before DI disposal
 ```
 
-A logout waits 20 seconds for each hook, then goes on without it. That call keeps running. A later logout runs the hook again all the same, but a sign-in that replaces a stored user is refused until the call has ended. A sign-in that [replaces a stored user](#when-secure-storage-is-unavailable) is refused instead. Notification teardown is best-effort in both. What a hook throws, or a `TimeoutException`, goes to `LifecycleRegistry.onHookError`, which prints by default:
+A logout waits 20 seconds for each hook, then goes on without it. What a hook throws, or a `TimeoutException`, goes to `LifecycleRegistry.onHookError`, which prints by default:
 
 ```dart
 Get.find<LifecycleRegistry>().onHookError = (error, stack) {
@@ -175,15 +175,10 @@ The token is kept in the Keychain, the Keystore or, on Linux, a Secret Service s
 | The app starts | It boots signed out. The stored token and user are left as they are, so a later start restores the session. The token is not sent with requests meanwhile |
 | Signing in | `login()` throws the exception, and the new session is signed out on the server. What was stored before stays, a current session included |
 | Logging out | The app is signed out and `logout()` throws, because the token could not be deleted. It is not sent anymore, and the next start deletes it |
-| Somebody else signs in while a user is still stored | The [logout hooks](#lifecycle-hooks) run first, without navigation, so that the app's data of the stored user is cleared. If one fails, see below |
+| Somebody else signs in while a user is still stored | The [logout hooks](#lifecycle-hooks) run first, without navigation, so that the app's data of the stored user is cleared. A hook that fails or times out does not stop the sign-in, so the new user can then see what it left |
 | The driver updates the session, for example with a new token | The change is not saved. The app keeps reading the token that is stored, so once the server refuses the old one the user has to sign in again |
-| Writing a token fails and deletes the one before, as the Keychain plugin can | The token before is written back. If that fails too, the current session ends as when a token expires |
 | A request of the session can't read the token | It fails with an `ApiException` whose `cause` is the exception. It is not sent without the token |
 | A request with `userScoped: false`, or without a session | It is sent without a token, and secure storage is not read |
-
-The data of one user is never handed to another. When a hook fails or times out while somebody else signs in, `login()` throws a `UserTeardownException` with the `causes`, the new session is signed out on the server, and the stored user stays, so that the next sign-in runs the hooks again. Data that the other hooks cleared is gone by then. Feature disposers, like notification teardown, are best-effort and never refuse a sign-in.
-
-A hook that always fails keeps refusing everybody else. Calling `Nimvello.auth.logout()` while signed out drops the stored user whatever the hooks do, so offer it on the login screen if your hooks can fail for good; the next user can then see what a failed hook left. A user without an id can't be told apart from another one, so set `AuthConfig.userIdExtractor` if your server sends neither `id` nor `uuid`. It is also gone when the hooks succeed and the new session can't be stored afterwards: they run before anything of the new user is saved, so that an interrupted sign-in can't leave one user's data next to the other's token.
 
 `Nimvello.auth.secureStorageError` holds the last such failure, so a page can say why the user is signed out:
 

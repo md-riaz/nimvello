@@ -12,7 +12,6 @@ import 'auth_user.dart';
 import 'logout_handler.dart';
 import 'session_state.dart';
 import 'token_api_auth_driver.dart';
-import 'user_teardown_exception.dart';
 
 /// Owns the session: who is signed in, what is stored of it, and how it ends.
 /// How to sign in is the [driver]'s part.
@@ -33,10 +32,9 @@ class AuthService extends GetxService {
 
   /// Ends what the app keeps of a stored user whose session was not restored,
   /// when somebody else signs in: the same teardown as a logout, without the
-  /// navigation. Runs before the new session is stored. Completes with what
-  /// could not be ended; unless that is empty, the sign-in is refused with a
-  /// [UserTeardownException]. `Nimvello.boot()` passes the logout hooks.
-  final Future<List<Object>> Function()? onUserReplaced;
+  /// navigation. Runs before the new session is stored. `Nimvello.boot()`
+  /// passes the logout hooks.
+  final Future<void> Function()? onUserReplaced;
 
   /// Optional hook invoked when [me] or the [driver] brought a new version of
   /// the user. Like [onLoginSuccess] it cannot fail its caller.
@@ -164,10 +162,6 @@ class AuthService extends GetxService {
   /// revive the wrong one.
   int _sessions = 0;
 
-  /// The token last read from or written to the store: what a failed write puts
-  /// back. The session's own secret may never have been stored.
-  String? _storedToken;
-
   /// The last failure of the secure storage while it handled the session, or
   /// `null`. It is set when the stored token could not be read, and when a
   /// session could not be stored or deleted, and cleared the next time that
@@ -187,7 +181,7 @@ class AuthService extends GetxService {
     }
     final String? secret;
     try {
-      secret = _storedToken = await tokenStore.getToken();
+      secret = await tokenStore.getToken();
     } on SecureStorageException catch (error) {
       secureStorageError.value = error;
       debugPrint('The stored session was not restored. $error');
@@ -432,57 +426,37 @@ class AuthService extends GetxService {
     _sessions++;
     var saved = session;
     var secretStored = false;
-    var secretLost = false;
     try {
       if (previous == null && _isAnotherUsers(saved.principal)) {
         await _replaceStoredUser();
       }
-      await _saveSecret(
-        saved,
-        // No logout runs while a sign-in is stored, so this read is safe.
-        before: previous != null ? previousSecret : await _storedSecret(),
-        onLost: () => secretLost = true,
-      );
+      await _saveSecret(saved);
       secretStored = true;
       await _saveProfile(saved);
       // The driver can change the session while it is saved.
       while (sink.updated != null && !identical(sink.updated, saved)) {
-        final before = saved.secret;
-        await _save(saved = sink.updated!, before: before);
+        await _save(saved = sink.updated!);
       }
     } catch (error) {
       await _discard(saved);
       if (error is SecureStorageException) secureStorageError.value = error;
       // When the secure storage refused the first change, whatever is stored is
-      // still there: leave it, the token of a locked keyring included. A user
-      // whose teardown failed stays stored too, so that it runs again.
-      final untouched =
-          error is UserTeardownException ||
-          (!secretStored && error is SecureStorageException);
+      // still there: leave it, the token of a locked keyring included.
+      final untouched = !secretStored && error is SecureStorageException;
       try {
         if (previous == null) {
           if (!untouched) await _clearLocalSession();
         } else {
           if (!untouched) {
-            final restored = AuthSession(
-              principal: currentUser.value ?? previous.principal,
-              secret: previousSecret,
-              expiresAt: previous.expiresAt,
+            await _save(
+              AuthSession(
+                principal: currentUser.value ?? previous.principal,
+                secret: previousSecret,
+                expiresAt: previous.expiresAt,
+              ),
             );
-            // Not `_save`: the token in the store is the refused one, which
-            // must not be put back when this write fails.
-            previousSecret == null
-                ? await tokenStore.clearToken()
-                : await tokenStore.setToken(previousSecret);
-            _storedToken = previousSecret;
-            await _saveProfile(restored);
           }
-          if (secretLost) {
-            // The session can't go on without its token.
-            _expireUnlessEnding();
-          } else if (previousSink != null &&
-              _runningLogout == null &&
-              !_abandoned) {
+          if (previousSink != null && _runningLogout == null && !_abandoned) {
             // Ending the new session may have closed the connection.
             unawaited(_resume(previous, _sink = _Sink(this)));
           }
@@ -490,7 +464,7 @@ class AuthService extends GetxService {
       } catch (error) {
         debugPrint('The last session could not be restored: $error');
         // It waits for this sign-in to be done, then signs out.
-        if (previous != null) _expireUnlessEnding();
+        if (previous != null) _endSession(AuthEnd.expired).ignore();
       }
       rethrow;
     }
@@ -508,31 +482,27 @@ class AuthService extends GetxService {
     if (sink.ended case final reason?) _onEnd(sink, reason);
   }
 
-  /// A logout that is already waiting stays a logout, not an expiry.
-  void _expireUnlessEnding() {
-    if (_runningLogout == null) _endSession(AuthEnd.expired).ignore();
-  }
-
   /// Whether a user is stored who may not be [next]. Somebody is still stored
   /// without a session when it couldn't be restored.
   bool _isAnotherUsers(Authenticatable next) {
-    if (!hasStoredUser) return false;
-    final stored = storedUserId;
+    final json = storage.getJson(_userKey);
+    if (json == null) return false;
+    final String? stored;
+    try {
+      stored = _idOf(driver.parsePrincipal(json));
+    } catch (error) {
+      debugPrint('The stored user could not be read: $error');
+      return true;
+    }
     return stored == null || stored != _idOf(next);
   }
 
   /// Ends what is left of the stored user. The token goes first: a locked
   /// storage refuses that, and then nothing has changed. The stored user goes
-  /// after the teardown, so that one that failed or was interrupted runs again.
+  /// after the teardown, so that one that was interrupted runs again.
   Future<void> _replaceStoredUser() async {
     await tokenStore.clearToken();
-    List<Object> failures;
-    try {
-      failures = await onUserReplaced?.call() ?? const [];
-    } catch (error) {
-      failures = [error];
-    }
-    if (failures.isNotEmpty) throw UserTeardownException(failures);
+    await onUserReplaced?.call();
     await storage.remove(_userKey);
     await storage.remove(_expiresKey);
   }
@@ -546,64 +516,16 @@ class AuthService extends GetxService {
     }
   }
 
-  Future<String?> _storedSecret() async {
-    try {
-      return await tokenStore.getToken();
-    } catch (_) {
-      return null; // Nothing to put back.
-    }
-  }
-
-  Future<void> _save(AuthSession session, {required String? before}) async {
-    await _saveSecret(session, before: before);
+  Future<void> _save(AuthSession session) async {
+    await _saveSecret(session);
     await _saveProfile(session);
   }
 
-  /// A write that fails can have deleted the token before it, as the Keychain
-  /// plugin does, so [before], the token that was there, is put back unless the
-  /// write is [stale] by then. [onLost] is called when that fails.
-  ///
-  /// Nothing is awaited ahead of the write: a logout that starts meanwhile would
-  /// clear the store first.
-  Future<void> _saveSecret(
-    AuthSession session, {
-    required String? before,
-    bool Function()? stale,
-    void Function()? onLost,
-  }) async {
-    final secret = session.secret;
-    if (secret == null) {
+  Future<void> _saveSecret(AuthSession session) async {
+    if (session.secret case final secret?) {
+      await tokenStore.setToken(secret);
+    } else {
       await tokenStore.clearToken();
-      _storedToken = null;
-      return;
-    }
-    try {
-      await tokenStore.setToken(secret);
-      _storedToken = secret;
-    } on SecureStorageException {
-      if (before != null &&
-          !(stale?.call() ?? false) &&
-          !await _putBack(before)) {
-        onLost?.call();
-      }
-      rethrow;
-    }
-  }
-
-  /// Whether [secret] is stored again, or nothing tells that it isn't.
-  Future<bool> _putBack(String secret) async {
-    try {
-      if (await tokenStore.getToken() == secret) return true;
-    } catch (_) {
-      // A locked store changes nothing, and its requests fail until unlocked.
-      return true;
-    }
-    try {
-      await tokenStore.setToken(secret);
-      return true;
-    } catch (error) {
-      debugPrint('The token of the session was lost: $error');
-      return false;
     }
   }
 
@@ -650,17 +572,10 @@ class AuthService extends GetxService {
     final generation = _sessions;
     // Checked before each write: a logout that starts meanwhile clears after it.
     bool stale() => generation != _sessions || !_isCurrent(sink);
-    final before = _storedToken;
     _session = session;
     currentUser.value = session.principal;
-    var secretLost = false;
     try {
-      await _saveSecret(
-        session,
-        before: before,
-        stale: stale,
-        onLost: () => secretLost = true,
-      );
+      await _saveSecret(session);
       if (stale()) return;
       await storage.setJson(_userKey, session.principal.toJson());
       if (stale()) return;
@@ -669,10 +584,8 @@ class AuthService extends GetxService {
       secureStorageError.value = null;
     } catch (error) {
       if (error is SecureStorageException) secureStorageError.value = error;
-      // The driver can do nothing about it, and the session goes on unless it
-      // lost its token.
+      // The driver can do nothing about it, and the session goes on.
       debugPrint('The updated session was not saved: $error');
-      if (secretLost && !stale()) _endSession(AuthEnd.expired).ignore();
       return;
     }
     _refreshed(session.principal);

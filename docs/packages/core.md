@@ -6,8 +6,7 @@ composed application configuration and HTTP interceptor integration.
 
 Plugins implement `NimvelloPlugin` and register services through
 `NimvelloContext`. Logout participants implement `LogoutAware` and
-register with `LifecycleRegistry`. Each of its phases runs every hook and
-completes with what the failed ones threw.
+register with `LifecycleRegistry`.
 
 ## Measure startup
 

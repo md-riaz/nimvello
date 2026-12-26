@@ -53,9 +53,6 @@ class LogoutHook implements LogoutAware {
 class LifecycleRegistry extends GetxService {
   final List<LogoutAware> _logoutAware = [];
 
-  /// Hook calls that have not ended yet.
-  final Set<Future<void>> _atWork = {};
-
   /// How long a logout waits for one hook before it goes on without it. A hook
   /// that is still running then is not stopped.
   Duration hookTimeout = const Duration(seconds: 20);
@@ -79,50 +76,21 @@ class LifecycleRegistry extends GetxService {
     _logoutAware.remove(service);
   }
 
-  // Each phase runs every hook, and completes with what the failed ones threw.
-  // A logout goes on regardless; a caller that needs the cleanup done checks.
+  Future<void> beforeLogout() => _run((service) => service.beforeLogout());
 
-  /// Waits for hook calls that timed out and still run, and completes with a
-  /// [TimeoutException] when one still does: what it was to remove is not gone,
-  /// and it may remove it at any later moment. A logout does not wait for this.
-  Future<List<Object>> settle() async {
-    try {
-      await Future.wait(_atWork.toList()).timeout(hookTimeout);
-      return const [];
-    } on TimeoutException catch (error) {
-      return [error];
-    }
-  }
-
-  Future<List<Object>> beforeLogout() =>
-      _run((service) => service.beforeLogout());
-
-  Future<List<Object>> afterLogoutNavigation() {
+  Future<void> afterLogoutNavigation() {
     return _run((service) => service.afterLogoutNavigation());
   }
 
-  Future<List<Object>> onLogoutDispose() =>
+  Future<void> onLogoutDispose() =>
       _run((service) => service.onLogoutDispose());
 
-  Future<List<Object>> _run(
-    Future<void> Function(LogoutAware service) hook,
-  ) async {
-    final failures = <Object>[];
+  Future<void> _run(Future<void> Function(LogoutAware service) hook) async {
     for (final service in List<LogoutAware>.from(_logoutAware)) {
       try {
-        final call = hook(service);
-        late final Future<void> tracked;
-        tracked = call.then<void>((_) {}, onError: (Object _) {}).whenComplete(
-          () {
-            // A block: returning the removed future would wait for itself.
-            _atWork.remove(tracked);
-          },
-        );
-        _atWork.add(tracked);
-        await call.timeout(hookTimeout);
+        await hook(service).timeout(hookTimeout);
       } catch (error, stackTrace) {
         // Logout hooks must not block local session teardown.
-        failures.add(error);
         try {
           onHookError(error, stackTrace);
         } catch (_) {
@@ -130,6 +98,5 @@ class LifecycleRegistry extends GetxService {
         }
       }
     }
-    return failures;
   }
 }

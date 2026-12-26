@@ -482,14 +482,9 @@ class Nimvello {
       config: config.auth,
       driver: authDriver,
       onUserReplaced: () async {
-        // A late cleanup could delete what the new user stores, so wait for it.
-        final atWork = await lifecycle.settle();
-        if (atWork.isNotEmpty) return atWork;
-        return [
-          ...await lifecycle.beforeLogout(),
-          ...await lifecycle.afterLogoutNavigation(),
-          ...await lifecycle.onLogoutDispose(),
-        ];
+        await lifecycle.beforeLogout();
+        await lifecycle.afterLogoutNavigation();
+        await lifecycle.onLogoutDispose();
       },
       onUserRefreshed: (user) {
         if (Get.isRegistered<FeatureService>()) {
