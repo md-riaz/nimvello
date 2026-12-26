@@ -2,7 +2,7 @@
 
 Starting from scratch? `nimvello new` does everything on this page for you: [build your first app](first-app.md).
 
-**What you'll do:** Add Nimvello to your app, call `Nimvello.boot()` before `runApp`, and verify the setup works in mock mode — no backend required.
+**What you'll do:** Add Nimvello to your app, call `Nimvello.boot()` before `runApp`, and see how to build screens before your backend is ready.
 
 ---
 
@@ -56,7 +56,7 @@ factory. This is an app-level convention, not something the framework does for y
 
 Given a generated `users` module (see [7 — Scaffold a Module](scaffolding.md)),
 extend its repository and override the methods your screen needs, using
-[`MockApi`](https://github.com/md-riaz/nimvello/blob/main/packages/nimvello/lib/src/http/mock_api_service.dart)
+[`MockApi`](https://github.com/md-riaz/nimvello/blob/main/packages/nimvello_http/lib/src/mock_api_service.dart)
 to fake network latency and responses:
 
 ```dart

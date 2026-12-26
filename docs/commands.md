@@ -27,7 +27,7 @@ Run the same command again to update it. Then use `nimvello` from the generated 
 | `nimvello make:pwa [--force]` | Write a production web manifest and an offline service worker. |
 | `nimvello install:push --fcm \| --local [--force]` | Turn notifications on and write FCM or local-notification setup reminders. |
 | `nimvello install <package> [--no-pub-get] [--no-wire]` | Add an official Nimvello package and wire it into Nimvello.boot() when it can be. |
-| `nimvello doctor` | Check the nimvello dependency, Nimvello.boot() wiring, unwired plugins, the Linux runner, the managed AGENTS.md section, and the Flutter/Dart baseline. |
+| `nimvello doctor` | Check the nimvello dependency, Nimvello.boot() wiring, unwired plugins, the Linux runner and build tools, the managed AGENTS.md section, and the Flutter/Dart baseline. |
 | `nimvello make:agents` | Write or refresh the managed Nimvello section in AGENTS.md. |
 | `nimvello search <query> [--type <type>] [--limit <n>] [--json]` | Search components, templates, docs topics, packages, and commands. |
 | `nimvello template [<id>] [--dry-run] [--json] [--force]` | List, inspect, or generate a source-owned template. |
@@ -62,11 +62,10 @@ cd packages/nimvello_cli
 dart pub get
 dart analyze
 dart test
-dart run nimvello_cli doctor
 dart run nimvello_cli new admin_panel
 ```
 
-The commands above run fine from `packages/nimvello_cli` because `dart run nimvello_cli new admin_panel` creates a fresh app elsewhere. `make:*` and `install*` generators, though, read and write files in the **current directory's app** (`pubspec.yaml`, `lib/`, `web/`), so run them from that app's root instead — e.g. after `cd admin_panel`:
+The commands above run fine from `packages/nimvello_cli` because `dart run nimvello_cli new admin_panel` creates a fresh app elsewhere. `make:*` and `install*` generators, though, read and write files in the **current directory's app** (`pubspec.yaml`, `lib/`, `web/`), so run them from that app's root instead. `dart run nimvello_cli` there runs the checkout's CLI, as `nimvello` does for an installed one — e.g. after `cd admin_panel`:
 
 ```bash
 cd admin_panel
@@ -150,5 +149,5 @@ Installable packages:
 Packages marked *automatic* are `NimvelloPlugin`s and get spliced into `plugins: [...]`. Packages marked *manual* only get the pubspec dependency; the command prints the remaining wiring steps. A package comes from the same place as the app's `nimvello`: its Git repository, its path, or pub.dev.
 
 ```bash
-dart run nimvello_cli install nimvello_offline
+nimvello install nimvello_offline
 ```

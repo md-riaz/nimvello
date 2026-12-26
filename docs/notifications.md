@@ -9,7 +9,7 @@
 Run this from your app root to generate the complete notifications module:
 
 ```sh
-dart run nimvello_cli make:notifications
+nimvello make:notifications
 ```
 
 An app from `nimvello new` starts with notifications off. This command, `install:push`, and installing `nimvello_fcm` or `nimvello_local_notifications` turn them on in `lib/main.dart`. If you add an adapter by hand, remove `notifications: NotificationConfig(enabled: false)` yourself.
@@ -43,10 +43,10 @@ Your backend is the notification source of truth — FCM is transport only. Neve
 
 ```sh
 # Firebase Cloud Messaging (Android, iOS, Web)
-dart run nimvello_cli install:push --fcm
+nimvello install:push --fcm
 
 # Local notifications only (no Firebase required)
-dart run nimvello_cli install:push --local
+nimvello install:push --local
 ```
 
 `install:push --fcm` writes `web/firebase-messaging-sw.js` and `docs/reminders/` with platform-specific checklists for Android, iOS, Web, and Laravel. The adapters are packages: `nimvello install nimvello_fcm` or `nimvello install nimvello_local_notifications`.

@@ -782,6 +782,7 @@ dc7e431fccd9d6ba  .ai/module-map.json
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
+272ce46e41c0e9ca  README.md
 37c8a649bfdba99b  analysis_options.yaml
 a567f6e5a7cfc76f  lang/en.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart

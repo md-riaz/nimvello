@@ -3006,6 +3006,40 @@ Future<void> main() async {
       testOn: '!windows',
     );
 
+    test('warns about the Linux build tools that are missing', () async {
+      final temp = Directory.systemTemp.createTempSync(
+        'nimvello_doctor_linux_',
+      );
+      addTearDown(() => temp.deleteSync(recursive: true));
+      File('${temp.path}/pubspec.yaml')
+          .writeAsStringSync('name: demo\ndependencies:\n  nimvello: ^0.1.0\n');
+      Directory('${temp.path}/linux').createSync();
+      final bin = Directory('${temp.path}/bin')..createSync();
+      // Every tool is there, but not the libsecret headers.
+      for (final (tool, script) in [
+        ('clang++', 'exit 0'),
+        ('cmake', 'exit 0'),
+        ('ninja', 'exit 0'),
+        ('pkg-config', '[ "\$2" != libsecret-1 ]'),
+        ('flutter', 'exit 1'),
+      ]) {
+        File('${bin.path}/$tool').writeAsStringSync('#!/bin/sh\n$script\n');
+        await Process.run('chmod', ['+x', '${bin.path}/$tool']);
+      }
+
+      final result = await Process.run(
+        Platform.resolvedExecutable,
+        ['${Directory.current.path}/bin/nimvello_cli.dart', 'doctor'],
+        workingDirectory: temp.path,
+        environment: {'PATH': '${bin.path}:${Platform.environment['PATH']}'},
+      );
+
+      expect(
+        result.stdout,
+        contains('Linux build tools not found: libsecret-1.'),
+      );
+    }, testOn: 'linux');
+
     test('fails loudly when there is no pubspec.yaml or nimvello is not a dependency', () async {
       final temp = Directory.systemTemp.createTempSync(
         'nimvello_cli_doctor_no_pubspec_',

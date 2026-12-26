@@ -5,12 +5,12 @@ Guides for Nimvello. The published site navigation is defined in `mkdocs.yml`.
 **Core journey**
 
 - [First app](first-app.md) — run a users list, add an email field, and connect an API.
-- [Getting Started](getting-started.md): add the dependency, boot config, mock mode.
+- [Getting Started](getting-started.md): add the dependency, boot config, building without a backend.
 - [Architecture](architecture.md): the canonical layering guide — constructor injection, where shared state lives, Nimvello and GetX.
-- [Auth](auth.md): bearer-token flow, demo/mock login, and the logout safety contract.
+- [Auth](auth.md): bearer-token flow, custom drivers, and the logout safety contract.
 - [API Client](api-client.md): `Nimvello.api`, responses, errors, and mock data sources.
 - [Permissions](permissions.md): frontend helpers with backend enforcement.
-- [Notifications](notifications.md): notification architecture, adapters, and mock/noop mode.
+- [Notifications](notifications.md): notification architecture, and adapters.
 - [Localization](localization.md): `lang/` files, `.trans()`, and switching the language.
 - [Scaffolding](scaffolding.md): generated app, module, auth, and notification files.
 

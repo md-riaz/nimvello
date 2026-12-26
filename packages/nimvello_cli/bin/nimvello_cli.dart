@@ -712,6 +712,9 @@ Future<void> _new(List<String> args) async {
     );
   }
   final root = Directory(rootName)..createSync(recursive: true);
+  // `flutter create` writes a README too, so ask before it runs.
+  final readme = File(p.join(root.path, 'README.md'));
+  final keepReadme = readme.existsSync();
   if (platforms != null) {
     final result = await _flutter([
       'create',
@@ -815,6 +818,7 @@ Future<void> _new(List<String> args) async {
     );
   }
   _write(p.join(root.path, 'lang', 'en.json'), _english);
+  if (!keepReadme) _write(readme.path, _readme(title));
   _writeAi(root.path, title, withUsers);
   _write(
     p.join(root.path, 'test', 'widget_test.dart'),
@@ -1198,6 +1202,7 @@ void _makeModule(List<String> raw) {
   }
   _addToModuleMap(name, '/$name');
   stdout.writeln('Created ${crud ? 'CRUD ' : ''}module: $name');
+  if (args.contains('--offline')) stdout.writeln(offlineServerContract(name));
 }
 
 /// The fields among the arguments of `make:module`, or only `name`.
@@ -2258,6 +2263,18 @@ void _doctor() {
       'Add this above `target_link_libraries`:\n\n$linuxUnwinderLink',
     );
   }
+  if (Platform.isLinux && Directory('linux').existsSync()) {
+    final missing = _missingLinuxBuildTools();
+    if (missing.isEmpty) {
+      stdout.writeln('✓ Linux build tools are installed.');
+    } else {
+      warn(
+        'Linux build tools not found: ${missing.join(', ')}. On Debian or '
+        'Ubuntu run `sudo apt-get install clang cmake ninja-build pkg-config '
+        'libgtk-3-dev liblzma-dev libsecret-1-dev`.',
+      );
+    }
+  }
   if (pubspecDeclaresDependency(pubspecContent, 'nimvello_fcm')) {
     if (Directory('android').existsSync() &&
         !File(p.join('android', 'app', 'google-services.json')).existsSync()) {
@@ -2357,6 +2374,29 @@ void _doctor() {
   } else {
     stdout.writeln('Nimvello doctor: all checks passed.');
   }
+}
+
+/// What `flutter build linux` needs on this machine and doesn't find. The
+/// libraries can only be looked up when `pkg-config` is there.
+List<String> _missingLinuxBuildTools() {
+  bool succeeds(String tool, List<String> arguments) {
+    try {
+      return Process.runSync(tool, arguments).exitCode == 0;
+    } on ProcessException {
+      return false;
+    }
+  }
+
+  final missing = [
+    for (final tool in ['clang++', 'cmake', 'ninja', 'pkg-config'])
+      if (!succeeds(tool, ['--version'])) tool,
+  ];
+  if (!missing.contains('pkg-config')) {
+    for (final library in ['gtk+-3.0', 'libsecret-1']) {
+      if (!succeeds('pkg-config', ['--exists', library])) missing.add(library);
+    }
+  }
+  return missing;
 }
 
 void _writeAi(String root, String title, bool withUsers) {
@@ -2483,6 +2523,63 @@ flutter:
     - lang/
 ''';
 }
+
+String _readme(String title) => '''# $title
+
+A [Nimvello](https://github.com/md-riaz/nimvello) Flutter app.
+
+## Run
+
+```sh
+flutter pub get
+flutter run --dart-define=API_BASE_URL=https://your.server/api
+flutter test
+```
+
+If there are no platform folders yet, make them first with
+`flutter create --platforms=<list> .`.
+
+## API_BASE_URL
+
+The address of your API. `lib/main.dart` reads it at build time, so pass the same
+`--dart-define` to `flutter build`. Without it the app calls
+`https://api.example.com/api`, which is a placeholder.
+
+## Commands
+
+Run these from this folder. Without a global install of the CLI, write
+`dart run nimvello_cli` in place of `nimvello`.
+
+| Command | What it does |
+|---|---|
+| `nimvello make:module posts --crud` | Add a feature with list, detail, and form pages |
+| `nimvello make:module notes --offline` | Add one that also works without a connection, and print what the server has to do |
+| `nimvello make:auth` | Add login and logout |
+| `nimvello install <package>` | Add a Nimvello package |
+| `nimvello doctor` | Check the app's setup |
+| `nimvello help` | List all commands |
+
+## Platform needs
+
+- **Android:** Android 7.0 (API 24) or newer. A release build needs the
+  `android.permission.INTERNET` permission in
+  `android/app/src/main/AndroidManifest.xml`. `nimvello new` adds it; add it
+  yourself if you made the folder later.
+- **iOS:** build on macOS with Xcode.
+- **Web:** serve the app over HTTPS or from `localhost`, which secure storage
+  needs. An API on another origin has to allow the app's origin and the
+  `Authorization` and `Content-Type` headers (CORS).
+- **macOS:** the network entitlement `com.apple.security.network.client`, which
+  `nimvello new` adds when it makes the macOS folder (add it yourself if you
+  made the folder later), and Keychain access before you add a login:
+  `nimvello docs desktop`.
+- **Linux:** to build, `clang cmake ninja-build pkg-config libgtk-3-dev
+  liblzma-dev libsecret-1-dev`. Users need `libsecret-1-0` and a keyring such as
+  GNOME Keyring to stay signed in. `nimvello doctor` checks the build tools and
+  the runner.
+- **Windows:** Visual Studio with "Desktop development with C++" and the C++ ATL
+  component.
+''';
 
 String _analysisOptions() => '''include: package:flutter_lints/flutter.yaml
 
@@ -3998,7 +4095,7 @@ String _webReminder({required bool includeFcm}) =>
 - Replace placeholder Firebase config values before production use.
 - Add Firebase config to `web/index.html` if your app initializes Firebase on web.
 - Configure a Web Push certificate / VAPID key in Firebase Console.
-- Use mock/noop mode for local development when no browser push credentials exist.
+- No push arrives without an installed push adapter: Nimvello uses `NoopPushAdapter` then.
 ''';
 
 String _laravelReminder({
@@ -4012,7 +4109,6 @@ String _laravelReminder({
 - Store `type`, `feature`, `permission`, `title`, `body`, `route`, `data`, `read_at`, and timestamps.
 - Register device tokens only when FCM is enabled: $includeFcm.
 - A local-only install does not need FCM server credentials: $includeLocal.
-- Mock/noop mode should return stable notification JSON without sending real push.
 ''';
 
 String _pascal(String value) {

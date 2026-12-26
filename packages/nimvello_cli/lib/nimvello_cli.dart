@@ -155,8 +155,8 @@ const nimvelloCommands = <NimvelloCommand>[
     'doctor',
     '',
     'Check the nimvello dependency, Nimvello.boot() wiring, unwired plugins, '
-        'the Linux runner, the managed AGENTS.md section, and the '
-        'Flutter/Dart baseline.',
+        'the Linux runner and build tools, the managed AGENTS.md section, '
+        'and the Flutter/Dart baseline.',
   ),
   NimvelloCommand(
     'make:agents',

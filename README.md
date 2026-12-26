@@ -34,7 +34,7 @@ Requires Flutter 3.50.0+ / Dart 3.14.0+ — see [Toolchain baseline](docs/toolch
 - Bearer-token auth by default, or your own `AuthDriver` ([custom drivers](docs/auth.md#custom-drivers)); app-level mock repositories for local UI/API testing (see [Getting Started](docs/getting-started.md)).
 - Role and permission UI helpers backed by server-enforced authorization.
 - CRUD module scaffolding and conventions for controller -> repository -> API, with optional service and data source layers.
-- Notification module scaffolding with remote push, local notification, in-app notification center, and noop/mock adapter conventions.
+- Notification module scaffolding with remote push, local notification, in-app notification center, and a no-op default push adapter.
 - AI-ready generated app context in `.ai/`.
 - Official installable packages via `nimvello install <package>` — see [Installable packages](#installable-packages).
 

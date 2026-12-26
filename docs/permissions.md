@@ -78,7 +78,7 @@ You define the strings in your backend and return them in the `/auth/me` respons
 
 ## Seeding for local dev
 
-In mock mode, configure roles and permissions in your mock user so screens reflect real access levels while building:
+If you [build against a mock repository](getting-started.md#build-ui-without-a-backend), give your mock user roles and permissions so screens reflect real access levels while building:
 
 ```dart
 // In your mock auth data source

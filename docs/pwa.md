@@ -19,12 +19,6 @@ A handful of files are still always served **no-cache** by the Flutter web build
 From your app root (where `pubspec.yaml` lives), with a `web/` directory already present:
 
 ```bash
-dart run nimvello_cli make:pwa
-```
-
-or, if `nimvello_cli` is activated globally:
-
-```bash
 nimvello make:pwa
 ```
 
@@ -79,4 +73,4 @@ Serve the `build/web` directory over HTTPS (`localhost` is treated as a secure o
 
 ---
 
-**See also:** [nimvello_offline →](packages/offline.md) for `OfflineFirstRepository` and the write-sync queue, [nimvello_db →](packages/db.md) for the Web WASM setup and `sqlite3.wasm` / `drift_worker.dart.js`, and [CLI Commands →](commands.md) for the full `nimvello_cli` command list.
+**See also:** [nimvello_offline →](packages/offline.md) for `OfflineFirstRepository` and the write-sync queue, [nimvello_db →](packages/db.md) for the Web WASM setup and `sqlite3.wasm` / `drift_worker.dart.js`, and [CLI Commands →](commands.md) for the full `nimvello` command list.

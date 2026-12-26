@@ -29,7 +29,6 @@ Add a route for NotificationsPage.route that builds const NotificationsPage() to
 - Store `type`, `feature`, `permission`, `title`, `body`, `route`, `data`, `read_at`, and timestamps.
 - Register device tokens only when FCM is enabled: true.
 - A local-only install does not need FCM server credentials: true.
-- Mock/noop mode should return stable notification JSON without sending real push.
 --- added docs/reminders/web.md
 # Web Notification Setup Reminder
 
@@ -37,7 +36,7 @@ Add a route for NotificationsPage.route that builds const NotificationsPage() to
 - Replace placeholder Firebase config values before production use.
 - Add Firebase config to `web/index.html` if your app initializes Firebase on web.
 - Configure a Web Push certificate / VAPID key in Firebase Console.
-- Use mock/noop mode for local development when no browser push credentials exist.
+- No push arrives without an installed push adapter: Nimvello uses `NoopPushAdapter` then.
 --- added lib/app/modules/notifications/pages/notifications_page.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
@@ -360,11 +359,12 @@ fc264d6505ac1ab7  .ai/api-contract.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
+272ce46e41c0e9ca  README.md
 37c8a649bfdba99b  analysis_options.yaml
 9f68aceab8f690c3  docs/reminders/android.md
 c16e850734cef293  docs/reminders/ios.md
-61e1e7cf788f9326  docs/reminders/laravel.md
-c8347d4166453b2b  docs/reminders/web.md
+f97a7d5017b52448  docs/reminders/laravel.md
+e597ae3ff39e2838  docs/reminders/web.md
 7df3c6aae691a04b  lang/en.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
