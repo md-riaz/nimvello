@@ -454,17 +454,21 @@ class AuthService extends GetxService {
           if (!untouched) await _clearLocalSession();
         } else {
           if (!untouched) {
-            await _save(
-              AuthSession(
-                principal: currentUser.value ?? previous.principal,
-                secret: previousSecret,
-                expiresAt: previous.expiresAt,
-              ),
+            final restored = AuthSession(
+              principal: currentUser.value ?? previous.principal,
+              secret: previousSecret,
+              expiresAt: previous.expiresAt,
             );
+            // Not `_save`: the token in the store is the refused one, which
+            // must not be put back when this write fails.
+            previousSecret == null
+                ? await tokenStore.clearToken()
+                : await tokenStore.setToken(previousSecret);
+            await _saveProfile(restored);
           }
           if (secretLost) {
             // The session can't go on without its token.
-            _endSession(AuthEnd.expired).ignore();
+            _expireUnlessEnding();
           } else if (previousSink != null &&
               _runningLogout == null &&
               !_abandoned) {
@@ -475,7 +479,7 @@ class AuthService extends GetxService {
       } catch (error) {
         debugPrint('The last session could not be restored: $error');
         // It waits for this sign-in to be done, then signs out.
-        if (previous != null) _endSession(AuthEnd.expired).ignore();
+        if (previous != null) _expireUnlessEnding();
       }
       rethrow;
     }
@@ -491,6 +495,11 @@ class AuthService extends GetxService {
     link.value = sink.lastLink;
     state.value = SessionState.authenticated;
     if (sink.ended case final reason?) _onEnd(sink, reason);
+  }
+
+  /// A logout that is already waiting stays a logout, not an expiry.
+  void _expireUnlessEnding() {
+    if (_runningLogout == null) _endSession(AuthEnd.expired).ignore();
   }
 
   /// Whether a user is stored who may not be [next]. Somebody is still stored

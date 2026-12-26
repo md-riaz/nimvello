@@ -181,7 +181,9 @@ The token is kept in the Keychain, the Keystore or, on Linux, a Secret Service s
 | A request of the session can't read the token | It fails with an `ApiException` whose `cause` is the exception. It is not sent without the token |
 | A request with `userScoped: false`, or without a session | It is sent without a token, and secure storage is not read |
 
-The data of one user is never handed to another. When a hook fails or times out while somebody else signs in, `login()` throws a `UserTeardownException` with the `causes`, the new session is signed out on the server, and the stored user stays, so that the next sign-in runs the hooks again. Data that the other hooks cleared is gone by then. It is also gone when the hooks succeed and the new session can't be stored afterwards: they run before anything of the new user is saved, so that an interrupted sign-in can't leave one user's data next to the other's token.
+The data of one user is never handed to another. When a hook fails or times out while somebody else signs in, `login()` throws a `UserTeardownException` with the `causes`, the new session is signed out on the server, and the stored user stays, so that the next sign-in runs the hooks again. Data that the other hooks cleared is gone by then. Feature disposers, like notification teardown, are best-effort and never refuse a sign-in.
+
+A hook that always fails keeps refusing everybody else. Calling `Nimvello.auth.logout()` while signed out drops the stored user whatever the hooks do, so offer it on the login screen if your hooks can fail for good; the next user can then see what a failed hook left. A user without an id can't be told apart from another one, so set `AuthConfig.userIdExtractor` if your server sends neither `id` nor `uuid`. It is also gone when the hooks succeed and the new session can't be stored afterwards: they run before anything of the new user is saved, so that an interrupted sign-in can't leave one user's data next to the other's token.
 
 `Nimvello.auth.secureStorageError` holds the last such failure, so a page can say why the user is signed out:
 

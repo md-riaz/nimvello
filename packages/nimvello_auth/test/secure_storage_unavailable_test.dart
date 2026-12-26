@@ -9,12 +9,13 @@ import 'package:nimvello_storage/nimvello_storage.dart';
 const _ada = {'id': 7, 'name': 'Ada'};
 
 void main() {
-  late InMemoryStorage storage;
+  late _Storage storage;
   late _Keyring keyring;
   late _Server server;
 
   setUp(() async {
-    storage = await InMemoryStorage().init();
+    storage = _Storage();
+    await storage.init();
     keyring = _Keyring();
     server = _Server();
   });
@@ -108,6 +109,42 @@ void main() {
     expect(await auth.token(), 'new');
   });
 
+  test('a logout during a sign-in that loses the token is no expiry', () async {
+    await storeSession();
+    final auth = await boot();
+    Future<void>? logout;
+    keyring
+      ..failingWrites = 2
+      ..onFailingWrite = () => logout ??= auth.logout();
+
+    await expectLater(
+      auth.login({'email': 'bob@example.test'}),
+      throwsA(isA<AuthCancelledException>()),
+    );
+    await logout;
+
+    expect(auth.check, isFalse);
+    expect(auth.sessionExpired, isFalse);
+  });
+
+  test('a failed switch never stores the refused token again', () async {
+    await storeSession();
+    final written = <String>[];
+    keyring.written = written;
+    storage.failUserWrite = true;
+    final auth = await boot();
+    // The token of the new user is written, then putting Ada's back fails once.
+    keyring.failAfter = 1;
+
+    await expectLater(
+      auth.login({'email': 'bob@example.test'}),
+      throwsA(anything),
+    );
+
+    expect(written.where((token) => token == 'new'), hasLength(1));
+    expect(keyring.token, isNot('new'));
+  });
+
   test('a logout revokes the session although the store is locked', () async {
     await storeSession();
     final auth = await boot();
@@ -128,9 +165,30 @@ void main() {
   });
 }
 
+class _Storage extends InMemoryStorage {
+  bool failUserWrite = false;
+
+  @override
+  Future<void> setJson(String key, Object? value) async {
+    if (failUserWrite && value is Map && value['name'] == 'Bob') {
+      throw StateError('disk full');
+    }
+    await super.setJson(key, value);
+  }
+}
+
 class _Keyring implements TokenStore {
   String? token;
   bool locked = false;
+
+  List<String>? written;
+
+  /// The write after this many fails once.
+  int? failAfter;
+
+  /// How many writes delete the token and then fail, as on Darwin.
+  int failingWrites = 0;
+  void Function()? onFailingWrite;
 
   void _open(SecureStorageOperation operation) {
     if (locked) throw SecureStorageException(operation, 'locked');
@@ -145,6 +203,19 @@ class _Keyring implements TokenStore {
   @override
   Future<void> setToken(String value) async {
     _open(SecureStorageOperation.write);
+    if (failingWrites > 0) {
+      failingWrites--;
+      token = null;
+      onFailingWrite?.call();
+      throw const SecureStorageException(SecureStorageOperation.write, 'add');
+    }
+    if (failAfter == 0) {
+      failAfter = null;
+      token = null;
+      throw const SecureStorageException(SecureStorageOperation.write, 'add');
+    }
+    if (failAfter != null) failAfter = failAfter! - 1;
+    written?.add(value);
     token = value;
   }
 
