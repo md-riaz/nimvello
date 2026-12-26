@@ -167,6 +167,15 @@ Docs must match shipped code; `tool/check_docs.sh` enforces it in CI. A PR that 
 
 Then run `tool/check_docs.sh --write` and commit the regenerated tables. Blocks between `<!-- generated:… -->` markers are never edited by hand. Describe what ships, not what is planned; put plans in `docs/roadmap.md` under *Later*.
 
+## Engineering standard
+
+- Fix the cause once, at the layer that owns it. A new flag, counter or string match that works around a design problem is a signal to change the design.
+- Model states and failures as types (sealed classes, results). Do not branch on error strings.
+- Give each piece of state one owner and expose it read-only.
+- Depend on small interfaces through constructors, so tests use fakes instead of globals.
+- Keep files and classes to one job. Test behaviour, not implementation.
+- One concern per PR. State the design and its trade-offs in the description, and leave nothing half-migrated.
+
 ## Quality gates for multi-agent workflows
 
 - Every finding from a scan or review agent gets an independent verifier agent before it is reported or acted on. The verifier must confirm the finding against the actual code — unverified findings are dropped.

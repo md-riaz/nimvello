@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'secure_storage_exception.dart';
 import 'token_store.dart';
 
 /// Persists app data ([SharedPreferences]) and the auth token
@@ -14,9 +15,9 @@ import 'token_store.dart';
 ///
 /// The bearer token is written to the platform secure enclave
 /// (Keychain / Keystore). By default the service **never** silently downgrades
-/// to unencrypted [SharedPreferences]: if secure storage is unavailable the
-/// error propagates so a misconfiguration surfaces instead of leaking the token
-/// to disk in cleartext.
+/// to unencrypted [SharedPreferences]: if secure storage is unavailable, every
+/// operation on it throws a [SecureStorageException], so that a
+/// misconfiguration surfaces instead of leaking the token to disk in cleartext.
 ///
 /// On Apple platforms the default Keychain accessibility is
 /// [KeychainAccessibility.unlocked_this_device], so secure reads require the
@@ -125,13 +126,16 @@ class StorageService extends GetxService implements TokenStore {
 
   /// Writes [value] for [key] to the platform secure enclave.
   ///
-  /// When [allowInsecureFallback] is `false` (the default), any secure-storage
-  /// failure is rethrown rather than falling back to plaintext
+  /// When [allowInsecureFallback] is `false` (the default), a secure-storage
+  /// failure throws a [SecureStorageException] rather than falling back to plaintext
   /// [SharedPreferences]. When `true`, falls back to [SharedPreferences].
   Future<void> setSecure(String key, String value) async {
     try {
-      await _secureStorage.write(key: key, value: value);
-    } catch (error, stackTrace) {
+      await _secure(
+        SecureStorageOperation.write,
+        () => _secureStorage.write(key: key, value: value),
+      );
+    } on SecureStorageException catch (error, stackTrace) {
       if (!allowInsecureFallback) {
         _warnSecureStorageUnavailable('write', error, stackTrace);
         rethrow;
@@ -155,20 +159,24 @@ class StorageService extends GetxService implements TokenStore {
   /// absent.
   ///
   /// When [allowInsecureFallback] is `false` (the default), any secure-storage
-  /// failure is rethrown after purging any stale plaintext copy.
+  /// failure throws a [SecureStorageException] after purging any stale
+  /// plaintext copy.
   Future<String?> getSecure(String key) async {
     if (allowInsecureFallback &&
         (_prefs.getBool('$_fallbackPrefix$key') ?? false)) {
       return _prefs.getString(key);
     }
     try {
-      final secure = await _secureStorage.read(key: key);
+      final secure = await _secure(
+        SecureStorageOperation.read,
+        () => _secureStorage.read(key: key),
+      );
       if (secure != null) {
         // Purge any stale plaintext copy so old secrets don't linger.
         await _purgePlaintext(key);
         return secure;
       }
-    } catch (error, stackTrace) {
+    } on SecureStorageException catch (error, stackTrace) {
       if (!allowInsecureFallback) {
         // We refuse to read plaintext — make sure none is left readable.
         await _purgePlaintext(key);
@@ -177,6 +185,23 @@ class StorageService extends GetxService implements TokenStore {
       }
     }
     return allowInsecureFallback ? _prefs.getString(key) : null;
+  }
+
+  /// Runs [body] on the platform's secure storage. Whatever it throws there,
+  /// an exception of a channel or an error of the browser, is that the storage
+  /// could not do it.
+  Future<T> _secure<T>(
+    SecureStorageOperation operation,
+    Future<T> Function() body,
+  ) async {
+    try {
+      return await body();
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        SecureStorageException(operation, error),
+        stackTrace,
+      );
+    }
   }
 
   /// Removes only what is there: reads are frequent, and every remove is a
@@ -190,14 +215,17 @@ class StorageService extends GetxService implements TokenStore {
   /// Removes [key] from both the platform secure enclave and any plaintext
   /// fallback in [SharedPreferences].
   ///
-  /// Rethrows if the secure-storage delete fails so callers cannot mistake a
+  /// Throws a [SecureStorageException] if the secure-storage delete fails, so callers cannot mistake a
   /// partial delete for complete removal.
   Future<void> removeSecure(String key) async {
-    Object? secureError;
+    SecureStorageException? secureError;
     StackTrace secureStack = StackTrace.empty;
     try {
-      await _secureStorage.delete(key: key);
-    } catch (error, stackTrace) {
+      await _secure(
+        SecureStorageOperation.delete,
+        () => _secureStorage.delete(key: key),
+      );
+    } on SecureStorageException catch (error, stackTrace) {
       secureError = error;
       secureStack = stackTrace;
     }

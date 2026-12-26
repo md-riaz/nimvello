@@ -103,7 +103,8 @@ void main() {
     await auth.tokenStore.setToken('token-3');
     expect(await api.onUnauthorized!('token-3'), isFalse);
     expect(logout.runs, 1);
-    expect(await auth.token(), 'token-3');
+    expect(await auth.tokenStore.getToken(), 'token-3');
+    expect(await auth.token(), isNull);
   });
 
   test('a slow token store cannot end the next session', () async {

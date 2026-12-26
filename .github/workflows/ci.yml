@@ -329,6 +329,15 @@ jobs:
           cd "$RUNNER_TEMP/desktop_app"
           flutter build ${{ matrix.platform }} --debug
 
+      # A desktop without a keyring must still get a first frame: the runner has
+      # to let the plugin catch its C++ exception, and boot has to go on.
+      - name: Start the app without a keyring
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            xvfb xauth dbus libsecret-1-0 libegl1 libgl1-mesa-dri
+          tool/linux_no_keyring_smoke.sh "$RUNNER_TEMP/desktop_app"
+
       # With an offline module, so that the native plugins of the database and
       # of connectivity are in the build too. No signing identity is needed.
       - name: Build the iOS app

@@ -56,6 +56,8 @@ for b in DebugProfile Release; do
   printf '<plist>\n<dict>\n</dict>\n</plist>\n' > macos/Runner/$b.entitlements
 done
 printf '<!DOCTYPE html>\n<html>\n<head>\n  <title>app</title>\n</head>\n<body>\n  <script src="flutter_bootstrap.js" async></script>\n</body>\n</html>\n' > web/index.html
+mkdir -p linux/runner
+printf 'add_executable(${BINARY_NAME} "main.cc")\n\ntarget_link_libraries(${BINARY_NAME} PRIVATE flutter)\n' > linux/runner/CMakeLists.txt
 printf '{\n    "name": "app",\n    "short_name": "app",\n    "background_color": "#0175C2",\n    "theme_color": "#0175C2",\n    "description": "A new Flutter project."\n}\n' > web/manifest.json
 ''';
 
@@ -112,7 +114,7 @@ void main() {
       await s.run(['new', 'app', '--with-users', ..._quiet]);
     });
     golden('new_platforms', fresh: false, (s) async {
-      await s.run(['new', 'app', '--platforms=android,ios,web,macos']);
+      await s.run(['new', 'app', '--platforms=android,ios,web,macos,linux']);
     });
     golden('new_pub_get_fails', fresh: false, (s) async {
       s.stub(_failingStub);

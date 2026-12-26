@@ -166,6 +166,34 @@ Get.find<LifecycleRegistry>().onHookError = (error, stack) {
 
 **Dispose during logout:** notification service, tenant/profile services, feature services, repositories, data sources, and controllers.
 
+## When secure storage is unavailable
+
+The token is kept in the Keychain, the Keystore or, on Linux, a Secret Service such as GNOME Keyring. That can be missing, locked or unable to decrypt what it holds. Every operation of `StorageService` on it then throws a `SecureStorageException`, with the `operation` that failed and what the platform reported as `cause`. It never means that there is no value.
+
+| When | What happens |
+|---|---|
+| The app starts | It boots signed out. The stored token and user are left as they are, so a later start restores the session. The token is not sent with requests meanwhile |
+| Signing in | `login()` throws the exception, and the new session is signed out on the server. What was stored before stays, a current session included |
+| Logging out | The app is signed out and `logout()` throws, because the token could not be deleted. It is not sent anymore, and the next start deletes it |
+| Somebody else signs in while a user is still stored | The [logout hooks](#lifecycle-hooks) run first, without navigation, so that the app's data of the stored user is cleared. A hook that fails or times out does not stop the sign-in, so the new user can then see what it left |
+| The driver updates the session, for example with a new token | The change is not saved. The app keeps reading the token that is stored, so once the server refuses the old one the user has to sign in again |
+| A request of the session can't read the token | It fails with an `ApiException` whose `cause` is the exception. It is not sent without the token |
+| A request with `userScoped: false`, or without a session | It is sent without a token, and secure storage is not read |
+
+`Nimvello.auth.secureStorageError` holds the last such failure, so a page can say why the user is signed out:
+
+```dart
+Obx(() {
+  final error = Nimvello.auth.secureStorageError.value;
+  if (error == null) return const SizedBox.shrink();
+  return const Text('Unlock your keyring, then restart the app.');
+});
+```
+
+There is no sign-in that lasts only as long as the app, and no plain text fallback unless you set `allowInsecureFallback`. A session that is only in memory could not replace one that is still stored, which would come back at the next start, possibly for another user.
+
+On Linux, a locked keyring shows the system's unlock dialog, and the app waits for the answer before its first frame. A Linux app also needs [one line in its runner](packages/desktop.md#linux-and-windows), or it aborts instead of reporting the failure.
+
 ## Custom drivers
 
 An app that doesn't sign in to a token API passes its own `AuthDriver`. A softphone, for example, is signed in when its SIP registrar accepts a `REGISTER`: digest authentication, no HTTP login and no token, and the registration can drop, lapse or be refused later.

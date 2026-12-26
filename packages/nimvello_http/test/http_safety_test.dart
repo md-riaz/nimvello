@@ -7,6 +7,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 
 void main() {
+  test('a token that cannot be read fails the request', () async {
+    final failure = Exception('locked');
+    final client = ApiHttpClient(
+      baseUrl: 'https://api.invalid',
+      readToken: () async => throw failure,
+    );
+    final adapter = _Adapter();
+    client.dio.httpClientAdapter = adapter;
+
+    await expectLater(
+      client.get<Object?>('/me').timeout(const Duration(seconds: 5)),
+      throwsA(isA<ApiException>().having((e) => e.cause, 'cause', failure)),
+    );
+    expect(adapter.sent, isEmpty);
+  });
+
   group('the bearer token', () {
     Future<Object?> sentTo(String path, {List<Uri> trusted = const []}) async {
       final client = ApiHttpClient(

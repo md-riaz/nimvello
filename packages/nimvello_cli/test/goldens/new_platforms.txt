@@ -1,4 +1,4 @@
-$ nimvello new app --platforms=android,ios,web,macos
+$ nimvello new app --platforms=android,ios,web,macos,linux
 exit: 0
 --- stdout
 Created Nimvello app: app
@@ -10,7 +10,7 @@ Next:
 
 Before you add a login on macOS, set up Keychain access: `nimvello docs desktop`.
 --- tools
-flutter create --no-pub --project-name=app --platforms=android,ios,web,macos .
+flutter create --no-pub --project-name=app --platforms=android,ios,web,macos,linux .
 flutter pub get
 --- added app/.ai/agent-rules.md
 # Agent Rules
@@ -503,6 +503,17 @@ class AppTheme {
   static ThemeData light() => ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo));
   static ThemeData dark() => ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo, brightness: Brightness.dark));
 }
+--- added app/linux/runner/CMakeLists.txt
+add_executable(${BINARY_NAME} "main.cc")
+
+# The engine exports part of its own unwinder, which makes a plugin abort the
+# app where it catches a C++ exception, for example without a keyring:
+# https://github.com/flutter/flutter/issues/196402
+# Linking libgcc_s first makes the unwinder of the system win.
+target_link_options(${BINARY_NAME} PRIVATE
+  "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+
+target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 --- added app/macos/Runner/DebugProfile.entitlements
 <plist>
 <dict>
@@ -613,6 +624,7 @@ ee93e4315775c52b  app/ios/Runner/Base.lproj/LaunchScreen.storyboard
 b648333196d0d272  app/lib/app/routes/app_routes.dart
 8d96ffdfff7352ea  app/lib/main.dart
 d27d9ebcf9f8c8bd  app/lib/resources/theme/app_theme.dart
+a26ba084b3b15dce  app/linux/runner/CMakeLists.txt
 59e9583945a6f7dd  app/macos/Runner/DebugProfile.entitlements
 59e9583945a6f7dd  app/macos/Runner/Release.entitlements
 c5906891a0f0ba21  app/pubspec.yaml

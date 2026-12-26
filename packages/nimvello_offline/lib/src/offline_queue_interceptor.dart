@@ -91,6 +91,7 @@ class OfflineQueueInterceptor extends ApiInterceptor {
         path: _path(options),
         data: options.data,
         createdAt: DateTime.now(),
+        userScoped: options.extra[ApiHttpClient.userScopedExtra] != false,
         userId: options.extra[_userKey] as String?,
         idempotencyKey:
             (options.headers[queue.idempotencyHeader ??
