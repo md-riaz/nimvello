@@ -4,7 +4,6 @@ exit: 0
 Added nimvello_fcm to pubspec.yaml.
 Turned notifications on in lib/main.dart.
 Wired FcmAdapter() into Nimvello.boot().
-Added nimvello_fcm and wired FcmAdapter() into Nimvello.boot().
 The app runs as it is, but gets no push messages until Firebase is set up:
 1. Run `flutter pub add firebase_core`, then `flutterfire configure` to generate platform config (google-services.json for Android, GoogleService-Info.plist for iOS) and firebase_options.dart.
 2. In main(), call `await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` BEFORE `Nimvello.boot(...)`.

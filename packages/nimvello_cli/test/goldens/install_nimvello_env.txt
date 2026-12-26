@@ -3,7 +3,6 @@ exit: 0
 --- stdout
 Added nimvello_env to pubspec.yaml.
 Wired NimvelloEnvPlugin() into Nimvello.boot().
-Added nimvello_env and wired NimvelloEnvPlugin() into Nimvello.boot().
 Create your env files: assets/env/.env (base) and per-flavor assets/env/.env.staging / .env.development / .env.production (both the long form -- .env.development, .env.production, recommended -- and the short form -- .env.dev, .env.prod -- are accepted), and declare `assets/env/` under flutter: assets: in pubspec.yaml.
 For config needed to BUILD NimvelloConfig (e.g. apiBaseUrl per environment), call `await NimvelloEnv.load();` in main() BEFORE Nimvello.boot(...) and read via NimvelloEnv.get(...)/NimvelloEnv.pick(dev: ..., staging: ..., prod: ...).
 Select the flavor at build/run time with --dart-define=NIMVELLO_ENV=staging (values: dev, staging, prod).

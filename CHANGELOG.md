@@ -34,6 +34,7 @@
 
 ### Fixed
 
+- `nimvello install` no longer says that it wired a plugin when it could not. `make:module --crud` no longer changes `lang/` when it keeps a module, a malformed language file stops `make:module`, `make:auth` and `make:lang` before anything changes, and `make:agents --dry-run` writes nothing.
 - A Linux app without a keyring no longer aborts at start. `nimvello new` links the system's unwinder first; existing apps add one line, which `nimvello doctor` prints. See [Linux](docs/packages/desktop.md#linux-and-windows).
 - An app whose secure storage can't be read now boots signed out and keeps what is stored, instead of failing in `boot()`.
 - A request whose token can't be read fails with an `ApiException` instead of never completing.
@@ -58,6 +59,7 @@
 
 ### Breaking
 
+- `nimvello make:module` refuses to run outside an app: the current directory needs a `pubspec.yaml` with `nimvello` in `dependencies`. Run it from the app's root; add the dependency if it is missing.
 - `boot()` returns before notifications, auth resume and plugin background work; await `Nimvello.ready` after `runApp`. A class that `implements NimvelloPlugin` must add `afterFirstFrame`. A direct `boot()` in a test or background isolate needs `deferStartup: false`.
 - `nimvello_db` opens and migrates on the first query. Pass `eagerOpen: true` to open during boot.
 - `login()` takes `Object`. A class that overrides `login(Map)` or implements `AuthService` needs updating.

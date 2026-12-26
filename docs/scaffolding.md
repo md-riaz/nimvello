@@ -169,6 +169,8 @@ users/
 
 [Architecture](architecture.md#when-to-add-a-service-or-a-data-source) says when those layers are worth having. You can also add one of them to a small module by hand.
 
+Run `make:module` from the app's root: it stops unless `pubspec.yaml` there has `nimvello` in `dependencies`.
+
 A module keeps the layout it was made with. Running `make:module` again on a module that has a `controllers/` or `services/` directory works as if you passed `--full`, so modules from an earlier CLI version stay as they are. `--full` on a small module stops with an error.
 
 ### A module that works offline

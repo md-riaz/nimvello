@@ -8,7 +8,121 @@ import 'package:yaml/yaml.dart';
 /// Flags for `nimvello new` that need no Flutter and no network.
 const _appFilesOnly = ['--no-platforms', '--no-pub-get'];
 
+/// The least that `make:module` accepts as an app.
+const _appPubspec = 'name: sample\ndependencies:\n  nimvello: any\n';
+
 void main() {
+  group('the CLI tells the truth:', () {
+    late Directory app;
+    Future<ProcessResult> run(List<String> args) => Process.run(
+      Platform.resolvedExecutable,
+      ['${Directory.current.path}/bin/nimvello_cli.dart', ...args],
+      workingDirectory: app.path,
+    );
+    File file(String path, [String? content]) {
+      final file = File('${app.path}/$path');
+      if (content != null) {
+        file
+          ..createSync(recursive: true)
+          ..writeAsStringSync(content);
+      }
+      return file;
+    }
+
+    Map<String, String> snapshot() => {
+      for (final entry in app.listSync(recursive: true).whereType<File>())
+        entry.path: entry.readAsStringSync(),
+    };
+
+    setUp(() => app = Directory.systemTemp.createTempSync('nimvello_truth_'));
+    tearDown(() => app.deleteSync(recursive: true));
+
+    test('make:module refuses outside an app', () async {
+      for (final pubspec in [null, 'name: other\n']) {
+        if (pubspec != null) file('pubspec.yaml', pubspec);
+        final before = snapshot();
+        final result = await run(['make:module', 'posts', '--crud']);
+        expect(result.exitCode, 64);
+        expect(result.stderr, contains('inside a Nimvello app'));
+        expect(snapshot(), before);
+      }
+    });
+
+    test('install reports wiring only when it wired', () async {
+      for (final (main, wired) in [
+        (null, false),
+        ('void main() {}\n', false),
+        ('void main() { Nimvello.boot(plugins: const []); }\n', false),
+        ('void main() { Nimvello.boot(); }\n', true),
+      ]) {
+        file('pubspec.yaml', _appPubspec);
+        if (main != null) file('lib/main.dart', main);
+        final result = await run(['install', 'nimvello_db', '--no-pub-get']);
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect(
+          '${result.stdout}'.contains(RegExp(r'\b[Ww]ired\b')),
+          wired,
+          reason: '$main',
+        );
+      }
+    });
+
+    test('make:module --crud keeping a module leaves lang/ alone', () async {
+      file('pubspec.yaml', _appPubspec);
+      file('lang/en.json', '{}\n');
+      file(
+        'lib/app/modules/posts/posts_controller.dart',
+        "// mine: 'key'.trans()\n",
+      );
+      final before = snapshot();
+      final result = await run(['make:module', 'posts', '--crud']);
+      expect(result.stdout, contains('Kept existing module posts'));
+      expect(snapshot(), before);
+    });
+
+    test('a malformed language file changes nothing', () async {
+      file('pubspec.yaml', _appPubspec);
+      file('lib/main.dart', 'void main() { Nimvello.boot(); }\n');
+      file('lang/en.json', '{}\n');
+      file('lang/aa.json', '{}\n');
+      for (final broken in ['{oops', '[]']) {
+        file('lang/bn.json', broken);
+        final before = snapshot();
+        for (final args in [
+          ['make:module', 'posts', '--crud'],
+          ['make:module', 'notes', '--offline'],
+          ['make:auth'],
+          ['make:lang', 'bn'],
+        ]) {
+          final result = await run(args);
+          expect(result.exitCode, 64, reason: '$args ${result.stdout}');
+          expect(result.stderr, contains('bn.json is not a JSON object'));
+          expect(snapshot(), before, reason: '$args');
+        }
+      }
+      file('lang/bn.json').deleteSync();
+      file('lang/en.json', '{oops');
+      final before = snapshot();
+      expect((await run(['make:lang', 'bn'])).exitCode, 64);
+      expect(snapshot(), before);
+    });
+
+    test('make:agents --dry-run writes nothing', () async {
+      var result = await run(['make:agents', '--dry-run']);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(result.stdout, contains('Would create AGENTS.md'));
+      expect(snapshot(), isEmpty);
+
+      file('AGENTS.md', '# Mine\n');
+      result = await run(['make:agents', '--dry-run']);
+      expect(result.stdout, contains('Would update'));
+      expect(file('AGENTS.md').readAsStringSync(), '# Mine\n');
+
+      expect((await run(['make:agents', '--nope'])).exitCode, 64);
+      expect(file('AGENTS.md').readAsStringSync(), '# Mine\n');
+    });
+  });
+
   test('new does not overwrite another project without --force', () async {
     final temp = Directory.systemTemp.createTempSync('nimvello_existing_');
     addTearDown(() => temp.deleteSync(recursive: true));
@@ -617,6 +731,7 @@ void main() {
     await run(['make:module', 'articles', '--crud', '--full']);
 
     expect(lang('en')['posts'], containsPair('title', 'Posts'));
+    expect(lang('en')['posts'], containsPair('created', 'Posts created'));
     expect(lang('en')['auth'], containsPair('login', 'Login'));
     expect(lang('en')['articles'], containsPair('create', 'Create Articles'));
     expect(lang('bn')['posts'], {
@@ -861,6 +976,7 @@ void main() {
   test('make:module updates an existing map and generates controller tests', () async {
     final app = Directory.systemTemp.createTempSync('nimvello_cli_module_');
     addTearDown(() => app.deleteSync(recursive: true));
+    File('${app.path}/pubspec.yaml').writeAsStringSync(_appPubspec);
     final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
     Future<ProcessResult> run(List<String> args) => Process.run(
       Platform.resolvedExecutable,
@@ -939,6 +1055,7 @@ void main() {
   test('make:module writes few files and --full writes every layer', () async {
     final app = Directory.systemTemp.createTempSync('nimvello_module_layout_');
     addTearDown(() => app.deleteSync(recursive: true));
+    File('${app.path}/pubspec.yaml').writeAsStringSync(_appPubspec);
     final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
     Future<ProcessResult> run(String name, [List<String> flags = const []]) =>
         Process.run(Platform.resolvedExecutable, [
@@ -1059,6 +1176,7 @@ void main() {
     () async {
       final app = Directory.systemTemp.createTempSync('nimvello_module_form_');
       addTearDown(() => app.deleteSync(recursive: true));
+      File('${app.path}/pubspec.yaml').writeAsStringSync(_appPubspec);
       final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
       Future<String> generate(String name, List<String> flags) async {
         final result = await Process.run(Platform.resolvedExecutable, [
@@ -1227,6 +1345,7 @@ void main() {
         'nimvello_custom_router_',
       );
       addTearDown(() => app.deleteSync(recursive: true));
+      File('${app.path}/pubspec.yaml').writeAsStringSync(_appPubspec);
       final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
       Future<ProcessResult> run(List<String> args) => Process.run(
         Platform.resolvedExecutable,
@@ -1672,7 +1791,7 @@ dependencies:
       workingDirectory: temp.path,
     );
     final pubspec = File('${temp.path}/pubspec.yaml')
-      ..writeAsStringSync('name: demo_app\ndependencies:\n');
+      ..writeAsStringSync(_appPubspec);
 
     for (final args in [
       ['make:module', 'posts', '--curd'],
@@ -1685,7 +1804,7 @@ dependencies:
       expect(result.exitCode, 64, reason: '$args ${result.stdout}');
     }
     expect(Directory('${temp.path}/lib').existsSync(), isFalse);
-    expect(pubspec.readAsStringSync(), 'name: demo_app\ndependencies:\n');
+    expect(pubspec.readAsStringSync(), _appPubspec);
 
     final flagFirst = await run(['make:module', '--form', 'posts']);
     expect(flagFirst.exitCode, 0, reason: flagFirst.stderr.toString());
@@ -1727,6 +1846,7 @@ dependencies:
   test('make:module --form links the form from every kind of index', () async {
     final temp = Directory.systemTemp.createTempSync('nimvello_cli_form_');
     addTearDown(() => temp.deleteSync(recursive: true));
+    File('${temp.path}/pubspec.yaml').writeAsStringSync(_appPubspec);
     final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
     for (final (name, flags, index) in [
       ('small', ['--form'], 'pages/small_index_page.dart'),

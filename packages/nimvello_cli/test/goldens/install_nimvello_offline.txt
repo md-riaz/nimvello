@@ -3,7 +3,6 @@ exit: 0
 --- stdout
 Added nimvello_offline to pubspec.yaml.
 Wired NimvelloOfflinePlugin() into Nimvello.boot().
-Added nimvello_offline and wired NimvelloOfflinePlugin() into Nimvello.boot().
 Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.
 For a list that works without a connection, run `nimvello make:module notes --offline`. It also installs nimvello_db.
 Installed nimvello_offline.
