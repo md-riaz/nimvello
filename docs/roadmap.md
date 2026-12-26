@@ -34,9 +34,9 @@
 ## Later
 
 - **Add backend presets as integrations need them.** Each preset should include an end-to-end example and document its auth and response formats.
-- **Redesign for one owner per responsibility**, in this order:
+- **Redesign for one owner per responsibility** (work packages in the [redesign spec](redesign-spec.md)), in this order:
   1. Safety net: CLI golden tests and a generated-app build matrix.
-  2. Fewer packages: merge `http`, `auth`, `storage` and `notifications` into `nimvello`, merge `db` with `offline`, drop forwarding wrappers and narrow public exports.
+  2. Fewer packages: merge `http`, `auth`, `storage` and `notifications` into `nimvello`, merge `db` with `offline`, keep one standard entry point per capability, remove duplicates and narrow public exports.
   3. Typed failures and results instead of error strings.
   4. One auth session state machine. Signing in over a live session is refused.
   5. One database outbox for queued writes. A plain `api.post` is never queued.
