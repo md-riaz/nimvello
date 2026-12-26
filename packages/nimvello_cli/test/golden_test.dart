@@ -224,8 +224,6 @@ void main() {
     golden('module_crud_customised_controller', (s) async {
       await s.run(['make:module', 'posts']);
       s.append('lib/app/modules/posts/posts_controller.dart', '// mine\n');
-      // Known bug: the module is kept, but lang/en.json is rewritten.
-      s.unpinned.add('lang/en.json');
       await s.run(['make:module', 'posts', '--crud']);
     });
     golden('module_crud_customised_routes', (s) async {

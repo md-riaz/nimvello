@@ -59,7 +59,7 @@ Future<void> main(List<String> arguments) async {
       case 'doctor':
         _doctor();
       case 'make:agents':
-        _makeAgents();
+        _makeAgents(arguments.skip(1).toList());
       case 'search':
         _search(_Args(arguments.skip(1)));
       case 'template':
@@ -166,7 +166,8 @@ class _Args {
 Never _invalid(String message) =>
     throw NimvelloCliError(NimvelloErrorCode.invalidArgument, message);
 
-void _makeAgents() {
+void _makeAgents(List<String> arguments) {
+  final args = _Args(arguments)..parse(flags: {'dry-run'}, maxPositional: 0);
   final file = File(p.join(Directory.current.path, 'AGENTS.md'));
   final existing = file.existsSync() ? file.readAsStringSync() : '';
   final updated = upsertNimvelloAgentsSection(existing);
@@ -174,11 +175,12 @@ void _makeAgents() {
     stdout.writeln('AGENTS.md is already up to date.');
     return;
   }
-  file.writeAsStringSync(updated);
+  final dryRun = args.flag('dry-run');
+  if (!dryRun) file.writeAsStringSync(updated);
   stdout.writeln(
     existing.isEmpty
-        ? 'Created AGENTS.md with the Nimvello section.'
-        : 'Updated the Nimvello section in AGENTS.md.',
+        ? '${dryRun ? 'Would create' : 'Created'} AGENTS.md with the Nimvello section.'
+        : '${dryRun ? 'Would update' : 'Updated'} the Nimvello section in AGENTS.md.',
   );
 }
 
@@ -280,7 +282,9 @@ void _makeLang(List<String> arguments) {
     );
   }
   final target = p.join('lang', '$locale.json');
+  _readLanguageFile(source);
   if (File(target).existsSync()) {
+    _readLanguageFile(File(target));
     stdout.writeln('Kept existing $target.');
   } else {
     source.copySync(target);
@@ -981,6 +985,13 @@ void _makeModule(List<String> raw) {
     if (arg.startsWith('-')) _invalid('Unknown option: $arg');
   }
   if (parsed.positional.isEmpty) _fail('Missing module name.');
+  final appPubspec = File('pubspec.yaml');
+  if (!appPubspec.existsSync()) {
+    _fail('Run this inside a Nimvello app (no pubspec.yaml found).');
+  }
+  if (!pubspecDeclaresDependency(appPubspec.readAsStringSync(), 'nimvello')) {
+    _fail('Run this inside a Nimvello app: `nimvello` is not in dependencies.');
+  }
   // The name comes first, then the fields, wherever the flags were written.
   final args = [...parsed.positional, ...raw.where((a) => a.startsWith('--'))];
   final name = _snake(args.first);
@@ -1005,7 +1016,6 @@ void _makeModule(List<String> raw) {
         'under a different name.',
       );
     }
-    _installForOffline();
   }
   final crud = args.contains('--crud') || offline;
   if (small && args.contains('--full')) {
@@ -1025,15 +1035,18 @@ void _makeModule(List<String> raw) {
       ? 'controllers/${name}_controller.dart'
       : '${name}_controller.dart';
   final controllerFile = File(p.join(base, controllerPath));
-  final translate = _translator(
+  final translator = _Translator(
     controllerFile,
     fieldTexts(name, moduleTexts(name, className, title), fields),
   );
-  final controllerSource = translate({
-    '': full
-        ? _controller(name, className)
-        : _smallController(name, className, offline: offline),
-  })['']!;
+  // Only after the language files were read, so a malformed one stops the
+  // command before anything changes.
+  if (args.contains('--offline')) _installForOffline();
+  final plainController = full
+      ? _controller(name, className)
+      : _smallController(name, className, offline: offline);
+  // As it will be written, to compare with the file that is there.
+  final controllerSource = translator.translate({'': plainController})['']!;
   final pages = full
       ? ['index', 'show', 'create', 'edit']
       : ['index', 'show', 'form'];
@@ -1102,7 +1115,7 @@ void _makeModule(List<String> raw) {
       ),
       'data/${name}_repository.dart': _repository(name, className),
       'services/${name}_service.dart': _service(name, className),
-      controllerPath: controllerSource,
+      controllerPath: plainController,
       if (form) ...{
         'controllers/${name}_form_controller.dart': _formController(className),
         'pages/${name}_form_page.dart': _formPage(name, className, title),
@@ -1120,7 +1133,7 @@ void _makeModule(List<String> raw) {
       '${name}_repository.dart': offline
           ? offlineRepository(name, className)
           : _smallRepository(name, className),
-      controllerPath: controllerSource,
+      controllerPath: plainController,
       if (crud || form)
         'pages/${name}_form_page.dart': _withIds(
           offline,
@@ -1136,10 +1149,15 @@ void _makeModule(List<String> raw) {
         ? offlineIndexPage(name, className, title)
         : indexTemplate(name, className, title, crud, form),
   };
-  final files = translate({
+  final plain = {
     for (final MapEntry(:key, :value) in sources.entries)
       key: withFields(value, fields),
-  });
+  };
+  // A rerun that adds no file keeps the module, so also its language files.
+  if (sources.keys.any((path) => !File(p.join(base, path)).existsSync())) {
+    translator.addTextsOf(plain);
+  }
+  final files = translator.translate(plain);
   final testBase = p.join('test', 'modules', name);
   if (offline) _addOfflineTable(name, fields);
   // The test of an offline module opens the database of that file.
@@ -1171,7 +1189,7 @@ void _makeModule(List<String> raw) {
       path,
       entry.value,
       replaceExact: wireForm
-          ? translate({
+          ? translator.translate({
               '': indexTemplate(name, className, title, crud, false),
             })['']
           : null,
@@ -1229,9 +1247,6 @@ List<ModuleField> _moduleFields(List<String> args, String base) {
 /// Installs the packages that an offline module uses, if the app lacks them.
 void _installForOffline() {
   final pubspec = File('pubspec.yaml');
-  if (!pubspec.existsSync()) {
-    _fail('Run this inside a Nimvello app (no pubspec.yaml found).');
-  }
   final missing = [
     for (final package in ['nimvello_db', 'nimvello_offline'])
       if (!pubspecDeclaresDependency(pubspec.readAsStringSync(), package))
@@ -1298,29 +1313,60 @@ String _withIds(bool text, String source) =>
 /// Moves the [texts] of generated sources into `lang/`, in an app that has
 /// `lang/en.json`. Files that were made with plain texts keep them: [made] is
 /// one of those that a second run finds.
-Map<String, String> Function(Map<String, String> sources) _translator(
-  File made,
-  Map<String, String> texts,
-) {
-  final translated =
-      File(p.join('lang', 'en.json')).existsSync() &&
-      (!made.existsSync() || made.readAsStringSync().contains('.trans('));
-  if (!translated) return (sources) => sources;
-  return (sources) {
+///
+/// The language files are read here, before the command changes anything.
+class _Translator {
+  _Translator(File made, this.texts)
+    : _files =
+          File(p.join('lang', 'en.json')).existsSync() &&
+              (!made.existsSync() ||
+                  made.readAsStringSync().contains('.trans('))
+          ? {
+              for (final file in Directory('lang').listSync().whereType<File>())
+                if (p.extension(file.path) == '.json')
+                  file.path: _readLanguageFile(file),
+            }
+          : null;
+
+  final Map<String, String> texts;
+
+  /// The content of each language file by path, or `null` without translations.
+  final Map<String, Map<String, dynamic>>? _files;
+
+  /// [sources] with their texts read from `lang/`. Writes nothing.
+  Map<String, String> translate(Map<String, String> sources) {
+    if (_files == null) return sources;
     final used = usedTexts(sources.values, texts);
-    for (final file in Directory('lang').listSync().whereType<File>()) {
-      if (p.extension(file.path) != '.json') continue;
-      final lang = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-      _write(
-        file.path,
-        '${const JsonEncoder.withIndent('  ').convert(addTexts(lang, used))}\n',
-      );
-    }
     return {
       for (final MapEntry(:key, :value) in sources.entries)
         key: translateSource(value, used),
     };
-  };
+  }
+
+  /// Adds the texts that the plain [sources] have to every language file.
+  void addTextsOf(Map<String, String> sources) {
+    final used = usedTexts(sources.values, texts);
+    for (final MapEntry(key: path, value: lang) in (_files ?? {}).entries) {
+      _write(
+        path,
+        '${const JsonEncoder.withIndent('  ').convert(addTexts(lang, used))}\n',
+      );
+    }
+  }
+}
+
+Map<String, dynamic> _readLanguageFile(File file) {
+  try {
+    // Decoded here, so that other bytes than UTF-8 are a FormatException too.
+    final content = jsonDecode(utf8.decode(file.readAsBytesSync()));
+    if (content is Map<String, dynamic>) return content;
+  } on FormatException {
+    // Reported below.
+  }
+  _fail(
+    '${file.path} is not a JSON object. Fix it and run this again. '
+    'Nothing was changed.',
+  );
 }
 
 /// Records a module in the generated `.ai/module-map.json`, if there is one.
@@ -1464,9 +1510,15 @@ void _wireCrudRoutes(
         builder: (controller) => $className${editPage}Page(controller: controller, id: id),
       ),''';
   // The map of an app from an earlier version is const.
+  // Only looks for the name. A module with plain texts does not read lang/, so
+  // a file that is not UTF-8 must not stop it here.
+  final english = File(p.join('lang', 'en.json'));
   final translated =
       source.contains(_destinationsGetter) &&
-      _readIfExists(File(p.join('lang', 'en.json'))).contains('"$name"');
+      english.existsSync() &&
+      utf8
+          .decode(english.readAsBytesSync(), allowMalformed: true)
+          .contains('"$name"');
   final destination =
       '''    $indexRoute: ShellDestination(
       icon: Icons.folder_outlined,
@@ -1533,16 +1585,18 @@ void _makeAuth(List<String> arguments) {
 
   final base = p.join('lib', 'app', 'modules', 'auth');
   var kept = false;
-  final translate = _translator(
+  final translator = _Translator(
     File(p.join(base, 'pages', 'login_page.dart')),
     authTexts,
   );
-  for (final entry in translate({
+  final sources = {
     'auth_module.dart': authModule,
     'controllers/login_controller.dart': loginController(startRoute),
     'pages/login_page.dart': loginPage,
     'widgets/logout_button.dart': logoutButton,
-  }).entries) {
+  };
+  translator.addTextsOf(sources);
+  for (final entry in translator.translate(sources).entries) {
     if (!_writeModuleFile(p.join(base, entry.key), entry.value)) kept = true;
   }
   _addToModuleMap('auth', '/login');
@@ -2014,7 +2068,6 @@ void _install(List<String> args, {bool notes = true}) {
   // NimvelloPackageInstall.wiresPlugin) have nothing for wirePluginIntoBoot to
   // splice in, so skip the wiring step entirely for them; their setup notes
   // (printed below) carry the manual wiring instructions instead.
-  var alreadyWired = false;
   if (!noWire && package.wiresPlugin) {
     final mainFile = File(p.join(Directory.current.path, 'lib', 'main.dart'));
     if (!mainFile.existsSync()) {
@@ -2030,8 +2083,7 @@ void _install(List<String> args, {bool notes = true}) {
         pluginExpr: package.pluginExpr!,
       );
       mainFile.writeAsStringSync(result.content);
-      alreadyWired = result.alreadyWired;
-      if (alreadyWired) {
+      if (result.alreadyWired) {
         final plugin = package.pluginExpr!.split('(').first;
         stdout.writeln(
           'lib/main.dart already creates $plugin, so it was left as it is.',
@@ -2107,8 +2159,7 @@ void _install(List<String> args, {bool notes = true}) {
       'was NOT updated. Add plugins: [${package.pluginExpr}] yourself.',
     );
   } else if (notes) {
-    // The first note of such a package says that it was wired.
-    for (final note in package.notes.skip(alreadyWired ? 1 : 0)) {
+    for (final note in package.notes) {
       stdout.writeln(note);
     }
   }

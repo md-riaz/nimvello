@@ -140,7 +140,7 @@ The scaffolding commands (`new`, `make:*`, `install`, `doctor`) do not take `--j
 
 ## The managed `AGENTS.md` section
 
-`nimvello new` writes an `AGENTS.md` with this section, and `nimvello make:agents` adds it to an existing file or refreshes it. Only the text between the two markers is replaced; everything else in the file is left as it is. `nimvello doctor` warns when the section differs from what the installed CLI writes.
+`nimvello new` writes an `AGENTS.md` with this section, and `nimvello make:agents` adds it to an existing file or refreshes it. Only the text between the two markers is replaced; everything else in the file is left as it is. `nimvello make:agents --dry-run` says what it would do and writes nothing. `nimvello doctor` warns when the section differs from what the installed CLI writes.
 
 The section points at the lookup commands instead of listing components, so it stays correct across upgrades.
 

@@ -80,7 +80,7 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 | 1.2 (done) | Ship `MaterialFeedbackPresenter` and `FakeFeedback` | The generator and all examples drop their own presenters |
 | 1.3 | Fix generated routing: `Get.currentRoute` and `Get.arguments` stay empty, and `authOnly`/`guestOnly` cannot run under the generated `MaterialApp` | A widget test on a generated app covers route, arguments, duplicate push and a guard. The CLI prints no advice that cannot work |
 | 1.4 | Generators and examples use `Nimvello.nav` and `Nimvello.feedback` | No `Navigator`, `showDialog` or `Get.to` in generated output (`bin/nimvello_cli.dart`, `bin/offline_module.dart`) |
-| 1.5 ∥ | CLI tells the truth | `make:module` refuses outside an app; `install` reports wiring only when it wired; `make:module --crud` leaves language files alone when it keeps a module; a malformed language file changes nothing; `make:agents --dry-run` writes nothing |
+| 1.5 (done) | CLI tells the truth | `make:module` refuses outside an app; `install` reports wiring only when it wired; `make:module --crud` leaves language files alone when it keeps a module; a malformed language file changes nothing; `make:agents --dry-run` writes nothing |
 | 1.6 (done) | First-run guidance | Generated README covers run, `API_BASE_URL`, commands and platform needs; `--offline` prints the server contract (client IDs, `Idempotency-Key`, CORS, full-list `pull`); `doctor` checks Linux build tools; docs say `nimvello`, not `nimvello_cli`, and promise no mock mode |
 
 ### Phase 2: contracts, duplicates, packages

@@ -22,7 +22,6 @@ exit: 0
 --- stdout
 Added nimvello_db to pubspec.yaml.
 Wired NimvelloDbPlugin(location: DbLocation.applicationSupport) into Nimvello.boot().
-Added nimvello_db and wired NimvelloDbPlugin(...) into Nimvello.boot().
 With location: DbLocation.applicationSupport the database file goes in the app's private data directory. Without a location it goes in Documents, where databases of existing apps are.
 Add a table with `nimvello make:migration create_notes`, or with `nimvello make:module notes --offline`. Read it via NimvelloDb.table<Model, int>(...) or a DbRepository.
 To clear user-scoped data on logout (shared devices), pass clearOnLogout: [...tables] to NimvelloDbPlugin.

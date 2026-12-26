@@ -4,7 +4,6 @@ exit: 0
 Added nimvello_local_notifications to pubspec.yaml.
 Turned notifications on in lib/main.dart.
 Wired LocalNotificationsAdapter() into Nimvello.boot().
-Added nimvello_local_notifications and wired LocalNotificationsAdapter() into Nimvello.boot().
 ANDROID: add the notification permission and icon your channel needs; notification channels themselves are created automatically by the adapter on init() — no manual channel setup required.
 iOS/macOS: request permission is handled by NimvelloNotify — no extra Info.plist entries are required for basic local notifications.
 Installed nimvello_local_notifications.

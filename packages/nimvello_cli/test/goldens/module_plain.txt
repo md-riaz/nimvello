@@ -29,10 +29,10 @@ Created module: blog_posts
     "next_step_hint": "Run nimvello make:module posts --crud to add a feature to the app navigation."
   },
   "blog_posts": {
+    "title": "Blog Posts",
     "created": "BlogPosts created",
     "updated": "BlogPosts updated",
-    "deleted": "BlogPosts deleted",
-    "title": "Blog Posts"
+    "deleted": "BlogPosts deleted"
   }
 }
 --- added lib/app/modules/blog_posts/blog_posts_controller.dart
@@ -214,7 +214,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 2517e498644ea385  AGENTS.md
 272ce46e41c0e9ca  README.md
 37c8a649bfdba99b  analysis_options.yaml
-52169dee276cc83a  lang/en.json
+47a783e286a9e2b4  lang/en.json
 6f841c786fa87c9e  lib/app/modules/blog_posts/blog_posts_controller.dart
 a7356569ff515b23  lib/app/modules/blog_posts/blog_posts_model.dart
 ff651aa81f744f91  lib/app/modules/blog_posts/blog_posts_module.dart

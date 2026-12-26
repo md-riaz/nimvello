@@ -160,7 +160,7 @@ const nimvelloCommands = <NimvelloCommand>[
   ),
   NimvelloCommand(
     'make:agents',
-    '',
+    '[--dry-run]',
     'Write or refresh the managed Nimvello section in AGENTS.md.',
   ),
   NimvelloCommand(
@@ -311,7 +311,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     importLine: "import 'package:nimvello_offline/nimvello_offline.dart';",
     pluginExpr: 'NimvelloOfflinePlugin()',
     notes: [
-      'Added nimvello_offline and wired NimvelloOfflinePlugin() into Nimvello.boot().',
       'Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.',
       'For a list that works without a connection, run `nimvello make:module notes --offline`. It also installs nimvello_db.',
     ],
@@ -324,7 +323,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     importLine: "import 'package:nimvello_db/nimvello_db.dart';",
     pluginExpr: 'NimvelloDbPlugin(location: DbLocation.applicationSupport)',
     notes: [
-      'Added nimvello_db and wired NimvelloDbPlugin(...) into Nimvello.boot().',
       'With location: DbLocation.applicationSupport the database file goes in the app\'s private data directory. Without a location it goes in Documents, where databases of existing apps are.',
       'Add a table with `nimvello make:migration create_notes`, or with `nimvello make:module notes --offline`. Read it via NimvelloDb.table<Model, int>(...) or a DbRepository.',
       'To clear user-scoped data on logout (shared devices), pass clearOnLogout: [...tables] to NimvelloDbPlugin.',
@@ -341,7 +339,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     importLine: "import 'package:nimvello_env/nimvello_env.dart';",
     pluginExpr: 'NimvelloEnvPlugin()',
     notes: [
-      'Added nimvello_env and wired NimvelloEnvPlugin() into Nimvello.boot().',
       'Create your env files: assets/env/.env (base) and per-flavor assets/env/.env.staging / .env.development / .env.production (both the long form -- .env.development, .env.production, recommended -- and the short form -- .env.dev, .env.prod -- are accepted), and declare `assets/env/` under flutter: assets: in pubspec.yaml.',
       'For config needed to BUILD NimvelloConfig (e.g. apiBaseUrl per environment), call `await NimvelloEnv.load();` in main() BEFORE Nimvello.boot(...) and read via NimvelloEnv.get(...)/NimvelloEnv.pick(dev: ..., staging: ..., prod: ...).',
       'Select the flavor at build/run time with --dart-define=NIMVELLO_ENV=staging (values: dev, staging, prod).',
@@ -356,7 +353,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     importLine: "import 'package:nimvello_fcm/nimvello_fcm.dart';",
     pluginExpr: 'FcmAdapter()',
     notes: [
-      'Added nimvello_fcm and wired FcmAdapter() into Nimvello.boot().',
       'The app runs as it is, but gets no push messages until Firebase is set up:',
       '1. Run `flutter pub add firebase_core`, then `flutterfire configure` to generate platform config (google-services.json for Android, GoogleService-Info.plist for iOS) and firebase_options.dart.',
       "2. In main(), call `await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` BEFORE `Nimvello.boot(...)`.",
@@ -371,7 +367,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     importLine: "import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';",
     pluginExpr: 'LocalNotificationsAdapter()',
     notes: [
-      'Added nimvello_local_notifications and wired LocalNotificationsAdapter() into Nimvello.boot().',
       'ANDROID: add the notification permission and icon your channel needs; notification channels themselves are created automatically by the adapter on init() — no manual channel setup required.',
       'iOS/macOS: request permission is handled by NimvelloNotify — no extra Info.plist entries are required for basic local notifications.',
     ],

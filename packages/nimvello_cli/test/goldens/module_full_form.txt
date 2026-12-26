@@ -31,11 +31,11 @@ Created module: posts
     "next_step_hint": "Run nimvello make:module posts --crud to add a feature to the app navigation."
   },
   "posts": {
+    "title": "Posts",
+    "form": "Posts form",
     "created": "Posts created",
     "updated": "Posts updated",
     "deleted": "Posts deleted",
-    "title": "Posts",
-    "form": "Posts form",
     "name": "Name"
   }
 }
@@ -386,7 +386,7 @@ dc7e431fccd9d6ba  .ai/module-map.json
 2517e498644ea385  AGENTS.md
 272ce46e41c0e9ca  README.md
 37c8a649bfdba99b  analysis_options.yaml
-f018a9c4eecf7baf  lang/en.json
+156aeff9512e362f  lang/en.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
