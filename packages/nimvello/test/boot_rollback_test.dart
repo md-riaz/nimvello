@@ -28,7 +28,7 @@ void main() {
       plugins: [second],
     );
 
-    expect(Nimvello.api.config.appName, 'Retry');
+    expect((Nimvello.api as NimvelloApiService).config.appName, 'Retry');
     expect(Nimvello.storage, same(storage));
     expect(Nimvello.api.onUnauthorized, isNotNull);
     expect(Get.find<_Service>(), same(second.service));

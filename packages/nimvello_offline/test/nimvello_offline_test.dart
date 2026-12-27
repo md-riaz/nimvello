@@ -773,7 +773,7 @@ void main() {
         final lifecycle = LifecycleRegistry();
 
         Get.put<StorageService>(storage);
-        Get.put<NimvelloApiService>(api);
+        Get.put<ApiClient>(api);
         Get.put<ApiHttpClient>(api);
         Get.put<LifecycleRegistry>(lifecycle);
 
@@ -861,7 +861,7 @@ void main() {
 
       final lifecycle = LifecycleRegistry();
       Get.put<StorageService>(storage);
-      Get.put<NimvelloApiService>(api);
+      Get.put<ApiClient>(api);
       Get.put<ApiHttpClient>(api);
       Get.put<LifecycleRegistry>(lifecycle);
 
@@ -908,7 +908,7 @@ void main() {
         ),
       );
       Get.put<StorageService>(storage);
-      Get.put<NimvelloApiService>(api);
+      Get.put<ApiClient>(api);
       Get.put<ApiHttpClient>(api);
       Get.put<LifecycleRegistry>(LifecycleRegistry());
       final context = NimvelloContext(

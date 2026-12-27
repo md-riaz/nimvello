@@ -20,11 +20,17 @@ class ApiRepository<T, ID> implements Repository<T, ID> {
   /// Creates a model from one record.
   final T Function(Map<String, dynamic> json) fromJson;
 
-  const ApiRepository(this.endpoint, this.fromJson);
+  /// Without [api] the requests go to `Nimvello.api`.
+  const ApiRepository(this.endpoint, this.fromJson, {this._api});
+
+  final ApiClient? _api;
+
+  /// What the requests are sent with. Use it for requests you add.
+  ApiClient get api => _api ?? Nimvello.api;
 
   @override
   Future<List<T>> index() async {
-    final response = await Nimvello.api.get<List<T>>(
+    final response = await api.get<List<T>>(
       endpoint,
       parser: (value) {
         final data = _unwrap(value);
@@ -36,33 +42,25 @@ class ApiRepository<T, ID> implements Repository<T, ID> {
 
   @override
   Future<T> show(ID id) async {
-    final response = await Nimvello.api.get<T>(_path(id), parser: parse);
+    final response = await api.get<T>(_path(id), parser: parse);
     return response.data as T;
   }
 
   @override
   Future<T> store(Map<String, dynamic> data) async {
-    final response = await Nimvello.api.post<T>(
-      endpoint,
-      data: data,
-      parser: parse,
-    );
+    final response = await api.post<T>(endpoint, data: data, parser: parse);
     return response.data as T;
   }
 
   @override
   Future<T> update(ID id, Map<String, dynamic> data) async {
-    final response = await Nimvello.api.put<T>(
-      _path(id),
-      data: data,
-      parser: parse,
-    );
+    final response = await api.put<T>(_path(id), data: data, parser: parse);
     return response.data as T;
   }
 
   @override
   Future<void> destroy(ID id) async {
-    await Nimvello.api.delete<Object?>(_path(id));
+    await api.delete<Object?>(_path(id));
   }
 
   String _path(ID id) => '$endpoint/${Uri.encodeComponent('$id')}';

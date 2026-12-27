@@ -31,7 +31,7 @@ void main() {
     expect(Nimvello.permission.can('a.view'), isTrue);
     expect(await Nimvello.auth.token(), 'stored-token');
     String? sent;
-    Nimvello.api.dio.interceptors.add(
+    (Nimvello.api as NimvelloApiService).dio.interceptors.add(
       dio.InterceptorsWrapper(
         onRequest: (options, handler) {
           sent = options.headers['Authorization'] as String?;

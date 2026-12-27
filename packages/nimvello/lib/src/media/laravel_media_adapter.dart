@@ -1,16 +1,16 @@
 import 'package:dio/dio.dart';
-import 'package:get/get.dart' hide MultipartFile, FormData;
+import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_media/nimvello_media.dart';
 
-import '../http/api_service.dart';
+import '../core/facade.dart';
 
 /// Ready-to-use adapter for [Spatie Laravel Media Library](https://spatie.be/docs/laravel-medialibrary).
 ///
 /// Uploads via multipart `POST` and maps the standard Laravel Media Library
 /// JSON response — `id`, `uuid`, `original_url` — into [UploadResult].
 ///
-/// The full response body is preserved in [UploadResult.meta] for
-/// accessing custom properties, conversions, or responsive images.
+/// The record is read from the response body, or from its `data` key, and is
+/// preserved in [UploadResult.meta] for accessing custom properties, conversions, or responsive images.
 ///
 /// ## Setup
 ///
@@ -37,12 +37,11 @@ import '../http/api_service.dart';
 /// }
 /// ```
 ///
-/// ## Custom Dio instance
+/// ## Another client
 ///
-/// By default the adapter uploads through [NimvelloApiService.uploadFile] (already
-/// authenticated via the Bearer token interceptor and error-normalized). Pass
-/// your own [Dio] only if you need a separate HTTP client that bypasses the
-/// service:
+/// By default the adapter uploads through `Nimvello.api` (already authenticated
+/// and error-normalized); pass [api] to use another [ApiClient]. Pass your own
+/// [Dio] only if you need a separate HTTP client that bypasses both:
 /// ```dart
 /// LaravelMediaAdapter(dio: myCustomDio, endpoint: '/api/v2/media')
 /// ```
@@ -50,7 +49,9 @@ class LaravelMediaAdapter implements UploadAdapter {
   final String endpoint;
   final Dio? _customDio;
 
-  LaravelMediaAdapter({this.endpoint = '/api/media', Dio? dio})
+  final ApiClient? _api;
+
+  LaravelMediaAdapter({this.endpoint = '/api/media', Dio? dio, this._api})
     : _customDio = dio;
 
   @override
@@ -73,7 +74,6 @@ class LaravelMediaAdapter implements UploadAdapter {
       if (total > 0) onProgress?.call(sent / total);
     }
 
-    final Map<String, dynamic> body;
     final customDio = _customDio;
     if (customDio != null) {
       // Advanced escape hatch: a fully separate client, bypassing the service.
@@ -97,30 +97,38 @@ class LaravelMediaAdapter implements UploadAdapter {
         }),
         onSendProgress: reportProgress,
       );
-      body = response.data ?? <String, dynamic>{};
-    } else {
-      body = await Get.find<NimvelloApiService>().uploadFile(
-        endpoint,
-        filePath: bytes == null ? localPath : null,
-        bytes: bytes,
-        filename: attachment.name,
-        contentType: attachment.mimeType,
-        onSendProgress: reportProgress,
-      );
+      return _result(response.data);
     }
 
+    final response = await (_api ?? Nimvello.api).upload<UploadResult>(
+      endpoint,
+      filePath: bytes == null ? localPath : null,
+      bytes: bytes,
+      filename: attachment.name,
+      contentType: attachment.mimeType,
+      onSendProgress: reportProgress,
+      parser: _result,
+    );
+    return response.data!;
+  }
+
+  static UploadResult _result(Object? value) {
+    final body = value is Map
+        ? Map<String, dynamic>.from(value)
+        : <String, dynamic>{};
     final url = _firstNonEmpty(body, const ['original_url', 'url', 'path']);
     if (url.isEmpty) {
-      throw Exception(
-        'LaravelMediaAdapter: upload response contained no usable URL. '
-        'Expected one of: original_url, url, path. Response: $body',
+      throw ApiException(
+        message:
+            'LaravelMediaAdapter: upload response contained no usable URL. '
+            'Expected one of: original_url, url, path. Response: $value',
       );
     }
     return UploadResult(
       url: url,
       mediaId: body['id']?.toString(),
       mediaUuid: body['uuid'] as String?,
-      meta: Map<String, dynamic>.from(body),
+      meta: body,
     );
   }
 

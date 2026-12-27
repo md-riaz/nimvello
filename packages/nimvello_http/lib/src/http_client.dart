@@ -4,13 +4,15 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart' hide FormData, MultipartFile, Response;
 
+import 'api_client.dart';
 import 'api_exception.dart';
 import 'api_response.dart';
 import 'api_interceptor.dart';
+import 'decoding.dart';
 import 'response_config.dart';
 
 /// Dio-backed HTTP requests, response decoding, and user-scoped cancellation.
-class ApiHttpClient extends GetxService {
+class ApiHttpClient extends GetxService implements ApiClient {
   final ResponseConfig responseConfig;
   late final Dio dio;
   CancelToken _userCancelToken = CancelToken();
@@ -22,6 +24,7 @@ class ApiHttpClient extends GetxService {
   ///
   /// Completes with whether the session is over, which becomes
   /// [ApiException.sessionEnded]. The failed request waits for the answer.
+  @override
   Future<bool> Function(String token)? onUnauthorized;
 
   /// Origins besides the base URL's that may receive the bearer token, such as
@@ -177,16 +180,19 @@ class ApiHttpClient extends GetxService {
   /// `dio.interceptors` — its identity and concrete type stay inspectable
   /// (e.g. `dio.interceptors.whereType<MyInterceptor>()`) instead of being
   /// hidden behind an anonymous `InterceptorsWrapper`.
+  @override
   void addInterceptor(ApiInterceptor interceptor) {
     interceptor.onAttach(dio);
     dio.interceptors.add(interceptor);
   }
 
+  @override
   void cancelUserScope([String reason = 'User session ended.']) {
     _userCancelToken.cancel(reason);
     _userCancelToken = CancelToken();
   }
 
+  @override
   Future<ApiResponse<T>> get<T>(
     String path, {
     Map<String, dynamic>? queryParameters,
@@ -201,10 +207,11 @@ class ApiHttpClient extends GetxService {
         options: _options(userScoped),
       ),
       parser,
-      userScoped: userScoped,
+      scope: userScoped ? _userCancelToken : null,
     );
   }
 
+  @override
   Future<ApiResponse<T>> post<T>(
     String path, {
     Object? data,
@@ -219,7 +226,7 @@ class ApiHttpClient extends GetxService {
         options: _options(userScoped),
       ),
       parser,
-      userScoped: userScoped,
+      scope: userScoped ? _userCancelToken : null,
     );
   }
 
@@ -227,6 +234,7 @@ class ApiHttpClient extends GetxService {
   /// `Future.timeout` would leave the request running, and an interceptor that
   /// retries it later would send whichever token is stored by then. With a
   /// [token], that one is sent instead of the stored one.
+  @override
   Future<void> postWithin(Duration limit, String path, {String? token}) async {
     final cancelToken = CancelToken();
     final timer = Timer(limit, () => cancelToken.cancel('No answer in time.'));
@@ -243,6 +251,7 @@ class ApiHttpClient extends GetxService {
     }
   }
 
+  @override
   Future<ApiResponse<T>> put<T>(
     String path, {
     Object? data,
@@ -257,10 +266,11 @@ class ApiHttpClient extends GetxService {
         options: _options(userScoped),
       ),
       parser,
-      userScoped: userScoped,
+      scope: userScoped ? _userCancelToken : null,
     );
   }
 
+  @override
   Future<ApiResponse<T>> patch<T>(
     String path, {
     Object? data,
@@ -275,10 +285,11 @@ class ApiHttpClient extends GetxService {
         options: _options(userScoped),
       ),
       parser,
-      userScoped: userScoped,
+      scope: userScoped ? _userCancelToken : null,
     );
   }
 
+  @override
   Future<ApiResponse<T>> delete<T>(
     String path, {
     Object? data,
@@ -293,22 +304,16 @@ class ApiHttpClient extends GetxService {
         options: _options(userScoped),
       ),
       parser,
-      userScoped: userScoped,
+      scope: userScoped ? _userCancelToken : null,
     );
   }
 
-  /// Multipart file upload that returns the raw decoded response body (no
-  /// success/data envelope unwrapping), so endpoints returning a flat record
-  /// (e.g. a media object with `id` / `url`) work directly.
-  ///
-  /// Pass either [filePath] or, where there is no file to read (as on the web),
-  /// [bytes] with a [filename].
-  ///
-  /// Building [FormData] internally keeps callers (upload adapters) off the raw
-  /// [dio] client while still applying the base URL, auth header, cancellation,
-  /// and error normalization the service centralizes.
-  Future<Map<String, dynamic>> uploadFile(
+  /// Building [FormData] here keeps callers off the raw [dio] client while the
+  /// base URL, auth header, cancellation and error handling still apply.
+  @override
+  Future<ApiResponse<T>> upload<T>(
     String path, {
+    required T Function(Object? value) parser,
     String? filePath,
     Uint8List? bytes,
     String field = 'file',
@@ -321,11 +326,14 @@ class ApiHttpClient extends GetxService {
     if ((filePath == null) == (bytes == null)) {
       throw ArgumentError('Pass either filePath or bytes.');
     }
+    // Both before the file is read: an upload belongs to the session that
+    // started it.
     final scope = userScoped ? _userCancelToken : null;
+    final options = _options(userScoped);
     final type = contentType != null ? DioMediaType.parse(contentType) : null;
-    final formData = FormData.fromMap({
-      ...fields,
-      field: bytes != null
+    final MultipartFile file;
+    try {
+      file = bytes != null
           ? MultipartFile.fromBytes(
               bytes,
               filename: filename,
@@ -335,65 +343,42 @@ class ApiHttpClient extends GetxService {
               filePath!,
               filename: filename,
               contentType: type,
-            ),
-    });
-    try {
-      final response = await dio.post<Object?>(
+            );
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        ApiException(message: 'The file could not be read.', cause: error),
+        stackTrace,
+      );
+    }
+    return _send<T>(
+      () => dio.post<Object?>(
         path,
-        data: formData,
+        data: FormData.fromMap({...fields, field: file}),
         onSendProgress: onSendProgress,
         cancelToken: scope,
-        options: _options(userScoped),
-      );
-      final data = response.data;
-      if (data is Map<String, dynamic>) return data;
-      if (data is Map) return Map<String, dynamic>.from(data);
-      return <String, dynamic>{};
-    } on DioException catch (error) {
-      throw _normalize(error, sessionEnded: await _sessionEnded(error, scope));
-    }
+        options: options,
+      ),
+      parser,
+      scope: scope,
+    );
   }
 
+  /// [scope] is the user scope the request is sent in, or `null` outside of one.
   Future<ApiResponse<T>> _send<T>(
     Future<Response<Object?>> Function() request,
     T Function(Object? value)? parser, {
-    required bool userScoped,
+    required CancelToken? scope,
   }) async {
-    final scope = userScoped ? _userCancelToken : null;
     try {
       final response = await request();
-      return _decode<T>(response, parser);
-    } on DioException catch (error) {
-      throw _normalize(error, sessionEnded: await _sessionEnded(error, scope));
-    }
-  }
-
-  ApiResponse<T> _decode<T>(
-    Response<Object?> response,
-    T Function(Object? value)? parser,
-  ) {
-    final r = responseConfig;
-    try {
-      return ApiResponse<T>.fromJson(
+      return decodeResponse<T>(
         response.data,
         statusCode: response.statusCode,
         parser: parser,
-        successKey: r.successKey,
-        dataKey: r.dataKey,
-        messageKey: r.messageKey,
-        errorsKey: r.errorsKey,
+        config: responseConfig,
       );
-    } on ApiException {
-      rethrow;
-    } catch (error, stackTrace) {
-      Error.throwWithStackTrace(
-        ApiException(
-          message: 'The server response could not be read.',
-          statusCode: response.statusCode,
-          cause: error,
-        ),
-        stackTrace,
-      );
+    } on DioException catch (error) {
+      throw _normalize(error, sessionEnded: await _sessionEnded(error, scope));
     }
   }
 
@@ -418,28 +403,12 @@ class ApiHttpClient extends GetxService {
   }
 
   ApiException _normalize(DioException error, {bool sessionEnded = false}) {
-    final response = error.response;
-    final data = response?.data;
-    final r = responseConfig;
-    final isConnectionError = _connectionErrorTypes.contains(error.type);
-    if (data is Map<String, dynamic>) {
-      return ApiException(
-        message:
-            data[r.messageKey]?.toString() ?? error.message ?? 'Request failed',
-        statusCode: response?.statusCode,
-        errors: ApiResponse<Object?>.fromJson(
-          data,
-          messageKey: r.messageKey,
-          errorsKey: r.errorsKey,
-        ).errors,
-        isConnectionError: isConnectionError,
-        sessionEnded: sessionEnded,
-      );
-    }
-    return ApiException(
-      message: error.message ?? 'Request failed',
-      statusCode: response?.statusCode,
-      isConnectionError: isConnectionError,
+    return errorFromResponse(
+      error.response?.data,
+      config: responseConfig,
+      statusCode: error.response?.statusCode,
+      fallbackMessage: error.message,
+      isConnectionError: _connectionErrorTypes.contains(error.type),
       sessionEnded: sessionEnded,
       cause: error.error,
     );

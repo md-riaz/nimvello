@@ -1,0 +1,87 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello/testing.dart';
+
+void main() {
+  tearDown(Nimvello.reset);
+
+  test('testBoot installs a fake that repositories and sign-in use', () async {
+    final api = FakeApiClient()
+      ..reply('GET', '/posts', {
+        'data': [
+          {'title': 'Hello'},
+        ],
+      })
+      ..reply('POST', '/auth/login', {
+        'token': 'secret',
+        'user': {'id': 1, 'name': 'Ada'},
+      })
+      ..reply('POST', '/auth/logout', null);
+    await Nimvello.testBoot(api: api);
+
+    final posts = await ApiRepository<String, int>(
+      '/posts',
+      (json) => json['title'] as String,
+    ).index();
+    await Nimvello.login({'email': 'ada@example.test'});
+    await Nimvello.logout();
+
+    expect(posts, ['Hello']);
+    expect(Nimvello.api, same(api));
+    expect(api.requests.map((r) => '$r'), [
+      'GET /posts',
+      'POST /auth/login',
+      'POST /auth/logout',
+    ]);
+    expect(api.requests.last.token, 'secret');
+    expect(api.onUnauthorized, isNotNull);
+  });
+
+  test('a repository takes a client in its constructor', () async {
+    final api = FakeApiClient()..reply('DELETE', '/posts/3', null);
+
+    await ApiRepository<String, int>('/posts', (_) => '', api: api).destroy(3);
+
+    expect(api.requests.single.path, '/posts/3');
+  });
+
+  group('the media adapter', () {
+    final attachment = MediaAttachment.memory(
+      bytes: Uint8List.fromList([1]),
+      name: 'a.txt',
+    );
+
+    test('reads a flat record and an enveloped one', () async {
+      final record = {'id': 4, 'uuid': 'u', 'original_url': 'https://x/a'};
+      for (final body in [
+        record,
+        {'data': record},
+      ]) {
+        final api = FakeApiClient()..reply('POST', '/api/media', body);
+
+        final result = await LaravelMediaAdapter(api: api).upload(attachment);
+
+        expect(result.url, 'https://x/a');
+        expect(result.mediaId, '4');
+        expect(result.meta, record);
+      }
+    });
+
+    test('throws an ApiException for an answer without a URL', () async {
+      final api = FakeApiClient()..reply('POST', '/api/media', <Object?>[]);
+
+      await expectLater(
+        LaravelMediaAdapter(api: api).upload(attachment),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.message,
+            'message',
+            contains('no usable URL'),
+          ),
+        ),
+      );
+    });
+  });
+}

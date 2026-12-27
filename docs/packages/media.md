@@ -24,7 +24,7 @@ empty list. By default, platform failures have the same results. Set
 
 On the web a picked file has no readable path, so its content is in
 `MediaAttachment.bytes` and `localPath` is `null`. A custom `UploadAdapter`
-should handle both, for example with `ApiHttpClient.uploadFile(bytes: ...)` or
+should handle both, for example with `Nimvello.api.upload(bytes: ...)` or
 `filePath:`. A file picked on another platform without a local path is read
 into `bytes` too. Build one yourself with `MediaAttachment.memory`.
 
@@ -42,5 +42,5 @@ earlier by `uploadAttachment` or `retryAttachment`.
 Umbrella apps can use `Nimvello.media` after `Nimvello.boot()` and use
 `LaravelMediaAdapter` for a multipart endpoint that returns a Laravel Media
 Library response. The Laravel adapter lives in the umbrella because its
-default upload path uses `NimvelloApiService`. Picker sheets, attachment rows,
+default upload path uses `Nimvello.api`. Picker sheets, attachment rows,
 and previews belong to the app.

@@ -20,7 +20,7 @@ void main() {
     );
     await Nimvello.login('me');
     String? sent;
-    Nimvello.api.dio.interceptors.add(
+    (Nimvello.api as NimvelloApiService).dio.interceptors.add(
       dio.InterceptorsWrapper(
         onRequest: (options, handler) {
           sent = options.headers['Authorization'] as String?;

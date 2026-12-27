@@ -59,7 +59,7 @@ void main() {
   setUp(() async {
     await Nimvello.testBoot();
     backend = Backend();
-    Nimvello.api.dio.httpClientAdapter = backend;
+    (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = backend;
   });
   tearDown(Nimvello.reset);
 

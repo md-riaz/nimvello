@@ -542,7 +542,7 @@ void main() {
 
       Get.put<AuthService>(auth);
       Get.put<NotificationService>(notify);
-      Get.put<NimvelloApiService>(api);
+      Get.put<ApiClient>(api);
       Get.put<LifecycleRegistry>(lifecycle);
       Get.put<LogoutCoordinator>(coordinator);
 
@@ -608,7 +608,7 @@ void main() {
     auth.attachLogoutCoordinator(coordinator);
 
     Get.put<AuthService>(auth);
-    Get.put<NimvelloApiService>(api);
+    Get.put<ApiClient>(api);
     Get.put<LogoutCoordinator>(coordinator);
     Get.put<LifecycleRegistry>(lifecycle);
     Nimvello.config = const NimvelloConfig(
@@ -640,7 +640,9 @@ void main() {
       'email': 'admin@example.test',
     });
     await Nimvello.testBoot(storage: storage);
-    Nimvello.api.dio.httpClientAdapter = _FakeAdapter((options) {
+    (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = _FakeAdapter((
+      options,
+    ) {
       expect(options.path, '/auth/logout');
       expect(options.headers['Authorization'], 'Bearer auth-token');
       return _jsonResponse(200, {});
@@ -699,7 +701,9 @@ void main() {
     final feedback = _RecordingFeedback();
     await Nimvello.testBoot(storage: storage, feedback: feedback);
     final requests = <String>[];
-    Nimvello.api.dio.httpClientAdapter = _FakeAdapter((options) {
+    (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = _FakeAdapter((
+      options,
+    ) {
       requests.add(options.path);
       return _jsonResponse(401, {'message': 'Unauthenticated.'});
     });

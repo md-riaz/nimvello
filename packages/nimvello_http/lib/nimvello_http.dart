@@ -1,3 +1,4 @@
+export 'src/api_client.dart';
 export 'src/api_exception.dart';
 export 'src/api_response.dart';
 export 'src/mock_api_service.dart';

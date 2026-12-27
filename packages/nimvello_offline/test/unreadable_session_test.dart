@@ -57,7 +57,7 @@ void main() {
       ],
       deferStartup: false,
     );
-    Nimvello.api.dio.httpClientAdapter = server;
+    (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = server;
     await NimvelloDb.db.customStatement("INSERT INTO todos VALUES ('ada')");
   });
 

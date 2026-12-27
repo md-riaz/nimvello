@@ -208,11 +208,13 @@ void main() {
       ),
     );
 
-    final options = Nimvello.api.dio.options;
+    final options = (Nimvello.api as NimvelloApiService).dio.options;
     expect(options.connectTimeout, const Duration(seconds: 3));
     expect(options.receiveTimeout, const Duration(seconds: 4));
     expect(options.sendTimeout, isNull);
-    expect(Nimvello.api.trustedOrigins, {Uri.parse('https://files.test')});
+    expect((Nimvello.api as NimvelloApiService).trustedOrigins, {
+      Uri.parse('https://files.test'),
+    });
   });
 }
 
