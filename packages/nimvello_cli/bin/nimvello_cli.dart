@@ -1652,8 +1652,8 @@ void _wireFormRoute(_FormRoute route, {required bool compatible}) {
         _readIfExists(File(p.join('lib', 'app', 'routes', 'app_routes.dart'))),
       )) {
     stdout.writeln(
-      'Register ${route.path} in your app router, or the button that opens the '
-      'form finds no page. In a generated router, this case does it:\n'
+      'Register ${route.path} in your app router. A newly generated index '
+      'page opens the form there. In a generated router, this case does it:\n'
       '${route.routeCase}\n'
       'with these imports:\n${route.imports}',
     );
