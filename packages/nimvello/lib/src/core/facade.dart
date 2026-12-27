@@ -263,8 +263,8 @@ class Nimvello {
     /// What [Nimvello.media] returns. Defaults to a [MediaService].
     MediaPicker? media,
 
-    /// Replaces what [Nimvello.permission] answers. Defaults to an
-    /// [AuthPermissionService], which reads the signed-in user.
+    /// Replaces what [Nimvello.permission] answers, also after an earlier boot.
+    /// Defaults to an [AuthPermissionService], which reads the signed-in user.
     PermissionService? permission,
 
     /// HTTP interceptors applied (in order) after the built-in auth injector.
@@ -586,9 +586,20 @@ class Nimvello {
           auth: auth,
           permissionResolver: config.auth.permissionResolver,
         );
+    // Get.put keeps the service of an earlier boot; a replacement takes over.
+    if (permission != null && Get.isRegistered<PermissionService>()) {
+      final previous = Get.find<PermissionService>();
+      if (!identical(previous, permission)) {
+        await Get.delete<PermissionService>(force: true);
+        undo.add(() => Get.put<PermissionService>(previous, permanent: true));
+      }
+    }
     put<PermissionService>(permissions);
 
-    final feature = FeatureService(permissionCheck: permissions.can);
+    // Feature and notification services outlive a boot, so they ask whatever
+    // is registered when they check.
+    const registered = _RegisteredPermissionService();
+    final feature = FeatureService(permissionCheck: registered.can);
     put<FeatureService>(feature);
     lifecycle.register(feature);
 
@@ -619,7 +630,7 @@ class Nimvello {
       onNotificationTap: onNotificationTap,
       auth: auth,
       feature: feature,
-      permission: permissions,
+      permission: registered,
       nav: navigation,
       config: config.notifications,
     );
@@ -666,6 +677,29 @@ class Nimvello {
     Get.locale = toLocale(current);
     _locale.value = Get.locale;
   }
+}
+
+/// Forwards every check to the registered [PermissionService].
+class _RegisteredPermissionService implements PermissionService {
+  const _RegisteredPermissionService();
+
+  PermissionService get _current => Get.find<PermissionService>();
+
+  @override
+  bool can(String permission) => _current.can(permission);
+
+  @override
+  bool cannot(String permission) => _current.cannot(permission);
+
+  @override
+  bool hasRole(String role) => _current.hasRole(role);
+
+  @override
+  bool hasAnyRole(Iterable<String> roles) => _current.hasAnyRole(roles);
+
+  @override
+  bool hasAllPermissions(Iterable<String> permissions) =>
+      _current.hasAllPermissions(permissions);
 }
 
 Future<void> _disposeNotificationsForLogout() async {
