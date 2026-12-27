@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello/testing.dart';
@@ -62,6 +64,28 @@ void main() {
     expect(Get.isRegistered<ApiHttpClient>(), isFalse);
   });
 
+  test('a retried boot attaches an interceptor to the client once', () async {
+    final api = ApiHttpClient(baseUrl: 'https://api.example.test');
+    final interceptor = ApiLogInterceptor();
+    final config = NimvelloConfig(
+      appName: 'Test',
+      apiBaseUrl: 'https://api.example.test',
+      notifications: const NotificationConfig(enabled: false),
+    );
+    Future<void> attempt(List<NimvelloPlugin> plugins) => Nimvello.boot(
+      config: config,
+      api: api,
+      storage: InMemoryStorage(),
+      interceptors: [interceptor],
+      plugins: plugins,
+      deferStartup: false,
+    );
+    await expectLater(attempt([_FailingPlugin()]), throwsStateError);
+    await attempt([]);
+
+    expect(api.dio.interceptors.where((i) => i == interceptor), hasLength(1));
+  });
+
   test('a repository takes a client in its constructor', () async {
     final api = FakeApiClient()..reply('DELETE', '/posts/3', null);
 
@@ -92,6 +116,33 @@ void main() {
       }
     });
 
+    test('reads a flat record next to an unrelated data key', () async {
+      for (final data in [<Object?>[], null]) {
+        final body = {'url': 'https://x/a', 'data': data};
+        final api = FakeApiClient()..reply('POST', '/api/media', body);
+
+        final result = await LaravelMediaAdapter(api: api).upload(attachment);
+
+        expect(result.url, 'https://x/a');
+        expect(result.meta, body);
+      }
+    });
+
+    test('reads the same record through a Dio of its own', () async {
+      final record = {'id': 4, 'original_url': 'https://x/a'};
+      for (final (body, meta) in [
+        (record, record),
+        ({'data': record}, record),
+        ({'url': 'https://x/b', 'data': <Object?>[]}, null),
+      ]) {
+        final dio = Dio()..httpClientAdapter = _JsonAdapter(body);
+
+        final result = await LaravelMediaAdapter(dio: dio).upload(attachment);
+
+        expect(result.meta, meta ?? body);
+      }
+    });
+
     test('throws an ApiException for an answer without a URL', () async {
       final api = FakeApiClient()..reply('POST', '/api/media', <Object?>[]);
 
@@ -107,4 +158,38 @@ void main() {
       );
     });
   });
+}
+
+class _FailingPlugin extends NimvelloPlugin {
+  @override
+  String get name => 'failing';
+
+  @override
+  Future<void> register(NimvelloContext context) async =>
+      throw StateError('no');
+}
+
+class _JsonAdapter implements HttpClientAdapter {
+  _JsonAdapter(this.body);
+
+  final Object? body;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    await requestStream?.drain<void>();
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

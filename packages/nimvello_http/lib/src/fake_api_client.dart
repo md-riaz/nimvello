@@ -2,6 +2,8 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
+
 import 'api_client.dart';
 import 'api_exception.dart';
 import 'api_interceptor.dart';
@@ -79,6 +81,7 @@ class FakeApiClient implements ApiClient {
   final _answers = <(String, String), Object? Function()>{};
   final _requests = <FakeApiRequest>[];
   final _interceptors = <ApiInterceptor>[];
+  CancelToken _userScope = CancelToken();
 
   /// What was requested, in order.
   late final List<FakeApiRequest> requests = UnmodifiableListView(_requests);
@@ -104,6 +107,15 @@ class FakeApiClient implements ApiClient {
         decoded,
         config: responseConfig,
         statusCode: statusCode,
+        // What Dio reports, for a body without a message.
+        fallbackMessage: DioException.badResponse(
+          statusCode: statusCode,
+          requestOptions: RequestOptions(),
+          response: Response<Object?>(
+            requestOptions: RequestOptions(),
+            statusCode: statusCode,
+          ),
+        ).message,
       );
     };
   }
@@ -119,9 +131,21 @@ class FakeApiClient implements ApiClient {
     T Function(Object? value)? parser,
   ) async {
     _requests.add(request);
+    final scope = request.userScoped ? _userScope : null;
     final answer = _answers[(request.method, request.path)];
     if (answer == null) {
       throw StateError('FakeApiClient has no reply for $request.');
+    }
+    // The request is in flight until here, so cancelUserScope can reach it.
+    await null;
+    if (scope?.cancelError case final cancelled?) {
+      throw errorFromResponse(
+        null,
+        config: responseConfig,
+        fallbackMessage: cancelled.message,
+        sessionEnded: true,
+        cause: cancelled.error,
+      );
     }
     final (body, statusCode) = answer() as (Object?, int);
     return decodeResponse<T>(
@@ -208,7 +232,7 @@ class FakeApiClient implements ApiClient {
     Map<String, dynamic> fields = const {},
     void Function(int sent, int total)? onSendProgress,
     bool userScoped = true,
-  }) {
+  }) async {
     if ((filePath == null) == (bytes == null)) {
       throw ArgumentError('Pass either filePath or bytes.');
     }
@@ -245,9 +269,13 @@ class FakeApiClient implements ApiClient {
   }
 
   @override
-  void cancelUserScope([String reason = 'User session ended.']) {}
+  void cancelUserScope([String reason = 'User session ended.']) {
+    _userScope.cancel(reason);
+    _userScope = CancelToken();
+  }
 
   @override
-  void addInterceptor(ApiInterceptor interceptor) =>
-      _interceptors.add(interceptor);
+  void addInterceptor(ApiInterceptor interceptor) {
+    if (!_interceptors.contains(interceptor)) _interceptors.add(interceptor);
+  }
 }

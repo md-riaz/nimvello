@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_http/testing.dart';
@@ -79,6 +81,52 @@ void main() {
     );
   });
 
+  test('cancelUserScope fails what still runs, as the client does', () async {
+    final fake = FakeApiClient()
+      ..reply('GET', '/posts', null)
+      ..reply('POST', '/login', null);
+    final real = ApiHttpClient(baseUrl: 'https://api.example.test')
+      ..dio.httpClientAdapter = _Adapter(null);
+
+    Future<ApiException> cancelled(ApiClient api) {
+      final request = api.get<Object?>('/posts');
+      api.cancelUserScope();
+      return request.then<ApiException>(
+        (_) => fail('answered'),
+        onError: (Object error) => error as ApiException,
+      );
+    }
+
+    final expected = await cancelled(real);
+    final actual = await cancelled(fake);
+    expect(actual.sessionEnded, isTrue);
+    expect(actual.message, expected.message);
+    expect(actual.cause, expected.cause);
+
+    final login = fake.post<Object?>('/login', userScoped: false);
+    fake.cancelUserScope();
+    await login;
+    await fake.get<Object?>('/posts');
+  });
+
+  test('an error without a message says what the client says', () async {
+    for (final body in [null, <String, Object?>{}]) {
+      final fake = FakeApiClient()
+        ..reply('GET', '/posts', body, statusCode: 500);
+      final real = ApiHttpClient(baseUrl: 'https://api.example.test')
+        ..dio.httpClientAdapter = _Adapter(500);
+
+      Future<String> message(ApiClient api) => api
+          .get<Object?>('/posts')
+          .then(
+            (_) => fail('answered'),
+            onError: (Object error) => (error as ApiException).message,
+          );
+
+      expect(await message(fake), await message(real));
+    }
+  });
+
   test('records an upload and parses its answer', () async {
     final api = FakeApiClient()..reply('POST', '/media', {'id': 7});
     final progress = <int>[];
@@ -96,9 +144,27 @@ void main() {
     expect(progress, [2]);
     expect(api.requests.single.file!.filename, 'a.txt');
     expect(api.requests.single.data, {'folder': 'x'});
-    expect(
-      () => api.upload<int>('/media', parser: (_) => 0),
-      throwsArgumentError,
-    );
+    // A failing future, not a synchronous throw.
+    final failed = api.upload<int>('/media', parser: (_) => 0);
+    await expectLater(failed, throwsArgumentError);
   });
+}
+
+/// Answers with [statusCode], or never when it is null.
+class _Adapter implements HttpClientAdapter {
+  _Adapter(this.statusCode);
+
+  final int? statusCode;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) => statusCode == null
+      ? Completer<ResponseBody>().future
+      : Future.value(ResponseBody.fromString('', statusCode!));
+
+  @override
+  void close({bool force = false}) {}
 }

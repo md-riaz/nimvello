@@ -66,6 +66,6 @@ Update your dependency to `nimvello_flutter_ui` and import `package:nimvello_flu
 
 To keep the old map: `(await api.upload(path, filePath: p, parser: (v) => Map<String, dynamic>.from(v as Map))).data!`.
 
-`LaravelMediaAdapter` now also accepts a record under `data`, so `UploadResult.meta` is that record and not the whole body. Its "no usable URL" error is an `ApiException`.
+`LaravelMediaAdapter` reads the record from the top level of the answer when that has a URL, else from under `data`; in the second case `UploadResult.meta` is that record and not the whole body. Its "no usable URL" error is an `ApiException`.
 
-A class that extends `ApiRepository` now inherits an `api` getter; rename a member of yours with that name.
+`addInterceptor` ignores an interceptor that the client already has.

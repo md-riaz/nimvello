@@ -41,6 +41,7 @@ earlier by `uploadAttachment` or `retryAttachment`.
 
 Umbrella apps can use `Nimvello.media` after `Nimvello.boot()` and use
 `LaravelMediaAdapter` for a multipart endpoint that returns a Laravel Media
-Library response. The Laravel adapter lives in the umbrella because its
+Library response. The record is the response body when that has a URL, else what
+it holds under `data`. The Laravel adapter lives in the umbrella because its
 default upload path uses `Nimvello.api`. Picker sheets, attachment rows,
 and previews belong to the app.

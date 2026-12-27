@@ -79,7 +79,8 @@ abstract interface class ApiClient {
   /// Cancels the requests of the signed-in user that still run.
   void cancelUserScope([String reason]);
 
-  /// Runs [interceptor] on the requests from now on.
+  /// Runs [interceptor] on the requests from now on. Adding one that the client
+  /// already has does nothing.
   void addInterceptor(ApiInterceptor interceptor);
 
   /// Called with the token of a user-scoped request that the server answered

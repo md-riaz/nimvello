@@ -45,7 +45,8 @@ expect(api.requests, isEmpty);
 It decodes an answer as the client does, with its own `responseConfig`, and
 records each request in `requests`. A request without an answer throws a
 `StateError`. It reads no file, runs no interceptor, sends no token and never
-calls `onUnauthorized`. `nimvello_offline` needs an `ApiHttpClient`, so
+calls `onUnauthorized`. `cancelUserScope` fails its user-scoped requests that are
+not answered yet with `sessionEnded`, as the client's. `nimvello_offline` needs an `ApiHttpClient`, so
 `testBoot` with it and a fake fails; give the client of a plain `testBoot` a
 Dio `HttpClientAdapter` instead.
 
@@ -53,6 +54,7 @@ Dio `HttpClientAdapter` instead.
 
 `upload` sends a file as a multipart POST and reads the answer like `post`: the
 `parser` gets the value under `data`, or the whole body without that key.
+`ApiResponse.body` is the whole body in both cases.
 
 ```dart
 final response = await Nimvello.api.upload<int>(

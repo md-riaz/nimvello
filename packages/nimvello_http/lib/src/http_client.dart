@@ -182,6 +182,7 @@ class ApiHttpClient extends GetxService implements ApiClient {
   /// hidden behind an anonymous `InterceptorsWrapper`.
   @override
   void addInterceptor(ApiInterceptor interceptor) {
+    if (dio.interceptors.contains(interceptor)) return;
     interceptor.onAttach(dio);
     dio.interceptors.add(interceptor);
   }
