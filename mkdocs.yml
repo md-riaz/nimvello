@@ -106,3 +106,4 @@ nav:
     - ADR 0001 — Package Graph: adr/0001-package-graph.md
     - Roadmap: roadmap.md
     - Redesign spec: redesign-spec.md
+    - Auth session design: design/auth-session.md
