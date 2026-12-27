@@ -127,7 +127,7 @@ class LaravelMediaAdapter implements UploadAdapter {
         return UploadResult(
           url: url,
           mediaId: record['id']?.toString(),
-          mediaUuid: record['uuid'] as String?,
+          mediaUuid: record['uuid']?.toString(),
           meta: record,
         );
       }

@@ -100,6 +100,15 @@ void main() {
       name: 'a.txt',
     );
 
+    test('keeps an upload whose uuid is not a string', () async {
+      final api = FakeApiClient()
+        ..reply('POST', '/api/media', {'url': 'https://x/a', 'uuid': 5});
+
+      final result = await LaravelMediaAdapter(api: api).upload(attachment);
+
+      expect(result.mediaUuid, '5');
+    });
+
     test('reads a flat record and an enveloped one', () async {
       final record = {'id': 4, 'uuid': 'u', 'original_url': 'https://x/a'};
       for (final body in [
