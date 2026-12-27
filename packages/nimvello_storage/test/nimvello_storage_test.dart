@@ -128,6 +128,22 @@ void main() {
     await storage.remove('absent');
   });
 
+  test(
+    'a refused remove fails when the platform cache drops the key',
+    () async {
+      // Linux and Windows drop the key from their cache, then fail to write.
+      final storage = await _storageOn(_ForgettingStore({'flutter.k': 'v'}));
+
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await expectLater(
+          storage.remove('k'),
+          throwsA(isA<StorageException>()),
+        );
+      }
+      await storage.remove('absent');
+    },
+  );
+
   test('a retried removeSecure tries both copies and keeps failing', () async {
     const flag = 'flutter.__velora_secure_fallback__.pin';
     final store = _RefusingStore({'flutter.pin': '1', flag: true});
@@ -296,6 +312,16 @@ class _RefusingStore extends InMemorySharedPreferencesStore {
 
   @override
   Future<bool> clearWithParameters(ClearParameters parameters) => _refuse();
+}
+
+class _ForgettingStore extends InMemorySharedPreferencesStore {
+  _ForgettingStore(super.data) : super.withData();
+
+  @override
+  Future<bool> remove(String key) async {
+    await super.remove(key);
+    return false;
+  }
 }
 
 class _DeadStore extends InMemorySharedPreferencesStore {

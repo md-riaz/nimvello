@@ -40,6 +40,9 @@ class StorageService extends GetxService implements NimvelloStorage {
   late final SharedPreferences _prefs;
   final FlutterSecureStorage _secureStorage;
 
+  /// Keys whose removal the platform refused: they may still be on disk.
+  final _refusedRemovals = <String>{};
+
   /// When `true`, the token is written to / read from plaintext
   /// [SharedPreferences] if the secure enclave throws. Off by default.
   final bool allowInsecureFallback;
@@ -104,11 +107,18 @@ class StorageService extends GetxService implements NimvelloStorage {
 
   @override
   Future<void> remove(String key) => _change(key, () async {
-    if (await _prefs.remove(key)) return true;
-    // Some platforms answer false for a key that isn't there. The cache has
-    // dropped the key either way, so only the platform can tell.
+    // The cache drops the key before the platform answers, and on Linux and
+    // Windows a reload cannot bring it back, so what was held is noted first.
+    final held = _prefs.containsKey(key) || _refusedRemovals.contains(key);
+    if (await _prefs.remove(key)) {
+      _refusedRemovals.remove(key);
+      return true;
+    }
     await _prefs.reload();
-    return !_prefs.containsKey(key);
+    // Some platforms answer false for a key that isn't there.
+    if (!held && !_prefs.containsKey(key)) return true;
+    _refusedRemovals.add(key);
+    return false;
   });
 
   @override
