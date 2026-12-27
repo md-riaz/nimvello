@@ -20,7 +20,7 @@ export 'src/localization/localization.dart' show NimvelloTrans;
 export 'src/media/laravel_media_adapter.dart';
 
 export 'package:nimvello_http/nimvello_http.dart';
-export 'package:nimvello_media/nimvello_media.dart' hide FileType, ImageSource;
+export 'package:nimvello_media/nimvello_media.dart';
 export 'package:nimvello_notifications/nimvello_notifications.dart';
 
 export 'src/notifications/notification_remote_datasource.dart';

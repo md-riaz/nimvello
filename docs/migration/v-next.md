@@ -42,6 +42,19 @@ The [native widget table](../packages/ui.md#deleted-wrappers) lists the deleted 
 
 Without a mounted navigator, `to`, `off`, `offAll` and `back` throw a `NavigationException`. Before, they did nothing in GetX test mode and threw a `String` otherwise. In a test without widgets, boot with `Nimvello.testBoot(nav: FakeNav())`.
 
+## Media
+
+| Before | Now |
+|---|---|
+| A failed pick returns `null` or `[]` | It throws a `MediaPickerException`; catch it where the pick starts, such as around `showAttachmentPicker`. A cancelled pick is still `null` or `[]` |
+| `MediaService(rethrowErrors: true)`, then `on PlatformException` | `MediaService()`, then `on MediaPickerException`; the platform's error is its `cause` |
+| `uploadAll` throws `StateError` | It throws `MediaUploadException` |
+| `LaravelMediaAdapter` throws a plain `Exception` for an answer without a URL | It throws a `MediaUploadException` |
+| `AttachmentsMixin` without an `uploadAdapter` uploads to `MockUploadAdapter` | Implement `uploadAdapter`. In tests, use `FakeUploadAdapter` from `testing.dart` |
+| `MockUploadAdapter(totalDelayMs: ...)` | `FakeUploadAdapter()` in tests. A demo that needs a delay has its own adapter |
+| `Nimvello.media` is a `MediaService`; `Get.find<MediaService>()` | It is a `MediaPicker`. Take that type in constructors and use `Nimvello.media` |
+| `extends UploadAdapter` | `implements UploadAdapter` |
+
 ## Analyzer configuration
 
 Move `nimvello_lints` to the top-level `plugins` section in `analysis_options.yaml` and remove the legacy `custom_lint` setup. See [Toolchain baseline](../toolchain.md#analyzer-plugin).
@@ -66,7 +79,7 @@ Update your dependency to `nimvello_flutter_ui` and import `package:nimvello_flu
 
 To keep the old map: `(await api.upload(path, filePath: p, parser: (v) => Map<String, dynamic>.from(v as Map))).data!`.
 
-`LaravelMediaAdapter` reads the record from the top level of the answer when that has a URL, else from under `data`; in the second case `UploadResult.meta` is that record and not the whole body. Its "no usable URL" error is an `ApiException`.
+`LaravelMediaAdapter` reads the record from the top level of the answer when that has a URL, else from under `data`; in the second case `UploadResult.meta` is that record and not the whole body. A request that fails is an `ApiException` as before; see [Media](#media) for an answer without a URL.
 
 `addInterceptor` ignores an interceptor that the client already has.
 

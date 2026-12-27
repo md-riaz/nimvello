@@ -152,13 +152,13 @@ void main() {
       }
     });
 
-    test('throws an ApiException for an answer without a URL', () async {
+    test('throws a MediaUploadException for an answer without a URL', () async {
       final api = FakeApiClient()..reply('POST', '/api/media', <Object?>[]);
 
       await expectLater(
         LaravelMediaAdapter(api: api).upload(attachment),
         throwsA(
-          isA<ApiException>().having(
+          isA<MediaUploadException>().having(
             (e) => e.message,
             'message',
             contains('no usable URL'),

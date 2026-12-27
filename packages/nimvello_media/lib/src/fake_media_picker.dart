@@ -1,0 +1,103 @@
+import 'dart:collection';
+
+import 'package:file_picker/file_picker.dart' show FileType;
+import 'package:image_picker/image_picker.dart' show ImageSource;
+
+import 'attachment.dart';
+import 'media_exceptions.dart';
+import 'media_picker.dart';
+
+/// One call to a [FakeMediaPicker].
+class MediaPickRequest {
+  /// `true` for `pickImage` and `pickMultiImage`.
+  final bool images;
+
+  /// `true` for `pickMultiImage` and `pickFiles`.
+  final bool multiple;
+
+  /// The source of a `pickImage`.
+  final ImageSource? source;
+
+  /// The type of a file pick.
+  final FileType? type;
+  final List<String>? allowedExtensions;
+
+  const MediaPickRequest({
+    required this.images,
+    required this.multiple,
+    this.source,
+    this.type,
+    this.allowedExtensions,
+  });
+}
+
+/// A [MediaPicker] that answers with [picks] and records what was asked.
+///
+/// ```dart
+/// final media = FakeMediaPicker(
+///   picks: [MediaAttachment.local(path: '/a.pdf', name: 'a.pdf')],
+/// );
+/// await Nimvello.testBoot(media: media);
+/// ```
+class FakeMediaPicker implements MediaPicker {
+  FakeMediaPicker({this.picks = const [], this.failure});
+
+  /// What a pick returns. A single pick returns the first one. Empty means the
+  /// user cancels.
+  List<MediaAttachment> picks;
+
+  /// When set, every pick throws it.
+  MediaPickerException? failure;
+
+  final _requests = <MediaPickRequest>[];
+  late final List<MediaPickRequest> requests = UnmodifiableListView(_requests);
+
+  @override
+  Future<MediaAttachment?> pickImage({
+    ImageSource source = ImageSource.gallery,
+    int imageQuality = 85,
+    double? maxWidth,
+    double? maxHeight,
+  }) async =>
+      _pick(MediaPickRequest(images: true, multiple: false, source: source))
+          .firstOrNull;
+
+  @override
+  Future<List<MediaAttachment>> pickMultiImage({
+    int imageQuality = 85,
+    double? maxWidth,
+    double? maxHeight,
+  }) async => _pick(const MediaPickRequest(images: true, multiple: true));
+
+  @override
+  Future<MediaAttachment?> pickFile({
+    List<String>? allowedExtensions,
+    FileType type = FileType.any,
+  }) async => _pick(
+    MediaPickRequest(
+      images: false,
+      multiple: false,
+      type: type,
+      allowedExtensions: allowedExtensions,
+    ),
+  ).firstOrNull;
+
+  @override
+  Future<List<MediaAttachment>> pickFiles({
+    List<String>? allowedExtensions,
+    FileType type = FileType.any,
+  }) async => _pick(
+    MediaPickRequest(
+      images: false,
+      multiple: true,
+      type: type,
+      allowedExtensions: allowedExtensions,
+    ),
+  );
+
+  List<MediaAttachment> _pick(MediaPickRequest request) {
+    _requests.add(request);
+    if (failure case final failure?) throw failure;
+    return List.of(picks);
+  }
+}

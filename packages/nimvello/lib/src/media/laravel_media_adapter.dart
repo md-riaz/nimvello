@@ -112,6 +112,7 @@ class LaravelMediaAdapter implements UploadAdapter {
       onSendProgress: reportProgress,
       parser: (value) => value,
     );
+    // Read here: the client turns what a parser throws into an ApiException.
     return _result(response.body, response.data);
   }
 
@@ -132,11 +133,10 @@ class LaravelMediaAdapter implements UploadAdapter {
         );
       }
     }
-    throw ApiException(
-      message:
-          'LaravelMediaAdapter: upload response contained no usable URL. '
-          'Expected one of: original_url, url, path. '
-          'Response: ${body ?? enveloped}',
+    throw MediaUploadException(
+      'LaravelMediaAdapter: upload response contained no usable URL. '
+      'Expected one of: original_url, url, path. '
+      'Response: ${body ?? enveloped}',
     );
   }
 }

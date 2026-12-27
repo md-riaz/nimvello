@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:file_picker_platform_interface/file_picker_platform_interface.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_media/nimvello_media.dart';
 
@@ -30,7 +30,16 @@ void main() {
       MediaAttachment.local(path: '/a.txt', name: 'a.txt'),
     );
     unawaited(controller.uploadAttachment(controller.attachments.single.id));
-    final expectation = expectLater(controller.uploadAll(), throwsStateError);
+    final expectation = expectLater(
+      controller.uploadAll(),
+      throwsA(
+        isA<MediaUploadException>().having(
+          (e) => e.failed,
+          'failed',
+          hasLength(1),
+        ),
+      ),
+    );
     adapter.release.completeError(Exception('no'));
     await expectation;
   });
@@ -39,7 +48,7 @@ void main() {
     final previous = FilePickerPlatform.instance;
     FilePickerPlatform.instance = _WebPicker();
     addTearDown(() => FilePickerPlatform.instance = previous);
-    final service = MediaService(rethrowErrors: true);
+    final service = MediaService();
 
     final one = await service.pickFile();
     final many = await service.pickFiles();
@@ -52,6 +61,29 @@ void main() {
       expect(attachment.mimeType, 'text/plain');
     }
     expect(many, hasLength(1));
+  });
+
+  test('a failed pick throws and a cancelled one does not', () async {
+    final previous = FilePickerPlatform.instance;
+    addTearDown(() => FilePickerPlatform.instance = previous);
+    final MediaPicker picker = MediaService();
+
+    FilePickerPlatform.instance = _WebPicker(cancels: true);
+    expect(await picker.pickFile(), isNull);
+    expect(await picker.pickFiles(), isEmpty);
+
+    FilePickerPlatform.instance = _WebPicker(
+      error: PlatformException(code: 'read_external_storage_denied'),
+    );
+    final denied = throwsA(
+      isA<MediaPickerException>().having(
+        (e) => e.cause,
+        'cause',
+        isA<PlatformException>(),
+      ),
+    );
+    await expectLater(picker.pickFile(), denied);
+    await expectLater(picker.pickFiles(), denied);
   });
 }
 
@@ -93,6 +125,16 @@ base class _BlobFile extends PlatformFile {
 }
 
 class _WebPicker extends FilePickerPlatform {
+  _WebPicker({this.cancels = false, this.error});
+
+  final bool cancels;
+  final Exception? error;
+
+  T _answer<T>(T value) {
+    if (error case final error?) throw error;
+    return value;
+  }
+
   @override
   Future<PlatformFile?> pickFile({
     String? dialogTitle,
@@ -106,7 +148,7 @@ class _WebPicker extends FilePickerPlatform {
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
-  }) async => _BlobFile();
+  }) async => _answer(cancels ? null : _BlobFile());
 
   @override
   Future<List<PlatformFile>> pickFiles({
@@ -121,5 +163,5 @@ class _WebPicker extends FilePickerPlatform {
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
-  }) async => [_BlobFile()];
+  }) async => _answer([if (!cancels) _BlobFile()]);
 }

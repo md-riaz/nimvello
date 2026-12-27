@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_media/nimvello_media.dart';
+import 'package:nimvello_media/testing.dart';
 
 class _Attachments with AttachmentsMixin {
   @override
-  UploadAdapter get uploadAdapter => const MockUploadAdapter(totalDelayMs: 0);
+  final UploadAdapter uploadAdapter = FakeUploadAdapter();
 
   @override
   Future<List<MediaAttachment>?> presentAttachmentPicker(

@@ -3,5 +3,7 @@ export 'package:image_picker/image_picker.dart' show ImageSource;
 
 export 'src/attachment.dart';
 export 'src/attachments_mixin.dart';
+export 'src/media_exceptions.dart';
+export 'src/media_picker.dart';
 export 'src/media_service.dart';
 export 'src/upload_adapter.dart';

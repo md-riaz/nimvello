@@ -4,6 +4,7 @@ import 'package:nimvello/nimvello.dart';
 import '../home/conversation_model.dart';
 import '../home/conversations_datasource.dart';
 import 'chat_message.dart';
+import 'demo_upload_adapter.dart';
 import 'messages_datasource.dart';
 import 'widgets/rename_dialog.dart';
 
@@ -36,6 +37,18 @@ class ChatController extends NimvelloController with AttachmentsMixin {
         ),
       ),
     );
+    try {
+      return await _pick(source, config);
+    } on MediaPickerException {
+      Nimvello.feedback.error('Could not open the picker');
+      return null;
+    }
+  }
+
+  Future<List<MediaAttachment>?> _pick(
+    String? source,
+    PickerConfig config,
+  ) async {
     if (source == 'photos') {
       return config.allowMultiple
           ? Nimvello.media.pickMultiImage(imageQuality: config.imageQuality)
@@ -86,8 +99,12 @@ class ChatController extends NimvelloController with AttachmentsMixin {
   ChatController({
     MessagesDataSource? messagesDs,
     ConversationsDataSource? conversationsDs,
+    this.uploadAdapter = const DemoUploadAdapter(),
   }) : _messagesDs = messagesDs ?? MockMessagesDataSource(),
        _conversationsDs = conversationsDs ?? MockConversationsDataSource();
+
+  @override
+  final UploadAdapter uploadAdapter;
 
   @override
   void onInit() {
