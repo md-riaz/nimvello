@@ -45,6 +45,7 @@
 - In an app from `nimvello new`, `Get.currentRoute` and `Get.arguments` stayed empty, so `Nimvello.nav.to` and `off` pushed the open route again. In an existing app, change `navigatorObservers: [GetObserver()]` in `main.dart` to `[GetObserver(null, Get.routing)]`. `to` and `off` then return `null` for the route that is already open. That includes the route a guest asked for while the login page stands in for it: after your own sign-in code, use `offAll`.
 - `nimvello make:auth` no longer advises `Nimvello.authOnly` without saying that it needs `GetPage` routes in a `GetMaterialApp`.
 - A Linux app without a keyring no longer aborts at start. `nimvello new` links the system's unwinder first; existing apps add one line, which `nimvello doctor` prints. See [Linux](docs/packages/desktop.md#linux-and-windows).
+- With `allowInsecureFallback`, `StorageService.clear()` keeps the secure values and the token that are stored in the preferences, and a `remove` or `removeSecure` that the platform refused fails again when it is retried.
 - An app whose secure storage can't be read now boots signed out and keeps what is stored, instead of failing in `boot()`.
 - A request whose token can't be read fails with an `ApiException` instead of never completing.
 - Security: when somebody else signs in while a user is still stored without a session, the logout hooks run first, so that the stored user's data is cleared.
@@ -69,7 +70,7 @@
 ### Breaking
 
 - `Nimvello.api` returns an `ApiClient`, not a `NimvelloApiService`, and `ApiHttpClient.uploadFile` is now `upload`, which returns a typed `ApiResponse<T>` instead of a map. See [HTTP client](docs/migration/v-next.md#http-client).
-- `InMemoryStorage` is removed; tests use `FakeStorage`. A preference write that fails, and `getJson` of something that is no JSON object, throw a `StorageException`. A plugin that looked up `StorageService` in its context looks up `NimvelloStorage`. See [Storage](docs/migration/v-next.md#storage).
+- `InMemoryStorage` is removed; tests use `FakeStorage`. A preference write that fails, and `getJson` of something that is no JSON object, throw a `StorageException`, and so do `StorageService.init()` and `initialize()` when the preferences cannot be opened, instead of the platform's error. A plugin that looked up `StorageService` in its context looks up `NimvelloStorage`. See [Storage](docs/migration/v-next.md#storage).
 - `nimvello make:module` refuses to run outside an app: the current directory needs a `pubspec.yaml` with `nimvello` in `dependencies`. Run it from the app's root; add the dependency if it is missing.
 - `boot()` returns before notifications, auth resume and plugin background work; await `Nimvello.ready` after `runApp`. A class that `implements NimvelloPlugin` must add `afterFirstFrame`. A direct `boot()` in a test or background isolate needs `deferStartup: false`.
 - `nimvello_db` opens and migrates on the first query. Pass `eagerOpen: true` to open during boot.

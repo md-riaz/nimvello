@@ -23,12 +23,16 @@ class ThemeSettings {
 
 | What failed | Exception |
 |---|---|
+| The preferences could not be opened (`init`, `initialize`) | `StorageException` |
 | A preference could not be written, removed, cleared or reloaded, also when the platform only answered `false` | `StorageException` |
 | `getJson` found something that is no JSON object | `StorageException` |
 | The secure storage could not be used | `SecureStorageException` |
 
 `null` means that nothing is stored. After a failed write, call `reload()`
 before trusting `get`.
+
+`clear()` removes the preferences. Secure values and the token stay, also those
+that `allowInsecureFallback` keeps in the preferences.
 
 ## Tests
 

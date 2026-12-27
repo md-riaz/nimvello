@@ -117,6 +117,62 @@ void main() {
     );
   });
 
+  test('a refused remove fails again when it is retried', () async {
+    final storage = await _storageOn(_RefusingStore({'flutter.k': 'v'}));
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await expectLater(storage.remove('k'), throwsA(isA<StorageException>()));
+    }
+    expect(storage.get<String>('k'), 'v');
+    // Nothing is there to remove, whatever the platform answers.
+    await storage.remove('absent');
+  });
+
+  test('a retried removeSecure tries both copies and keeps failing', () async {
+    const flag = 'flutter.__velora_secure_fallback__.pin';
+    final store = _RefusingStore({'flutter.pin': '1', flag: true});
+    final storage = await _storageOn(
+      store,
+      secureStorage: _FixedSecureStorage(),
+      allowInsecureFallback: true,
+    );
+
+    for (var attempt = 0; attempt < 3; attempt++) {
+      store.removed.clear();
+      await expectLater(
+        storage.removeSecure('pin'),
+        throwsA(isA<SecureStorageException>()),
+      );
+      expect(store.removed, ['flutter.pin', flag]);
+    }
+  });
+
+  test('clear keeps the secure values that fell back', () async {
+    SharedPreferences.resetStatic();
+    SharedPreferences.setMockInitialValues({'preference': 'value'});
+    final storage = await StorageService.initialize(
+      secureStorage: _FailingSecureStorage(),
+      allowInsecureFallback: true,
+    );
+    await storage.setSecure('pin', '1');
+    await storage.setToken('token');
+
+    await storage.clear();
+
+    expect(storage.get<String>('preference'), isNull);
+    expect(await storage.getSecure('pin'), '1');
+    expect(await storage.getToken(), 'token');
+  });
+
+  test('preferences that cannot be opened are a StorageException', () async {
+    await expectLater(
+      _storageOn(_DeadStore()),
+      throwsA(
+        isA<StorageException>().having((e) => e.cause, 'cause', isStateError),
+      ),
+    );
+  });
+
   test(
     'a fallback write that is refused is a secure storage failure',
     () async {
@@ -218,6 +274,7 @@ Future<StorageService> _storageOn(
 class _RefusingStore extends InMemorySharedPreferencesStore {
   _RefusingStore(super.data, {this.error}) : super.withData();
   final Object? error;
+  final removed = <String>[];
 
   Future<bool> _refuse() async {
     if (error case final error?) throw error;
@@ -229,13 +286,25 @@ class _RefusingStore extends InMemorySharedPreferencesStore {
       _refuse();
 
   @override
-  Future<bool> remove(String key) => _refuse();
+  Future<bool> remove(String key) {
+    removed.add(key);
+    return _refuse();
+  }
 
   @override
   Future<bool> clear() => _refuse();
 
   @override
   Future<bool> clearWithParameters(ClearParameters parameters) => _refuse();
+}
+
+class _DeadStore extends InMemorySharedPreferencesStore {
+  _DeadStore() : super.empty();
+
+  @override
+  Future<Map<String, Object>> getAllWithParameters(
+    GetAllParameters parameters,
+  ) async => throw StateError('dead');
 }
 
 class _CountingStore extends InMemorySharedPreferencesStore {

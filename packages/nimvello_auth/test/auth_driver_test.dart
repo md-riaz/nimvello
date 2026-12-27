@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_auth/testing.dart';
 import 'package:nimvello_http/nimvello_http.dart';
+import 'package:nimvello_storage/nimvello_storage.dart';
 import 'package:nimvello_storage/testing.dart';
 
 import 'support/sip_auth_driver.dart';
@@ -172,6 +173,33 @@ void main() {
     expect(restored.saved?.expiresAt, expiresAt);
   });
 
+  test('an updated user that cannot be stored is still reported', () async {
+    final storage = _UnwritableUser();
+    final driver = FakeAuthDriver();
+    final refreshed = <Object>[];
+    final auth = await AuthService(
+      api: ApiHttpClient(baseUrl: ''),
+      storage: storage,
+      config: const AuthConfig(),
+      driver: driver,
+      onUserRefreshed: refreshed.add,
+    ).init();
+    await auth.login('me');
+    storage.refuse = true;
+    const renamed = AuthUser(id: 1, name: 'Renamed');
+    final expiresAt = DateTime.utc(2030);
+
+    await driver.sink!.update(
+      AuthSession(principal: renamed, secret: 'new', expiresAt: expiresAt),
+    );
+
+    expect(refreshed, [renamed]);
+    expect(
+      storage.get<String>('velora.auth.expires_at'),
+      expiresAt.toIso8601String(),
+    );
+  });
+
   test('a session without a secret is restored', () async {
     final storage = FakeStorage();
     await (await _service(FakeAuthDriver(secret: null), storage)).login('me');
@@ -233,5 +261,16 @@ base class _EndsAtOnce extends FakeAuthDriver {
   Future<AuthResult> signIn(Object credentials, AuthSink sink) {
     sink.end(AuthEnd.rejected);
     return super.signIn(credentials, sink);
+  }
+}
+
+/// While [refuse] is set, the stored user can't be written.
+class _UnwritableUser extends FakeStorage {
+  bool refuse = false;
+
+  @override
+  Future<void> setJson(String key, Object? value) async {
+    if (refuse) throw StorageException(key, 'refused');
+    await super.setJson(key, value);
   }
 }

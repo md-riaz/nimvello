@@ -587,11 +587,20 @@ class AuthService extends GetxService {
     try {
       await _saveSecret(session);
       if (stale()) return;
-      await storage.setJson(_userKey, session.principal.toJson());
-      if (stale()) return;
-      await _saveExpiry(session);
-      if (stale()) return;
       secureStorageError.value = null;
+      // As in me(): a preference that can't be written leaves the new user in
+      // memory all the same, and keeps nothing else from being written.
+      for (final write in [
+        () => storage.setJson(_userKey, session.principal.toJson()),
+        () => _saveExpiry(session),
+      ]) {
+        try {
+          await write();
+        } on StorageException catch (error) {
+          debugPrint('The updated session was not saved: $error');
+        }
+        if (stale()) return;
+      }
     } catch (error) {
       if (error is SecureStorageException) secureStorageError.value = error;
       // The driver can do nothing about it, and the session goes on.

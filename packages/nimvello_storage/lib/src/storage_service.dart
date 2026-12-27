@@ -103,14 +103,30 @@ class StorageService extends GetxService implements NimvelloStorage {
   T? get<T>(String key) => _prefs.get(key) as T?;
 
   @override
-  Future<void> remove(String key) {
-    // Some platforms answer false for a key that isn't there.
-    final held = _prefs.containsKey(key);
-    return _change(key, () async => await _prefs.remove(key) || !held);
-  }
+  Future<void> remove(String key) => _change(key, () async {
+    if (await _prefs.remove(key)) return true;
+    // Some platforms answer false for a key that isn't there. The cache has
+    // dropped the key either way, so only the platform can tell.
+    await _prefs.reload();
+    return !_prefs.containsKey(key);
+  });
 
   @override
-  Future<void> clear() => _change(null, _prefs.clear);
+  Future<void> clear() async {
+    if (!allowInsecureFallback) return _change(null, _prefs.clear);
+    // Secure values that fell back to the preferences stay.
+    await reload();
+    final secure = {
+      for (final flag in _prefs.getKeys())
+        if (flag.startsWith(_fallbackPrefix)) ...[
+          flag,
+          flag.substring(_fallbackPrefix.length),
+        ],
+    };
+    for (final key in _prefs.getKeys().difference(secure)) {
+      await remove(key);
+    }
+  }
 
   @override
   Future<void> setJson(String key, Object? value) async {
@@ -257,15 +273,14 @@ class StorageService extends GetxService implements NimvelloStorage {
       secureStack = stackTrace;
     }
     // Always remove the plaintext copy regardless of the secure-delete outcome.
-    try {
-      await _secure(SecureStorageOperation.delete, () async {
-        await remove(key);
-        await remove('$_fallbackPrefix$key');
-      });
-    } on SecureStorageException catch (error, stackTrace) {
-      if (secureError == null) {
-        secureError = error;
-        secureStack = stackTrace;
+    for (final entry in [key, '$_fallbackPrefix$key']) {
+      try {
+        await _secure(SecureStorageOperation.delete, () => remove(entry));
+      } on SecureStorageException catch (error, stackTrace) {
+        if (secureError == null) {
+          secureError = error;
+          secureStack = stackTrace;
+        }
       }
     }
     // Surface a secure-delete failure so logout can't report success while a

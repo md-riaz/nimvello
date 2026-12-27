@@ -81,7 +81,7 @@ A class that extends `ApiRepository` now inherits an `api` getter; rename a memb
 | `StorageService storage = Nimvello.storage;`, or a constructor that takes a `StorageService` from the facade | `NimvelloStorage` |
 | `context.find<StorageService>()` in a plugin, `Get.find<StorageService>()` | `context.find<NimvelloStorage>()` in a plugin, `Nimvello.storage` elsewhere. The old lookup still compiles and fails when it runs |
 | `InMemoryStorage()`, also `await InMemoryStorage().init()` | `FakeStorage()` from `package:nimvello/testing.dart` |
-| `on PlatformException` around a preference write | `on StorageException`; the platform's error is its `cause` |
+| `on PlatformException` around a preference write, `StorageService.init()` or `initialize()` | `on StorageException`; the platform's error is its `cause` |
 | `getJson(key) == null` to spot a broken or non-object value | `on StorageException` |
 
 A write that the platform answered with `false` passed silently before and throws now. A class of your own that replaces the storage implements `NimvelloStorage`; extending `StorageService` still works.
