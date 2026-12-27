@@ -57,6 +57,7 @@ jobs:
     outputs:
       packages: ${{ steps.affected.outputs.packages }}
       web: ${{ steps.affected.outputs.web }}
+      android: ${{ steps.affected.outputs.android }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -84,6 +85,13 @@ jobs:
             "examples/nimvello_chat",
             "examples/nimvello_ui_gallery"))]' <<<"$packages")"
           echo "web=$web" >> "$GITHUB_OUTPUT"
+          # The other examples with an Android project. Expense Book has its
+          # own job, which also runs the app.
+          android="$(jq -c '[.[] | select(IN(
+            "examples/claude_clone",
+            "examples/nimvello_catalog",
+            "examples/nimvello_chat"))]' <<<"$packages")"
+          echo "android=$android" >> "$GITHUB_OUTPUT"
 
   check:
     name: ${{ matrix.package }}
@@ -504,6 +512,43 @@ jobs:
       - name: Build web
         run: flutter build web --release
 
+  # build.yml publishes an APK from main, so it has to build before a merge.
+  android-build:
+    name: Android build (${{ matrix.package }})
+    needs: changes
+    if: needs.changes.outputs.android != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.changes.outputs.android) }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Build the APK
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build apk --release
+
   # One stable check name for branch protection, whatever the matrix ran.
   analyze:
     name: Analyze & Test
@@ -516,6 +561,7 @@ jobs:
       - release
       - minimum-flutter
       - android-app
+      - android-build
       - web
     if: always()
     runs-on: ubuntu-latest
@@ -532,8 +578,9 @@ jobs:
           MINIMUM_FLUTTER: ${{ needs.minimum-flutter.result }}
           ANDROID_APP: ${{ needs.android-app.result }}
           WEB: ${{ needs.web.result }}
+          ANDROID_BUILD: ${{ needs.android-build.result }}
         run: |
-          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP new-app=$NEW_APP release=$RELEASE minimum-flutter=$MINIMUM_FLUTTER android-app=$ANDROID_APP web=$WEB"
+          echo "changes=$CHANGES check=$CHECK desktop-native=$DESKTOP_NATIVE windows-startup=$WINDOWS_STARTUP new-app=$NEW_APP release=$RELEASE minimum-flutter=$MINIMUM_FLUTTER android-app=$ANDROID_APP web=$WEB android-build=$ANDROID_BUILD"
           [ "$CHANGES" = "success" ] || exit 1
           # "skipped" means no package was affected.
           [ "$CHECK" = "success" ] || [ "$CHECK" = "skipped" ] || exit 1
@@ -544,3 +591,4 @@ jobs:
           [ "$MINIMUM_FLUTTER" = "success" ] || [ "$MINIMUM_FLUTTER" = "skipped" ] || exit 1
           [ "$ANDROID_APP" = "success" ] || [ "$ANDROID_APP" = "skipped" ] || exit 1
           [ "$WEB" = "success" ] || [ "$WEB" = "skipped" ] || exit 1
+          [ "$ANDROID_BUILD" = "success" ] || [ "$ANDROID_BUILD" = "skipped" ] || exit 1
