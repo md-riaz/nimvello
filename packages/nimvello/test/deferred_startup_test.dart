@@ -4,12 +4,13 @@ import 'package:dio/dio.dart' as dio;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello/testing.dart';
 
 void main() {
   tearDown(Nimvello.reset);
 
-  Future<InMemoryStorage> signedInStorage() async {
-    final storage = InMemoryStorage();
+  Future<FakeStorage> signedInStorage() async {
+    final storage = FakeStorage();
     await storage.setToken('token');
     await storage.setJson('velora.auth.user', {'id': 1, 'name': 'Ada'});
     return storage;
@@ -62,7 +63,7 @@ void main() {
 
     await Nimvello.boot(
       config: config,
-      storage: InMemoryStorage(),
+      storage: FakeStorage(),
       plugins: [_Plugin(error: StateError('broken'))],
       timer: BootTimer(observer: observer),
       afterFirstFrame: [
@@ -176,7 +177,7 @@ void main() {
     var ran = false;
     await Nimvello.boot(
       config: config,
-      storage: InMemoryStorage(),
+      storage: FakeStorage(),
       afterFirstFrame: [() async => ran = true],
     );
     await Nimvello.reset();

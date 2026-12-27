@@ -22,7 +22,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final storage = await StorageService().init();
       final api = ApiHttpClient(baseUrl: 'https://example.test');
-      Get.put<StorageService>(storage);
+      Get.put<NimvelloStorage>(storage);
       Get.put<ApiHttpClient>(api);
       Get.put<LifecycleRegistry>(LifecycleRegistry());
       final config = _Config();

@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart' hide Response;
+import 'package:nimvello/testing.dart';
 
 void main() {
   tearDown(Nimvello.reset);
 
   test('me() resyncs the feature flags and keeps those of the app', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     await storage.setToken('token');
     await storage.setJson('velora.auth.user', {
       'id': 1,

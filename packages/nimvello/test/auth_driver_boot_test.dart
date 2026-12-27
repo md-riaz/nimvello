@@ -12,7 +12,7 @@ void main() {
   );
 
   test('an app without an API keeps its secret out of requests', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     await Nimvello.testBoot(
       config: config,
       storage: storage,
@@ -48,7 +48,7 @@ void main() {
   });
 
   test('boot resumes a restored session without waiting for it', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     await Nimvello.testBoot(
       config: config,
       storage: storage,

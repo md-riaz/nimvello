@@ -53,7 +53,7 @@ void main() {
         appName: 'Test',
         apiBaseUrl: 'https://api.example.test',
       ),
-      storage: InMemoryStorage(),
+      storage: FakeStorage(),
     );
     await Nimvello.testBoot(api: service);
     expect(Get.find<NimvelloApiService>(), same(service));
@@ -75,7 +75,7 @@ void main() {
     Future<void> attempt(List<NimvelloPlugin> plugins) => Nimvello.boot(
       config: config,
       api: api,
-      storage: InMemoryStorage(),
+      storage: FakeStorage(),
       interceptors: [interceptor],
       plugins: plugins,
       deferStartup: false,

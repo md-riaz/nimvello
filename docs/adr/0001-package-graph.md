@@ -71,7 +71,7 @@ Read from each package's imports and usages:
 | `nimvello_local_notifications` | `LocalNotificationAdapter` | `nimvello_notifications` |
 | `nimvello_env` | `NimvelloPlugin`, `NimvelloContext`, `NimvelloConfig` | `nimvello_core` |
 | `nimvello_db` | `NimvelloPlugin`, `NimvelloContext`, `Repository`, `RemoteDataSource`, `ApiException`, `NimvelloApiService`, `StorageService` | `nimvello_core`, `nimvello_http`, `nimvello_storage` |
-| `nimvello_offline` | `Repository`, `NimvelloPlugin`, `NimvelloContext`, `ApiHttpClient`, `ApiInterceptor`, `ApiException`, `StorageService`, `AuthConfig` | `nimvello_core`, `nimvello_http`, `nimvello_storage`, `nimvello_auth`, `nimvello_db` |
+| `nimvello_offline` | `Repository`, `NimvelloPlugin`, `NimvelloContext`, `ApiHttpClient`, `ApiInterceptor`, `ApiException`, `NimvelloStorage`, `AuthConfig` | `nimvello_core`, `nimvello_http`, `nimvello_storage`, `nimvello_auth`, `nimvello_db` |
 | `nimvello_flutter_ui` | nothing | unchanged |
 
 ## What blocks a split today

@@ -17,6 +17,7 @@ import 'package:nimvello/nimvello.dart'
         PushProvider;
 import 'package:nimvello_notifications/nimvello_notifications.dart';
 import 'package:nimvello_media/nimvello_media.dart' as media;
+import 'package:nimvello/testing.dart';
 
 void main() {
   setUp(() {
@@ -332,10 +333,10 @@ void main() {
       });
 
       await storage.setJson('list', ['not', 'a', 'map']);
-      expect(storage.getJson('list'), isNull);
+      expect(() => storage.getJson('list'), throwsA(isA<StorageException>()));
 
       await storage.set('broken', '{nope');
-      expect(storage.getJson('broken'), isNull);
+      expect(() => storage.getJson('broken'), throwsA(isA<StorageException>()));
     },
   );
 
@@ -632,7 +633,7 @@ void main() {
   testWidgets('logout clears the session while the guest route stays mounted', (
     tester,
   ) async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     await storage.setToken('auth-token');
     await storage.setJson('velora.auth.user', {
       'id': 7,
@@ -672,7 +673,7 @@ void main() {
   });
 
   test('a token that expired before boot ends the session after it', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     await storage.setToken('auth-token');
     await storage.setJson('velora.auth.user', {'id': 7, 'name': 'Admin'});
     final plugin = _RequestPlugin();
@@ -695,7 +696,7 @@ void main() {
   testWidgets('an expired token leads to login and names the open page', (
     tester,
   ) async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     await storage.setToken('auth-token');
     await storage.setJson('velora.auth.user', {'id': 7, 'name': 'Admin'});
     final feedback = _RecordingFeedback();
@@ -1043,9 +1044,9 @@ void main() {
   );
 
   test(
-    'InMemoryStorage supports setSecure, getSecure, removeSecure, and clear',
+    'FakeStorage supports setSecure, getSecure, removeSecure, and clear',
     () async {
-      final storage = await InMemoryStorage().init();
+      final storage = FakeStorage();
       await storage.setToken('tok');
       await storage.set('plain', 'v');
       await storage.setSecure('pin', '1234');

@@ -20,7 +20,7 @@ class AuthService extends GetxService {
   static const _expiresKey = 'velora.auth.expires_at';
 
   final ApiClient api;
-  final StorageService storage;
+  final NimvelloStorage storage;
   final TokenStore tokenStore;
   final AuthConfig config;
   final AuthDriver driver;
@@ -103,12 +103,22 @@ class AuthService extends GetxService {
   }
 
   /// Whether a user is stored, with a session or without one.
-  bool get hasStoredUser => storage.getJson(_userKey) != null;
+  bool get hasStoredUser => _storedUser() != null;
+
+  /// The stored user, or `null` when nothing stored can be read as one.
+  Map<String, dynamic>? _storedUser() {
+    try {
+      return storage.getJson(_userKey);
+    } on StorageException catch (error) {
+      debugPrint('The stored user could not be read: $error');
+      return null;
+    }
+  }
 
   /// The id of the stored user, or `null` when there is none or it can't be
   /// told. See [userId].
   String? get storedUserId {
-    final json = storage.getJson(_userKey);
+    final json = _storedUser();
     if (json == null) return null;
     try {
       return _idOf(driver.parsePrincipal(json));
@@ -188,7 +198,7 @@ class AuthService extends GetxService {
       state.value = SessionState.guest;
       return this;
     }
-    final json = storage.getJson(_userKey);
+    final json = _storedUser();
     AuthSession? session;
     var broken = false;
     if (json != null) {
@@ -485,7 +495,7 @@ class AuthService extends GetxService {
   /// Whether a user is stored who may not be [next]. Somebody is still stored
   /// without a session when it couldn't be restored.
   bool _isAnotherUsers(Authenticatable next) {
-    final json = storage.getJson(_userKey);
+    final json = _storedUser();
     if (json == null) return false;
     final String? stored;
     try {
@@ -577,11 +587,20 @@ class AuthService extends GetxService {
     try {
       await _saveSecret(session);
       if (stale()) return;
-      await storage.setJson(_userKey, session.principal.toJson());
-      if (stale()) return;
-      await _saveExpiry(session);
-      if (stale()) return;
       secureStorageError.value = null;
+      // As in me(): a preference that can't be written leaves the new user in
+      // memory all the same, and keeps nothing else from being written.
+      for (final write in [
+        () => storage.setJson(_userKey, session.principal.toJson()),
+        () => _saveExpiry(session),
+      ]) {
+        try {
+          await write();
+        } on StorageException catch (error) {
+          debugPrint('The updated session was not saved: $error');
+        }
+        if (stale()) return;
+      }
     } catch (error) {
       if (error is SecureStorageException) secureStorageError.value = error;
       // The driver can do nothing about it, and the session goes on.
@@ -728,15 +747,19 @@ class AuthService extends GetxService {
     _sink = null;
     link.value = null;
     currentUser.value = null;
-    await storage.remove(_userKey);
-    await storage.remove(_expiresKey);
     try {
-      await tokenStore.clearToken();
-    } on SecureStorageException catch (error) {
-      secureStorageError.value = error;
-      rethrow;
+      await storage.remove(_userKey);
+      await storage.remove(_expiresKey);
+    } finally {
+      // A preference that stays must not keep the token alive.
+      try {
+        await tokenStore.clearToken();
+        secureStorageError.value = null;
+      } on SecureStorageException catch (error) {
+        secureStorageError.value = error;
+        rethrow;
+      }
     }
-    secureStorageError.value = null;
   }
 
   /// Loads the signed-in user anew. Returns `null`, and changes nothing, when
@@ -762,11 +785,17 @@ class AuthService extends GetxService {
       );
     }
     state.value = SessionState.authenticated;
-    await storage.setJson(_userKey, user.toJson());
-    // Logout or another sign-in may have happened during the write.
-    if (session != _sessions || _runningLogout != null || isLoggingOut) {
-      return null;
+    // Logout or another sign-in may happen during the write.
+    bool stale() =>
+        session != _sessions || _runningLogout != null || isLoggingOut;
+    try {
+      await storage.setJson(_userKey, user.toJson());
+    } on StorageException {
+      // The user in memory is the new one all the same.
+      if (!stale()) _refreshed(user);
+      rethrow;
     }
+    if (stale()) return null;
     _refreshed(user);
     return user;
   }

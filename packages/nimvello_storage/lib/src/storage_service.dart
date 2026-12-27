@@ -5,11 +5,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'json_object.dart';
 import 'secure_storage_exception.dart';
-import 'token_store.dart';
+import 'storage.dart';
+import 'storage_exception.dart';
 
-/// Persists app data ([SharedPreferences]) and the auth token
-/// ([FlutterSecureStorage]).
+/// The [NimvelloStorage] of the device: app data in [SharedPreferences], secure
+/// values and the auth token in [FlutterSecureStorage].
 ///
 /// ## Token storage security
 ///
@@ -30,13 +32,16 @@ import 'token_store.dart';
 /// Set [allowInsecureFallback] to `true` only if you knowingly accept plaintext
 /// token storage on devices where the secure enclave is unavailable (e.g. some
 /// rooted emulators). It is off by default.
-class StorageService extends GetxService implements TokenStore {
+class StorageService extends GetxService implements NimvelloStorage {
   static const _defaultTokenKey = 'velora.auth.token';
   static const _fallbackPrefix = '__velora_secure_fallback__.';
 
   final String _tokenKey;
   late final SharedPreferences _prefs;
   final FlutterSecureStorage _secureStorage;
+
+  /// Keys whose removal the platform refused: they may still be on disk.
+  final _refusedRemovals = <String>{};
 
   /// When `true`, the token is written to / read from plaintext
   /// [SharedPreferences] if the secure enclave throws. Off by default.
@@ -76,7 +81,7 @@ class StorageService extends GetxService implements TokenStore {
   ).init();
 
   Future<StorageService> init() async {
-    _prefs = await SharedPreferences.getInstance();
+    _prefs = await _preferences(null, SharedPreferences.getInstance);
     return this;
   }
 
@@ -84,43 +89,80 @@ class StorageService extends GetxService implements TokenStore {
   ///
   /// Await this before reading values written by another isolate. Subsequent
   /// [get] and [getJson] calls read the refreshed snapshot.
-  Future<void> reload() => _prefs.reload();
+  @override
+  Future<void> reload() => _preferences(null, _prefs.reload);
 
-  Future<void> set(String key, Object value) async {
-    switch (value) {
-      case String():
-        await _prefs.setString(key, value);
-      case int():
-        await _prefs.setInt(key, value);
-      case double():
-        await _prefs.setDouble(key, value);
-      case bool():
-        await _prefs.setBool(key, value);
-      case List<String>():
-        await _prefs.setStringList(key, value);
-      default:
-        await setJson(key, value);
+  @override
+  Future<void> set(String key, Object value) => switch (value) {
+    String() => _change(key, () => _prefs.setString(key, value)),
+    int() => _change(key, () => _prefs.setInt(key, value)),
+    double() => _change(key, () => _prefs.setDouble(key, value)),
+    bool() => _change(key, () => _prefs.setBool(key, value)),
+    List<String>() => _change(key, () => _prefs.setStringList(key, value)),
+    _ => setJson(key, value),
+  };
+
+  @override
+  T? get<T>(String key) => _prefs.get(key) as T?;
+
+  @override
+  Future<void> remove(String key) => _change(key, () async {
+    // The cache drops the key before the platform answers, and on Linux and
+    // Windows a reload cannot bring it back, so what was held is noted first.
+    final held = _prefs.containsKey(key) || _refusedRemovals.contains(key);
+    if (await _prefs.remove(key)) {
+      _refusedRemovals.remove(key);
+      return true;
+    }
+    await _prefs.reload();
+    // Some platforms answer false for a key that isn't there.
+    if (!held && !_prefs.containsKey(key)) return true;
+    _refusedRemovals.add(key);
+    return false;
+  });
+
+  @override
+  Future<void> clear() async {
+    if (!allowInsecureFallback) return _change(null, _prefs.clear);
+    // Secure values that fell back to the preferences stay.
+    await reload();
+    final secure = {
+      for (final flag in _prefs.getKeys())
+        if (flag.startsWith(_fallbackPrefix)) ...[
+          flag,
+          flag.substring(_fallbackPrefix.length),
+        ],
+    };
+    for (final key in _prefs.getKeys().difference(secure)) {
+      await remove(key);
     }
   }
 
-  T? get<T>(String key) => _prefs.get(key) as T?;
-
-  Future<void> remove(String key) => _prefs.remove(key);
-
-  Future<void> clear() => _prefs.clear();
-
-  Future<void> setJson(String key, Object? value) {
-    return _prefs.setString(key, jsonEncode(value));
+  @override
+  Future<void> setJson(String key, Object? value) async {
+    // A value that isn't JSON is the caller's mistake, not a failed write.
+    final json = jsonEncode(value);
+    await _change(key, () => _prefs.setString(key, json));
   }
 
-  Map<String, dynamic>? getJson(String key) {
-    final value = _prefs.getString(key);
-    if (value == null) return null;
+  @override
+  Map<String, dynamic>? getJson(String key) =>
+      decodeJsonObject(key, _prefs.get(key));
+
+  /// Runs [body] on the preferences, and throws a [StorageException] for
+  /// whatever it throws there.
+  Future<T> _preferences<T>(String? key, Future<T> Function() body) async {
     try {
-      final decoded = jsonDecode(value);
-      return decoded is Map<String, dynamic> ? decoded : null;
-    } on FormatException {
-      return null;
+      return await body();
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(StorageException(key, error), stackTrace);
+    }
+  }
+
+  /// A write that the platform answers with `false` failed too.
+  Future<void> _change(String? key, Future<bool> Function() body) async {
+    if (!await _preferences(key, body)) {
+      throw StorageException(key, 'The platform refused the change');
     }
   }
 
@@ -129,6 +171,7 @@ class StorageService extends GetxService implements TokenStore {
   /// When [allowInsecureFallback] is `false` (the default), a secure-storage
   /// failure throws a [SecureStorageException] rather than falling back to plaintext
   /// [SharedPreferences]. When `true`, falls back to [SharedPreferences].
+  @override
   Future<void> setSecure(String key, String value) async {
     try {
       await _secure(
@@ -140,8 +183,12 @@ class StorageService extends GetxService implements TokenStore {
         _warnSecureStorageUnavailable('write', error, stackTrace);
         rethrow;
       }
-      await _prefs.setString(key, value);
-      await _prefs.setBool('$_fallbackPrefix$key', true);
+      await _secure(SecureStorageOperation.write, () async {
+        final stored =
+            await _prefs.setString(key, value) &&
+            await _prefs.setBool('$_fallbackPrefix$key', true);
+        if (!stored) throw StateError('The plaintext fallback was not written');
+      });
       return;
     }
     // Secure write succeeded — purge any stale plaintext copy from a previous
@@ -161,6 +208,7 @@ class StorageService extends GetxService implements TokenStore {
   /// When [allowInsecureFallback] is `false` (the default), any secure-storage
   /// failure throws a [SecureStorageException] after purging any stale
   /// plaintext copy.
+  @override
   Future<String?> getSecure(String key) async {
     if (allowInsecureFallback &&
         (_prefs.getBool('$_fallbackPrefix$key') ?? false)) {
@@ -207,16 +255,21 @@ class StorageService extends GetxService implements TokenStore {
   /// Removes only what is there: reads are frequent, and every remove is a
   /// platform write.
   Future<void> _purgePlaintext(String key) async {
-    for (final entry in [key, '$_fallbackPrefix$key']) {
-      if (_prefs.containsKey(entry)) await _prefs.remove(entry);
+    try {
+      for (final entry in [key, '$_fallbackPrefix$key']) {
+        if (_prefs.containsKey(entry)) await _prefs.remove(entry);
+      }
+    } catch (_) {
+      // Best effort: it must not hide what the secure storage answered.
     }
   }
 
   /// Removes [key] from both the platform secure enclave and any plaintext
   /// fallback in [SharedPreferences].
   ///
-  /// Throws a [SecureStorageException] if the secure-storage delete fails, so callers cannot mistake a
-  /// partial delete for complete removal.
+  /// Throws a [SecureStorageException] if either delete fails, so callers cannot
+  /// mistake a partial delete for complete removal.
+  @override
   Future<void> removeSecure(String key) async {
     SecureStorageException? secureError;
     StackTrace secureStack = StackTrace.empty;
@@ -230,8 +283,16 @@ class StorageService extends GetxService implements TokenStore {
       secureStack = stackTrace;
     }
     // Always remove the plaintext copy regardless of the secure-delete outcome.
-    await _prefs.remove(key);
-    await _prefs.remove('$_fallbackPrefix$key');
+    for (final entry in [key, '$_fallbackPrefix$key']) {
+      try {
+        await _secure(SecureStorageOperation.delete, () => remove(entry));
+      } on SecureStorageException catch (error, stackTrace) {
+        if (secureError == null) {
+          secureError = error;
+          secureStack = stackTrace;
+        }
+      }
+    }
     // Surface a secure-delete failure so logout can't report success while a
     // recoverable secret remains in the keychain/keystore.
     if (secureError != null) {

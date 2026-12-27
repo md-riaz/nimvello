@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nimvello/nimvello.dart' hide FormData;
 import 'package:nimvello_offline/nimvello_offline.dart';
+import 'package:nimvello_storage/testing.dart';
 
 void main() {
   setUp(() {
@@ -487,7 +488,7 @@ void main() {
   });
 
   group('unsent writes of an expired session', () {
-    late InMemoryStorage storage;
+    late FakeStorage storage;
     late _Server server;
     late ToggleConnectivitySource source;
 
@@ -530,7 +531,7 @@ void main() {
     }
 
     setUp(() async {
-      storage = InMemoryStorage();
+      storage = FakeStorage();
       server = _Server();
       await start();
     });
@@ -772,7 +773,7 @@ void main() {
         });
         final lifecycle = LifecycleRegistry();
 
-        Get.put<StorageService>(storage);
+        Get.put<NimvelloStorage>(storage);
         Get.put<ApiClient>(api);
         Get.put<ApiHttpClient>(api);
         Get.put<LifecycleRegistry>(lifecycle);
@@ -860,7 +861,7 @@ void main() {
       );
 
       final lifecycle = LifecycleRegistry();
-      Get.put<StorageService>(storage);
+      Get.put<NimvelloStorage>(storage);
       Get.put<ApiClient>(api);
       Get.put<ApiHttpClient>(api);
       Get.put<LifecycleRegistry>(lifecycle);
@@ -907,7 +908,7 @@ void main() {
           createdAt: DateTime(2026, 1, 1),
         ),
       );
-      Get.put<StorageService>(storage);
+      Get.put<NimvelloStorage>(storage);
       Get.put<ApiClient>(api);
       Get.put<ApiHttpClient>(api);
       Get.put<LifecycleRegistry>(LifecycleRegistry());

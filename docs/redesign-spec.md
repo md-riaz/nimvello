@@ -89,7 +89,7 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 |---|---|---|
 | 2.1 (done) ∥ | Contract and fake for navigation | Convention rules 1 to 5 hold |
 | 2.2 (done) ∥ | Same for HTTP | Includes a typed upload result instead of a raw map |
-| 2.3 ∥ | Same for storage, keeping `TokenStore` and `SecureStorageException` | As above |
+| 2.3 (done) ∥ | Same for storage, keeping `TokenStore` and `SecureStorageException` | As above |
 | 2.4 ∥ | Same for media, with a picker fake; `boot` accepts a replacement | As above |
 | 2.5 ∥ | Same for permissions; rename the desktop OS-permission API so the two are not confused | As above |
 | 2.6 | Remove duplicate routes, one PR each | One local-notification API, one FCM adapter, one env entry (`NimvelloEnv`), `NimvelloNotify` registered once as the notification entry |
