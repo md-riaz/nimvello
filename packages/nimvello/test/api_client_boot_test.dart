@@ -39,6 +39,29 @@ void main() {
     expect(api.onUnauthorized, isNotNull);
   });
 
+  test('a supplied client is found by each type it has', () async {
+    final http = ApiHttpClient(baseUrl: 'https://api.example.test');
+    await Nimvello.testBoot(api: http);
+    expect(Get.find<ApiHttpClient>(), same(http));
+    expect(Get.isRegistered<NimvelloApiService>(), isFalse);
+
+    await Nimvello.reset();
+    final service = NimvelloApiService(
+      config: NimvelloConfig(
+        appName: 'Test',
+        apiBaseUrl: 'https://api.example.test',
+      ),
+      storage: InMemoryStorage(),
+    );
+    await Nimvello.testBoot(api: service);
+    expect(Get.find<NimvelloApiService>(), same(service));
+    expect(Get.find<ApiHttpClient>(), same(service));
+
+    await Nimvello.reset();
+    await Nimvello.testBoot(api: FakeApiClient());
+    expect(Get.isRegistered<ApiHttpClient>(), isFalse);
+  });
+
   test('a repository takes a client in its constructor', () async {
     final api = FakeApiClient()..reply('DELETE', '/posts/3', null);
 

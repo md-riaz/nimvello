@@ -485,23 +485,20 @@ class Nimvello {
         : _loadLocale(config.locales, storage.get<String>(_localeKey));
 
     late final AuthService authService;
-    final ApiClient client;
-    if (api == null) {
-      final builtIn = NimvelloApiService(
-        config: config,
-        storage: storage,
-        readToken: () => authService.token(),
-        interceptors: interceptors,
-        // A driver without HTTP keeps its secret away from requests.
-        sendToken: authDriver == null || authDriver.http != null,
-      );
-      put<NimvelloApiService>(builtIn);
-      put<ApiHttpClient>(builtIn);
-      client = builtIn;
-    } else {
-      interceptors.forEach(api.addInterceptor);
-      client = api;
-    }
+    if (api != null) interceptors.forEach(api.addInterceptor);
+    final client =
+        api ??
+        NimvelloApiService(
+          config: config,
+          storage: storage,
+          readToken: () => authService.token(),
+          interceptors: interceptors,
+          // A driver without HTTP keeps its secret away from requests.
+          sendToken: authDriver == null || authDriver.http != null,
+        );
+    // A supplied client is found by the same types as the built-in one.
+    if (client is NimvelloApiService) put<NimvelloApiService>(client);
+    if (client is ApiHttpClient) put<ApiHttpClient>(client);
     put<ApiClient>(client);
 
     final lifecycle = LifecycleRegistry();
