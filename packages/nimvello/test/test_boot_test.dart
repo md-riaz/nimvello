@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello/testing.dart';
 
 class CustomUser implements Authenticatable {
   @override
@@ -29,7 +30,7 @@ void main() {
     await Nimvello.testBoot(plugins: [TestPlugin()]);
     expect(Get.testMode, isTrue);
     expect(Nimvello.config.notifications.enabled, isFalse);
-    expect(Nimvello.storage, isA<InMemoryStorage>());
+    expect(Nimvello.storage, isA<FakeStorage>());
     expect(Get.find<String>(), 'plugin');
     await Nimvello.storage.setToken('token');
     await Nimvello.storage.setJson('key', {'value': 1});

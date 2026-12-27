@@ -21,7 +21,7 @@ import 'uuid.dart';
 class OfflineRequestQueue extends GetxService {
   static const _storageKey = 'velora.offline.queue';
 
-  final StorageService storage;
+  final NimvelloStorage storage;
   final ApiHttpClient api;
   final AuthService? auth;
 
@@ -105,7 +105,12 @@ class OfflineRequestQueue extends GetxService {
   /// Restores any previously persisted queue. Returns `this` for fluent
   /// chaining, mirroring `StorageService.init()`.
   Future<OfflineRequestQueue> load() async {
-    final json = storage.getJson(_storageKey);
+    Map<String, dynamic>? json;
+    try {
+      json = storage.getJson(_storageKey);
+    } on StorageException catch (error) {
+      debugPrint('nimvello_offline could not read the stored queue: $error');
+    }
     final items = json?['items'];
     if (items is! List) return this;
     final requests = <OfflineRequest>[];

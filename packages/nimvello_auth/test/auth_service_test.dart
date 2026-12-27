@@ -6,12 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
+import 'package:nimvello_storage/testing.dart';
 
 void main() {
   test(
     'uses an injected token store to restore and clear the session',
     () async {
-      final storage = await InMemoryStorage().init();
+      final storage = FakeStorage();
       await storage.setJson('velora.auth.user', {
         'id': 7,
         'name': 'Admin',
@@ -41,7 +42,7 @@ void main() {
     final api = _LoginApi();
     final auth = await AuthService(
       api: api,
-      storage: await InMemoryStorage().init(),
+      storage: FakeStorage(),
       config: const AuthConfig(),
     ).init();
     final slow = _SlowLogout();
@@ -125,7 +126,7 @@ void main() {
     final api = _LoginApi();
     final auth = await AuthService(
       api: api,
-      storage: await InMemoryStorage().init(),
+      storage: FakeStorage(),
       config: const AuthConfig(),
       onLoginSuccess: (_) async {
         await api.onUnauthorized!('token-1');
@@ -203,7 +204,7 @@ void main() {
   });
 
   test('logout while me() saves the user does not report it', () async {
-    final storage = await _SlowUserStorage().init();
+    final storage = _SlowUserStorage();
     final refreshed = <Object>[];
     final api = _LoginApi();
     final auth = await AuthService(
@@ -228,7 +229,7 @@ void main() {
   });
 
   test('a token without its user is dropped at start', () async {
-    final storage = await InMemoryStorage().init();
+    final storage = FakeStorage();
     await storage.setToken('left-over');
 
     final auth = await AuthService(
@@ -249,7 +250,7 @@ void main() {
     api.dio.httpClientAdapter = server;
     final auth = await AuthService(
       api: api,
-      storage: await InMemoryStorage().init(),
+      storage: FakeStorage(),
       config: const AuthConfig(),
     ).init();
     await auth.login({'email': 'first'});
@@ -274,7 +275,7 @@ Future<(ApiHttpClient, AuthService, _CountingLogout)> _signedIn({
   final api = _LoginApi();
   final auth = await AuthService(
     api: api,
-    storage: await InMemoryStorage().init(),
+    storage: FakeStorage(),
     tokenStore: tokenStore,
     config: config,
   ).init();
@@ -403,11 +404,8 @@ class _ClearSessionHandler implements LogoutHandler {
   }) => clearSession();
 }
 
-class _SlowUserStorage extends InMemoryStorage {
+class _SlowUserStorage extends FakeStorage {
   Completer<void>? hold;
-
-  @override
-  Future<_SlowUserStorage> init() async => this;
 
   @override
   Future<void> setJson(String key, Object? value) async {

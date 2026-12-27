@@ -76,7 +76,7 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
         ? context.find<AuthService>()
         : null;
     final queue = await OfflineRequestQueue(
-      storage: context.find<StorageService>(),
+      storage: context.find<NimvelloStorage>(),
       api: context.find<ApiHttpClient>(),
       auth: session,
       onRejected: onRejected,

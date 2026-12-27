@@ -26,6 +26,7 @@ import '../routing/nav.dart';
 import '../routing/route_guard.dart';
 
 import 'package:nimvello_storage/nimvello_storage.dart';
+import 'package:nimvello_storage/testing.dart';
 
 import '../validation/validator.dart';
 import 'plugin.dart';
@@ -76,7 +77,7 @@ class Nimvello {
   static LogoutCoordinator get logoutCoordinator =>
       Get.find<LogoutCoordinator>();
   static NimvelloNotify get notify => Get.find<NimvelloNotify>();
-  static StorageService get storage => Get.find<StorageService>();
+  static NimvelloStorage get storage => Get.find<NimvelloStorage>();
   static NimvelloNav get nav => Get.find<NimvelloNav>();
   static FeedbackPresenter get feedback => Get.isRegistered<FeedbackPresenter>()
       ? Get.find<FeedbackPresenter>()
@@ -168,7 +169,7 @@ class Nimvello {
   static Future<void> testBoot({
     NimvelloConfig? config,
     List<String> locales = const [],
-    StorageService? storage,
+    NimvelloStorage? storage,
     FeedbackPresenter? feedback,
     NimvelloNav? nav,
     List<NimvelloPlugin> plugins = const [],
@@ -190,7 +191,7 @@ class Nimvello {
       feedback: feedback ?? const NoopFeedbackPresenter(),
       nav: nav,
       plugins: plugins,
-      storage: storage ?? InMemoryStorage(),
+      storage: storage ?? FakeStorage(),
       timer: timer,
       authDriver: authDriver,
       api: api,
@@ -239,7 +240,9 @@ class Nimvello {
   /// else runs after the first frame; see [ready].
   static Future<void> boot({
     required NimvelloConfig config,
-    StorageService? storage,
+
+    /// Defaults to a [StorageService] with the token key of [config].
+    NimvelloStorage? storage,
 
     FeedbackPresenter? feedback,
 
@@ -294,7 +297,9 @@ class Nimvello {
     /// isolate: then boot runs the deferred steps itself before it returns.
     bool deferStartup = true,
   }) async {
-    if (deferStartup) WidgetsFlutterBinding.ensureInitialized();
+    // The device's languages and the storage plugins need it, in a background
+    // isolate too.
+    WidgetsFlutterBinding.ensureInitialized();
     _endStartup();
     final generation = _generation;
     _bootReport = null;
@@ -432,7 +437,7 @@ class Nimvello {
   static Future<void> _bootServices({
     required List<void Function()> undo,
     required NimvelloConfig config,
-    required StorageService? storage,
+    required NimvelloStorage? storage,
     required FeedbackPresenter? feedback,
     required NimvelloNav? nav,
     required List<ApiInterceptor> interceptors,
@@ -470,14 +475,14 @@ class Nimvello {
     put<NimvelloConfig>(config);
 
     final suppliedStorage = storage;
-    storage = await measure<StorageService>(
+    storage = await measure<NimvelloStorage>(
       BootPhase.storage,
       'storage',
       () async =>
           suppliedStorage ??
           await StorageService(tokenKey: config.auth.tokenStorageKey).init(),
     );
-    put<StorageService>(storage);
+    put<NimvelloStorage>(storage);
 
     // Read while the session is restored below; neither needs the other.
     final locales = config.locales.isEmpty

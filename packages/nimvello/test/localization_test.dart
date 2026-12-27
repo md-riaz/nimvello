@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello/testing.dart';
 
 /// The app's `lang/` folder.
 const _files = {
@@ -69,7 +70,7 @@ void main() {
     await Nimvello.reset();
   });
 
-  Future<void> boot({StorageService? storage}) =>
+  Future<void> boot({NimvelloStorage? storage}) =>
       Nimvello.testBoot(locales: ['en', 'bn'], storage: storage);
 
   test('an app without locales loads nothing', () async {
@@ -123,7 +124,7 @@ void main() {
   });
 
   test('the chosen locale is kept for the next start', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     await boot(storage: storage);
     await Nimvello.setLocale('bn');
     await boot(storage: storage);

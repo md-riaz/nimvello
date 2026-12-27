@@ -5,16 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
+import 'package:nimvello_storage/testing.dart';
 
 const _ada = {'id': 7, 'name': 'Ada'};
 
 void main() {
-  late InMemoryStorage storage;
+  late FakeStorage storage;
   late _Keyring keyring;
   late _Server server;
 
   setUp(() async {
-    storage = await InMemoryStorage().init();
+    storage = FakeStorage();
     keyring = _Keyring();
     server = _Server();
   });
@@ -124,6 +125,30 @@ void main() {
     keyring.locked = false;
     expect(await auth.token(), isNull, reason: 'it was to be deleted');
     expect((await boot()).check, isFalse);
+    expect(keyring.token, isNull);
+  });
+
+  test('a stored user that is no JSON object boots signed out', () async {
+    await storage.set('velora.auth.user', '{broken');
+    keyring.token = 'stored';
+
+    final auth = await boot();
+
+    expect(auth.check, isFalse);
+    expect(auth.hasStoredUser, isFalse);
+    expect(auth.storedUserId, isNull);
+    // A token without a user is deleted.
+    expect(keyring.token, isNull);
+  });
+
+  test('a logout deletes the token when a preference stays', () async {
+    await storeSession();
+    final auth = await boot();
+    storage.failure = 'disk full';
+
+    await expectLater(auth.logout(), throwsA(isA<StorageException>()));
+
+    expect(auth.check, isFalse);
     expect(keyring.token, isNull);
   });
 }

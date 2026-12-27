@@ -28,9 +28,9 @@ attachments with sensible defaults — but every default is overridable.
 - **Media attachments** — pick → upload → submit flow with progress, retry, and
   a built-in `LaravelMediaAdapter` for Laravel Media Library endpoints
 - **Feedback** — app-injected `FeedbackPresenter` for messages and confirmations, with `MaterialFeedbackPresenter` in `package:nimvello/material.dart` and `FakeFeedback` in `package:nimvello/testing.dart`
-- **Storage** — `StorageService` wrapping `SharedPreferences` and
-  `FlutterSecureStorage` with typed JSON helpers and generic `setSecure` /
-  `getSecure` / `removeSecure` key-value storage
+- **Storage** — `Nimvello.storage` is a `NimvelloStorage` over `SharedPreferences`
+  and `FlutterSecureStorage`, with typed JSON helpers, generic `setSecure` /
+  `getSecure` / `removeSecure` and `FakeStorage` in `package:nimvello/testing.dart`
 - **Localization** — `lang/<locale>.json` texts, `'key'.trans()`, and
   `Nimvello.setLocale()` with the choice remembered
 - **Forms** — `NimvelloFormController` and Laravel-style rules (`'required|email'`), with server errors under their fields
@@ -86,8 +86,8 @@ the current user is not an `AuthUser`. The reactive `currentUser` retains the
 custom model.
 
 For tests, `await Nimvello.testBoot()` resets the service locator and uses
-in-memory storage, no-op feedback and disabled notifications by default. Pass
-`config`, `locales`, `storage`, `feedback`, `nav` or `plugins` to customize it, and call
+a `FakeStorage`, no-op feedback and disabled notifications by default. Pass
+`config`, `locales`, `storage`, `feedback`, `nav`, `api` or `plugins` to customize it, and call
 `await Nimvello.reset()` during teardown. `Nimvello.actingAs(user)` signs a user
 in without a request. Controllers expose `errorMessage` as
 null when their reactive `error` is empty.

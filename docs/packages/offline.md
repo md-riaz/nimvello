@@ -1,7 +1,7 @@
 # nimvello_offline
 
 The queue accepts a `ApiHttpClient`, including the umbrella's
-`NimvelloApiService`, and uses `StorageService` for persistence. The
+`NimvelloApiService`, and uses `NimvelloStorage` for persistence. The
 plugin resolves the shared HTTP client registered by `Nimvello.boot`.
 
 **What you'll do:** Install the first official Nimvello package, wire it into `Nimvello.boot`, and use it to detect connectivity and queue writes made while offline.
@@ -59,7 +59,7 @@ final pendingCount = NimvelloOffline.queue.pending.length;
 await NimvelloOffline.queue.flush(); // force a replay attempt
 ```
 
-Queued writes persist across app restarts (backed by `StorageService`), and are cleared when the user logs out.
+Queued writes persist across app restarts (backed by `NimvelloStorage`), and are cleared when the user logs out.
 
 ### When the token expires
 

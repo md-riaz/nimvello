@@ -6,6 +6,7 @@
 
 - The minimum toolchain is Flutter 3.50.0 / Dart 3.14.0.
 - `NimvelloNav` is an `abstract interface class` and no longer a `GetxService`: implement it, with `isReady`, instead of extending it. A notification tap waits for `isReady`, so a navigation of your own gets the tap that launched the app. `Nimvello.nav.guard`, `authOnly` and `guestOnly` are removed; use `Nimvello.guard`, `Nimvello.authOnly` and `Nimvello.guestOnly`. Without a mounted navigator, `Nimvello.nav` throws a `NavigationException` instead of doing nothing (or throwing a `String`). A test without widgets that reaches it needs `Nimvello.testBoot(nav: FakeNav())`. See [Navigation](docs/migration/v-next.md#navigation).
+- `Nimvello.storage` is a `NimvelloStorage`, and `boot`, `testBoot`, `AuthService` and `OfflineRequestQueue` take one. `StorageService` implements it. See [Storage](docs/migration/v-next.md#storage).
 - Pages from `nimvello new` and `make:module` move between pages with `Nimvello.nav` and ask before a delete with `Nimvello.feedback.confirm`. Generate them in an app whose `MaterialApp` has `navigatorKey: Get.key` and whose `Nimvello.boot` gets `feedback:`, as `nimvello new` writes them; without the key they don't move, and without a presenter a delete throws a `StateError`. A widget test of such a page needs `Nimvello.testBoot(feedback: FakeFeedback(confirms: true))`. Pages that already exist keep working. The form page of `make:module --form` without `--crud` now has a route in `app_router.dart` too: `/<name>/create`, or `/<name>/form` in a `--full` module.
 - A failing secure storage throws a `SecureStorageException` from every `StorageService` operation on it, instead of the platform's error. Code that catches `PlatformException` there has to catch this one.
 - A request with `userScoped: false` is sent without the stored token, and `AuthService.token()` is `null` without a session. A queued offline write of one is replayed without it too.
@@ -15,6 +16,7 @@
 
 - `FakeNav` and `NavCall` in `package:nimvello/testing.dart`, `Nimvello.boot(nav:)` and `testBoot(nav:)`, and `arguments` and `parameters` on `Nimvello.nav`.
 - `ApiClient`, the contract of `Nimvello.api`, and `FakeApiClient` in `package:nimvello_http/testing.dart` and `package:nimvello/testing.dart`. Install it with `Nimvello.testBoot(api:)`; `Nimvello.boot(api:)` takes any client. `ApiRepository` and `LaravelMediaAdapter` take one as `api:`. `ApiResponse.body` is the whole decoded answer, and `addInterceptor` ignores an interceptor that the client already has.
+- `NimvelloStorage`, the storage contract, `StorageException`, and `FakeStorage` in `package:nimvello/testing.dart` and `package:nimvello_storage/testing.dart`.
 - `nimvello new` writes a `README.md` for the app, `make:module --offline` prints what the server has to do, and `nimvello doctor` checks the Linux build tools.
 - `MaterialFeedbackPresenter` in `package:nimvello/material.dart` and `FakeFeedback` in `package:nimvello/testing.dart`. `nimvello new` and the examples use the shipped presenter. An app generated earlier keeps working; to switch, delete its `MaterialFeedback` class, `messengerKey` and `scaffoldMessengerKey`, import `package:nimvello/material.dart`, pass `feedback: const MaterialFeedbackPresenter()`, and keep `navigatorKey: Get.key`. `nimvello` now depends on `material_ui`. One difference from the old generated class: `confirm` before the app's navigator is mounted throws a `StateError` instead of answering `false`.
 - `SecureStorageException` and `AuthService.secureStorageError`. See [When secure storage is unavailable](docs/auth.md#when-secure-storage-is-unavailable).
@@ -38,6 +40,7 @@
 
 ### Fixed
 
+- A preference that the platform could not write or remove is no longer reported as written or removed, and a logout deletes the token also when the stored user stays.
 - `nimvello install` no longer says that it wired a plugin when it could not. `make:module --crud` no longer changes `lang/` when it keeps a module, a malformed language file, also one that is not UTF-8, stops `make:module`, `make:auth` and `make:lang` before anything changes, and `make:agents --dry-run` writes nothing.
 - In an app from `nimvello new`, `Get.currentRoute` and `Get.arguments` stayed empty, so `Nimvello.nav.to` and `off` pushed the open route again. In an existing app, change `navigatorObservers: [GetObserver()]` in `main.dart` to `[GetObserver(null, Get.routing)]`. `to` and `off` then return `null` for the route that is already open. That includes the route a guest asked for while the login page stands in for it: after your own sign-in code, use `offAll`.
 - `nimvello make:auth` no longer advises `Nimvello.authOnly` without saying that it needs `GetPage` routes in a `GetMaterialApp`.
@@ -66,6 +69,7 @@
 ### Breaking
 
 - `Nimvello.api` returns an `ApiClient`, not a `NimvelloApiService`, and `ApiHttpClient.uploadFile` is now `upload`, which returns a typed `ApiResponse<T>` instead of a map. See [HTTP client](docs/migration/v-next.md#http-client).
+- `InMemoryStorage` is removed; tests use `FakeStorage`. A preference write that fails, and `getJson` of something that is no JSON object, throw a `StorageException`. A plugin that looked up `StorageService` in its context looks up `NimvelloStorage`. See [Storage](docs/migration/v-next.md#storage).
 - `nimvello make:module` refuses to run outside an app: the current directory needs a `pubspec.yaml` with `nimvello` in `dependencies`. Run it from the app's root; add the dependency if it is missing.
 - `boot()` returns before notifications, auth resume and plugin background work; await `Nimvello.ready` after `runApp`. A class that `implements NimvelloPlugin` must add `afterFirstFrame`. A direct `boot()` in a test or background isolate needs `deferStartup: false`.
 - `nimvello_db` opens and migrates on the first query. Pass `eagerOpen: true` to open during boot.

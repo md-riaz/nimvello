@@ -7,17 +7,18 @@ import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_auth/testing.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
+import 'package:nimvello_storage/testing.dart';
 
 const _ada = AuthUser(id: 1, name: 'Ada');
 const _bob = AuthUser(id: 2, name: 'Bob');
 
 Future<AuthService> _service(
   AuthDriver driver, {
-  InMemoryStorage? storage,
+  FakeStorage? storage,
   TokenStore? tokens,
 }) async => AuthService(
   api: ApiHttpClient(baseUrl: ''),
-  storage: storage ?? InMemoryStorage(),
+  storage: storage ?? FakeStorage(),
   tokenStore: tokens,
   config: const AuthConfig(),
   driver: driver,
@@ -112,7 +113,7 @@ void main() {
   });
 
   test('an update while the session is stored is kept', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     final tokens = _Tokens();
     final driver = FakeAuthDriver();
     final auth = await _service(driver, storage: storage, tokens: tokens);
@@ -247,7 +248,7 @@ void main() {
   });
 
   test('an abandoned service ignores its driver', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     final driver = _Held(http: const HttpAuth());
     final auth = await _service(driver, storage: storage);
     final first = auth.login('me');
@@ -340,7 +341,7 @@ class _Tokens implements TokenStore {
   Future<void> clearToken() async => value = null;
 }
 
-class _Storage extends InMemoryStorage {
+class _Storage extends FakeStorage {
   bool broken = false;
 
   /// How many writes fail while [broken]; all of them when `null`.

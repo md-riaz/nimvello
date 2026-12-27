@@ -1,11 +1,47 @@
 # nimvello_storage
 
-Storage primitives used by Nimvello: `TokenStore` for auth token access,
-`StorageService` for secure token and preferences storage, and
-`InMemoryStorage` for volatile use in tests. Initialize the persistent service
-with `await StorageService().init()` before use. Secure token storage
-fails closed by default; set `allowInsecureFallback: true` only when plaintext
-fallback is acceptable.
+Storage used by Nimvello. `NimvelloStorage` is the contract for preferences,
+secure values and the auth token, and `Nimvello.storage` returns it. It extends
+`TokenStore`, the part that auth and HTTP need. `StorageService` is the
+implementation on the device; `Nimvello.boot` creates one, or takes your own
+with `storage:`. Outside the facade, create one with
+`await StorageService.initialize()`. Secure token storage fails closed by
+default; set `allowInsecureFallback: true` only when plaintext fallback is
+acceptable.
+
+A class takes the contract in its constructor:
+
+```dart
+class ThemeSettings {
+  ThemeSettings(this._storage);
+
+  final NimvelloStorage _storage;
+}
+```
+
+## Failures
+
+| What failed | Exception |
+|---|---|
+| A preference could not be written, removed, cleared or reloaded, also when the platform only answered `false` | `StorageException` |
+| `getJson` found something that is no JSON object | `StorageException` |
+| The secure storage could not be used | `SecureStorageException` |
+
+`null` means that nothing is stored. After a failed write, call `reload()`
+before trusting `get`.
+
+## Tests
+
+`FakeStorage` keeps everything in memory, and `Nimvello.testBoot()` uses one
+unless you pass `storage:`. It is exported by
+`package:nimvello_storage/testing.dart` and `package:nimvello/testing.dart`.
+Set `failure` or `secureFailure` to make it fail:
+
+```dart
+final storage = FakeStorage();
+await Nimvello.testBoot(storage: storage);
+storage.secureFailure = 'locked keyring';
+```
 
 ## Background isolates
 

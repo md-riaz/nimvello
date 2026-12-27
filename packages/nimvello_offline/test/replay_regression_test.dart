@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
+import 'package:nimvello_storage/testing.dart';
 
 /// Records every request. Fails each with [failure], or answers 200.
 class _Adapter implements HttpClientAdapter {
@@ -58,7 +59,7 @@ void main() {
       interceptors: interceptors,
     );
     api.dio.httpClientAdapter = server;
-    queue = OfflineRequestQueue(storage: InMemoryStorage(), api: api);
+    queue = OfflineRequestQueue(storage: FakeStorage(), api: api);
     api.addInterceptor(OfflineQueueInterceptor(queue));
   }
 
@@ -127,7 +128,7 @@ void main() {
       await setUpQueue();
       api.dio.interceptors.removeWhere((i) => i is OfflineQueueInterceptor);
       queue = OfflineRequestQueue(
-        storage: InMemoryStorage(),
+        storage: FakeStorage(),
         api: api,
         idempotencyHeader: header,
       );
@@ -148,7 +149,7 @@ void main() {
     await setUpQueue();
     queue.dispose();
     queue = OfflineRequestQueue(
-      storage: InMemoryStorage(),
+      storage: FakeStorage(),
       api: api,
       retryDelay: const Duration(milliseconds: 1),
       maxRetryDelay: const Duration(milliseconds: 1),

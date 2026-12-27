@@ -2,21 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_auth/testing.dart';
 import 'package:nimvello_http/nimvello_http.dart';
-import 'package:nimvello_storage/nimvello_storage.dart';
+import 'package:nimvello_storage/testing.dart';
 
 import 'support/sip_auth_driver.dart';
 
 const _credentials = SipCredentials('sip:ada@pbx.test', 'secret');
 
-Future<AuthService> _service(
-  AuthDriver driver, [
-  InMemoryStorage? storage,
-]) async => AuthService(
-  api: ApiHttpClient(baseUrl: ''),
-  storage: storage ?? InMemoryStorage(),
-  config: const AuthConfig(),
-  driver: driver,
-).init();
+Future<AuthService> _service(AuthDriver driver, [FakeStorage? storage]) async =>
+    AuthService(
+      api: ApiHttpClient(baseUrl: ''),
+      storage: storage ?? FakeStorage(),
+      config: const AuthConfig(),
+      driver: driver,
+    ).init();
 
 /// Lets the fake stack and the logout finish.
 Future<void> _settle() async {
@@ -51,7 +49,7 @@ void main() {
   });
 
   test('a refused sign-in leaves a guest and stores nothing', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     final auth = await _service(SipAuthDriver(FakeSipStack()), storage);
 
     await expectLater(
@@ -65,7 +63,7 @@ void main() {
   });
 
   test('a restored session reconnects only when started', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     final stack = FakeSipStack();
     await (await _service(SipAuthDriver(stack), storage)).login(_credentials);
     stack.log.clear();
@@ -116,7 +114,7 @@ void main() {
   });
 
   test('a driver that fails to resume only degrades the link', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     await (await _service(FakeAuthDriver(), storage)).login('me');
 
     final auth = await _service(_FailingResume(), storage);
@@ -153,7 +151,7 @@ void main() {
   });
 
   test('an updated session is saved and restored', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     final driver = FakeAuthDriver();
     final auth = await _service(driver, storage);
     await auth.login('me');
@@ -175,7 +173,7 @@ void main() {
   });
 
   test('a session without a secret is restored', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     await (await _service(FakeAuthDriver(secret: null), storage)).login('me');
 
     final auth = await _service(FakeAuthDriver(), storage);

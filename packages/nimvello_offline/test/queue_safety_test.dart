@@ -7,8 +7,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
+import 'package:nimvello_storage/testing.dart';
 
-class _Storage extends InMemoryStorage {
+class _Storage extends FakeStorage {
   bool fail = false;
 
   @override
@@ -187,6 +188,14 @@ void main() {
     final other = server.sent.last.headers['Idempotency-Key'];
     expect(other, isNot(keys.first));
     expect(other, isNotNull);
+  });
+
+  test('a stored queue that is no JSON object loads as empty', () async {
+    await storage.set('velora.offline.queue', '{broken');
+
+    await queue.load();
+
+    expect(queue.pending, isEmpty);
   });
 
   test('a write saved by an earlier version gets a key that stays', () async {

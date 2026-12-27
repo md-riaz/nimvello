@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello/testing.dart';
 
 void main() {
   tearDown(Nimvello.reset);
@@ -17,7 +18,7 @@ void main() {
     expect(Get.isRegistered<ApiHttpClient>(), isFalse);
     expect(Get.isRegistered<_Service>(), isFalse);
 
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     final second = _ServicePlugin();
     await Nimvello.boot(
       config: const NimvelloConfig(
@@ -39,7 +40,7 @@ void main() {
       await expectLater(
         Nimvello.boot(
           config: const NimvelloConfig(appName: 'A', apiBaseUrl: 'http://a'),
-          storage: InMemoryStorage(),
+          storage: FakeStorage(),
           plugins: [_LazyPlugin(attempt), _FailingPlugin()],
         ),
         throwsStateError,
@@ -47,7 +48,7 @@ void main() {
     }
     await Nimvello.boot(
       config: const NimvelloConfig(appName: 'A', apiBaseUrl: 'http://a'),
-      storage: InMemoryStorage(),
+      storage: FakeStorage(),
       plugins: [_LazyPlugin(2)],
     );
 

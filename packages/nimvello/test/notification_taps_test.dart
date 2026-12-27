@@ -149,7 +149,7 @@ void main() {
   });
 
   test('without the automatic prompt boot still wires the listeners', () async {
-    final storage = InMemoryStorage();
+    final storage = FakeStorage();
     await storage.setToken('token');
     await storage.setJson('velora.auth.user', {'id': 1, 'name': 'Ada'});
     final push = _RecordingPushAdapter();
