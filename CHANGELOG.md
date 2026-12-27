@@ -14,6 +14,7 @@
 ### Added
 
 - `FakeNav` and `NavCall` in `package:nimvello/testing.dart`, `Nimvello.boot(nav:)` and `testBoot(nav:)`, and `arguments` and `parameters` on `Nimvello.nav`.
+- `ApiClient`, the contract of `Nimvello.api`, and `FakeApiClient` in `package:nimvello_http/testing.dart` and `package:nimvello/testing.dart`. Install it with `Nimvello.testBoot(api:)`; `Nimvello.boot(api:)` takes any client. `ApiRepository` and `LaravelMediaAdapter` take one as `api:`. `ApiResponse.body` is the whole decoded answer, and `addInterceptor` ignores an interceptor that the client already has.
 - `nimvello new` writes a `README.md` for the app, `make:module --offline` prints what the server has to do, and `nimvello doctor` checks the Linux build tools.
 - `MaterialFeedbackPresenter` in `package:nimvello/material.dart` and `FakeFeedback` in `package:nimvello/testing.dart`. `nimvello new` and the examples use the shipped presenter. An app generated earlier keeps working; to switch, delete its `MaterialFeedback` class, `messengerKey` and `scaffoldMessengerKey`, import `package:nimvello/material.dart`, pass `feedback: const MaterialFeedbackPresenter()`, and keep `navigatorKey: Get.key`. `nimvello` now depends on `material_ui`. One difference from the old generated class: `confirm` before the app's navigator is mounted throws a `StateError` instead of answering `false`.
 - `SecureStorageException` and `AuthService.secureStorageError`. See [When secure storage is unavailable](docs/auth.md#when-secure-storage-is-unavailable).
@@ -64,6 +65,7 @@
 
 ### Breaking
 
+- `Nimvello.api` returns an `ApiClient`, not a `NimvelloApiService`, and `ApiHttpClient.uploadFile` is now `upload`, which returns a typed `ApiResponse<T>` instead of a map. See [HTTP client](docs/migration/v-next.md#http-client).
 - `nimvello make:module` refuses to run outside an app: the current directory needs a `pubspec.yaml` with `nimvello` in `dependencies`. Run it from the app's root; add the dependency if it is missing.
 - `boot()` returns before notifications, auth resume and plugin background work; await `Nimvello.ready` after `runApp`. A class that `implements NimvelloPlugin` must add `afterFirstFrame`. A direct `boot()` in a test or background isolate needs `deferStartup: false`.
 - `nimvello_db` opens and migrates on the first query. Pass `eagerOpen: true` to open during boot.

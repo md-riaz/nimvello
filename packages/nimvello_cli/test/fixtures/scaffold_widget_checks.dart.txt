@@ -137,7 +137,7 @@ void main() {
     ) async {
       final firstGet = Completer<void>();
       final api = Backend(path)..initialIndex = firstGet;
-      Nimvello.api.dio.httpClientAdapter = api;
+      (Nimvello.api as ApiHttpClient).dio.httpClientAdapter = api;
       await tester.pumpWidget(const SampleApp());
       await tester.pumpAndSettle();
       expect(find.text('Ada Lovelace'), findsOneWidget);
@@ -248,7 +248,7 @@ void main() {
   testWidgets('a module with only a form saves and reloads its list', (
     tester,
   ) async {
-    Nimvello.api.dio.httpClientAdapter = Backend('/labels');
+    (Nimvello.api as ApiHttpClient).dio.httpClientAdapter = Backend('/labels');
     final controller = LabelsModule.controller();
     addTearDown(controller.onClose);
     await tester.pumpWidget(
@@ -273,7 +273,7 @@ void main() {
     'a direct edit route loads its record and invalid IDs make no request',
     (tester) async {
       final api = Backend('/posts');
-      Nimvello.api.dio.httpClientAdapter = api;
+      (Nimvello.api as ApiHttpClient).dio.httpClientAdapter = api;
       await tester.pumpWidget(
         const SampleApp(initialRoute: '/posts/7/edit?source=link'),
       );

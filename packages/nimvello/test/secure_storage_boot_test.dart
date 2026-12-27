@@ -30,7 +30,7 @@ void main() {
 
   Future<void> boot() async {
     await Nimvello.boot(config: _config, deferStartup: false);
-    Nimvello.api.dio.httpClientAdapter = server;
+    (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = server;
     Get.find<LifecycleRegistry>().register(
       LogoutHook(
         onBeforeLogout: () async => hooks.add('before'),

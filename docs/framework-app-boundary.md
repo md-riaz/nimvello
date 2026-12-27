@@ -24,7 +24,7 @@ These categories live in `packages/nimvello/lib/src/` and are re-exported throug
 | Category | Key exports | Rule that places it here |
 |---|---|---|
 | **Bootstrap & DI** | `Nimvello.boot()`, `NimvelloConfig` | Every app needs exactly one initialization path |
-| **HTTP client** | `NimvelloApiService`, `ApiResponse`, `ApiException`, `ApiInterceptor` | Domain-agnostic transport; apps configure base URL and interceptors, not the client |
+| **HTTP client** | `ApiClient`, `NimvelloApiService`, `FakeApiClient`, `ApiResponse`, `ApiException`, `ApiInterceptor` | Domain-agnostic transport; apps configure base URL and interceptors, not the client |
 | **Mock utilities** | `MockApiService`, `MockApi` | Shared testing infrastructure; avoids each app re-implementing delay/error simulation |
 | **Auth** | `AuthService`, `Authenticatable`, `AuthUser`, `SessionState` | `Authenticatable` is the contract apps implement; `AuthUser` is the default model; the service manages tokens/session, not profile fields. A sign-in protocol of one app is an `AuthDriver` in that app |
 | **Routing** | `NimvelloNav`, `NimvelloRouteGuard`, `NimvelloAuthGuard` | Navigation primitives and guards are domain-agnostic plumbing |

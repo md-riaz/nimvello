@@ -19,7 +19,7 @@ class AuthService extends GetxService {
   static const _userKey = 'velora.auth.user';
   static const _expiresKey = 'velora.auth.expires_at';
 
-  final ApiHttpClient api;
+  final ApiClient api;
   final StorageService storage;
   final TokenStore tokenStore;
   final AuthConfig config;

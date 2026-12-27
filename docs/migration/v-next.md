@@ -49,3 +49,23 @@ Move `nimvello_lints` to the top-level `plugins` section in `analysis_options.ya
 ## UI package name
 
 Update your dependency to `nimvello_flutter_ui` and import `package:nimvello_flutter_ui/nimvello_flutter_ui.dart`. Update any git or path dependency to point to `packages/nimvello_flutter_ui`, then run `flutter pub get`. The CLI installs the package with `nimvello install nimvello_flutter_ui`.
+
+## HTTP client
+
+`Nimvello.api`, `AuthService.api`, `TokenApiAuthDriver.api` and `NotificationRemoteDataSource.api` are typed `ApiClient`. Requests compile as before.
+
+| Before | After |
+|---|---|
+| `Nimvello.api.dio`, `.trustedOrigins`, `.withRequestOptions` | `(Nimvello.api as ApiHttpClient).dio` and so on |
+| `Nimvello.api.config`, `.storage` | `(Nimvello.api as NimvelloApiService).config`, or `Nimvello.config` and `Nimvello.storage` |
+| `NimvelloApiService service = Nimvello.api;` | `ApiClient service = Nimvello.api;` |
+| `uploadFile(path, ...)` returning `Map<String, dynamic>` | `upload<T>(path, parser: ..., ...)` returning `ApiResponse<T>` |
+| `Get.put<NimvelloApiService>(client)` to replace the client in a test | `Nimvello.testBoot(api: FakeApiClient())` |
+
+`upload` reads an answer like the other requests: the `parser` gets the value under `data`, or the whole body without that key. An answer that is not a JSON object used to be an empty map; the parser now gets it as it is, and what it throws becomes an `ApiException`. A file that can't be read is an `ApiException` too.
+
+To keep the old map: `(await api.upload(path, filePath: p, parser: (v) => Map<String, dynamic>.from(v as Map))).data!`.
+
+`LaravelMediaAdapter` reads the record from the top level of the answer when that has a URL, else from under `data`; in the second case `UploadResult.meta` is that record and not the whole body. Its "no usable URL" error is an `ApiException`.
+
+`addInterceptor` ignores an interceptor that the client already has.

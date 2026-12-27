@@ -6,7 +6,7 @@
 
 ## The `Nimvello.api` facade
 
-`Nimvello.api` is a `GetxService` wrapping Dio. It applies your configured base URL, injects the stored bearer token into requests to that origin, applies [default timeouts](packages/http.md#timeouts), and turns error responses into `ApiException`.
+`Nimvello.api` is an [`ApiClient`](packages/http.md#contract-and-fake), by default a wrapper around Dio. It applies your configured base URL, injects the stored bearer token into requests to that origin, applies [default timeouts](packages/http.md#timeouts), and turns error responses into `ApiException`.
 
 To use these HTTP primitives independently of `Nimvello.boot()`, construct a
 [`ApiHttpClient`](packages/http.md).
@@ -104,6 +104,15 @@ NimvelloConfig(
   response: const ResponseConfig(dataKey: 'payload', messageKey: 'error'),
 )
 ```
+
+## Testing
+
+```dart
+final api = FakeApiClient()..reply('GET', '/users', {'data': []});
+await Nimvello.testBoot(api: api);
+```
+
+`FakeApiClient` comes from `package:nimvello/testing.dart`; see [the contract and its fake](packages/http.md#contract-and-fake). `ApiRepository` also takes a client in its constructor: `ApiRepository('/users', User.fromJson, api: api)`.
 
 ## The data source pattern
 

@@ -127,7 +127,7 @@ These don't end a session:
 - a late answer to a request from an earlier session
 - a 401 that an interceptor recovers from, for example by refreshing the token
 - an answer during `Nimvello.boot()`; the next request ends the session
-- a request sent with `Nimvello.api.dio` directly
+- a request sent with `ApiHttpClient.dio` directly
 
 Several requests that fail together end the session once, and `run()` doesn't report them. Their `ApiException.sessionEnded` is `true`.
 
@@ -310,7 +310,7 @@ Such a driver sends its sign-in requests with `userScoped: false`, as `TokenApiA
 
 A driver without HTTP gets an `AuthSessionEndedException`, with the `AuthEnd` reason, when the server ends the session before the sign-in is done. One with an `HttpAuth` gets an `ApiException` with `sessionEnded`.
 
-A driver that needs no `ApiHttpClient` at boot can use `Nimvello.api` inside its methods.
+A driver that needs no `ApiClient` at boot can use `Nimvello.api` inside its methods.
 
 ### Connection status
 

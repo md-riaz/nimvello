@@ -69,7 +69,9 @@ class Nimvello {
   static BootReport? get bootReport => _bootReport;
   static BootReport? _bootReport;
 
-  static NimvelloApiService get api => Get.find<NimvelloApiService>();
+  /// The HTTP API. [boot] registers a [NimvelloApiService] unless it is given
+  /// another [ApiClient].
+  static ApiClient get api => Get.find<ApiClient>();
   static AuthService get auth => Get.find<AuthService>();
   static LogoutCoordinator get logoutCoordinator =>
       Get.find<LogoutCoordinator>();
@@ -172,6 +174,7 @@ class Nimvello {
     List<NimvelloPlugin> plugins = const [],
     BootTimer? timer,
     AuthDriver? authDriver,
+    ApiClient? api,
   }) async {
     await reset();
     Get.testMode = true;
@@ -190,6 +193,7 @@ class Nimvello {
       storage: storage ?? InMemoryStorage(),
       timer: timer,
       authDriver: authDriver,
+      api: api,
       deferStartup: false,
     );
   }
@@ -242,6 +246,12 @@ class Nimvello {
     /// What [Nimvello.nav] returns. Defaults to [NimvelloNav.new], on the
     /// navigator of `Get.key`.
     NimvelloNav? nav,
+
+    /// Replaces the HTTP client, which tests do with a `FakeApiClient`. It
+    /// brings its own base URL, token, timeouts and response shape: those in
+    /// [config] are for the built-in client. A plugin that needs an
+    /// [ApiHttpClient], such as offline sync, doesn't boot with one that isn't.
+    ApiClient? api,
 
     /// HTTP interceptors applied (in order) after the built-in auth injector.
     List<ApiInterceptor> interceptors = const [],
@@ -303,6 +313,7 @@ class Nimvello {
         plugins: plugins,
         timer: timer,
         authDriver: authDriver,
+        api: api,
       );
       _bootReport = timer?.complete();
       final ready = _ready = Completer<void>();
@@ -431,6 +442,7 @@ class Nimvello {
     required List<NimvelloPlugin> plugins,
     required BootTimer? timer,
     required AuthDriver? authDriver,
+    required ApiClient? api,
   }) async {
     Future<T> measure<T>(
       BootPhase phase,
@@ -473,22 +485,27 @@ class Nimvello {
         : _loadLocale(config.locales, storage.get<String>(_localeKey));
 
     late final AuthService authService;
-    final api = NimvelloApiService(
-      config: config,
-      storage: storage,
-      readToken: () => authService.token(),
-      interceptors: interceptors,
-      // A driver without HTTP keeps its secret away from requests.
-      sendToken: authDriver == null || authDriver.http != null,
-    );
-    put<NimvelloApiService>(api);
-    put<ApiHttpClient>(api);
+    if (api != null) interceptors.forEach(api.addInterceptor);
+    final client =
+        api ??
+        NimvelloApiService(
+          config: config,
+          storage: storage,
+          readToken: () => authService.token(),
+          interceptors: interceptors,
+          // A driver without HTTP keeps its secret away from requests.
+          sendToken: authDriver == null || authDriver.http != null,
+        );
+    // A supplied client is found by the same types as the built-in one.
+    if (client is NimvelloApiService) put<NimvelloApiService>(client);
+    if (client is ApiHttpClient) put<ApiHttpClient>(client);
+    put<ApiClient>(client);
 
     final lifecycle = LifecycleRegistry();
     put<LifecycleRegistry>(lifecycle);
 
     authService = AuthService(
-      api: api,
+      api: client,
       storage: storage,
       config: config.auth,
       driver: authDriver,
@@ -528,8 +545,8 @@ class Nimvello {
     put<AuthService>(auth);
     // A 401 during boot can't end the session yet: the logout hooks below are
     // missing and there is no page to leave. The next request ends it.
-    final onUnauthorized = api.onUnauthorized;
-    api.onUnauthorized = null;
+    final onUnauthorized = client.onUnauthorized;
+    client.onUnauthorized = null;
 
     final navigation = nav ?? NimvelloNav();
     put<NimvelloNav>(navigation);
@@ -554,7 +571,7 @@ class Nimvello {
     lifecycle.register(feature);
 
     final notificationRemote = NotificationRemoteDataSource(
-      api: api,
+      api: client,
       config: config.notifications,
     );
     put<NotificationRemoteDataSource>(notificationRemote);
@@ -613,7 +630,7 @@ class Nimvello {
       await measure(BootPhase.plugin, p.name, () => p.register(context));
       _plugins.add(p);
     }
-    api.onUnauthorized ??= onUnauthorized;
+    client.onUnauthorized ??= onUnauthorized;
   }
 
   static Future<void> _loadLocale(List<String> locales, String? saved) async {
@@ -637,7 +654,7 @@ Future<void> _disposeNotificationsForLogout() async {
 }
 
 Future<void> _cancelUserScopedRequestsForLogout() async {
-  if (Get.isRegistered<NimvelloApiService>()) {
-    Get.find<NimvelloApiService>().cancelUserScope();
+  if (Get.isRegistered<ApiClient>()) {
+    Get.find<ApiClient>().cancelUserScope();
   }
 }

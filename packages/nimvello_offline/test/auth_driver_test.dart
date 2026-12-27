@@ -67,7 +67,7 @@ void main() {
     );
     await Nimvello.login('me');
     final server = _Server();
-    Nimvello.api.dio.httpClientAdapter = server;
+    (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = server;
     final queue = NimvelloOffline.queue;
 
     for (final path in ['/refused', '/next']) {
@@ -93,7 +93,7 @@ void main() {
       authDriver: driver,
       plugins: [NimvelloOfflinePlugin(source: ToggleConnectivitySource())],
     );
-    Nimvello.api.dio.httpClientAdapter = _Offline();
+    (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = _Offline();
 
     await expectLater(Nimvello.login('me'), throwsA(isA<ApiException>()));
     await Future<void>.delayed(Duration.zero);

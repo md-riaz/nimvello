@@ -19,6 +19,53 @@ final response = await client.get<Map<String, dynamic>>(
 );
 ```
 
+## Contract and fake
+
+`ApiClient` is what `Nimvello.api` returns: `get`, `post`, `put`, `patch`,
+`delete`, `upload`, `postWithin`, `cancelUserScope`, `addInterceptor` and
+`onUnauthorized`. `ApiHttpClient` is the implementation that talks to a server.
+Testable classes take an `ApiClient` in their constructor. What belongs to Dio,
+such as `dio`, `trustedOrigins` and `withRequestOptions`, is on
+`ApiHttpClient` only.
+
+`FakeApiClient`, from `package:nimvello_http/testing.dart` or
+`package:nimvello/testing.dart`, answers without a server:
+
+```dart
+final api = FakeApiClient()
+  ..reply('GET', '/posts', {'data': []})
+  ..reply('POST', '/posts', {'message': 'Invalid'}, statusCode: 422)
+  ..fail('DELETE', '/posts/1',
+      const ApiException(message: 'Offline', isConnectionError: true));
+
+await Nimvello.testBoot(api: api); // repositories and sign-in use it
+expect(api.requests, isEmpty);
+```
+
+It decodes an answer as the client does, with its own `responseConfig`, and
+records each request in `requests`. A request without an answer throws a
+`StateError`. It reads no file, runs no interceptor, sends no token and never
+calls `onUnauthorized`. `cancelUserScope` fails its user-scoped requests that are
+not answered yet with `sessionEnded`, as the client's. `nimvello_offline` needs an `ApiHttpClient`, so
+`testBoot` with it and a fake fails; give the client of a plain `testBoot` a
+Dio `HttpClientAdapter` instead.
+
+## Uploads
+
+`upload` sends a file as a multipart POST and reads the answer like `post`: the
+`parser` gets the value under `data`, or the whole body without that key.
+`ApiResponse.body` is the whole body in both cases.
+
+```dart
+final response = await Nimvello.api.upload<int>(
+  '/media',
+  filePath: path, // or bytes: and filename:
+  parser: (json) => (json as Map)['id'] as int,
+);
+```
+
+## Token
+
 `readToken` is optional. The client reads it for each request to the base URL's
 origin (same scheme, host, and port) and adds an Authorization header when it
 returns a non-empty token. Requests to any other origin get no token unless that
@@ -85,10 +132,12 @@ stream body is never retried.
 ## Errors
 
 Failures are `ApiException`s. When the server answered but the response could
-not be read (for example, a `parser` threw), `cause` holds the original error.
+not be read (for example, a `parser` threw), `cause` holds the original error. So it
+does when the file of an upload can't be read.
 
 Apps using the umbrella can keep importing `package:nimvello/nimvello.dart`.
 `Nimvello.boot()` registers a `NimvelloApiService` that wires the HTTP client to the
-umbrella configuration and token store. Existing calls through `Nimvello.api`
-and the API service constructor keep their signatures. See the
+umbrella configuration and token store, and returns it from `Nimvello.api` as an
+`ApiClient`. `Nimvello.boot(api: ...)` replaces it; the replacement brings its
+own base URL, token, timeouts and response shape. See the
 [API client guide](../api-client.md) for examples.

@@ -9,7 +9,7 @@ import 'auth_user.dart';
 base class TokenApiAuthDriver extends AuthDriver {
   TokenApiAuthDriver({required this.api, this.config = const AuthConfig()});
 
-  final ApiHttpClient api;
+  final ApiClient api;
   final AuthConfig config;
 
   /// How long [signOut] waits for the server.

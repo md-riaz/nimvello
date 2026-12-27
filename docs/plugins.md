@@ -74,7 +74,7 @@ await Nimvello.boot(
 );
 ```
 
-Plugins register in list order, after every core service (auth, API, storage, notifications, media, etc.) is already available — so a plugin's `register` can safely call `context.find<NimvelloApiService>()` or any other core service.
+Plugins register in list order, after every core service (auth, API, storage, notifications, media, etc.) is already available — so a plugin's `register` can safely call `context.find<ApiClient>()` or any other core service. `boot(api: ...)` can replace the client, so ask for [`ApiHttpClient`](packages/http.md#contract-and-fake) only when the plugin needs what belongs to Dio; the boot fails when the client isn't one.
 
 ## Work that can wait
 

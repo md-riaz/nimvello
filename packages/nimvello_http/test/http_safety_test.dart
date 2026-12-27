@@ -194,7 +194,7 @@ void main() {
       final directory = await Directory.systemTemp.createTemp('retry');
       addTearDown(() => directory.delete(recursive: true));
       final file = File('${directory.path}/a.txt')..writeAsStringSync('hello');
-      await client.uploadFile('/a', filePath: file.path);
+      await client.upload('/a', filePath: file.path, parser: (v) => v);
       expect(adapter.bodies, hasLength(2));
       expect(adapter.bodies.last, adapter.bodies.first);
     });
@@ -222,14 +222,23 @@ void main() {
     final client = ApiHttpClient(baseUrl: 'https://api.invalid');
     final adapter = _Adapter();
     client.dio.httpClientAdapter = adapter;
-    await client.uploadFile(
+    await client.upload(
       '/a',
+      parser: (v) => v,
       bytes: Uint8List.fromList('hello'.codeUnits),
       filename: 'a.txt',
     );
     final body = String.fromCharCodes(adapter.bodies.single);
     expect(body, contains('filename="a.txt"'));
     expect(body, contains('hello'));
+  });
+
+  test('an upload of a missing file throws an ApiException', () async {
+    final client = ApiHttpClient(baseUrl: 'https://api.invalid');
+    await expectLater(
+      client.upload('/a', filePath: '/no/such/file', parser: (v) => v),
+      throwsA(isA<ApiException>().having((e) => e.cause, 'cause', isNotNull)),
+    );
   });
 
   group('a response that cannot be decoded', () {

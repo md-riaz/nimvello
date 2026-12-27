@@ -15,6 +15,34 @@ class Post {
   final String? name;
 }
 
+// Compiles only while the client is not part of the class's interface.
+class StubPosts implements ApiRepository<Post, int> {
+  @override
+  String get endpoint => '/posts';
+
+  @override
+  Post Function(Map<String, dynamic>) get fromJson => Post.fromJson;
+
+  @override
+  Future<List<Post>> index() async => [];
+
+  @override
+  Post parse(Object? value) => throw UnimplementedError();
+
+  @override
+  Future<Post> show(int id) => throw UnimplementedError();
+
+  @override
+  Future<Post> store(Map<String, dynamic> data) => throw UnimplementedError();
+
+  @override
+  Future<Post> update(int id, Map<String, dynamic> data) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> destroy(int id) async {}
+}
+
 class PostsRepository extends ApiRepository<Post, int> {
   const PostsRepository() : super('/posts', Post.fromJson);
 
@@ -53,13 +81,17 @@ class Backend implements HttpClientAdapter {
 }
 
 void main() {
+  test('a class can implement ApiRepository', () async {
+    expect(await StubPosts().index(), isEmpty);
+  });
+
   const repository = PostsRepository();
   late Backend backend;
 
   setUp(() async {
     await Nimvello.testBoot();
     backend = Backend();
-    Nimvello.api.dio.httpClientAdapter = backend;
+    (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = backend;
   });
   tearDown(Nimvello.reset);
 

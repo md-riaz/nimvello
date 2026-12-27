@@ -5,12 +5,16 @@ class ApiResponse<T> {
   final Map<String, List<String>> errors;
   final int? statusCode;
 
+  /// The whole decoded body, envelope included. [data] is what was read from it.
+  final Object? body;
+
   const ApiResponse({
     required this.success,
     this.data,
     this.message,
     this.errors = const {},
     this.statusCode,
+    this.body,
   });
 
   factory ApiResponse.fromJson(
@@ -31,6 +35,7 @@ class ApiResponse<T> {
         message: message?.toString(),
         errors: _parseErrors(json[errorsKey]),
         statusCode: statusCode,
+        body: json,
       );
     }
 
@@ -38,6 +43,7 @@ class ApiResponse<T> {
       success: true,
       data: parser == null ? json as T? : parser(json),
       statusCode: statusCode,
+      body: json,
     );
   }
 
