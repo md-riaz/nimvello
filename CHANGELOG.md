@@ -35,6 +35,8 @@
 ### Fixed
 
 - `nimvello install` no longer says that it wired a plugin when it could not. `make:module --crud` no longer changes `lang/` when it keeps a module, a malformed language file, also one that is not UTF-8, stops `make:module`, `make:auth` and `make:lang` before anything changes, and `make:agents --dry-run` writes nothing.
+- In an app from `nimvello new`, `Get.currentRoute` and `Get.arguments` stayed empty, so `Nimvello.nav.to` and `off` pushed the open route again. In an existing app, change `navigatorObservers: [GetObserver()]` in `main.dart` to `[GetObserver(null, Get.routing)]`. `to` and `off` then return `null` for the route that is already open. That includes the route a guest asked for while the login page stands in for it: after your own sign-in code, use `offAll`.
+- `nimvello make:auth` no longer advises `Nimvello.authOnly` without saying that it needs `GetPage` routes in a `GetMaterialApp`.
 - A Linux app without a keyring no longer aborts at start. `nimvello new` links the system's unwinder first; existing apps add one line, which `nimvello doctor` prints. See [Linux](docs/packages/desktop.md#linux-and-windows).
 - An app whose secure storage can't be read now boots signed out and keeps what is stored, instead of failing in `boot()`.
 - A request whose token can't be read fails with an `ApiException` instead of never completing.

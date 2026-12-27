@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Creates an app with `nimvello new`, runs every make:* command in it (both
 # module layouts, offline and notifications), then analyzes, tests and builds
-# the app for web.
+# the app for web. It also runs tool/generated_app_routing_test.dart in it.
 #
 # Usage: tool/generated_app_smoke.sh [<work-directory>]
 #
@@ -75,6 +75,8 @@ for command in $("${cli[@]}" manifest --json | grep -oE '"name": *"make:[a-z]+"'
   fi
 done
 [ "$missed" = 0 ]
+
+cp "$root/tool/generated_app_routing_test.dart" test/routing_test.dart
 
 echo "==> flutter analyze"
 flutter analyze

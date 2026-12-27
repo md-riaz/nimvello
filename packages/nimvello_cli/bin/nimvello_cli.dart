@@ -1631,7 +1631,9 @@ void _makeAuth(List<String> arguments) {
       '2. Open LoginPage(controller: AuthModule.loginController()) on that '
       'route.\n'
       '3. Send guests there from every other route: check '
-      'Nimvello.auth.check, or use Nimvello.authOnly on a GetPage.\n'
+      'Nimvello.auth.check where your router builds it. Only in a '
+      'GetMaterialApp with GetPage routes, use '
+      '`middlewares: Nimvello.authOnly` instead.\n'
       '4. Put LogoutButton() in an app bar.',
     );
     return;
@@ -2695,7 +2697,9 @@ class {{appClass}} extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: Get.key,
-      navigatorObservers: [GetObserver()],
+      // Feeds Get.currentRoute and Get.arguments, so that Nimvello.nav
+      // doesn't push the route that is already open.
+      navigatorObservers: [GetObserver(null, Get.routing)],
       title: '{{title}}',
       debugShowCheckedModeBanner: false,
       locale: Nimvello.locale,

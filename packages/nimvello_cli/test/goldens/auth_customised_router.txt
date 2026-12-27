@@ -5,7 +5,7 @@ Created auth module.
 This app has its own router or login, so finish these steps yourself:
 1. Add `static const login = '/login';` to AppRoutes.
 2. Open LoginPage(controller: AuthModule.loginController()) on that route.
-3. Send guests there from every other route: check Nimvello.auth.check, or use Nimvello.authOnly on a GetPage.
+3. Send guests there from every other route: check Nimvello.auth.check where your router builds it. Only in a GetMaterialApp with GetPage routes, use `middlewares: Nimvello.authOnly` instead.
 4. Put LogoutButton() in an app bar.
 --- changed .ai/module-map.json
 {
@@ -219,7 +219,7 @@ e3da9e21db3e3121  lib/app/modules/auth/auth_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 b535a98f83c01098  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-96381acbb43709ac  lib/main.dart
+3dad4bc80f3629d4  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart
