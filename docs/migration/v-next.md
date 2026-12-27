@@ -35,7 +35,7 @@ The [native widget table](../packages/ui.md#deleted-wrappers) lists the deleted 
 
 | Before | Replacement |
 |---|---|
-| `class X extends NimvelloNav` | `class X implements NimvelloNav`, passed to `Nimvello.boot(nav: X())` |
+| `class X extends NimvelloNav` | `class X implements NimvelloNav`, passed to `Nimvello.boot(nav: X())`. `X` also has `isReady`, which a notification tap waits for |
 | `NimvelloNav` as a `GetxService` | It has no GetX lifecycle |
 | `Nimvello.nav.guard`, `.authOnly`, `.guestOnly()` | `Nimvello.guard`, `Nimvello.authOnly`, `Nimvello.guestOnly()` |
 | `Get.arguments`, `Get.parameters` | `Nimvello.nav.arguments`, `.parameters` (the old calls still work; only these can be faked) |

@@ -1,4 +1,3 @@
-import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
 /// Moves between the app's pages by name. `Nimvello.nav` returns it.
@@ -11,6 +10,12 @@ import 'package:get/get.dart';
 abstract interface class NimvelloNav {
   /// The navigator of `Get.key`, which [Nimvello.boot] registers by default.
   factory NimvelloNav() = _GetNav;
+
+  /// Whether a page can be opened now, such as once the navigator is mounted.
+  ///
+  /// A notification tap that arrives earlier waits, and asks again after each
+  /// frame, so draw one when this turns `true`.
+  bool get isReady;
 
   /// Opens [route] on top of the open page.
   ///
@@ -61,6 +66,16 @@ class NavigationException implements Exception {
 
 class _GetNav implements NimvelloNav {
   @override
+  bool get isReady {
+    try {
+      return Get.key.currentState != null;
+    } catch (_) {
+      // Without a widgets binding there is no navigator either.
+      return false;
+    }
+  }
+
+  @override
   Future<T?>? to<T>(String route, {Object? arguments}) {
     _requireNavigator(route);
     return Get.toNamed<T>(route, arguments: arguments);
@@ -92,12 +107,6 @@ class _GetNav implements NimvelloNav {
 
   /// GetX throws a `String` without a navigator, and in test mode does nothing.
   void _requireNavigator(String? route) {
-    NavigatorState? navigator;
-    try {
-      navigator = Get.key.currentState;
-    } catch (_) {
-      // Without a widgets binding there is no navigator either.
-    }
-    if (navigator == null) throw NavigationException(route);
+    if (!isReady) throw NavigationException(route);
   }
 }

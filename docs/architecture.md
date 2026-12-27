@@ -14,7 +14,7 @@ Every capability has one entry point, one contract, a fake and typed failures. T
 
 ## Navigation
 
-`Nimvello.nav` returns `NimvelloNav`: `to`, `off`, `offAll`, `back`, and the open page's `arguments` and `parameters`. The default works on the navigator of `Get.key` and throws a `NavigationException` when none is mounted. `to` and `off` return `null` for the route that is already open. A class you test takes `NimvelloNav` in its constructor; `Nimvello.boot(nav: ...)` replaces the default. In tests, `FakeNav` from `package:nimvello/testing.dart` records the calls and needs no widgets:
+`Nimvello.nav` returns `NimvelloNav`: `to`, `off`, `offAll`, `back`, and the open page's `arguments` and `parameters`. The default works on the navigator of `Get.key` and throws a `NavigationException` when none is mounted. `to` and `off` return `null` for the route that is already open. A class you test takes `NimvelloNav` in its constructor; `Nimvello.boot(nav: ...)` replaces the default. A replacement says in `isReady` when it can open pages; a notification tap waits for that. In tests, `FakeNav` from `package:nimvello/testing.dart` records the calls and needs no widgets:
 
 ```dart
 final nav = FakeNav(results: {'/pick': 'photos'});

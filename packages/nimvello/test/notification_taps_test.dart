@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello/testing.dart';
 
 void main() {
   tearDown(Nimvello.reset);
@@ -12,8 +13,9 @@ void main() {
     LocalNotificationAdapter? local,
     NotificationRepository? repository,
     NotificationTapHandler? onTap,
+    NimvelloNav? nav,
   }) async {
-    await Nimvello.testBoot();
+    await Nimvello.testBoot(nav: nav);
     Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
     return NotificationService(
       repository: repository ?? InMemoryNotificationRepository(),
@@ -62,6 +64,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('orders'), findsOneWidget);
+  });
+
+  testWidgets('a tap waits until the navigation of the app is ready', (
+    tester,
+  ) async {
+    // A router of its own: nothing is ever mounted on `Get.key`.
+    final nav = FakeNav()..isReady = false;
+    final notify = await service(nav: nav);
+    Get.testMode = false;
+
+    await notify.handleTap(_notification('1', route: '/orders'));
+    await tester.pumpWidget(const SizedBox());
+    expect(nav.calls, isEmpty);
+
+    nav.isReady = true;
+    await tester.pumpWidget(const Placeholder());
+
+    expect(nav.calls, const [NavCall.to('/orders')]);
   });
 
   test('a tap on a shown local notification routes like the push', () async {

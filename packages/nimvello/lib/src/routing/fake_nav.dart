@@ -66,8 +66,14 @@ class FakeNav implements NimvelloNav {
   FakeNav({
     this.arguments,
     this.parameters = const {},
+    this.isReady = true,
     Map<String, Object?> results = const {},
   }) : results = Map.of(results);
+
+  /// Set to `false` to make a notification tap wait, as before the app is on
+  /// screen. Calls are recorded either way.
+  @override
+  bool isReady;
 
   @override
   Object? arguments;
