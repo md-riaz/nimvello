@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:file_picker_platform_interface/file_picker_platform_interface.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:nimvello_media/nimvello_media.dart';
 
 void main() {
@@ -85,6 +86,52 @@ void main() {
     await expectLater(picker.pickFile(), denied);
     await expectLater(picker.pickFiles(), denied);
   });
+
+  test('a failed image pick throws and a cancelled one does not', () async {
+    final previous = ImagePickerPlatform.instance;
+    addTearDown(() => ImagePickerPlatform.instance = previous);
+    final MediaPicker picker = MediaService();
+
+    ImagePickerPlatform.instance = _NoImages();
+    expect(await picker.pickImage(), isNull);
+    expect(await picker.pickMultiImage(), isEmpty);
+
+    ImagePickerPlatform.instance = _NoImages(
+      error: PlatformException(code: 'camera_access_denied'),
+    );
+    final denied = throwsA(
+      isA<MediaPickerException>().having(
+        (e) => e.cause,
+        'cause',
+        isA<PlatformException>(),
+      ),
+    );
+    await expectLater(picker.pickImage(source: ImageSource.camera), denied);
+    await expectLater(picker.pickMultiImage(), denied);
+  });
+}
+
+class _NoImages extends ImagePickerPlatform {
+  _NoImages({this.error});
+
+  final Exception? error;
+
+  @override
+  Future<XFile?> getImageFromSource({
+    required ImageSource source,
+    ImagePickerOptions options = const ImagePickerOptions(),
+  }) async {
+    if (error case final error?) throw error;
+    return null;
+  }
+
+  @override
+  Future<List<XFile>> getMultiImageWithOptions({
+    MultiImagePickerOptions options = const MultiImagePickerOptions(),
+  }) async {
+    if (error case final error?) throw error;
+    return [];
+  }
 }
 
 class _Controller with AttachmentsMixin {

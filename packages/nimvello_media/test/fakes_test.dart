@@ -8,8 +8,10 @@ void main() {
   test('the picker fake answers, cancels, fails and records', () async {
     final picker = FakeMediaPicker(picks: [file]);
 
-    expect(await picker.pickImage(source: ImageSource.camera), file);
-    expect(await picker.pickFiles(allowedExtensions: ['txt']), [file]);
+    final image = await picker.pickImage(source: ImageSource.camera);
+    expect(image?.localPath, file.localPath);
+    final files = await picker.pickFiles(allowedExtensions: ['txt']);
+    expect(files.single.localPath, file.localPath);
     picker.picks = [];
     expect(await picker.pickFile(), isNull);
     expect(await picker.pickMultiImage(), isEmpty);
@@ -19,6 +21,28 @@ void main() {
     expect(picker.requests, hasLength(5));
     expect(picker.requests.first.source, ImageSource.camera);
     expect(picker.requests[1].allowedExtensions, ['txt']);
+    expect(picker.requests.map((r) => (r.isImage, r.isMultiple)), [
+      (true, false),
+      (false, true),
+      (false, false),
+      (true, true),
+      (false, false),
+    ]);
+  });
+
+  test('each pick of the fake is its own attachment', () async {
+    final controller = _Controller(FakeMediaPicker(picks: [file]));
+
+    await controller.showAttachmentPicker();
+    await controller.showAttachmentPicker();
+    await controller.uploadAll();
+
+    final [first, second] = controller.attachments;
+    expect(first.id, isNot(second.id));
+    expect(first.status, AttachmentStatus.done);
+    expect(second.status, AttachmentStatus.done);
+    controller.removeAttachment(first.id);
+    expect(controller.attachments, [second]);
   });
 
   test('the upload fake records what succeeds', () async {
@@ -33,4 +57,17 @@ void main() {
     expect(result.mediaId, '1');
     expect(adapter.uploaded, [file]);
   });
+}
+
+class _Controller with AttachmentsMixin {
+  _Controller(this.picker);
+
+  final MediaPicker picker;
+
+  @override
+  final UploadAdapter uploadAdapter = FakeUploadAdapter();
+
+  @override
+  Future<List<MediaAttachment>?> presentAttachmentPicker(PickerConfig config) =>
+      picker.pickFiles();
 }

@@ -10,10 +10,10 @@ import 'media_picker.dart';
 /// One call to a [FakeMediaPicker].
 class MediaPickRequest {
   /// `true` for `pickImage` and `pickMultiImage`.
-  final bool images;
+  final bool isImage;
 
   /// `true` for `pickMultiImage` and `pickFiles`.
-  final bool multiple;
+  final bool isMultiple;
 
   /// The source of a `pickImage`.
   final ImageSource? source;
@@ -23,8 +23,8 @@ class MediaPickRequest {
   final List<String>? allowedExtensions;
 
   const MediaPickRequest({
-    required this.images,
-    required this.multiple,
+    required this.isImage,
+    required this.isMultiple,
     this.source,
     this.type,
     this.allowedExtensions,
@@ -42,8 +42,8 @@ class MediaPickRequest {
 class FakeMediaPicker implements MediaPicker {
   FakeMediaPicker({this.picks = const [], this.failure});
 
-  /// What a pick returns. A single pick returns the first one. Empty means the
-  /// user cancels.
+  /// What a pick returns, as copies with new ids. A single pick returns the
+  /// first one. Empty means the user cancels.
   List<MediaAttachment> picks;
 
   /// When set, every pick throws it.
@@ -59,7 +59,7 @@ class FakeMediaPicker implements MediaPicker {
     double? maxWidth,
     double? maxHeight,
   }) async =>
-      _pick(MediaPickRequest(images: true, multiple: false, source: source))
+      _pick(MediaPickRequest(isImage: true, isMultiple: false, source: source))
           .firstOrNull;
 
   @override
@@ -67,7 +67,7 @@ class FakeMediaPicker implements MediaPicker {
     int imageQuality = 85,
     double? maxWidth,
     double? maxHeight,
-  }) async => _pick(const MediaPickRequest(images: true, multiple: true));
+  }) async => _pick(const MediaPickRequest(isImage: true, isMultiple: true));
 
   @override
   Future<MediaAttachment?> pickFile({
@@ -75,8 +75,8 @@ class FakeMediaPicker implements MediaPicker {
     FileType type = FileType.any,
   }) async => _pick(
     MediaPickRequest(
-      images: false,
-      multiple: false,
+      isImage: false,
+      isMultiple: false,
       type: type,
       allowedExtensions: allowedExtensions,
     ),
@@ -88,8 +88,8 @@ class FakeMediaPicker implements MediaPicker {
     FileType type = FileType.any,
   }) async => _pick(
     MediaPickRequest(
-      images: false,
-      multiple: true,
+      isImage: false,
+      isMultiple: true,
       type: type,
       allowedExtensions: allowedExtensions,
     ),
@@ -98,6 +98,6 @@ class FakeMediaPicker implements MediaPicker {
   List<MediaAttachment> _pick(MediaPickRequest request) {
     _requests.add(request);
     if (failure case final failure?) throw failure;
-    return List.of(picks);
+    return [for (final pick in picks) pick.withNewId()];
   }
 }

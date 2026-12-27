@@ -12,7 +12,8 @@ void main() {
     await Nimvello.testBoot(media: picker);
 
     expect(Nimvello.media, same(picker));
-    expect(await Nimvello.media.pickFile(), picker.picks.single);
+    final picked = await Nimvello.media.pickFile();
+    expect(picked?.name, 'a.pdf');
   });
 
   test('a later boot replaces the picker', () async {

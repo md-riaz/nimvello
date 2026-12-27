@@ -69,7 +69,8 @@ final media = FakeMediaPicker(
 await Nimvello.testBoot(media: media);
 ```
 
-A pick returns `picks`, and an empty list means that the user cancels. Set
+A pick returns copies of `picks` with new ids, as each real pick does, and an
+empty list means that the user cancels. Set
 `failure` to make picks throw, and read `requests` to check what was asked. Give
 `FakeUploadAdapter` to the class under test; it records `uploaded` and throws its
 `failure` when set.

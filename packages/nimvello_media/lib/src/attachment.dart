@@ -172,6 +172,23 @@ class MediaAttachment {
     errorMessage: errorMessage,
   );
 
+  /// Returns the same attachment under a new [id], as another pick of one file
+  /// gives.
+  MediaAttachment withNewId() => MediaAttachment._(
+    id: _uid(),
+    name: name,
+    localPath: localPath,
+    bytes: bytes,
+    mimeType: mimeType,
+    sizeBytes: sizeBytes,
+    remoteUrl: remoteUrl,
+    mediaId: mediaId,
+    mediaUuid: mediaUuid,
+    status: status,
+    progress: progress,
+    errorMessage: errorMessage,
+  );
+
   static final _rng = math.Random();
 
   static String _uid() {

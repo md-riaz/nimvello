@@ -54,6 +54,8 @@ Without a mounted navigator, `to`, `off`, `offAll` and `back` throw a `Navigatio
 | `MockUploadAdapter(totalDelayMs: ...)` | `FakeUploadAdapter()` in tests. A demo that needs a delay has its own adapter |
 | `Nimvello.media` is a `MediaService`; `Get.find<MediaService>()` | It is a `MediaPicker`. Take that type in constructors and use `Nimvello.media` |
 | `extends UploadAdapter` | `implements UploadAdapter` |
+| `Get.put<MediaService>(...)` before `boot` replaces the picker | It is ignored. Pass your `MediaPicker` to `Nimvello.boot(media: ...)` |
+| `nimvello.dart` does not export `FileType` or `ImageSource` | It exports both. A file that also imports its own type of either name adds `hide FileType, ImageSource` to one import, or uses a prefix |
 
 ## Analyzer configuration
 
@@ -79,7 +81,7 @@ Update your dependency to `nimvello_flutter_ui` and import `package:nimvello_flu
 
 To keep the old map: `(await api.upload(path, filePath: p, parser: (v) => Map<String, dynamic>.from(v as Map))).data!`.
 
-`LaravelMediaAdapter` reads the record from the top level of the answer when that has a URL, else from under `data`; in the second case `UploadResult.meta` is that record and not the whole body. A request that fails is an `ApiException` as before; see [Media](#media) for an answer without a URL.
+`LaravelMediaAdapter` reads the record from the top level of the answer when that has a URL, else from under `data`; in the second case `UploadResult.meta` is that record and not the whole body. A request that fails is an `ApiException` as before (a `DioException` when you pass your own `dio:`); see [Media](#media) for an answer without a URL.
 
 `addInterceptor` ignores an interceptor that the client already has.
 
