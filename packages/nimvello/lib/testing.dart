@@ -4,3 +4,4 @@ library;
 export 'package:nimvello_auth/testing.dart';
 
 export 'src/feedback/fake_feedback.dart';
+export 'src/routing/fake_nav.dart';

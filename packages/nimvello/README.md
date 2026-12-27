@@ -87,10 +87,16 @@ custom model.
 
 For tests, `await Nimvello.testBoot()` resets the service locator and uses
 in-memory storage, no-op feedback and disabled notifications by default. Pass
-`config`, `locales`, `storage`, `feedback` or `plugins` to customize it, and call
+`config`, `locales`, `storage`, `feedback`, `nav` or `plugins` to customize it, and call
 `await Nimvello.reset()` during teardown. `Nimvello.actingAs(user)` signs a user
 in without a request. Controllers expose `errorMessage` as
 null when their reactive `error` is empty.
+
+---
+
+## Navigation
+
+`Nimvello.nav` (`NimvelloNav`) opens pages by name with `to`, `off`, `offAll` and `back`, and reads the open page's `arguments` and `parameters`. It throws a `NavigationException` when no navigator is mounted. In tests, `FakeNav` from `package:nimvello/testing.dart` records the calls: `await Nimvello.testBoot(nav: FakeNav())`.
 
 ---
 
