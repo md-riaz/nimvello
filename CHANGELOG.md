@@ -5,6 +5,7 @@
 ### Changed
 
 - The minimum toolchain is Flutter 3.50.0 / Dart 3.14.0.
+- Pages from `nimvello new` and `make:module` move between pages with `Nimvello.nav` and ask before a delete with `Nimvello.feedback.confirm`. Generate them in an app whose `MaterialApp` has `navigatorKey: Get.key` and whose `Nimvello.boot` gets `feedback:`, as `nimvello new` writes them; without the key they don't move, and without a presenter a delete throws a `StateError`. A widget test of such a page needs `Nimvello.testBoot(feedback: FakeFeedback(confirms: true))`. Pages that already exist keep working. The form page of `make:module --form` without `--crud` now has a route in `app_router.dart` too: `/<name>/create`, or `/<name>/form` in a `--full` module.
 - A failing secure storage throws a `SecureStorageException` from every `StorageService` operation on it, instead of the platform's error. Code that catches `PlatformException` there has to catch this one.
 - A request with `userScoped: false` is sent without the stored token, and `AuthService.token()` is `null` without a session. A queued offline write of one is replayed without it too.
 - Offline writes saved by an earlier version belong to the stored user, also when their session could not be restored.

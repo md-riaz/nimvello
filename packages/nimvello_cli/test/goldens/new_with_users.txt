@@ -388,16 +388,13 @@ class AppRouter {
     if (destinations.length < 2) return body;
     final routes = destinations.keys.toList();
     final selected = routes.indexOf(route);
-    return Builder(
-      builder: (context) => AdaptiveShell(
-        destinations: destinations.values.toList(),
-        selectedIndex: selected,
-        onDestinationSelected: (index) {
-          if (index == selected) return;
-          Navigator.of(context).pushNamedAndRemoveUntil<void>(routes[index], (_) => false);
-        },
-        body: body,
-      ),
+    return AdaptiveShell(
+      destinations: destinations.values.toList(),
+      selectedIndex: selected,
+      onDestinationSelected: (index) {
+        if (index != selected) Nimvello.nav.offAll<void>(routes[index]);
+      },
+      body: body,
     );
   }
 
@@ -604,7 +601,7 @@ fc264d6505ac1ab7  app/.ai/api-contract.md
 17f903e5bc327e1f  app/lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  app/lib/app/modules/dashboard/pages/dashboard_page.dart
 20f4d19c903e950b  app/lib/app/modules/users/users_module.dart
-308162dbca581c4d  app/lib/app/routes/app_router.dart
+5eac098cb3e4c1a5  app/lib/app/routes/app_router.dart
 f50e940864154b64  app/lib/app/routes/app_routes.dart
 c3861fe00001babc  app/lib/main.dart
 d27d9ebcf9f8c8bd  app/lib/resources/theme/app_theme.dart

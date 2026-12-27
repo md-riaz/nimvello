@@ -388,16 +388,13 @@ class AppRouter {
     if (destinations.length < 2) return body;
     final routes = destinations.keys.toList();
     final selected = routes.indexOf(route);
-    return Builder(
-      builder: (context) => AdaptiveShell(
-        destinations: destinations.values.toList(),
-        selectedIndex: selected,
-        onDestinationSelected: (index) {
-          if (index == selected) return;
-          Navigator.of(context).pushNamedAndRemoveUntil<void>(routes[index], (_) => false);
-        },
-        body: body,
-      ),
+    return AdaptiveShell(
+      destinations: destinations.values.toList(),
+      selectedIndex: selected,
+      onDestinationSelected: (index) {
+        if (index != selected) Nimvello.nav.offAll<void>(routes[index]);
+      },
+      body: body,
     );
   }
 
@@ -974,16 +971,13 @@ class AppRouter {
     if (destinations.length < 2) return body;
     final routes = destinations.keys.toList();
     final selected = routes.indexOf(route);
-    return Builder(
-      builder: (context) => AdaptiveShell(
-        destinations: destinations.values.toList(),
-        selectedIndex: selected,
-        onDestinationSelected: (index) {
-          if (index == selected) return;
-          Navigator.of(context).pushNamedAndRemoveUntil<void>(routes[index], (_) => false);
-        },
-        body: body,
-      ),
+    return AdaptiveShell(
+      destinations: destinations.values.toList(),
+      selectedIndex: selected,
+      onDestinationSelected: (index) {
+        if (index != selected) Nimvello.nav.offAll<void>(routes[index]);
+      },
+      body: body,
     );
   }
 
@@ -1125,7 +1119,7 @@ e3da9e21db3e3121  app/lib/app/modules/auth/auth_module.dart
 17f903e5bc327e1f  app/lib/app/modules/dashboard/dashboard_module.dart
 e89e695dfac7ed2e  app/lib/app/modules/dashboard/pages/dashboard_page.dart
 cf8dbb4b61eb6d72  app/lib/app/modules/users/users_module.dart
-117951152b393b30  app/lib/app/routes/app_router.dart
+fb2ca3b32a8b7b7c  app/lib/app/routes/app_router.dart
 7b2b97b15c4f0112  app/lib/app/routes/app_routes.dart
 c3861fe00001babc  app/lib/main.dart
 d27d9ebcf9f8c8bd  app/lib/resources/theme/app_theme.dart

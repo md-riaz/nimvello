@@ -195,6 +195,8 @@ In a fresh `nimvello new` app, open **Users** from the dashboard's navigation or
 
 The index enables **Create** once its current request finishes. Returning from a CRUD route refreshes the list.
 
+The pages move with `Nimvello.nav` and ask before a delete with `Nimvello.feedback.confirm`. A fresh app is set up for both. In another app, give the `MaterialApp` `navigatorKey: Get.key` and pass `feedback: const MaterialFeedbackPresenter()` to `Nimvello.boot`: without the key the pages don't move, and without a presenter a delete throws a `StateError`. In a widget test of a page, boot with `Nimvello.testBoot(feedback: FakeFeedback(confirms: true))`.
+
 | Path | Route helper |
 |---|---|
 | `/users` | `UsersRoutes.index` |
@@ -206,7 +208,7 @@ The index enables **Create** once its current request finishes. Returning from a
 
 The pages call the resource endpoint through the generated repository. Set the app's API base URL and adapt the endpoint and fields to your backend. Run `flutter pub get` after the CLI adds `nimvello_flutter_ui` to an existing app's pubspec. The CLI uses the same sibling path or Git source as `nimvello`, or the package catalog's hosted constraint. `nimvello_flutter_ui` remains a separate dependency for apps that use its widgets.
 
-Without `--crud`, add `--form` to get the form page and a **Create** button on the index that opens it. A `--crud` module already has the form page, so `--form` changes nothing there. In a `--full` module, `--form` adds a separate validation example with its own controller, opened by the index's **Open form** action.
+Without `--crud`, add `--form` to get the form page and a **Create** button on the index that opens it. A `--crud` module already has the form page, so `--form` changes nothing there. In a `--full` module, `--form` adds a separate validation example with its own controller, opened by the index's **Open form** action. Both form pages get a route in `app_router.dart`, which the index opens with `Nimvello.nav`: `/users/create`, or `/users/form` in a `--full` module. If the router lacks the insertion points, or the form page or a small module's `users_module.dart` was changed, the CLI prints the case to add. It does not register the index, so register `/users` yourself (below); until then, saving on a `/users/create` page opened by a direct link ends on the unknown-route page.
 
 To add `--form` to an existing module, rerun the generator with the flags the module was made with. The CLI adds the button to an existing index if its contents exactly match the current template generated without `--form`. For a customized or older index, the CLI preserves the file and prints the lines to add.
 

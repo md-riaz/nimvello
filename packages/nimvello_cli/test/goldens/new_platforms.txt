@@ -366,16 +366,13 @@ class AppRouter {
     if (destinations.length < 2) return body;
     final routes = destinations.keys.toList();
     final selected = routes.indexOf(route);
-    return Builder(
-      builder: (context) => AdaptiveShell(
-        destinations: destinations.values.toList(),
-        selectedIndex: selected,
-        onDestinationSelected: (index) {
-          if (index == selected) return;
-          Navigator.of(context).pushNamedAndRemoveUntil<void>(routes[index], (_) => false);
-        },
-        body: body,
-      ),
+    return AdaptiveShell(
+      destinations: destinations.values.toList(),
+      selectedIndex: selected,
+      onDestinationSelected: (index) {
+        if (index != selected) Nimvello.nav.offAll<void>(routes[index]);
+      },
+      body: body,
     );
   }
 
@@ -640,7 +637,7 @@ ee93e4315775c52b  app/ios/Runner/Base.lproj/LaunchScreen.storyboard
 0b09706c4c3b025f  app/lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  app/lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  app/lib/app/modules/dashboard/pages/dashboard_page.dart
-33a25bd343633e22  app/lib/app/routes/app_router.dart
+6ec0b11d4e3b3c42  app/lib/app/routes/app_router.dart
 b648333196d0d272  app/lib/app/routes/app_routes.dart
 3dad4bc80f3629d4  app/lib/main.dart
 d27d9ebcf9f8c8bd  app/lib/resources/theme/app_theme.dart

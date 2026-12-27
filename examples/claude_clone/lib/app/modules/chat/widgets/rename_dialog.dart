@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:get/get.dart';
+import 'package:nimvello/nimvello.dart' show Nimvello;
 
 /// Dialog that collects a new conversation title. Returns the entered string
-/// via [Get.back], or null when cancelled.
+/// via `Nimvello.nav.back`, or null when cancelled.
 ///
 /// Kept in the view layer (not the controller) so the controller stays free of
 /// widget code and can be unit-tested without a widget binding.
@@ -39,15 +39,15 @@ class _RenameConversationDialogState extends State<RenameConversationDialog> {
         controller: _controller,
         autofocus: true,
         decoration: const InputDecoration(hintText: 'Conversation title'),
-        onSubmitted: (v) => Get.back(result: v),
+        onSubmitted: (v) => Nimvello.nav.back(result: v),
       ),
       actions: [
         TextButton(
-          onPressed: () => Get.back<String>(),
+          onPressed: () => Nimvello.nav.back<String>(),
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () => Get.back(result: _controller.text),
+          onPressed: () => Nimvello.nav.back(result: _controller.text),
           child: const Text('Rename'),
         ),
       ],

@@ -202,10 +202,9 @@ exit: 0
 --- stdout
 Kept existing lib/app/modules/posts/posts_model.dart.
 Kept existing lib/app/modules/posts/pages/posts_index_page.dart.
-If the form is not already linked, add this import to lib/app/modules/posts/pages/posts_index_page.dart:
-import 'posts_form_page.dart';
-Then add an Open form button to AppBar.actions and use this as its onPressed callback:
-() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PostsFormPage(controller: widget.controller)))
+If the form is not already linked, add an Open form button to AppBar.actions in lib/app/modules/posts/pages/posts_index_page.dart and use this as its onPressed callback, with Nimvello imported from package:nimvello/nimvello.dart:
+() => Nimvello.nav.to<void>('/posts/create')
+Registered /posts/create in lib/app/routes/app_router.dart.
 Created module: posts
 --- changed lang/en.json
 {
@@ -235,7 +234,7 @@ Created module: posts
 }
 --- added lib/app/modules/posts/pages/posts_form_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Obx;
+import 'package:nimvello/nimvello.dart' show NimvelloTrans, Nimvello, Obx;
 
 import '../posts_controller.dart';
 import '../posts_model.dart';
@@ -274,12 +273,12 @@ class _PostsFormPageState extends State<PostsFormPage> {
         ? await controller.create(data)
         : await controller.updateRecord(id, data);
     if (saved == null || !mounted) return;
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
     } else {
-      navigator.pushReplacementNamed<void, void>(PostsRoutes.index);
+      Nimvello.nav.off<void>(PostsRoutes.index);
     }
   }
 
@@ -323,6 +322,132 @@ class _PostsFormPageState extends State<PostsFormPage> {
     );
   }
 }
+--- changed lib/app/routes/app_router.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart' show AdaptiveShell, ShellDestination;
+
+import '../modules/dashboard/dashboard_module.dart';
+import '../modules/dashboard/pages/dashboard_page.dart';
+import '../modules/posts/posts_module.dart';
+import '../modules/posts/pages/posts_form_page.dart';
+// nimvello:crud-imports
+import 'app_routes.dart';
+
+class AppRouter {
+  const AppRouter._();
+
+  static Route<dynamic> onGenerateRoute(RouteSettings settings) {
+    return switch (settings.name) {
+      AppRoutes.dashboard => page(
+          settings,
+          create: DashboardModule.controller,
+          builder: (controller) => _shell(
+            AppRoutes.dashboard,
+            DashboardPage(controller: controller),
+          ),
+        ),
+      _ => _crudRoute(settings) ?? MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => UnknownRoutePage(routeName: settings.name),
+        ),
+    };
+  }
+
+  static Route<dynamic>? _crudRoute(RouteSettings settings) {
+    final uri = Uri.tryParse(settings.name ?? '');
+    if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
+    final segments = uri.path.split('/');
+    final record = segments.length >= 3 ? segments[2] : '';
+    final parsedId = int.tryParse(record, radix: 10);
+    final id = parsedId?.toString() == record ? parsedId : null;
+    return switch ((segments, id)) {
+      (['', 'posts', 'create'], _) => page(
+        settings,
+        create: PostsModule.controller,
+        builder: (controller) => PostsFormPage(controller: controller),
+      ),
+      // nimvello:crud-routes
+      _ => null,
+    };
+  }
+
+  static Map<String, ShellDestination> get _destinations => {
+    AppRoutes.dashboard: ShellDestination(icon: Icons.dashboard_outlined, label: 'dashboard.title'.trans()),
+    // nimvello:crud-destinations
+  };
+
+  static Widget _shell(String route, Widget body) {
+    final destinations = _destinations;
+    if (destinations.length < 2) return body;
+    final routes = destinations.keys.toList();
+    final selected = routes.indexOf(route);
+    return AdaptiveShell(
+      destinations: destinations.values.toList(),
+      selectedIndex: selected,
+      onDestinationSelected: (index) {
+        if (index != selected) Nimvello.nav.offAll<void>(routes[index]);
+      },
+      body: body,
+    );
+  }
+
+  static MaterialPageRoute<void> page<C extends NimvelloController>(
+    RouteSettings settings, {
+    required C Function() create,
+    required Widget Function(C) builder,
+  }) {
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: (_) => _RouteController(create: create, builder: builder),
+    );
+  }
+}
+
+class _RouteController<C extends NimvelloController> extends StatefulWidget {
+  final C Function() create;
+  final Widget Function(C) builder;
+
+  const _RouteController({required this.create, required this.builder});
+
+  @override
+  State<_RouteController<C>> createState() => _RouteControllerState<C>();
+}
+
+class _RouteControllerState<C extends NimvelloController>
+    extends State<_RouteController<C>> {
+  late final C _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = widget.create();
+    _controller.onStart();
+  }
+
+  @override
+  void dispose() {
+    _controller.onDelete();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_controller);
+}
+
+class UnknownRoutePage extends StatelessWidget {
+  final String? routeName;
+
+  const UnknownRoutePage({required this.routeName, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('common.route_not_found'.trans())),
+      body: Center(child: Text(routeName ?? '')),
+    );
+  }
+}
 
 === tree
 f7958f20329f5b53  .ai/agent-rules.md
@@ -340,13 +465,13 @@ dc7e431fccd9d6ba  .ai/module-map.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
-fae2d681ef9347d7  lib/app/modules/posts/pages/posts_form_page.dart
+a353173adcf176ef  lib/app/modules/posts/pages/posts_form_page.dart
 a05fc9171a568a34  lib/app/modules/posts/pages/posts_index_page.dart
 079d5dcaf6cce9f5  lib/app/modules/posts/posts_controller.dart
 ecd2c22bb33b7f8a  lib/app/modules/posts/posts_model.dart
 a43ea595cdc9d1c0  lib/app/modules/posts/posts_module.dart
 e69b4d1b84e53310  lib/app/modules/posts/posts_repository.dart
-33a25bd343633e22  lib/app/routes/app_router.dart
+bd562a215a33e665  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
 3dad4bc80f3629d4  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart

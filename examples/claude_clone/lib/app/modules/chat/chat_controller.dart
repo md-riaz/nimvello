@@ -24,13 +24,13 @@ class ChatController extends NimvelloController with AttachmentsMixin {
               ListTile(
                 leading: const Icon(Icons.photo),
                 title: const Text('Photos'),
-                onTap: () => Navigator.pop(context, 'photos'),
+                onTap: () => Nimvello.nav.back(result: 'photos'),
               ),
             if (config.allowFiles)
               ListTile(
                 leading: const Icon(Icons.attach_file),
                 title: const Text('Files'),
-                onTap: () => Navigator.pop(context, 'files'),
+                onTap: () => Nimvello.nav.back(result: 'files'),
               ),
           ],
         ),
@@ -94,7 +94,7 @@ class ChatController extends NimvelloController with AttachmentsMixin {
     super.onInit();
     final id = Get.parameters['id'];
     if (id == null || id.isEmpty) {
-      Get.back<void>();
+      Nimvello.nav.back<void>();
       return;
     }
     final args = Get.arguments;
@@ -118,7 +118,7 @@ class ChatController extends NimvelloController with AttachmentsMixin {
       conv = await _conversationsDs.getById(id);
     });
     if (conv == null || error.value.isNotEmpty) {
-      Get.back<void>();
+      Nimvello.nav.back<void>();
       return;
     }
     conversation.value = conv!;

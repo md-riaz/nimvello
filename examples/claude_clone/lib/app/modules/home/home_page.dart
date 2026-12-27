@@ -272,7 +272,7 @@ class _AppDrawer extends StatelessWidget {
               leading: const Icon(Icons.edit_outlined),
               title: const Text('New chat'),
               onTap: () {
-                Navigator.pop(context);
+                Nimvello.nav.back<void>();
                 controller.startNewChat();
               },
             ),
@@ -321,7 +321,7 @@ class _AppDrawer extends StatelessWidget {
                       style: textTheme.bodyMedium,
                     ),
                     onTap: () {
-                      Navigator.pop(context);
+                      Nimvello.nav.back<void>();
                       Nimvello.nav.to('/chat/${conv.id}', arguments: conv);
                     },
                     dense: true,
@@ -341,7 +341,7 @@ class _AppDrawer extends StatelessWidget {
               leading: const Icon(Icons.settings_outlined),
               title: const Text('Settings'),
               onTap: () {
-                Navigator.pop(context);
+                Nimvello.nav.back<void>();
                 Nimvello.nav.to(AppRoutes.settings);
               },
             ),
@@ -351,7 +351,7 @@ class _AppDrawer extends StatelessWidget {
               leading: const Icon(Icons.person_outline),
               title: const Text('Account'),
               onTap: () {
-                Navigator.pop(context);
+                Nimvello.nav.back<void>();
                 Nimvello.nav.to(AppRoutes.account);
               },
             ),

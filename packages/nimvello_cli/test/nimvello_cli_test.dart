@@ -51,6 +51,62 @@ void main() {
       }
     });
 
+    test('generated pages navigate and confirm through Nimvello', () async {
+      expect((await run(['new', 'demo', ..._appFilesOnly])).exitCode, 0);
+      final root = app;
+      app = Directory('${root.path}/demo');
+      addTearDown(() => app = root);
+      for (final args in [
+        ['posts', '--crud'],
+        ['articles', '--crud', '--full'],
+        ['notes', '--offline'],
+        ['labels', '--form'],
+        ['tags', '--full', '--form'],
+        ['authors', '--crud', '--full', '--form'],
+      ]) {
+        final result = await run(['make:module', ...args]);
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect('${result.stdout}', isNot(contains('Navigator')));
+      }
+      final router = file('lib/app/routes/app_router.dart').readAsStringSync();
+      for (final route in [
+        "(['', 'labels', 'create'], _)",
+        "(['', 'tags', 'form'], _)",
+        "(['', 'authors', 'form'], _)",
+      ]) {
+        expect(route.allMatches(router), hasLength(1));
+      }
+      // The hint for an index of the app's own.
+      final index = file('lib/app/modules/labels/pages/labels_index_page.dart')
+        ..writeAsStringSync('// Mine\n');
+      final again = await run(['make:module', 'labels', '--form']);
+      expect(again.stdout, contains("Nimvello.nav.to<void>('/labels/create')"));
+      expect(again.stdout, isNot(contains('Navigator')));
+      expect(again.stdout, contains('/labels/create is already registered'));
+      index.deleteSync();
+
+      // Its CRUD scaffold takes over the create route.
+      final upgraded = await run(['make:module', 'labels', '--crud']);
+      expect(upgraded.stdout, contains('Registered /labels in'));
+      expect(
+        "(['', 'labels', 'create'], _)".allMatches(
+          file('lib/app/routes/app_router.dart').readAsStringSync(),
+        ),
+        hasLength(1),
+      );
+      final direct = RegExp(
+        r'\bNavigator\b|\bshow\w*(Dialog|SnackBar)\b|'
+        r'\bGet\.(to|off|back|dialog|snackbar)',
+      );
+      expect([
+        for (final source in Directory(
+          '${app.path}/lib',
+        ).listSync(recursive: true))
+          if (source is File && direct.hasMatch(source.readAsStringSync()))
+            source.path,
+      ], isEmpty);
+    });
+
     test('a rerun that keeps a module leaves lang/ alone', () async {
       file('pubspec.yaml', 'name: app\ndependencies:\n  nimvello: any\n');
       final lang = file('lang/en.json', '{}');
@@ -683,7 +739,7 @@ void main() {
     );
     final form = await makeModule('labels', ['--form']);
     expect(form.exitCode, 0, reason: form.stderr.toString());
-    expect(form.stdout, isNot(contains('Registered /labels')));
+    expect(form.stdout, contains('Registered /labels/create'));
     final full = await makeModule('articles', ['--crud', '--full']);
     expect(full.exitCode, 0, reason: full.stderr.toString());
     expect(full.stdout, contains('Registered /articles'));
@@ -1233,7 +1289,7 @@ void main() {
 
         expect(await generate(name, [...flags, '--form']), contains('Updated'));
         final wired = index.readAsStringSync();
-        expect(wired, contains("import '${name}_form_page.dart';"));
+        expect(wired, contains("Nimvello.nav.to<void>('/$name/form')"));
         expect(wired, contains('Open form'));
         expect(File('$pages/${name}_form_page.dart').existsSync(), isTrue);
         expect(
@@ -1252,12 +1308,17 @@ void main() {
       expect(notes.readAsStringSync(), isNot(contains('NotesFormPage')));
       expect(await generate('notes', ['--form']), contains('Updated'));
       final wired = notes.readAsStringSync();
-      expect(wired, contains("import 'notes_form_page.dart';"));
       expect(wired, contains('onPressed: _create'));
+      expect(wired, contains("Nimvello.nav.to<void>('/notes/create')"));
       notes.writeAsStringSync('// Customized index\n');
       expect(
         await generate('notes', ['--form']),
-        contains('NotesFormPage(controller: widget.controller)'),
+        allOf(
+          contains("Nimvello.nav.to<void>('/notes/create')"),
+          // This app has no router of the CLI, so the route is left to it.
+          contains('Register /notes/create in your app router'),
+          contains('NotesFormPage(controller: controller)'),
+        ),
       );
       expect(notes.readAsStringSync(), '// Customized index\n');
 
@@ -1269,8 +1330,8 @@ void main() {
       final output = await generate('teams', ['--crud', '--form']);
       expect(index.readAsStringSync(), custom);
       expect(File('$pages/teams_form_page.dart').existsSync(), isTrue);
-      expect(output, contains("import 'teams_form_page.dart';"));
       expect(output, contains('AppBar.actions'));
+      expect(output, contains("Nimvello.nav.to<void>('/teams/form')"));
       expect(output, contains('const TeamsFormPage()'));
     },
     timeout: const Timeout(Duration(minutes: 2)),
@@ -1881,14 +1942,10 @@ dependencies:
     addTearDown(() => temp.deleteSync(recursive: true));
     File('${temp.path}/pubspec.yaml').writeAsStringSync(_appPubspec);
     final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
-    for (final (name, flags, index) in [
-      ('small', ['--form'], 'pages/small_index_page.dart'),
-      ('full', ['--form', '--full'], 'pages/full_index_page.dart'),
-      (
-        'record',
-        ['--form', '--full', '--crud'],
-        'pages/record_index_page.dart',
-      ),
+    for (final (name, flags, route) in [
+      ('small', ['--form'], '/small/create'),
+      ('full', ['--form', '--full'], '/full/form'),
+      ('record', ['--form', '--full', '--crud'], '/record/form'),
     ]) {
       final result = await Process.run(Platform.resolvedExecutable, [
         cli,
@@ -1897,9 +1954,10 @@ dependencies:
         ...flags,
       ], workingDirectory: temp.path);
       expect(result.exitCode, 0, reason: result.stderr.toString());
-      final page = File('${temp.path}/lib/app/modules/$name/$index')
-          .readAsStringSync();
-      expect(page, contains("import '${name}_form_page.dart';"), reason: name);
+      final page = File(
+        '${temp.path}/lib/app/modules/$name/pages/${name}_index_page.dart',
+      ).readAsStringSync();
+      expect(page, contains("nav.to<void>('$route')"), reason: name);
       expect(
         page,
         anyOf(contains("tooltip: 'Open form'"), contains('onPressed: _create')),
