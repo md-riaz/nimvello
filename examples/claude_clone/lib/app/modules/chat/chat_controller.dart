@@ -92,12 +92,12 @@ class ChatController extends NimvelloController with AttachmentsMixin {
   @override
   void onInit() {
     super.onInit();
-    final id = Get.parameters['id'];
+    final id = Nimvello.nav.parameters['id'];
     if (id == null || id.isEmpty) {
       Nimvello.nav.back<void>();
       return;
     }
-    final args = Get.arguments;
+    final args = Nimvello.nav.arguments;
     if (args is ConversationModel && args.id == id) {
       conversation.value = args;
       _loadMessages();

@@ -362,10 +362,7 @@ class NotificationService {
     }
     if (route == null || route.isEmpty) return;
     final target = route;
-    await _whenOnScreen(
-      () => Get.key.currentState != null,
-      () => nav.to(target),
-    );
+    await _whenOnScreen(() => nav.isReady, () => nav.to(target));
   }
 
   Future<void> _markTapped(NotificationPayload notification) async {

@@ -29,6 +29,19 @@ Core is UI-agnostic. Register a `FeedbackPresenter` (the shipped `MaterialFeedba
 
 The [native widget table](../packages/ui.md#deleted-wrappers) lists the deleted UI wrappers and their Flutter replacements. Migrate wrapper-specific options and enum values to the corresponding native widget configuration.
 
+## Navigation
+
+`NimvelloNav`, the type of `Nimvello.nav`, is now an `abstract interface class`. `NimvelloNav()` still builds the default one.
+
+| Before | Replacement |
+|---|---|
+| `class X extends NimvelloNav` | `class X implements NimvelloNav`, passed to `Nimvello.boot(nav: X())`. `X` also has `isReady`, which a notification tap waits for |
+| `NimvelloNav` as a `GetxService` | It has no GetX lifecycle |
+| `Nimvello.nav.guard`, `.authOnly`, `.guestOnly()` | `Nimvello.guard`, `Nimvello.authOnly`, `Nimvello.guestOnly()` |
+| `Get.arguments`, `Get.parameters` | `Nimvello.nav.arguments`, `.parameters` (the old calls still work; only these can be faked) |
+
+Without a mounted navigator, `to`, `off`, `offAll` and `back` throw a `NavigationException`. Before, they did nothing in GetX test mode and threw a `String` otherwise. In a test without widgets, boot with `Nimvello.testBoot(nav: FakeNav())`.
+
 ## Analyzer configuration
 
 Move `nimvello_lints` to the top-level `plugins` section in `analysis_options.yaml` and remove the legacy `custom_lint` setup. See [Toolchain baseline](../toolchain.md#analyzer-plugin).

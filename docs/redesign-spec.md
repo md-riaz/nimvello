@@ -87,7 +87,7 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 
 | WP | Goal | Done when |
 |---|---|---|
-| 2.1 ∥ | Contract and fake for navigation | Convention rules 1 to 5 hold |
+| 2.1 (done) ∥ | Contract and fake for navigation | Convention rules 1 to 5 hold |
 | 2.2 ∥ | Same for HTTP | Includes a typed upload result instead of a raw map |
 | 2.3 ∥ | Same for storage, keeping `TokenStore` and `SecureStorageException` | As above |
 | 2.4 ∥ | Same for media, with a picker fake; `boot` accepts a replacement | As above |

@@ -8,12 +8,12 @@ import 'chat_controller.dart';
 
 /// Builds a [ChatController] with its dependencies constructed explicitly
 /// (constructor DI): the conversation id/title come from the route
-/// parameters/arguments GetX resolved for this page, and the offline-first
+/// parameters/arguments of this page, and the offline-first
 /// message repository is built here, once, per navigation to this route.
 class ChatModule {
   static ChatController controller() {
-    final id = Get.parameters['id'] ?? '';
-    final args = Get.arguments;
+    final id = Nimvello.nav.parameters['id'] ?? '';
+    final args = Nimvello.nav.arguments;
     final title = args is Conversation ? args.title : 'Chat';
 
     return ChatController(

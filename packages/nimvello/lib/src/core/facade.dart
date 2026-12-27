@@ -168,6 +168,7 @@ class Nimvello {
     List<String> locales = const [],
     StorageService? storage,
     FeedbackPresenter? feedback,
+    NimvelloNav? nav,
     List<NimvelloPlugin> plugins = const [],
     BootTimer? timer,
     AuthDriver? authDriver,
@@ -184,6 +185,7 @@ class Nimvello {
             locales: locales,
           ),
       feedback: feedback ?? const NoopFeedbackPresenter(),
+      nav: nav,
       plugins: plugins,
       storage: storage ?? InMemoryStorage(),
       timer: timer,
@@ -237,6 +239,10 @@ class Nimvello {
 
     FeedbackPresenter? feedback,
 
+    /// What [Nimvello.nav] returns. Defaults to [NimvelloNav.new], on the
+    /// navigator of `Get.key`.
+    NimvelloNav? nav,
+
     /// HTTP interceptors applied (in order) after the built-in auth injector.
     List<ApiInterceptor> interceptors = const [],
 
@@ -289,6 +295,7 @@ class Nimvello {
         config: config,
         storage: storage,
         feedback: feedback,
+        nav: nav,
         interceptors: interceptors,
         pushAdapter: pushAdapter,
         localAdapter: localAdapter,
@@ -416,6 +423,7 @@ class Nimvello {
     required NimvelloConfig config,
     required StorageService? storage,
     required FeedbackPresenter? feedback,
+    required NimvelloNav? nav,
     required List<ApiInterceptor> interceptors,
     required PushAdapter? pushAdapter,
     required LocalNotificationAdapter? localAdapter,
@@ -523,13 +531,13 @@ class Nimvello {
     final onUnauthorized = api.onUnauthorized;
     api.onUnauthorized = null;
 
-    final nav = NimvelloNav();
-    put<NimvelloNav>(nav);
+    final navigation = nav ?? NimvelloNav();
+    put<NimvelloNav>(navigation);
 
     final logoutCoordinator = LogoutCoordinator(
       lifecycle: lifecycle,
       auth: auth,
-      nav: nav,
+      nav: navigation,
       logoutRedirectRoute: config.auth.logoutRedirectRoute,
     );
     put<LogoutCoordinator>(logoutCoordinator);
@@ -573,7 +581,7 @@ class Nimvello {
       auth: auth,
       feature: feature,
       permission: permission,
-      nav: nav,
+      nav: navigation,
       config: config.notifications,
     );
     put<NimvelloNotify>(notify);

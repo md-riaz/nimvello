@@ -5,6 +5,7 @@
 ### Changed
 
 - The minimum toolchain is Flutter 3.50.0 / Dart 3.14.0.
+- `NimvelloNav` is an `abstract interface class` and no longer a `GetxService`: implement it, with `isReady`, instead of extending it. A notification tap waits for `isReady`, so a navigation of your own gets the tap that launched the app. `Nimvello.nav.guard`, `authOnly` and `guestOnly` are removed; use `Nimvello.guard`, `Nimvello.authOnly` and `Nimvello.guestOnly`. Without a mounted navigator, `Nimvello.nav` throws a `NavigationException` instead of doing nothing (or throwing a `String`). A test without widgets that reaches it needs `Nimvello.testBoot(nav: FakeNav())`. See [Navigation](docs/migration/v-next.md#navigation).
 - Pages from `nimvello new` and `make:module` move between pages with `Nimvello.nav` and ask before a delete with `Nimvello.feedback.confirm`. Generate them in an app whose `MaterialApp` has `navigatorKey: Get.key` and whose `Nimvello.boot` gets `feedback:`, as `nimvello new` writes them; without the key they don't move, and without a presenter a delete throws a `StateError`. A widget test of such a page needs `Nimvello.testBoot(feedback: FakeFeedback(confirms: true))`. Pages that already exist keep working. The form page of `make:module --form` without `--crud` now has a route in `app_router.dart` too: `/<name>/create`, or `/<name>/form` in a `--full` module.
 - A failing secure storage throws a `SecureStorageException` from every `StorageService` operation on it, instead of the platform's error. Code that catches `PlatformException` there has to catch this one.
 - A request with `userScoped: false` is sent without the stored token, and `AuthService.token()` is `null` without a session. A queued offline write of one is replayed without it too.
@@ -12,6 +13,7 @@
 
 ### Added
 
+- `FakeNav` and `NavCall` in `package:nimvello/testing.dart`, `Nimvello.boot(nav:)` and `testBoot(nav:)`, and `arguments` and `parameters` on `Nimvello.nav`.
 - `nimvello new` writes a `README.md` for the app, `make:module --offline` prints what the server has to do, and `nimvello doctor` checks the Linux build tools.
 - `MaterialFeedbackPresenter` in `package:nimvello/material.dart` and `FakeFeedback` in `package:nimvello/testing.dart`. `nimvello new` and the examples use the shipped presenter. An app generated earlier keeps working; to switch, delete its `MaterialFeedback` class, `messengerKey` and `scaffoldMessengerKey`, import `package:nimvello/material.dart`, pass `feedback: const MaterialFeedbackPresenter()`, and keep `navigatorKey: Get.key`. `nimvello` now depends on `material_ui`. One difference from the old generated class: `confirm` before the app's navigator is mounted throws a `StateError` instead of answering `false`.
 - `SecureStorageException` and `AuthService.secureStorageError`. See [When secure storage is unavailable](docs/auth.md#when-secure-storage-is-unavailable).

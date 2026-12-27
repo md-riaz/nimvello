@@ -12,6 +12,19 @@
 
 Every capability has one entry point, one contract, a fake and typed failures. The rules and the work to get there are in the [redesign spec](redesign-spec.md#the-api-convention).
 
+## Navigation
+
+`Nimvello.nav` returns `NimvelloNav`: `to`, `off`, `offAll`, `back`, and the open page's `arguments` and `parameters`. The default works on the navigator of `Get.key` and throws a `NavigationException` when none is mounted. `to` and `off` return `null` for the route that is already open. A class you test takes `NimvelloNav` in its constructor; `Nimvello.boot(nav: ...)` replaces the default. A replacement says in `isReady` when it can open pages; a notification tap waits for that. In tests, `FakeNav` from `package:nimvello/testing.dart` records the calls and needs no widgets:
+
+```dart
+final nav = FakeNav(results: {'/pick': 'photos'});
+await Nimvello.testBoot(nav: nav);
+// ... run the code under test
+expect(nav.calls, [const NavCall.to('/pick')]);
+```
+
+Route guards are `Nimvello.authOnly`, `guestOnly()` and `guard()`; see [Protect routes](auth.md#protect-routes).
+
 ## UI boundary
 
 Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Nimvello.boot. Without a presenter, messages are no-ops and confirmation throws. `package:nimvello/material.dart` has `MaterialFeedbackPresenter`, a library apart from `nimvello.dart` so that the main export stays UI-free. It shows snack bars and dialogs on the navigator of `Get.key`, or of the `navigatorKey` you pass; before that navigator is mounted it drops messages and `confirm` throws. Above the navigator it needs the `ScaffoldMessenger` and `MaterialLocalizations` of `material_ui`. A `material_ui` `MaterialApp` has both. `GetMaterialApp` builds the `MaterialApp` of `package:flutter`, so add `localizationsDelegates: [DefaultMaterialLocalizations.delegate]` and `builder: (context, child) => ScaffoldMessenger(child: child!)` from `material_ui`, or messages are dropped and `confirm` fails. In tests, `FakeFeedback` from `package:nimvello/testing.dart` records them: `Nimvello.testBoot(feedback: FakeFeedback(confirms: true))`. nimvello_flutter_ui is an optional Material theme foundation; see [nimvello_flutter_ui](packages/ui.md).
