@@ -33,10 +33,10 @@ abstract interface class MacOsPermissionDriver {
   Future<bool> openSystemSettingsUrl(String url);
 }
 
-/// [PermissionPort] for macOS using `AVCaptureDevice`,
+/// [OsPermissions] for macOS using `AVCaptureDevice`,
 /// `AXIsProcessTrustedWithOptions`, `CGPreflightListenEventAccess` /
 /// `CGRequestListenEventAccess`, and System Settings privacy deep-links.
-class MacOsPermissionAdapter implements PermissionPort {
+class MacOsPermissionAdapter implements OsPermissions {
   MacOsPermissionAdapter({MacOsPermissionDriver? driver, this._isMacOsOverride})
     : _driver = driver ?? _FfiMacOsPermissionDriver();
 
@@ -58,84 +58,93 @@ class MacOsPermissionAdapter implements PermissionPort {
   bool get _isMacOs => _isMacOsOverride ?? Platform.isMacOS;
 
   @override
-  Future<PermissionStatus> check(DesktopPermission permission) async {
+  Future<OsPermissionStatus> check(OsPermission permission) async {
     if (!_isMacOs) {
-      return PermissionStatus.unsupported;
+      return OsPermissionStatus.unsupported;
     }
     try {
       return switch (permission) {
-        DesktopPermission.microphone => _mapAvStatus(
+        OsPermission.microphone => _mapAvStatus(
           _driver.checkMicrophoneStatus(),
         ),
-        DesktopPermission.accessibility => _mapBool(
+        OsPermission.accessibility => _mapBool(
           _driver.checkAccessibilityTrusted(),
         ),
-        DesktopPermission.inputMonitoring => _mapBool(
+        OsPermission.inputMonitoring => _mapBool(
           _driver.checkInputMonitoringPreflight(),
         ),
       };
-    } on Object {
-      return PermissionStatus.unsupported;
+    } on Object catch (error, stackTrace) {
+      _fail(permission, error, stackTrace);
     }
   }
 
   @override
-  Future<PermissionStatus> request(DesktopPermission permission) async {
+  Future<OsPermissionStatus> request(OsPermission permission) async {
     if (!_isMacOs) {
-      return PermissionStatus.unsupported;
+      return OsPermissionStatus.unsupported;
     }
     try {
       switch (permission) {
-        case DesktopPermission.microphone:
+        case OsPermission.microphone:
           final granted = await _driver.requestMicrophoneAccess();
           if (granted == null) {
-            return PermissionStatus.unsupported;
+            return OsPermissionStatus.unsupported;
           }
-          if (granted) return PermissionStatus.granted;
+          if (granted) return OsPermissionStatus.granted;
           final current = _mapAvStatus(_driver.checkMicrophoneStatus());
-          return current == PermissionStatus.unsupported
-              ? PermissionStatus.denied
+          return current == OsPermissionStatus.unsupported
+              ? OsPermissionStatus.denied
               : current;
-        case DesktopPermission.accessibility:
+        case OsPermission.accessibility:
           return _mapBool(_driver.requestAccessibilityTrustedWithPrompt());
-        case DesktopPermission.inputMonitoring:
+        case OsPermission.inputMonitoring:
           return _mapBool(_driver.requestInputMonitoringAccess());
       }
-    } on Object {
-      return PermissionStatus.unsupported;
+    } on Object catch (error, stackTrace) {
+      _fail(permission, error, stackTrace);
     }
   }
 
   @override
-  Future<bool> openSettings(DesktopPermission permission) async {
+  Future<bool> openSettings(OsPermission permission) async {
     if (!_isMacOs) return false;
     final url = switch (permission) {
-      DesktopPermission.microphone => microphoneSettingsUrl,
-      DesktopPermission.accessibility => accessibilitySettingsUrl,
-      DesktopPermission.inputMonitoring => inputMonitoringSettingsUrl,
+      OsPermission.microphone => microphoneSettingsUrl,
+      OsPermission.accessibility => accessibilitySettingsUrl,
+      OsPermission.inputMonitoring => inputMonitoringSettingsUrl,
     };
+    final bool opened;
     try {
-      return await _driver.openSystemSettingsUrl(url);
-    } on Object {
-      return false;
+      opened = await _driver.openSystemSettingsUrl(url);
+    } on Object catch (error, stackTrace) {
+      _fail(permission, error, stackTrace);
     }
+    if (!opened) throw OsPermissionException(permission);
+    return true;
   }
 
-  PermissionStatus _mapAvStatus(MacOsAvAuthorizationStatus? status) {
+  Never _fail(OsPermission permission, Object error, StackTrace stackTrace) =>
+      Error.throwWithStackTrace(
+        OsPermissionException(permission, cause: error),
+        stackTrace,
+      );
+
+  OsPermissionStatus _mapAvStatus(MacOsAvAuthorizationStatus? status) {
     return switch (status) {
-      MacOsAvAuthorizationStatus.authorized => PermissionStatus.granted,
-      MacOsAvAuthorizationStatus.denied => PermissionStatus.denied,
+      MacOsAvAuthorizationStatus.authorized => OsPermissionStatus.granted,
+      MacOsAvAuthorizationStatus.denied => OsPermissionStatus.denied,
       MacOsAvAuthorizationStatus.notDetermined =>
-        PermissionStatus.notDetermined,
-      MacOsAvAuthorizationStatus.restricted => PermissionStatus.restricted,
+        OsPermissionStatus.notDetermined,
+      MacOsAvAuthorizationStatus.restricted => OsPermissionStatus.restricted,
       MacOsAvAuthorizationStatus.unknown ||
-      null => PermissionStatus.unsupported,
+      null => OsPermissionStatus.unsupported,
     };
   }
 
-  PermissionStatus _mapBool(bool? granted) {
-    if (granted == null) return PermissionStatus.unsupported;
-    return granted ? PermissionStatus.granted : PermissionStatus.denied;
+  OsPermissionStatus _mapBool(bool? granted) {
+    if (granted == null) return OsPermissionStatus.unsupported;
+    return granted ? OsPermissionStatus.granted : OsPermissionStatus.denied;
   }
 }
 

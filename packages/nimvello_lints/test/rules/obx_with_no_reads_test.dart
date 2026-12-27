@@ -8,6 +8,7 @@ void main() {
   test('detects only synchronous Obx reactive reads', () async {
     const source = '''
 import 'package:get/get.dart';
+import 'package:nimvello/nimvello.dart';
 
 class Obx {
   Obx(Object Function() builder);
@@ -61,7 +62,11 @@ void examples() {
       ));
 
   Obx(() => Text('r:\${supertypeCount.value}'));
+
+  Obx(() => Text('r:\${permission.can('users.view')}'));
 }
+
+late final PermissionService permission;
 
 class ItemList {
   ItemList(List<String> items, [Object? other]);

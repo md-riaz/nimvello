@@ -16,7 +16,7 @@ Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol ac
 | Protocol / deep links | app_links 7.2 | `LinkPort` |
 | Sleep / wake | Own Windows plugin (`WM_POWERBROADCAST`), Windows only | `PowerPort` |
 | Global hotkeys | win32 6.4 (`RegisterHotKey` + `WH_KEYBOARD_LL`) | `HotkeyPort` |
-| OS permissions (mic, accessibility, input) | Win32 / macOS FFI | `PermissionPort` |
+| OS permissions (mic, accessibility, input) | Win32 / macOS FFI | `OsPermissions` |
 | Foreground window / app | Win32 / AppKit FFI | `ForegroundAppPort` |
 | Clipboard snapshot / restore | Win32 / AppKit FFI | `ClipboardPastePort` |
 | Paste shortcut & Unicode typing | Win32 `SendInput` / macOS `CGEvent` FFI | `TextInjectionPort` |
@@ -73,10 +73,10 @@ desktop.events.listen((event) {
 
 ## Testing
 
-Use the in-memory fakes from `package:nimvello_desktop/nimvello_desktop.dart` (or `package:nimvello_desktop/src/testing.dart`):
+Use the in-memory fakes from `package:nimvello_desktop/nimvello_desktop.dart` (`FakeOsPermissions` is in `package:nimvello_desktop/testing.dart`):
 
 ```dart
-import 'package:nimvello_desktop/src/testing.dart';
+import 'package:nimvello_desktop/nimvello_desktop.dart';
 
 final window = FakeWindowPort();
 final tray = FakeTrayPort();

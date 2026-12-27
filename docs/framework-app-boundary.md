@@ -32,7 +32,7 @@ These categories live in `packages/nimvello/lib/src/` and are re-exported throug
 | **Localization** | `Nimvello.setLocale()`, `NimvelloTrans` | Loads and switches `lang/` files; the texts and languages belong to the app |
 | **Pagination** | `PaginatedData<T>`, `CursorPage<T,C>`, `NimvelloPaginatedController`, `NimvelloCursorController` | Generic data-loading contracts; zero knowledge of what `T` is |
 | **Feature flags** | `FeatureService`, `NimvelloFeature` | Infrastructure for toggling capabilities; apps register and read flags, framework does not know their names |
-| **Permissions** | `PermissionService` | Evaluates app-defined permission and role strings. See [Permissions](permissions.md). |
+| **Permissions** | `PermissionService` | Evaluates app-defined permission and role strings (not operating-system permissions). See [Permissions](permissions.md). |
 | **Notifications** | `NimvelloNotify`, `PushAdapter`, `NotificationEvent` | Infrastructure for delivery channels; payload content is app-defined |
 | **Media / uploads** | `MediaPicker`, `MediaAttachment`, `AttachmentsMixin`, `UploadAdapter` | File-picking and upload normalization; apps plug in their own backend adapter |
 | **Controller bases** | `NimvelloController`, `NimvelloFormController` | Standardize `loading`/`error`/`run()` and form validation; no domain methods |

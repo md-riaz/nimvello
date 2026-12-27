@@ -181,7 +181,7 @@ void main() {
     'permission service reflects current auth user roles and permissions',
     () async {
       final auth = await _authService();
-      final service = PermissionService(auth: auth);
+      final service = AuthPermissionService(auth: auth);
 
       expect(service.can('users.view'), isFalse);
       expect(service.cannot('users.view'), isTrue);
@@ -216,7 +216,7 @@ void main() {
       email: 'admin@example.com',
       permissions: ['reports.view'],
     );
-    Get.put<PermissionService>(PermissionService(auth: auth));
+    Get.put<PermissionService>(AuthPermissionService(auth: auth));
 
     final service = FeatureService(
       permissionCheck: Get.find<PermissionService>().can,
@@ -368,7 +368,7 @@ void main() {
       );
       final localAdapter = InMemoryLocalNotificationAdapter();
       final auth = await _authService();
-      final permission = PermissionService(auth: auth);
+      final permission = AuthPermissionService(auth: auth);
       final feature = FeatureService(permissionCheck: permission.can);
       const notificationConfig = NotificationConfig(
         provider: PushProvider.none,
@@ -420,7 +420,7 @@ void main() {
   test('a server that refuses to unregister keeps no push token', () async {
     final push = _RecordingPushAdapter();
     final auth = await _authService();
-    final permission = PermissionService(auth: auth);
+    final permission = AuthPermissionService(auth: auth);
     final service = NotificationService(
       repository: _RefusingNotificationRepository(),
       pushAdapter: push,
@@ -443,7 +443,7 @@ void main() {
   test('a session that ends during its setup is not set up', () async {
     final repository = _SlowNotificationRepository();
     final auth = await _authService();
-    final permission = PermissionService(auth: auth);
+    final permission = AuthPermissionService(auth: auth);
     final service = NotificationService(
       repository: repository,
       pushAdapter: NoopPushAdapter(),
@@ -512,7 +512,7 @@ void main() {
           await notify.initForUser();
         },
       ).init();
-      final permission = PermissionService(auth: auth);
+      final permission = AuthPermissionService(auth: auth);
       final feature = FeatureService(permissionCheck: permission.can);
       const notificationConfig = NotificationConfig(
         provider: PushProvider.none,
@@ -954,7 +954,7 @@ void main() {
 
   test('an adapter that fails to start does not stop the rest', () async {
     final auth = await _authService();
-    final permission = PermissionService(auth: auth);
+    final permission = AuthPermissionService(auth: auth);
     final service = NotificationService(
       repository: InMemoryNotificationRepository([
         AppNotification(

@@ -173,6 +173,7 @@ class Nimvello {
     FeedbackPresenter? feedback,
     NimvelloNav? nav,
     MediaPicker? media,
+    PermissionService? permission,
     List<NimvelloPlugin> plugins = const [],
     BootTimer? timer,
     AuthDriver? authDriver,
@@ -191,6 +192,7 @@ class Nimvello {
           ),
       feedback: feedback ?? const NoopFeedbackPresenter(),
       nav: nav,
+      permission: permission,
       plugins: plugins,
       storage: storage ?? FakeStorage(),
       media: media,
@@ -261,6 +263,10 @@ class Nimvello {
     /// What [Nimvello.media] returns. Defaults to a [MediaService].
     MediaPicker? media,
 
+    /// Replaces what [Nimvello.permission] answers. Defaults to an
+    /// [AuthPermissionService], which reads the signed-in user.
+    PermissionService? permission,
+
     /// HTTP interceptors applied (in order) after the built-in auth injector.
     List<ApiInterceptor> interceptors = const [],
 
@@ -317,6 +323,7 @@ class Nimvello {
         feedback: feedback,
         nav: nav,
         media: media,
+        permission: permission,
         interceptors: interceptors,
         pushAdapter: pushAdapter,
         localAdapter: localAdapter,
@@ -447,6 +454,7 @@ class Nimvello {
     required FeedbackPresenter? feedback,
     required NimvelloNav? nav,
     required MediaPicker? media,
+    required PermissionService? permission,
     required List<ApiInterceptor> interceptors,
     required PushAdapter? pushAdapter,
     required LocalNotificationAdapter? localAdapter,
@@ -572,13 +580,15 @@ class Nimvello {
     put<LogoutCoordinator>(logoutCoordinator);
     auth.attachLogoutCoordinator(logoutCoordinator);
 
-    final permission = PermissionService(
-      auth: auth,
-      permissionResolver: config.auth.permissionResolver,
-    );
-    put<PermissionService>(permission);
+    final permissions =
+        permission ??
+        AuthPermissionService(
+          auth: auth,
+          permissionResolver: config.auth.permissionResolver,
+        );
+    put<PermissionService>(permissions);
 
-    final feature = FeatureService(permissionCheck: permission.can);
+    final feature = FeatureService(permissionCheck: permissions.can);
     put<FeatureService>(feature);
     lifecycle.register(feature);
 
@@ -609,7 +619,7 @@ class Nimvello {
       onNotificationTap: onNotificationTap,
       auth: auth,
       feature: feature,
-      permission: permission,
+      permission: permissions,
       nav: navigation,
       config: config.notifications,
     );

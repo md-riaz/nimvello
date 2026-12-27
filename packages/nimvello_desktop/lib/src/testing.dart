@@ -16,7 +16,6 @@ import 'input/foreground_window.dart';
 import 'input/secure_field_guard.dart';
 import 'input/text_injection.dart';
 import 'overlay/overlay_hud.dart';
-import 'permissions/permissions.dart';
 
 /// In-memory [WindowPort].
 class FakeWindowPort implements WindowPort, DisplayPort, ForcedClosePort {
@@ -474,64 +473,6 @@ class FakeHotkeyPort implements HotkeyPort {
     if (!_controller.isClosed) {
       await _controller.close();
     }
-  }
-}
-
-/// In-memory [PermissionPort] for unit tests.
-class FakePermissionPort implements PermissionPort {
-  FakePermissionPort({
-    Map<DesktopPermission, PermissionStatus>? statuses,
-    Map<DesktopPermission, PermissionStatus>? requestOutcomes,
-    this.supported = true,
-    this.openSettingsResult = true,
-  }) : statuses = {
-         for (final permission in DesktopPermission.values)
-           permission: statuses?[permission] ?? PermissionStatus.notDetermined,
-       },
-       requestOutcomes = Map.of(requestOutcomes ?? const {});
-
-  final Map<DesktopPermission, PermissionStatus> statuses;
-  final Map<DesktopPermission, PermissionStatus> requestOutcomes;
-
-  /// Set to `false` to simulate a platform where desktop OS permissions are
-  /// unsupported.
-  bool supported;
-
-  /// Result returned by [openSettings] when [supported] is `true`.
-  bool openSettingsResult;
-
-  final List<DesktopPermission> checkedPermissions = [];
-  final List<DesktopPermission> requestedPermissions = [];
-  final List<DesktopPermission> openedSettingsFor = [];
-
-  @override
-  Future<PermissionStatus> check(DesktopPermission permission) async {
-    checkedPermissions.add(permission);
-    if (!supported) return PermissionStatus.unsupported;
-    return statuses[permission] ?? PermissionStatus.notDetermined;
-  }
-
-  @override
-  Future<PermissionStatus> request(DesktopPermission permission) async {
-    requestedPermissions.add(permission);
-    if (!supported) return PermissionStatus.unsupported;
-    if (requestOutcomes.containsKey(permission)) {
-      final next = requestOutcomes[permission]!;
-      statuses[permission] = next;
-      return next;
-    }
-    final current = statuses[permission] ?? PermissionStatus.notDetermined;
-    if (current == PermissionStatus.notDetermined) {
-      statuses[permission] = PermissionStatus.granted;
-    }
-    return statuses[permission]!;
-  }
-
-  @override
-  Future<bool> openSettings(DesktopPermission permission) async {
-    openedSettingsFor.add(permission);
-    if (!supported) return false;
-    return openSettingsResult;
   }
 }
 

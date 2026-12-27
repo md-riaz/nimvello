@@ -19,7 +19,7 @@ class NimvelloDesktop {
 
   static DesktopService get service => Get.find<DesktopService>();
 
-  static DesktopPermissions get permissions => Get.find<DesktopPermissions>();
+  static OsPermissions get osPermissions => Get.find<OsPermissions>();
 
   static Stream<DesktopEvent> get events => service.events;
 

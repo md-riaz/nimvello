@@ -100,3 +100,24 @@ A class that extends `ApiRepository` now inherits an `api` getter; rename a memb
 | `getJson(key) == null` to spot a broken or non-object value | `on StorageException` |
 
 A write that the platform answered with `false` passed silently before and throws now. A class of your own that replaces the storage implements `NimvelloStorage`; extending `StorageService` still works.
+
+## Permissions
+
+`Nimvello.permission` and its methods are unchanged. `PermissionService` is now an interface: replace `PermissionService(auth: ...)` and `extends PermissionService` with `AuthPermissionService`. Tests can use `FakePermissionService`, see [Permissions](../permissions.md#testing).
+
+In `nimvello_desktop`, the permissions of the operating system are renamed:
+
+| Before | After |
+|---|---|
+| `NimvelloDesktop.permissions` | `NimvelloDesktop.osPermissions` |
+| `DesktopPermissions`, `PermissionPort` | `OsPermissions` (one interface; `DesktopPermissions(port: p)` is just `p`) |
+| `DesktopPermission` | `OsPermission` |
+| `PermissionStatus` | `OsPermissionStatus` |
+| `request(p, openSettingsIfDenied: true)` | `requestOrOpenSettings(p)` |
+| `PermissionsAdapter` | `OsPermissionsAdapter` |
+| `UnsupportedPermissionPort` | `UnsupportedOsPermissions` |
+| `NimvelloDesktopPlugin(permissionPort: ...)` | `NimvelloDesktopPlugin(osPermissions: ...)` |
+| `FakePermissionPort` | `FakeOsPermissions` from `package:nimvello_desktop/testing.dart`; `openSettingsResult: false` is `supported: false` or `fails: true` |
+
+`check`, `request` and `openSettings` now throw `OsPermissionException` when the platform call fails or the settings don't open. They answered `unsupported` or `false` before. `unsupported` and `false` now mean only that the platform doesn't have the permission.
+

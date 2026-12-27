@@ -463,7 +463,8 @@ void _checkPermissionExports() {
   for (final match in RegExp(r'`([^`]+)`').allMatches(row)) {
     final name = match.group(1)!;
     final declaration = RegExp(
-      '^class ${RegExp.escape(name)}\\b',
+      '^(?:(?:abstract|base|interface|final|sealed) )*class '
+      '${RegExp.escape(name)}\\b',
       multiLine: true,
     );
     if (!declaration.hasMatch(declarations)) {

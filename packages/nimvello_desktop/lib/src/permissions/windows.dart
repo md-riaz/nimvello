@@ -29,7 +29,7 @@ abstract interface class WindowsPermissionDriver {
   bool openSettingsUri(String uri);
 }
 
-/// [PermissionPort] for Windows using Win32 Registry CapabilityAccessManager
+/// [OsPermissions] for Windows using Win32 Registry CapabilityAccessManager
 /// checks and `ms-settings:` deep-links.
 ///
 /// - **Microphone**: inspects Windows Privacy ConsentStore registry entries
@@ -38,10 +38,10 @@ abstract interface class WindowsPermissionDriver {
 /// - **Accessibility** & **Input Monitoring**: Windows does not gate standard
 ///   desktop apps behind per-app OS consent prompts for UI Automation,
 ///   synthetic input, or keyboard/input hooks, so checks report
-///   [PermissionStatus.granted].
+///   [OsPermissionStatus.granted].
 /// - **Settings deep-links**: opens the corresponding `ms-settings:` page via
 ///   `ShellExecuteW`.
-class WindowsPermissionAdapter implements PermissionPort {
+class WindowsPermissionAdapter implements OsPermissions {
   WindowsPermissionAdapter({
     WindowsPermissionDriver? driver,
     this._isWindowsOverride,
@@ -67,42 +67,51 @@ class WindowsPermissionAdapter implements PermissionPort {
   bool get _isWindows => _isWindowsOverride ?? Platform.isWindows;
 
   @override
-  Future<PermissionStatus> check(DesktopPermission permission) async {
+  Future<OsPermissionStatus> check(OsPermission permission) async {
     if (!_isWindows) {
-      return PermissionStatus.unsupported;
+      return OsPermissionStatus.unsupported;
     }
     return switch (permission) {
-      DesktopPermission.microphone => _checkMicrophone(),
+      OsPermission.microphone => _checkMicrophone(),
       // Windows does not gate accessibility or input monitoring behind a TCC
       // consent prompt for standard desktop processes.
-      DesktopPermission.accessibility => PermissionStatus.granted,
-      DesktopPermission.inputMonitoring => PermissionStatus.granted,
+      OsPermission.accessibility => OsPermissionStatus.granted,
+      OsPermission.inputMonitoring => OsPermissionStatus.granted,
     };
   }
 
   @override
-  Future<PermissionStatus> request(DesktopPermission permission) {
+  Future<OsPermissionStatus> request(OsPermission permission) {
     // Win32 desktop apps cannot trigger a modal privacy prompt; re-check the
     // current Windows privacy state instead.
     return check(permission);
   }
 
   @override
-  Future<bool> openSettings(DesktopPermission permission) async {
+  Future<bool> openSettings(OsPermission permission) async {
     if (!_isWindows) return false;
     final uri = switch (permission) {
-      DesktopPermission.microphone => microphoneSettingsUri,
-      DesktopPermission.accessibility => accessibilitySettingsUri,
-      DesktopPermission.inputMonitoring => inputMonitoringSettingsUri,
+      OsPermission.microphone => microphoneSettingsUri,
+      OsPermission.accessibility => accessibilitySettingsUri,
+      OsPermission.inputMonitoring => inputMonitoringSettingsUri,
     };
+    final bool opened;
     try {
-      return _driver.openSettingsUri(uri);
-    } on Object {
-      return false;
+      opened = _driver.openSettingsUri(uri);
+    } on Object catch (error, stackTrace) {
+      _fail(permission, error, stackTrace);
     }
+    if (!opened) throw OsPermissionException(permission);
+    return true;
   }
 
-  PermissionStatus _checkMicrophone() {
+  Never _fail(OsPermission permission, Object error, StackTrace stackTrace) =>
+      Error.throwWithStackTrace(
+        OsPermissionException(permission, cause: error),
+        stackTrace,
+      );
+
+  OsPermissionStatus _checkMicrophone() {
     try {
       final values = <String?>[
         _driver.readRegistryString(
@@ -123,12 +132,12 @@ class WindowsPermissionAdapter implements PermissionPort {
       ];
       for (final value in values) {
         if (value != null && value.trim().toLowerCase() == 'deny') {
-          return PermissionStatus.denied;
+          return OsPermissionStatus.denied;
         }
       }
-      return PermissionStatus.granted;
-    } on Object {
-      return PermissionStatus.unsupported;
+      return OsPermissionStatus.granted;
+    } on Object catch (error, stackTrace) {
+      _fail(OsPermission.microphone, error, stackTrace);
     }
   }
 }
