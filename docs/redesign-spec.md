@@ -90,7 +90,7 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 | 2.1 (done) ∥ | Contract and fake for navigation | Convention rules 1 to 5 hold |
 | 2.2 (done) ∥ | Same for HTTP | Includes a typed upload result instead of a raw map |
 | 2.3 (done) ∥ | Same for storage, keeping `TokenStore` and `SecureStorageException` | As above |
-| 2.4 ∥ | Same for media, with a picker fake; `boot` accepts a replacement | As above |
+| 2.4 (done) ∥ | Same for media, with a picker fake; `boot` accepts a replacement | As above |
 | 2.5 ∥ | Same for permissions; rename the desktop OS-permission API so the two are not confused | As above |
 | 2.6 | Remove duplicate routes, one PR each | One local-notification API, one FCM adapter, one env entry (`NimvelloEnv`), `NimvelloNotify` registered once as the notification entry |
 | 2.7 | Move fakes to `testing.dart` in every package | No fake in a main export |
@@ -102,7 +102,7 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 |---|---|---|
 | 3.1 | `sealed class NimvelloFailure` (network, timeout, unauthorized, validation, server, storage unavailable, unexpected) and `Result<T>` | Every exception maps to one failure; `cause` is kept for logs |
 | 3.2 | `NimvelloController.run` returns `Result<T>`; UI text is derived from the failure and translated | No raw Dio text on screen; the `error.value.isNotEmpty` pattern is gone from code, generators and `AGENTS.md`; concurrent runs do not clear each other |
-| 3.3 ∥ | Media throws typed failures; cancel stays `null` | No swallowed error |
+| 3.3 ∥ | Media throws typed failures; cancel stays `null`. Denied permission gets its own case | No swallowed error. A screen can tell a denied permission from another failed pick |
 | 3.4 ∥ | Notifications expose failures to the app | No `debugPrint`-only path |
 
 ### Phase 4: core redesign

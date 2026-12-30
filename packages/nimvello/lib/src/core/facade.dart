@@ -84,7 +84,7 @@ class Nimvello {
       : const NoopFeedbackPresenter();
   static PermissionService get permission => Get.find<PermissionService>();
   static FeatureService get feature => Get.find<FeatureService>();
-  static MediaService get media => Get.find<MediaService>();
+  static MediaPicker get media => Get.find<MediaPicker>();
   static const NimvelloValidator validator = NimvelloValidator();
 
   /// The currently authenticated user, or null when no session is active.
@@ -172,6 +172,7 @@ class Nimvello {
     NimvelloStorage? storage,
     FeedbackPresenter? feedback,
     NimvelloNav? nav,
+    MediaPicker? media,
     List<NimvelloPlugin> plugins = const [],
     BootTimer? timer,
     AuthDriver? authDriver,
@@ -192,6 +193,7 @@ class Nimvello {
       nav: nav,
       plugins: plugins,
       storage: storage ?? FakeStorage(),
+      media: media,
       timer: timer,
       authDriver: authDriver,
       api: api,
@@ -256,6 +258,9 @@ class Nimvello {
     /// [ApiHttpClient], such as offline sync, doesn't boot with one that isn't.
     ApiClient? api,
 
+    /// What [Nimvello.media] returns. Defaults to a [MediaService].
+    MediaPicker? media,
+
     /// HTTP interceptors applied (in order) after the built-in auth injector.
     List<ApiInterceptor> interceptors = const [],
 
@@ -311,6 +316,7 @@ class Nimvello {
         storage: storage,
         feedback: feedback,
         nav: nav,
+        media: media,
         interceptors: interceptors,
         pushAdapter: pushAdapter,
         localAdapter: localAdapter,
@@ -440,6 +446,7 @@ class Nimvello {
     required NimvelloStorage? storage,
     required FeedbackPresenter? feedback,
     required NimvelloNav? nav,
+    required MediaPicker? media,
     required List<ApiInterceptor> interceptors,
     required PushAdapter? pushAdapter,
     required LocalNotificationAdapter? localAdapter,
@@ -618,7 +625,11 @@ class Nimvello {
         LogoutHook(onBeforeLogout: _cancelUserScopedRequestsForLogout),
       );
 
-    put<MediaService>(MediaService());
+    // Get.put keeps an earlier instance, so a later boot could not replace it.
+    if (Get.isRegistered<MediaPicker>()) {
+      await Get.delete<MediaPicker>(force: true);
+    }
+    put<MediaPicker>(media ?? MediaService());
 
     for (final p in plugins) {
       if (_plugins.any((existing) => existing.name == p.name)) {

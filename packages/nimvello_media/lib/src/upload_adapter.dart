@@ -26,43 +26,9 @@ class UploadResult {
 ///
 /// Return [UploadResult] on success; throw [Exception] on failure so
 /// `AttachmentsMixin` can transition the attachment to the error state.
-abstract class UploadAdapter {
+abstract interface class UploadAdapter {
   Future<UploadResult> upload(
     MediaAttachment attachment, {
     void Function(double progress)? onProgress,
   });
-}
-
-/// Development stub — simulates upload latency and progress callbacks.
-///
-/// Returns a mock URL plus a fake [UploadResult.mediaId] so you can
-/// exercise the full pick → upload → submit flow without a real backend.
-///
-/// Supply a production adapter when wiring the app's upload endpoint.
-class MockUploadAdapter implements UploadAdapter {
-  final int totalDelayMs;
-
-  const MockUploadAdapter({this.totalDelayMs = 1500});
-
-  @override
-  Future<UploadResult> upload(
-    MediaAttachment attachment, {
-    void Function(double progress)? onProgress,
-  }) async {
-    const steps = 10;
-    final stepDelay = Duration(milliseconds: totalDelayMs ~/ steps);
-    for (var i = 1; i <= steps; i++) {
-      await Future<void>.delayed(stepDelay);
-      onProgress?.call(i / steps);
-    }
-    return UploadResult(
-      url:
-          'https://mock.nimvello.dev/uploads/${attachment.id}/${attachment.name}',
-      mediaId: _fakeId(),
-      mediaUuid: attachment.id,
-    );
-  }
-
-  static int _counter = 1000;
-  static String _fakeId() => (++_counter).toString();
 }

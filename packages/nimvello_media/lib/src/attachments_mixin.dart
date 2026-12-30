@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:get/get.dart';
 
 import 'attachment.dart';
+import 'media_exceptions.dart';
 import 'upload_adapter.dart';
 
 /// Mix into any [GetxController] subclass to add reactive attachment
@@ -32,8 +33,8 @@ mixin AttachmentsMixin {
   final attachments = <MediaAttachment>[].obs;
   final _uploadsInFlight = <String, Future<void>>{};
 
-  /// Override in your controller to swap in the real upload adapter.
-  UploadAdapter get uploadAdapter => const MockUploadAdapter();
+  /// Uploads the attachments.
+  UploadAdapter get uploadAdapter;
 
   /// Opens the source picker and adds the selected files.
   ///
@@ -137,7 +138,7 @@ mixin AttachmentsMixin {
   /// Upload all [AttachmentStatus.pending] attachments sequentially, then wait
   /// for uploads started elsewhere.
   ///
-  /// Throws [StateError] if any attachment ends in [AttachmentStatus.error] so
+  /// Throws [MediaUploadException] if any attachment ends in [AttachmentStatus.error] so
   /// callers cannot silently submit with missing files.
   Future<void> uploadAll() async {
     for (final a
@@ -153,9 +154,10 @@ mixin AttachmentsMixin {
         .where((a) => a.status == AttachmentStatus.error)
         .toList();
     if (failed.isNotEmpty) {
-      throw StateError(
+      throw MediaUploadException(
         '${failed.length} attachment(s) failed to upload. '
         'Remove or retry them before submitting.',
+        failed: failed,
       );
     }
   }

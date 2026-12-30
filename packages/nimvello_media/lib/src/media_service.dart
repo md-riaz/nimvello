@@ -4,8 +4,10 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'attachment.dart';
+import 'media_exceptions.dart';
+import 'media_picker.dart';
 
-/// GetxService that wraps platform file and image pickers.
+/// The [MediaPicker] of the platform's file and image pickers.
 ///
 /// Construct this service directly or access it through `Nimvello.media` after
 /// booting the Nimvello umbrella.
@@ -21,95 +23,70 @@ import 'attachment.dart';
 ///
 /// Use `AttachmentsMixin` in your controller for reactive attachment
 /// state and upload progress. The app presents the picker UI.
-class MediaService extends GetxService {
-  /// When `true`, platform errors (permission denied, channel failure) are
-  /// rethrown so callers can react, while a user cancel still returns `null`/`[]`
-  /// (the pickers return null on cancel rather than throwing). Off by default to
-  /// preserve the fire-and-forget picking flow.
-  final bool rethrowErrors;
-
-  MediaService({this.rethrowErrors = false});
-
+class MediaService extends GetxService implements MediaPicker {
   final _img = ImagePicker();
 
-  /// Pick a single image from [source].
-  ///
-  /// Returns `null` if the user cancels or a platform error occurs.
+  @override
   Future<MediaAttachment?> pickImage({
     ImageSource source = ImageSource.gallery,
     int imageQuality = 85,
     double? maxWidth,
     double? maxHeight,
-  }) async {
-    try {
-      final file = await _img.pickImage(
-        source: source,
-        imageQuality: imageQuality,
-        maxWidth: maxWidth,
-        maxHeight: maxHeight,
-      );
-      if (file == null) return null;
-      return await _image(file);
-    } catch (_) {
-      if (rethrowErrors) rethrow;
-      return null;
-    }
-  }
+  }) => _guard(() async {
+    final file = await _img.pickImage(
+      source: source,
+      imageQuality: imageQuality,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+    );
+    if (file == null) return null;
+    return await _image(file);
+  });
 
-  /// Pick multiple images from the gallery.
+  @override
   Future<List<MediaAttachment>> pickMultiImage({
     int imageQuality = 85,
     double? maxWidth,
     double? maxHeight,
-  }) async {
-    try {
-      final files = await _img.pickMultiImage(
-        imageQuality: imageQuality,
-        maxWidth: maxWidth,
-        maxHeight: maxHeight,
-      );
-      return await Future.wait(files.map(_image));
-    } catch (_) {
-      if (rethrowErrors) rethrow;
-      return [];
-    }
-  }
+  }) => _guard(() async {
+    final files = await _img.pickMultiImage(
+      imageQuality: imageQuality,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+    );
+    return await Future.wait(files.map(_image));
+  });
 
-  /// Pick a single arbitrary file.
-  ///
-  /// Pass [allowedExtensions] (without leading dot, e.g. `['pdf','docx']`)
-  /// to restrict file types.
+  @override
   Future<MediaAttachment?> pickFile({
     List<String>? allowedExtensions,
     FileType type = FileType.any,
-  }) async {
-    try {
-      final f = await FilePicker.pickFile(
-        type: allowedExtensions != null ? FileType.custom : type,
-        allowedExtensions: allowedExtensions,
-      );
-      if (f == null) return null;
-      return await _file(f);
-    } catch (_) {
-      if (rethrowErrors) rethrow;
-      return null;
-    }
-  }
+  }) => _guard(() async {
+    final f = await FilePicker.pickFile(
+      type: allowedExtensions != null ? FileType.custom : type,
+      allowedExtensions: allowedExtensions,
+    );
+    if (f == null) return null;
+    return await _file(f);
+  });
 
-  /// Pick multiple arbitrary files.
+  @override
   Future<List<MediaAttachment>> pickFiles({
     List<String>? allowedExtensions,
     FileType type = FileType.any,
-  }) async {
+  }) => _guard(() async {
+    final files = await FilePicker.pickFiles(
+      type: allowedExtensions != null ? FileType.custom : type,
+      allowedExtensions: allowedExtensions,
+    );
+    return await Future.wait(files.map(_file));
+  });
+
+  Future<T> _guard<T>(Future<T> Function() pick) async {
     try {
-      final files = await FilePicker.pickFiles(
-        type: allowedExtensions != null ? FileType.custom : type,
-        allowedExtensions: allowedExtensions,
-      );
-      return await Future.wait(files.map(_file));
-    } catch (_) {
-      if (rethrowErrors) rethrow;
-      return [];
+      return await pick();
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(MediaPickerException(error), stackTrace);
     }
   }
 
