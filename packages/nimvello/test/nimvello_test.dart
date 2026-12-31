@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nimvello/nimvello.dart'
     hide
         AppNotification,
-        InMemoryLocalNotificationAdapter,
         NoopPushAdapter,
         NotificationConfig,
         NotificationPayload,
@@ -353,7 +352,7 @@ void main() {
   test(
     'notification service exposes core state and local adapter methods',
     () async {
-      final repository = InMemoryNotificationRepository([
+      final repository = FakeNotificationRepository([
         AppNotification(
           id: 'one',
           type: 'users.created',
@@ -366,7 +365,7 @@ void main() {
         permissionGranted: true,
         token: 'push-token',
       );
-      final localAdapter = InMemoryLocalNotificationAdapter();
+      final localAdapter = FakeLocalNotificationAdapter();
       final auth = await _authService();
       final permission = AuthPermissionService(auth: auth);
       final feature = FeatureService(permissionCheck: permission.can);
@@ -424,7 +423,7 @@ void main() {
     final service = NimvelloNotify(
       repository: _RefusingNotificationRepository(),
       pushAdapter: push,
-      localAdapter: InMemoryLocalNotificationAdapter(),
+      localAdapter: FakeLocalNotificationAdapter(),
       auth: auth,
       feature: FeatureService(permissionCheck: permission.can),
       permission: permission,
@@ -447,7 +446,7 @@ void main() {
     final service = NimvelloNotify(
       repository: repository,
       pushAdapter: NoopPushAdapter(),
-      localAdapter: InMemoryLocalNotificationAdapter(),
+      localAdapter: FakeLocalNotificationAdapter(),
       auth: auth,
       feature: FeatureService(permissionCheck: permission.can),
       permission: permission,
@@ -499,7 +498,7 @@ void main() {
         return _jsonResponse(200, {'success': true, 'data': []});
       });
       final storage = await _storage();
-      final repository = InMemoryNotificationRepository();
+      final repository = FakeNotificationRepository();
       // Declared before `auth` so the login hook below can close over it —
       // it is only invoked once login() runs, by which point `notify` has
       // already been assigned below, making this deterministic.
@@ -525,7 +524,7 @@ void main() {
           permissionGranted: true,
           token: 'push-token',
         ),
-        localAdapter: InMemoryLocalNotificationAdapter(),
+        localAdapter: FakeLocalNotificationAdapter(),
         auth: auth,
         feature: feature,
         permission: permission,
@@ -954,7 +953,7 @@ void main() {
     final auth = await _authService();
     final permission = AuthPermissionService(auth: auth);
     final service = NimvelloNotify(
-      repository: InMemoryNotificationRepository([
+      repository: FakeNotificationRepository([
         AppNotification(
           id: 'one',
           type: 'users.created',
@@ -964,7 +963,7 @@ void main() {
         ),
       ]),
       pushAdapter: _BrokenPushAdapter(),
-      localAdapter: InMemoryLocalNotificationAdapter(),
+      localAdapter: FakeLocalNotificationAdapter(),
       auth: auth,
       feature: FeatureService(permissionCheck: permission.can),
       permission: permission,
@@ -1226,13 +1225,13 @@ class _RequestPlugin extends NimvelloPlugin {
   }
 }
 
-class _RefusingNotificationRepository extends InMemoryNotificationRepository {
+class _RefusingNotificationRepository extends FakeNotificationRepository {
   @override
   Future<void> unregisterDeviceToken({required String token}) async =>
       throw const ApiException(message: 'Unauthenticated.', statusCode: 401);
 }
 
-class _SlowNotificationRepository extends InMemoryNotificationRepository {
+class _SlowNotificationRepository extends FakeNotificationRepository {
   final asked = Completer<void>();
   final answer = Completer<List<NotificationPayload>>();
 

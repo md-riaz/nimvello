@@ -31,7 +31,6 @@ export 'src/input/windows.dart';
 export 'src/permissions/macos.dart';
 export 'src/permissions/permissions.dart';
 export 'src/permissions/windows.dart' hide Win32PermissionDriver;
-export 'src/testing.dart';
 export 'src/facade.dart';
 export 'src/plugin.dart';
 export 'src/overlay/adapter.dart';

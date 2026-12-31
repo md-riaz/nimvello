@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 // Only the barrel: OverlayWindowSurface must be implementable from it.
 import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_desktop/testing.dart';
 
 class _GatedSurface implements OverlayWindowSurface {
   final Completer<bool> gate = Completer<bool>();

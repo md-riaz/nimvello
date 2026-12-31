@@ -10,8 +10,10 @@ import 'package:desktop_readiness/src/services/realtime_readiness_scenario.dart'
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello/testing.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_desktop/testing.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 import 'package:nimvello_realtime/nimvello_realtime.dart';
 
@@ -20,7 +22,7 @@ class _TestHarness {
   final FakeTrayPort tray;
   final FakePowerPort power;
   final DesktopCoordinator desktop;
-  final InMemoryLocalNotificationAdapter notifications;
+  final FakeLocalNotificationAdapter notifications;
   final ToggleConnectivitySource connectivity;
   final SimulatedRealtimeAdapter realtime;
   final SimulatedRemoteGateway gateway;
@@ -74,7 +76,7 @@ class _TestHarness {
     );
     await desktop.initialize();
 
-    final notifications = InMemoryLocalNotificationAdapter();
+    final notifications = FakeLocalNotificationAdapter();
     await notifications.init();
 
     final connectivity = ToggleConnectivitySource(online: online);

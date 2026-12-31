@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_desktop/src/coordinator.dart';
 import 'package:nimvello_desktop/src/event.dart';
 import 'package:nimvello_desktop/src/service.dart';
-import 'package:nimvello_desktop/src/testing.dart';
+import 'package:nimvello_desktop/testing.dart';
 
 void main() {
   late FakeWindowPort window;

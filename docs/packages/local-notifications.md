@@ -15,7 +15,7 @@ await Nimvello.boot(
 );
 ```
 
-`Nimvello.boot()` hands it to `NimvelloNotify`. An app that passes `localAdapter: LocalNotificationsAdapter()` works as before. Without an adapter, `Nimvello.boot()` falls back to `InMemoryLocalNotificationAdapter`, which only records calls in memory and shows nothing on-screen — fine for early development, not for a real app.
+`Nimvello.boot()` hands it to `NimvelloNotify`. An app that passes `localAdapter: LocalNotificationsAdapter()` works as before. Without an adapter, `Nimvello.boot()` falls back to `NoopLocalNotificationAdapter`, which shows nothing and reports no tap.
 
 The package is intentionally small:
 
@@ -154,7 +154,7 @@ notify.pressAction(
 
 The fake applies the rules of [Which user gets it](#which-user-gets-it): a press reaches the user who showed the notification.
 
-To test the real service, or a class that takes the adapter, use `InMemoryLocalNotificationAdapter`. It records `shown` and `scheduled`, and reports `simulateActivation` (a tap while the app runs) and `simulateLaunch` (the tap that started it).
+To test the real service, or a class that takes the adapter, use `FakeLocalNotificationAdapter` from `package:nimvello_notifications/testing.dart` (or `package:nimvello/testing.dart`). It records `shown` and `scheduled`, and reports `simulateActivation` (a tap while the app runs) and `simulateLaunch` (the tap that started it).
 
 `flutter_local_notifications` talks to platform channels that don't exist under `flutter test`. To test `LocalNotificationsAdapter` itself, pass it a `LocalNotificationsClient` of your own.
 

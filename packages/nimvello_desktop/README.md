@@ -82,10 +82,10 @@ The constructor above saves nothing until you pass `storage:`. See
 
 ## Testing
 
-Use the in-memory fakes from `package:nimvello_desktop/nimvello_desktop.dart` (`FakeOsPermissions` is in `package:nimvello_desktop/testing.dart`):
+Use the in-memory fakes from `package:nimvello_desktop/testing.dart`:
 
 ```dart
-import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_desktop/testing.dart';
 
 final window = FakeWindowPort();
 final tray = FakeTrayPort();

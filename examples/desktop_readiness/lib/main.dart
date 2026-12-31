@@ -146,7 +146,7 @@ Future<void> _start(List<String> args) async {
 
   final coordinator = ReadinessCoordinator(
     desktop: desktop,
-    notifications: notifications ?? InMemoryLocalNotificationAdapter(),
+    notifications: notifications ?? const NoopLocalNotificationAdapter(),
     realtime: realtime,
     gateway: gateway,
     store: store,

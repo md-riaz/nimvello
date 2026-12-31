@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_notifications/nimvello_notifications.dart';
+import 'package:nimvello_notifications/testing.dart';
 
 void main() {
   group('notification models', () {
@@ -54,7 +55,7 @@ void main() {
   test(
     'in-memory local adapter supports scheduling and cancellation',
     () async {
-      final adapter = InMemoryLocalNotificationAdapter();
+      final adapter = FakeLocalNotificationAdapter();
       await adapter.init();
       await adapter.show(title: 'Title', body: 'Body', payload: {'x': 1});
       await adapter.schedule(
@@ -77,7 +78,7 @@ void main() {
   test(
     'in-memory local adapter replaces by id and keeps what was asked',
     () async {
-      final adapter = InMemoryLocalNotificationAdapter();
+      final adapter = FakeLocalNotificationAdapter();
       await adapter.init();
       await adapter.show(id: 'a', title: 'v1', body: 'b');
       await adapter.show(
@@ -101,7 +102,7 @@ void main() {
   );
 
   test('in-memory activations arrive as on a device', () async {
-    final adapter = InMemoryLocalNotificationAdapter();
+    final adapter = FakeLocalNotificationAdapter();
     adapter.simulateActivation(const LocalNotificationActivation(id: 'early'));
     adapter.simulateLaunch(const LocalNotificationActivation(id: 'launch'));
     await adapter.init();
