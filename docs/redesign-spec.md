@@ -6,6 +6,8 @@ The work plan for agents and people changing the framework. `AGENTS.md` still ap
 
 A framework is **opinionated conventions and consistent APIs**. Every change must either set a convention or make an API follow it.
 
+Nimvello is a template for building apps by convention, with a few plugins, and one consistent API for everyday app work. Before adding something, ask whether most apps use it every day or it holds the convention together. If neither, it is a plugin or app code.
+
 ## Decisions already made
 
 Do not reopen these without the owner.
@@ -94,7 +96,7 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 | 2.5 (done) ∥ | Same for permissions; rename the desktop OS-permission API so the two are not confused | As above |
 | 2.6 | Remove duplicate routes, one PR each | One local-notification API, one FCM adapter, one env entry (`NimvelloEnv`), `NimvelloNotify` registered once as the notification entry |
 | 2.7 | Move fakes to `testing.dart` in every package | No fake in a main export |
-| 2.8 | Package merges: `http`, `auth`, `storage`, `notifications` into `nimvello`; `db` with `offline`; `media` optional | Confirm the target list with the owner first. Install catalog, generators, docs and lockfiles updated; smoke script passes |
+| 2.8 | Make `media` an optional plugin: `nimvello` no longer depends on `nimvello_media`. No packages are merged (owner decision) | `nimvello install nimvello_media` adds it. Install catalog, generators, docs and lockfiles updated; smoke script passes |
 
 ### Phase 3: typed failures
 
@@ -132,6 +134,7 @@ Keep from today: `AuthDriver`, `AuthSink`, link health, offline restore, time-li
 - Android, iOS and web integration tests: login, secure storage, offline sync, database upgrade.
 - CI on the minimum and the latest stable Flutter.
 - Versioning and deprecation policy, real changelogs, tagged releases.
+- Each package has its own version and changelog and can be published alone, so a plugin update needs no core release.
 
 ## Not planned
 

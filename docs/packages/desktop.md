@@ -877,7 +877,7 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — it exports in-memory
 
 The coordinator is fully testable without native dependencies or a desktop environment.
 
-`FakeOsPermissions` has settable statuses and request outcomes, records each call, and simulates an unsupported (`supported`) or failing (`fails`) platform. Without a desktop service, install it as a plugin:
+`FakeOsPermissions` has settable statuses and request outcomes, records each call, and simulates an unsupported (`supported`) or failing (`fails`) platform, or settings that don't open (`openSettingsFails`). Without a desktop service, install it as a plugin:
 
 ```dart
 final os = FakeOsPermissions();
