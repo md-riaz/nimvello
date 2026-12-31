@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
-import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 
 Future<({ReadinessController controller, Future<void> Function() dispose})>
@@ -32,8 +31,8 @@ _createAppController() async {
   );
   await desktop.initialize();
 
-  final notifications = FakeNativeNotifications();
-  await notifications.initialize();
+  final notifications = InMemoryLocalNotificationAdapter();
+  await notifications.init();
   final connectivity = ToggleConnectivitySource(online: true);
   final realtime = SimulatedRealtimeAdapter();
   final gateway = SimulatedRemoteGateway();
@@ -72,7 +71,6 @@ _createAppController() async {
       await coordinator.dispose();
       await realtime.dispose();
       connectivity.dispose();
-      await notifications.dispose();
       await desktop.dispose();
       await diagnostics.dispose();
       await db.close();

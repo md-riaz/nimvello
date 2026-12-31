@@ -29,6 +29,12 @@ abstract interface class NotificationService {
 
   Rxn<NotificationEvent> get lastEvent;
 
+  /// Gets the local notifications of the device ready and listens to their taps
+  /// and presses, which needs no user. It never asks for a permission.
+  /// `Nimvello.boot()` calls this while nobody is signed in; [initForUser] does
+  /// the same for a user.
+  Future<void> initLocal();
+
   /// Starts listening for messages and taps, and loads the notifications of
   /// the signed-in user. A call while one runs joins it.
   ///
@@ -55,10 +61,20 @@ abstract interface class NotificationService {
   /// Like [markAsRead], for every notification.
   Future<void> markAllAsRead();
 
+  /// Shows a notification on the device. One with the [id] of a shown
+  /// notification replaces it, [actions] are its buttons and [silent]
+  /// suppresses sound and vibration.
+  ///
+  /// The notification belongs to the signed-in user: its taps and actions
+  /// reach nobody else. A notification shown while signed out belongs to
+  /// nobody.
   Future<void> showLocal({
+    String? id,
     required String title,
     required String body,
     Map<String, dynamic> payload = const {},
+    List<LocalNotificationAction> actions = const [],
+    bool silent = false,
   });
 
   Future<void> scheduleLocal({
@@ -68,6 +84,15 @@ abstract interface class NotificationService {
     required DateTime dateTime,
     Map<String, dynamic> payload = const {},
   });
+
+  /// The presses of the actions of local notifications. A tap on the
+  /// notification itself goes to [handleTap] instead.
+  ///
+  /// A press waits for the first listener, such as the one that launched the
+  /// app, and is forgotten at logout. It is delivered only when the
+  /// notification belongs to the user who is signed in when it is delivered,
+  /// or, shown signed out, while nobody is.
+  Stream<LocalNotificationActivation> get localActions;
 
   Future<void> cancelLocal(String id);
 
@@ -82,7 +107,8 @@ abstract interface class NotificationService {
   Future<void> handleTap(NotificationPayload notification);
 
   /// Stops everything of the signed-in user and clears the state. A logout
-  /// calls this; a later [initForUser] starts again.
+  /// calls this; a later [initForUser] starts again. Local taps and presses are
+  /// still heard.
   Future<void> disposeForUser();
 
   /// Drops the listeners and whatever still runs, and tells the server

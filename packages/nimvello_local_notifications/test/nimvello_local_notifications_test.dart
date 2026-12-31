@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 /// Mirrors the private `_hashId` FNV-1a implementation in
 /// [LocalNotificationsAdapter] so tests can assert against the exact
@@ -30,113 +33,167 @@ void main() {
     });
   });
 
-  group('taps', () {
+  group('activations', () {
+    late List<LocalNotificationActivation> activations;
+
+    void listen() {
+      final subscription = adapter.activations.listen(activations.add);
+      addTearDown(subscription.cancel);
+    }
+
+    Future<void> delivered() => Future<void>.delayed(Duration.zero);
+
+    setUp(() => activations = []);
+
     test('reports live taps and the launch tap, the latter once', () async {
-      client.startupActivation = (
-        id: 1,
-        actionId: null,
-        input: null,
-        payload: '{"route":"/launch"}',
-        data: <String, dynamic>{},
-      );
-      final taps = <Map<String, dynamic>>[];
-      final subscription = adapter.onTap.listen(taps.add);
+      client.startupActivation = _response(1, payload: '{"route":"/launch"}');
+      listen();
 
       await adapter.init();
-      client.deliverActivation((
-        id: 2,
-        actionId: null,
-        input: null,
-        payload: '{"route":"/live"}',
-        data: <String, dynamic>{},
-      ));
+      client.deliverActivation(_response(2, payload: '{"route":"/live"}'));
       await adapter.init(); // the next login
-      await Future<void>.delayed(Duration.zero);
+      await delivered();
 
-      expect(taps, [
+      expect(activations.map((a) => a.payload), [
         {'route': '/launch'},
         {'route': '/live'},
       ]);
-      await subscription.cancel();
     });
-  });
 
-  group('native notification activations', () {
-    test(
-      'ignores distinct live activation before buffering startup response',
-      () async {
-        final native = FlutterLocalNotificationsNativeAdapter(client: client);
-        client.activationDuringInitialization = (
-          id: 99,
-          actionId: 'reply',
-          input: 'live',
-          payload: '{"veloraId":"message-42","thread":"7"}',
-          data: <String, dynamic>{},
-        );
-        client.startupActivation = (
-          id: 42,
-          actionId: 'reply',
-          input: 'hello',
-          payload: '{"veloraId":"message-42","thread":"7"}',
-          data: {'reply': 'hello'},
-        );
+    test('a later init does not take a live press for the launch', () async {
+      listen();
+      await adapter.init();
+      // Windows reports the last press as the one that launched the app.
+      client.startupActivation = _response(
+        42,
+        actionId: 'delete',
+        payload: '{"nimvello_id":"message-42"}',
+      );
 
-        await native.initialize();
-        final activations = <NimvelloNotificationActivation>[];
-        final subscription = native.activations.listen(activations.add);
-        await Future<void>.delayed(Duration.zero);
+      await adapter.init(); // the next login
+      await delivered();
 
-        expect(activations, hasLength(1));
-        expect(activations.single.id, 'message-42');
-        expect(activations.single.actionId, 'reply');
-        expect(activations.single.input, 'hello');
-        expect(activations.single.payload, {'thread': '7'});
-        expect(activations.single.data, {'reply': 'hello'});
-        await subscription.cancel();
-        await native.dispose();
-      },
-    );
+      expect(activations, isEmpty);
+    });
 
-    test(
-      'delivers startup to an early listener and deduplicates live response',
-      () async {
-        final native = FlutterLocalNotificationsNativeAdapter(client: client);
-        final activations = <NimvelloNotificationActivation>[];
-        final subscription = native.activations.listen(activations.add);
-        client.startupActivation = (
-          id: 42,
-          actionId: 'open',
-          input: null,
-          payload: '{"veloraId":"message-42"}',
-          data: <String, dynamic>{},
-        );
+    test('keeps the launch tap for a listener that comes after init, and drops '
+        'a live one nobody heard', () async {
+      client.activationDuringInitialization = _response(
+        99,
+        actionId: 'reply',
+        input: 'live',
+        payload: '{"nimvello_id":"message-42"}',
+      );
+      client.startupActivation = _response(
+        42,
+        actionId: 'reply',
+        input: 'hello',
+        payload: '{"nimvello_id":"message-42","thread":"7"}',
+        data: {'reply': 'hello'},
+      );
 
-        await native.initialize();
-        client.deliverActivation(client.startupActivation!);
-        await Future<void>.delayed(Duration.zero);
-        expect(activations, hasLength(1));
-        expect(activations.single.id, 'message-42');
-        await subscription.cancel();
-        await native.dispose();
-      },
-    );
+      await adapter.init();
+      listen();
+      await delivered();
 
-    test('delivers live activation to existing subscribers', () async {
-      final native = FlutterLocalNotificationsNativeAdapter(client: client);
-      final activations = <NimvelloNotificationActivation>[];
-      final subscription = native.activations.listen(activations.add);
-      await native.initialize();
-      client.deliverActivation((
-        id: 9,
-        actionId: null,
-        input: null,
-        payload: '{"veloraId":"live"}',
-        data: <String, dynamic>{},
-      ));
-      await Future<void>.delayed(Duration.zero);
-      expect(activations.single.id, 'live');
-      await subscription.cancel();
-      await native.dispose();
+      final activation = activations.single;
+      expect(activation.id, 'message-42');
+      expect(activation.actionId, 'reply');
+      expect(activation.input, 'hello');
+      expect(activation.payload, {'thread': '7'});
+      expect(activation.data, {'reply': 'hello'});
+    });
+
+    test('delivers a launch tap the platform also reports live once', () async {
+      listen();
+      client.startupActivation = _response(
+        42,
+        actionId: 'open',
+        payload: '{"nimvello_id":"message-42"}',
+      );
+
+      await adapter.init();
+      client.deliverActivation(client.startupActivation!);
+      await delivered();
+
+      expect(activations.single.id, 'message-42');
+    });
+
+    test('reports a repeated tap once, and another action of it', () async {
+      await adapter.init();
+      listen();
+      const payload = '{"nimvello_id":"message-42"}';
+
+      client.deliverActivation(_response(1, payload: payload));
+      client.deliverActivation(_response(1, payload: payload));
+      client.deliverActivation(
+        _response(1, actionId: 'reply', payload: payload),
+      );
+      await delivered();
+
+      expect(activations.map((a) => a.actionId), [null, 'reply']);
+    });
+
+    test('a shown notification reports its own id and payload', () async {
+      await adapter.init();
+      listen();
+      await adapter.show(
+        id: 'msg-42',
+        title: 'T',
+        body: 'B',
+        payload: {'t': 1},
+      );
+
+      client.deliverActivation(
+        _response(client.shown.single.id, payload: client.shown.single.payload),
+      );
+      await delivered();
+
+      expect(activations.single.id, 'msg-42');
+      expect(activations.single.payload, {'t': 1});
+    });
+
+    test('a scheduled notification reports its own id', () async {
+      await adapter.init();
+      listen();
+      await adapter.schedule(
+        id: 'daily',
+        title: 'T',
+        body: 'B',
+        dateTime: DateTime(2030),
+      );
+
+      client.deliverActivation(
+        _response(1, payload: client.scheduled.single.payload),
+      );
+      await delivered();
+
+      expect(activations.single.id, 'daily');
+    });
+
+    test('reads the id of a notification an earlier version showed', () async {
+      await adapter.init();
+      listen();
+
+      client.deliverActivation(
+        _response(1, payload: '{"veloraId":"old","route":"/orders"}'),
+      );
+      await delivered();
+
+      expect(activations.single.id, 'old');
+      expect(activations.single.payload, {'route': '/orders'});
+    });
+
+    test('falls back to the int id without a readable payload', () async {
+      await adapter.init();
+      listen();
+
+      client.deliverActivation(_response(999));
+      client.deliverActivation(_response(998, payload: 'not-json'));
+      await delivered();
+
+      expect(activations.map((a) => a.id), ['999', '998']);
+      expect(activations.map((a) => a.payload), [isEmpty, isEmpty]);
     });
   });
 
@@ -153,27 +210,53 @@ void main() {
       expect(call.id, isA<int>());
       expect(call.title, 'Hello');
       expect(call.body, 'World');
-      expect(call.payload, '{"route":"/home"}');
+      final payload = jsonDecode(call.payload!) as Map;
+      expect(payload['route'], '/home');
+      expect(payload['nimvello_id'], isNotEmpty);
+      expect(payload, isNot(contains('veloraId')));
     });
 
-    test('a default (empty) payload is forwarded as null, not "{}"', () async {
-      await adapter.show(title: 'Hello', body: 'World');
-      expect(client.shown.single.payload, isNull);
+    test('a string id replaces, with the actions and silent flag', () async {
+      Future<void> show(String title) => adapter.show(
+        id: 'msg-42',
+        title: title,
+        body: 'B',
+        silent: true,
+        actions: const [
+          LocalNotificationAction(id: 'open', label: 'Open'),
+          LocalNotificationAction(
+            id: 'reply',
+            label: 'Reply',
+            textInputPlaceholder: 'Type a reply...',
+          ),
+        ],
+      );
+
+      await show('v1');
+      await show('v2');
+
+      expect(client.shown.map((c) => c.id).toSet(), {_expectedHash('msg-42')});
+      final call = client.shown.last;
+      expect(call.silent, isTrue);
+      expect(call.actions, [
+        {'id': 'open', 'label': 'Open', 'textInputPlaceholder': null},
+        {
+          'id': 'reply',
+          'label': 'Reply',
+          'textInputPlaceholder': 'Type a reply...',
+        },
+      ]);
     });
 
-    test('each call synthesizes a distinct, increasing int id', () async {
+    test('each call without an id synthesizes a distinct int id', () async {
       await adapter.show(title: 'a', body: 'a');
       await adapter.show(title: 'b', body: 'b');
 
       final ids = client.shown.map((c) => c.id).toList();
       expect(ids.toSet(), hasLength(2), reason: 'ids must be unique');
-      expect(ids[1], greaterThan(ids[0]));
     });
 
-    test('ids stay positive and distinct across many calls '
-        '(the 32-bit-overflow wraparound itself is covered by inspection of '
-        'the show-id counter, since seeding the private counter near '
-        'Int32.maxValue is not reachable from outside the adapter)', () async {
+    test('ids stay positive and distinct across many calls', () async {
       const callCount = 500;
       for (var i = 0; i < callCount; i++) {
         await adapter.show(title: 'n$i', body: 'n$i');
@@ -204,7 +287,10 @@ void main() {
       expect(call.title, 'Reminder');
       expect(call.body, 'Do the thing');
       expect(call.dateTime, when);
-      expect(call.payload, '{"kind":"reminder"}');
+      expect(jsonDecode(call.payload!), {
+        'kind': 'reminder',
+        'nimvello_id': 'daily-reminder',
+      });
     });
 
     test('scheduling the same string id twice reuses the same (hashed) int id '
@@ -417,6 +503,50 @@ void main() {
       expect(plugin.permissionRequests, 3);
     });
 
+    test('reports what Windows was pressed', () async {
+      // Windows gives the arguments as both the action id and the payload.
+      final plugin = _LaunchDetailsPlugin();
+      final client = FlutterLocalNotificationsClient(plugin: plugin);
+      final reports = <(String?, String?)>[];
+      await client.initialize(
+        onActivation: ({
+          required int id,
+          String? actionId,
+          String? input,
+          String? payload,
+          Map<String, dynamic> data = const {},
+        }) => reports.add((actionId, payload)),
+      );
+      await client.show(
+        1,
+        'T',
+        'B',
+        payload: '{"a":1}',
+        actions: const [
+          {'id': 'reply', 'label': 'Reply', 'textInputPlaceholder': null},
+        ],
+      );
+      final button = plugin.shown!.windows!.actions.single.arguments;
+
+      for (final arguments in [button, '{"a":1}', 'old-button', '']) {
+        plugin.respond!(
+          NotificationResponse(
+            notificationResponseType:
+                NotificationResponseType.selectedNotification,
+            actionId: arguments,
+            payload: arguments,
+          ),
+        );
+      }
+
+      expect(reports, [
+        ('reply', '{"a":1}'),
+        (null, '{"a":1}'),
+        ('old-button', null),
+        (null, ''),
+      ]);
+    });
+
     test('defaults androidScheduleMode to the safe, inexact mode', () {
       // No platform call is made; this only checks that constructing with
       // no explicit androidScheduleMode doesn't throw, i.e. the safe
@@ -426,8 +556,33 @@ void main() {
   });
 }
 
+({
+  int id,
+  String? actionId,
+  String? input,
+  String? payload,
+  Map<String, dynamic> data,
+})
+_response(
+  int id, {
+  String? actionId,
+  String? input,
+  String? payload,
+  Map<String, dynamic> data = const {},
+}) => (id: id, actionId: actionId, input: input, payload: payload, data: data);
+
 class _ShowCall {
-  _ShowCall(this.id, this.title, this.body, this.payload);
+  _ShowCall(
+    this.id,
+    this.title,
+    this.body,
+    this.payload,
+    this.actions,
+    this.silent,
+  );
+
+  final List<Map<String, String?>> actions;
+  final bool silent;
 
   final int id;
   final String? title;
@@ -449,6 +604,19 @@ class _LaunchDetailsPlugin implements FlutterLocalNotificationsPlugin {
   int launchDetailsCalls = 0;
   InitializationSettings? settings;
   int permissionRequests = 0;
+  DidReceiveNotificationResponseCallback? respond;
+  NotificationDetails? shown;
+
+  @override
+  Future<void> show({
+    required int id,
+    String? title,
+    String? body,
+    NotificationDetails? notificationDetails,
+    String? payload,
+  }) async {
+    shown = notificationDetails;
+  }
 
   @override
   T? resolvePlatformSpecificImplementation<
@@ -466,6 +634,7 @@ class _LaunchDetailsPlugin implements FlutterLocalNotificationsPlugin {
     onDidReceiveBackgroundNotificationResponse,
   }) async {
     this.settings = settings;
+    respond = onDidReceiveNotificationResponse;
     return true;
   }
 
@@ -597,7 +766,7 @@ class _FakeLocalNotificationsClient implements LocalNotificationsStartupClient {
     List<Map<String, String?>> actions = const [],
     bool silent = false,
   }) async {
-    shown.add(_ShowCall(id, title, body, payload));
+    shown.add(_ShowCall(id, title, body, payload, actions, silent));
   }
 
   @override

@@ -94,7 +94,7 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 | 2.3 (done) ∥ | Same for storage, keeping `TokenStore` and `SecureStorageException` | As above |
 | 2.4 (done) ∥ | Same for media, with a picker fake; `boot` accepts a replacement | As above |
 | 2.5 (done) ∥ | Same for permissions; rename the desktop OS-permission API so the two are not confused | As above |
-| 2.6 | Remove duplicate routes, one PR each | One local-notification API, one FCM adapter, one env entry (`NimvelloEnv`), `NimvelloNotify` registered once as the notification entry |
+| 2.6 (done) | Remove duplicate routes, one PR each | One local-notification API, one FCM adapter, one env entry (`NimvelloEnv`), `NimvelloNotify` registered once as the notification entry |
 | 2.7 | Move fakes to `testing.dart` in every package | No fake in a main export |
 | 2.8 | Make `media` an optional plugin: `nimvello` no longer depends on `nimvello_media`. No packages are merged (owner decision) | `nimvello install nimvello_media` adds it. Install catalog, generators, docs and lockfiles updated; smoke script passes |
 

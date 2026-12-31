@@ -1,12 +1,12 @@
 # nimvello_local_notifications
 
-**What you'll do:** Install `nimvello_local_notifications`, and show/schedule/cancel on-device notifications through `Nimvello.notify` — on Android and iOS/macOS, and in tests without a device.
+**What you'll do:** Install `nimvello_local_notifications`, show, schedule and cancel on-device notifications through `Nimvello.notify`, receive taps and action presses, and test all of it without a device.
 
 ---
 
 ## What it does
 
-`nimvello_local_notifications` is a real [`LocalNotificationAdapter`](../notifications.md) backed by `flutter_local_notifications`. It is a [plugin](../plugins.md):
+`nimvello_local_notifications` implements [`LocalNotificationAdapter`](../notifications.md), the one local notification contract, with `flutter_local_notifications`. It is a [plugin](../plugins.md):
 
 ```dart
 await Nimvello.boot(
@@ -19,8 +19,10 @@ await Nimvello.boot(
 
 The package is intentionally small:
 
-- **`LocalNotificationsAdapter`** — implements `LocalNotificationAdapter`'s `show`/`schedule`/`cancel`/`cancelAll`/`init`. Since `flutter_local_notifications` needs integer ids but Nimvello's contract uses `String` ids, `schedule()`/`cancel()` derive the int id from the caller-supplied string id via a stable 32-bit hash — no in-memory registry is involved, so the mapping is the same on every run, including after an app restart (scheduling the same string id twice overwrites the previous notification instead of leaving a duplicate, and canceling a string id works even if it was scheduled in a previous app session). `show()` has no caller id to hash, so it draws from a separate counter seeded from the current time.
-- **`LocalNotificationsClient`** (and its real implementation `FlutterLocalNotificationsClient`) — the injectable seam between the adapter and the plugin's platform-channel-backed API, plus everything plugin-specific (Android notification channel, Darwin settings, timezone conversion via the `timezone` package). Clients that can distinguish startup responses may also implement `LocalNotificationsStartupClient`; this optional capability keeps existing `LocalNotificationsClient` implementations source-compatible.
+- **`LocalNotificationsAdapter`** — implements `LocalNotificationAdapter`, `LocalNotificationActivationSource` and `LocalNotificationPermissionRequester`. `flutter_local_notifications` needs integer ids, so the adapter derives one from your string id with a stable 32-bit hash: the same id replaces the notification, and `cancel` works after an app restart. The string id travels in the payload under the key `nimvello_id`.
+- **`LocalNotificationsClient`** (and its real implementation `FlutterLocalNotificationsClient`) — the injectable seam between the adapter and the plugin, with everything plugin-specific (Android notification channel, Darwin settings, Windows toasts, timezone conversion). A client that can tell the tap that launched the app also implements `LocalNotificationsStartupClient`.
+
+The models (`LocalNotificationAction`, `LocalNotificationActivation`, `LocalNotificationRecord`) are in `nimvello_notifications`, which `nimvello.dart` exports.
 
 ## Install
 
@@ -38,18 +40,6 @@ No manual channel setup is needed — `FlutterLocalNotificationsClient.initializ
 
 `initialize()` never prompts. `LocalNotificationsAdapter.requestPermission()` does, on Android 13+, iOS and macOS. `Nimvello.notify` calls it after login when `NotificationConfig.requestPermissionAfterLogin` is true, and from `Nimvello.notify.requestPermission()`. An app that uses `FlutterLocalNotificationsClient` directly calls `requestPermission()` on it.
 
-### Taps
-
-A tap on a local notification, also one that launched the app, routes through `NotificationService.handleTap` like a tap on a push: the payload's `route`, `feature` and `permission` apply, and `notification_id` is marked as read. The local copy of a foreground push message carries these keys.
-
-```dart
-await Nimvello.notify.showLocal(
-  title: 'Order shipped',
-  body: 'Tap to track it',
-  payload: {'route': '/orders/3'},
-);
-```
-
 ## Usage
 
 Drive local notifications through `Nimvello.notify` — never call `FlutterLocalNotificationsPlugin` directly from app code:
@@ -61,6 +51,23 @@ await Nimvello.notify.showLocal(
   body: 'Your file finished processing.',
 );
 
+// With your own id (the same id replaces it), buttons and no sound.
+await Nimvello.notify.showLocal(
+  id: 'msg-42',
+  title: 'New message',
+  body: 'Hello there',
+  payload: {'route': '/threads/7'},
+  silent: true,
+  actions: const [
+    LocalNotificationAction(id: 'open', label: 'Open'),
+    LocalNotificationAction(
+      id: 'reply',
+      label: 'Reply',
+      textInputPlaceholder: 'Type a reply...',
+    ),
+  ],
+);
+
 // Scheduled notification, keyed by your own string id.
 await Nimvello.notify.scheduleLocal(
   id: 'daily_reminder',
@@ -69,12 +76,52 @@ await Nimvello.notify.scheduleLocal(
   dateTime: DateTime.now().add(const Duration(hours: 8)),
 );
 
-// Cancel one scheduled notification, or everything.
+// Cancel one notification, shown or scheduled, or everything.
 await Nimvello.notify.cancelLocal('daily_reminder');
 await Nimvello.notify.cancelAllLocal();
 ```
 
-Scheduling the same `id` again reuses the underlying platform notification (overwrite, not duplicate); canceling an id that was never scheduled is a harmless no-op.
+## Taps and actions
+
+A **tap on the notification**, also one that launched the app, routes through `NotificationService.handleTap` like a tap on a push: the payload's `route`, `feature` and `permission` apply, and `notification_id` is marked as read. The local copy of a foreground push message carries these keys.
+
+`notification.data` is the payload, or its `data` map when it has one, as for a push. The notification's string id is added as `local_notification_id`, and what the platform reports on top, if anything, as `local_notification_data`.
+
+A **press of an action** arrives in `Nimvello.notify.localActions`:
+
+```dart
+_subscription = Nimvello.notify.localActions.listen((activation) {
+  if (activation.actionId == 'reply') {
+    send(activation.payload['route'], activation.input);
+  }
+});
+```
+
+A `LocalNotificationActivation` has the notification's string `id`, the `actionId`, the typed `input`, the `payload` and the platform's `data`. A press waits for the first listener, so subscribe when your screen or session service starts. A platform that reports the launch tap twice delivers it once: the same notification and action are reported once within two seconds.
+
+### Which user gets it
+
+`showLocal` and `scheduleLocal` put the signed-in user's id into the payload (key `nimvello_user`). It is removed again before your code sees the payload.
+
+| Notification shown | Tap | Action press |
+|---|---|---|
+| By the signed-in user | Routes | Delivered |
+| By another user | Dropped | Dropped |
+| While signed out, or by an earlier version | Routes | Delivered only while signed out |
+
+The user is the one signed in when the tap or press is delivered, also when it waited for a listener. A tap on a user's notification while nobody is signed in waits for the next login, and routes only if it is theirs.
+
+`Nimvello.boot()` calls `init()` also while nobody is signed in, when `NotificationConfig.enabled` is true, so guests and apps without a sign-in get taps and presses. Without a user, `handleTap` routes to `unauthenticatedRoute`: pass `onNotificationTap` to `boot()` to route elsewhere.
+
+A logout forgets presses that nobody has heard. A user whose model has no id (see `AuthConfig.userIdExtractor`) gets no action presses. A logout does not remove shown or scheduled notifications, so their text stays visible: call `cancelAllLocal()` when it is private.
+
+### Platforms
+
+- **Action buttons** are shown on Windows. Android, iOS, macOS and Linux show the notification without them.
+- **Windows** reports the text of an input in `activation.data`, keyed by the action id, not in `input`. A toast holds about 5 KB, and each button carries the payload, so keep it small. `FlutterLocalNotificationsClient` takes `windowsAppName`, `windowsAppUserModelId`, `windowsGuid` and `windowsIconPath`.
+- **Linux** has no scheduler, so `schedule` throws there. A tap that starts the app isn't reported.
+
+For Android device verification, have a background worker post a local notification, terminate the app process through normal Android process termination (do not force-stop it), then tap the notification and confirm the app opens its target once.
 
 ### Exact vs. inexact scheduling (Android)
 
@@ -92,129 +139,24 @@ plugins: [
 
 ## Testing without a device
 
-`flutter_local_notifications` talks to platform channels that don't exist under `flutter test`. `LocalNotificationsAdapter` never touches the plugin directly outside of `FlutterLocalNotificationsClient` — everything else goes through the `LocalNotificationsClient` seam, so tests inject a fake:
+An app test uses `FakeNotificationService` (see [Testing notifications](../notifications.md#testing)):
 
 ```dart
-class FakeLocalNotificationsClient implements LocalNotificationsClient {
-  final shown = <int>[];
+final notify = FakeNotificationService();
+await Nimvello.testBoot(notify: notify);
+await notify.initForUser();
 
-  @override
-  Future<void> initialize() async {}
-
-  @override
-  Future<void> show(int id, String? title, String? body, {String? payload}) async {
-    shown.add(id);
-  }
-
-  @override
-  Future<void> zonedSchedule(
-    int id,
-    String? title,
-    String? body,
-    DateTime dateTime, {
-    String? payload,
-  }) async {}
-
-  @override
-  Future<void> cancel(int id) async {}
-
-  @override
-  Future<void> cancelAll() async {}
-}
-
-test('show() synthesizes an id and forwards it to the client', () async {
-  final client = FakeLocalNotificationsClient();
-  final adapter = LocalNotificationsAdapter(client: client);
-
-  await adapter.show(title: 'Hello', body: 'World');
-
-  expect(client.shown, hasLength(1));
-});
+await notify.showLocal(id: 'msg-42', title: 'New message', body: 'Hello');
+notify.pressAction(
+  const LocalNotificationActivation(id: 'msg-42', actionId: 'reply'),
+);
 ```
 
-Because the id-mapping logic (the interesting part of this adapter) only ever touches plain `int`/`String`/`DateTime` values, it's fully exercised this way with no platform channel involved.
+The fake applies the rules of [Which user gets it](#which-user-gets-it): a press reaches the user who showed the notification.
 
-## Native notifications (new API)
+To test the real service, or a class that takes the adapter, use `InMemoryLocalNotificationAdapter`. It records `shown` and `scheduled`, and reports `simulateActivation` (a tap while the app runs) and `simulateLaunch` (the tap that started it).
 
-`NimvelloNativeNotifications` is the provider-neutral facade for showing notifications with action buttons, text inputs, and activation tracking. New code should use it instead of `LocalNotificationAdapter`.
-
-```dart
-import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
-
-final notifications = FlutterLocalNotificationsNativeAdapter();
-await notifications.initialize();
-
-// Listen for activations (body taps, action buttons, text input).
-notifications.activations.listen((activation) {
-  print('Notification ${activation.id} tapped');
-  if (activation.actionId != null) {
-    print('Action: ${activation.actionId}');
-  }
-  if (activation.input != null) {
-    print('User typed: ${activation.input}');
-  }
-});
-
-// Show a notification with actions.
-await notifications.show(NimvelloNativeNotification(
-  id: 'msg-42',
-  title: 'New message',
-  body: 'Hello there',
-  payload: {'threadId': '7'},
-  actions: [
-    NimvelloNativeAction(id: 'reply', label: 'Reply'),
-    NimvelloNativeAction(
-      id: 'quick-reply',
-      label: 'Quick Reply',
-      textInputPlaceholder: 'Type a reply...',
-    ),
-  ],
-));
-```
-
-### Models
-
-- **`NimvelloNativeNotification`** — content, stable string ID (same ID replaces), actions, silent flag, payload.
-- **`NimvelloNativeAction`** — action button with optional text input placeholder.
-- **`NimvelloNotificationActivation`** — delivered when the user taps a notification or action. Includes the original string ID, action ID, user input, payload, and platform-specific data.
-
-### Activation stream
-
-The `activations` stream merges cold-start (app launched by a notification tap) and live (app already running) activations. `initialize()` of the native facade asks for the notification permission itself. A cold-start activation is retained until the first listener subscribes, so subscribe after `initialize()` is safe; an early subscriber still receives it normally. Duplicate activations within a 2-second window are suppressed. Notification ID, action ID, payload, and text input are preserved.
-
-For Android device verification, have a background worker post a local notification, terminate the app process through normal Android process termination (do not force-stop it), then tap the notification and confirm the activation handler receives it once. Repeat with an action button and text input when those are configured.
-
-### Windows support
-
-`FlutterLocalNotificationsClient` accepts `windowsAppName`, `windowsAppUserModelId`, `windowsGuid`, and `windowsIconPath` for Windows toast configuration. On Windows, text input values arrive in `NimvelloNotificationActivation.data` keyed by the action's input ID (not in `input`), matching `flutter_local_notifications_windows` behavior.
-
-### Linux support
-
-Notifications show on Linux, but the system has no scheduler, so `schedule` throws there. A tap that starts the app isn't reported.
-
-### Compatibility
-
-`NativeNotificationsCompat` (deprecated) wraps `NimvelloNativeNotifications` into the old `LocalNotificationAdapter` interface for one deprecation cycle:
-
-```dart
-// ignore: deprecated_member_use
-final adapter = NativeNotificationsCompat(nativeNotifications);
-await Nimvello.boot(config: myConfig, localAdapter: adapter);
-```
-
-### Testing
-
-Use `FakeNativeNotifications` for unit tests:
-
-```dart
-final fake = FakeNativeNotifications();
-await fake.initialize();
-await fake.show(NimvelloNativeNotification(id: 'test', title: 'Test'));
-expect(fake.shown, hasLength(1));
-
-// Simulate an activation.
-fake.simulateActivation(NimvelloNotificationActivation(id: 'test'));
-```
+`flutter_local_notifications` talks to platform channels that don't exist under `flutter test`. To test `LocalNotificationsAdapter` itself, pass it a `LocalNotificationsClient` of your own.
 
 ---
 

@@ -30,7 +30,7 @@ Without `--platforms`, `nimvello new` makes the Android, iOS, and web folders on
 | CI starts a built app | Yes, `examples/desktop_readiness` | No | No |
 | Token storage | Works as is | Needs [Keychain access](#macos) | Needs `libsecret` and a keyring |
 | `nimvello_db`, `nimvello_offline` | Yes | Yes | Yes |
-| `nimvello_local_notifications` | Yes, with [your app's GUID](local-notifications.md#windows-support) | Yes | Shows, but can't schedule |
+| `nimvello_local_notifications` | Yes, with [your app's GUID](local-notifications.md#platforms) | Yes | Shows, but can't schedule |
 | `nimvello_fcm` | No | Yes, not checked in CI | No |
 | `nimvello_desktop` | Yes | No global hotkeys, sleep events, or caption colors | Also no single instance |
 

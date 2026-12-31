@@ -9,6 +9,7 @@ import 'package:nimvello_auth/nimvello_auth.dart';
 import '../features/feature_service.dart';
 import '../permissions/permission_service.dart';
 import '../routing/nav.dart';
+import 'local_notification_owner.dart';
 import 'notification_repository.dart';
 import 'notification_service.dart';
 
@@ -60,7 +61,15 @@ class NimvelloNotify implements NotificationService {
   StreamSubscription<PushMessage>? _foregroundSubscription;
   StreamSubscription<PushMessage>? _openedSubscription;
   StreamSubscription<String>? _tokenSubscription;
-  StreamSubscription<Map<String, dynamic>>? _localTapSubscription;
+  StreamSubscription<LocalNotificationActivation>? _localSubscription;
+  final _actions = LocalNotificationActivationBuffer();
+
+  /// A tap on a user's notification that came while nobody was signed in, such
+  /// as the one that launched the app after the session expired. It waits for
+  /// the next login, and only its own user gets it.
+  LocalNotificationActivation? _heldTap;
+
+  bool _abandoned = false;
 
   /// The latest tap that waits for the app to be on screen.
   FutureOr<void> Function()? _pendingOpen;
@@ -78,6 +87,16 @@ class NimvelloNotify implements NotificationService {
   Future<void>? _starting;
   bool _startingWithPrompt = false;
   Future<void>? _startingAdapters;
+
+  @override
+  Future<void> initLocal() async {
+    if (!config.enabled) return;
+    // Before init(), which may deliver the tap that launched the app.
+    _listenLocal();
+    await _start('Local notifications', localAdapter.init);
+    // For an adapter whose stream only exists after init().
+    if (!_abandoned) _listenLocal();
+  }
 
   @override
   Future<void> initForUser({bool prompt = true}) async {
@@ -119,7 +138,14 @@ class NimvelloNotify implements NotificationService {
     _listen();
 
     await fetch();
-    if (disposals == _disposals) initialized.value = true;
+    if (disposals != _disposals) return;
+    initialized.value = true;
+
+    if (_heldTap case final tap?) {
+      _heldTap = null;
+      // Not awaited: the login does not wait for where the tap leads.
+      _openLocal(tap).ignore();
+    }
   }
 
   Future<void> _startAdapters(bool prompt, int disposals) async {
@@ -262,15 +288,32 @@ class NimvelloNotify implements NotificationService {
     }
   }
 
+  // Who may get a press is decided when it is delivered: the session can change
+  // while it waits for a listener.
+  @override
+  Stream<LocalNotificationActivation> get localActions => _actions.stream
+      .where((activation) => mayActOnLocal(activation, auth))
+      .map(withoutLocalOwner);
+
   @override
   Future<void> showLocal({
+    String? id,
     required String title,
     required String body,
     Map<String, dynamic> payload = const {},
+    List<LocalNotificationAction> actions = const [],
+    bool silent = false,
   }) async {
     if (!config.enabled) return;
 
-    await localAdapter.show(title: title, body: body, payload: payload);
+    await localAdapter.show(
+      id: id,
+      title: title,
+      body: body,
+      payload: _owned(payload),
+      actions: actions,
+      silent: silent,
+    );
     lastEvent.value = NotificationEvent(
       type: NotificationEventType.localShown,
       data: payload,
@@ -292,13 +335,20 @@ class NimvelloNotify implements NotificationService {
       title: title,
       body: body,
       dateTime: dateTime,
-      payload: payload,
+      payload: _owned(payload),
     );
     lastEvent.value = NotificationEvent(
       type: NotificationEventType.localScheduled,
       data: {'id': id, ...payload},
     );
   }
+
+  /// [payload] with the signed-in user in it, whom its activations belong to.
+  Map<String, dynamic> _owned(Map<String, dynamic> payload) => {
+    ...payload,
+    if (auth.check && auth.userId != null)
+      localNotificationOwnerKey: auth.userId,
+  };
 
   @override
   Future<void> cancelLocal(String id) {
@@ -419,18 +469,23 @@ class NimvelloNotify implements NotificationService {
   @override
   void abandon() {
     _disposals++;
+    _abandoned = true;
     _pendingOpen = null;
+    _heldTap = null;
     _starting = null;
     _tokenSubscription?.cancel().ignore();
     _foregroundSubscription?.cancel().ignore();
     _openedSubscription?.cancel().ignore();
-    _localTapSubscription?.cancel().ignore();
+    _localSubscription?.cancel().ignore();
+    _actions.clear();
   }
 
   @override
   Future<void> disposeForUser() async {
     _disposals++;
     _pendingOpen = null;
+    _heldTap = null;
+    _actions.clear();
     final starting = _startingAdapters;
     _starting = null;
     _startingAdapters = null;
@@ -460,10 +515,12 @@ class NimvelloNotify implements NotificationService {
     } finally {
       await _foregroundSubscription?.cancel();
       await _openedSubscription?.cancel();
-      await _localTapSubscription?.cancel();
       _foregroundSubscription = null;
       _openedSubscription = null;
-      _localTapSubscription = null;
+      // The local adapter is the device's, not the user's: its subscription
+      // stays. What arrived while the session ended goes.
+      _actions.clear();
+      _heldTap = null;
 
       notifications.clear();
       unreadCount.value = 0;
@@ -475,19 +532,22 @@ class NimvelloNotify implements NotificationService {
   }
 
   void _listen() {
-    // A getter that needs init() throws the first time; listen to it later.
-    void attempt(String what, void Function() listen) {
-      try {
-        listen();
-      } catch (error) {
-        debugPrint('$what are not available: $error');
-      }
-    }
+    _attempt('Push messages', _listenToForegroundMessages);
+    _attempt('Push notification taps', _listenToNotificationOpenedApp);
+    _attempt('Push token changes', _listenToTokenRefresh);
+    _listenLocal();
+  }
 
-    attempt('Push messages', _listenToForegroundMessages);
-    attempt('Push notification taps', _listenToNotificationOpenedApp);
-    attempt('Push token changes', _listenToTokenRefresh);
-    attempt('Local notification taps', _listenToLocalTaps);
+  void _listenLocal() =>
+      _attempt('Local notification taps', _listenToLocalActivations);
+
+  // A getter that needs init() throws the first time; listen to it later.
+  void _attempt(String what, void Function() listen) {
+    try {
+      listen();
+    } catch (error) {
+      debugPrint('$what are not available: $error');
+    }
   }
 
   void _listenToForegroundMessages() {
@@ -550,21 +610,45 @@ class NimvelloNotify implements NotificationService {
     }
   }
 
-  void _listenToLocalTaps() {
-    if (localAdapter case final LocalNotificationTapSource source) {
-      _localTapSubscription ??= source.onTap.listen((payload) async {
-        final notification = AppNotification.fromPushMessage(
-          PushMessage(data: payload),
-        );
+  void _listenToLocalActivations() {
+    if (localAdapter case final LocalNotificationActivationSource source) {
+      _localSubscription ??= source.activations.listen(_openLocal);
+    }
+  }
+
+  Future<void> _openLocal(LocalNotificationActivation activation) async {
+    // An action does something, so localActions checks who it belongs to.
+    if (activation.actionId != null) {
+      _actions.add(activation, retain: true);
+      return;
+    }
+
+    // A tap only navigates: it is dropped when it is surely another user's.
+    final owner = localOwnerOf(activation);
+    if (owner != null) {
+      if (!auth.check) {
+        _heldTap = activation;
+        return;
+      }
+      if (owner != auth.userId) return;
+    }
+    final payload = withoutLocalOwner(activation).payload;
+    final notification = AppNotification.fromPushMessage(
+      PushMessage(data: payload),
+    );
+    await handleTap(
+      notification.copyWith(
         // Only the id of a server notification can be marked as read, not an
         // `id` the app put into its own payload.
-        await handleTap(
-          notification.copyWith(
-            id: payload['notification_id']?.toString() ?? '',
-          ),
-        );
-      });
-    }
+        id: payload['notification_id']?.toString() ?? '',
+        data: {
+          ...notification.data,
+          'local_notification_id': activation.id,
+          if (activation.data.isNotEmpty)
+            'local_notification_data': activation.data,
+        },
+      ),
+    );
   }
 
   void _recalculateUnread() {

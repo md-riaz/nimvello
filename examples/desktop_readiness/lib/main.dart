@@ -130,16 +130,12 @@ Future<void> _start(List<String> args) async {
   final database = Get.find<AppDatabase>();
   final desktop = Get.find<DesktopService>();
 
-  NimvelloNativeNotifications notifications;
-  if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
-    try {
-      notifications = FlutterLocalNotificationsNativeAdapter();
-    } on Object {
-      notifications = FakeNativeNotifications();
-    }
-  } else {
-    notifications = FakeNativeNotifications();
-  }
+  // The app has no users and no server, so it uses the local notification
+  // contract itself instead of `Nimvello.notify`.
+  final notifications =
+      Platform.isWindows || Platform.isMacOS || Platform.isLinux
+      ? LocalNotificationsAdapter()
+      : null;
 
   final store = ReadinessWorkStore(
     database: database,
@@ -150,7 +146,7 @@ Future<void> _start(List<String> args) async {
 
   final coordinator = ReadinessCoordinator(
     desktop: desktop,
-    notifications: notifications,
+    notifications: notifications ?? InMemoryLocalNotificationAdapter(),
     realtime: realtime,
     gateway: gateway,
     store: store,
@@ -160,7 +156,8 @@ Future<void> _start(List<String> args) async {
   );
   await coordinator.initialize();
   try {
-    await notifications.initialize();
+    await notifications?.init();
+    await notifications?.requestPermission();
   } on Object {
     // Headless or unsupported environments continue with notifications inactive.
   }

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:nimvello_core/nimvello_core.dart';
@@ -10,22 +9,12 @@ import 'local_notifications_client.dart';
 /// A [LocalNotificationAdapter] backed by `flutter_local_notifications`,
 /// installed with `Nimvello.boot(plugins: [LocalNotificationsAdapter()])`.
 ///
-/// `flutter_local_notifications` requires integer notification ids, but
-/// [LocalNotificationAdapter.schedule] and [LocalNotificationAdapter.cancel]
-/// deal in `String` ids, and [LocalNotificationAdapter.show] doesn't take an
-/// id at all. This adapter bridges that gap without any in-memory
-/// registry, so it stays correct across app restarts:
-///
-/// * [schedule] and [cancel] derive the int id from the caller-supplied
-///   string id via a stable 32-bit FNV-1a hash ([_hashId]). The same string
-///   id always hashes to the same int, in this run and in every future run,
-///   so re-scheduling a string id overwrites the previous notification (no
-///   stale duplicate) and canceling a string id works even after an app
-///   restart -- there is no map that could have been reset to empty.
-/// * [show] has no caller-supplied id to key off of and nothing to look up
-///   later, so it draws ids from a separate counter seeded from the current
-///   time (so it doesn't collide with ids used in a previous session) and
-///   wrapping on overflow.
+/// `flutter_local_notifications` requires integer notification ids. This
+/// adapter derives one from the string id with a stable 32-bit FNV-1a hash
+/// ([_hashId]), without any in-memory registry, so showing a string id again
+/// replaces the notification and [cancel] works also after an app restart. The
+/// string id travels with the payload, under a reserved key, so an activation
+/// reports it. [show] without an id makes up a new one.
 ///
 /// All plugin-specific concerns (notification channels, Darwin settings,
 /// timezone conversion, ...) live in [LocalNotificationsClient]
@@ -35,7 +24,7 @@ import 'local_notifications_client.dart';
 class LocalNotificationsAdapter extends NimvelloPlugin
     implements
         LocalNotificationAdapter,
-        LocalNotificationTapSource,
+        LocalNotificationActivationSource,
         LocalNotificationPermissionRequester {
   LocalNotificationsAdapter({LocalNotificationsClient? client})
     : _client = client ?? FlutterLocalNotificationsClient();
@@ -50,22 +39,17 @@ class LocalNotificationsAdapter extends NimvelloPlugin
   @override
   Future<void> register(NimvelloContext context) async {}
 
-  /// Seeds the [show] id counter from the current time so ids drawn in this
-  /// session don't collide with ids drawn in a previous session (which the
-  /// OS may still remember as "shown").
-  int _nextShowId = DateTime.now().millisecondsSinceEpoch % 0x7FFFFFFF;
+  /// The payload key that holds the string id.
+  static const _idKey = 'nimvello_id';
 
-  /// Returns the next `show` notification id and advances the counter.
-  ///
-  /// `flutter_local_notifications` ids are plain 32-bit platform ints, so
-  /// once the counter would overflow `Int32.maxValue` (2147483647) it wraps
-  /// back around to 1 instead of growing past what the platform can
-  /// represent.
-  int _getAndIncrementShowId() {
-    final id = _nextShowId;
-    _nextShowId = _nextShowId >= 0x7FFFFFFF ? 1 : _nextShowId + 1;
-    return id;
-  }
+  /// The key of earlier versions, still on notifications they showed.
+  static const _legacyIdKey = 'veloraId';
+
+  int _shows = 0;
+
+  /// An id that no other run of the app has used.
+  String _newId() =>
+      'nimvello-${DateTime.now().microsecondsSinceEpoch}-${_shows++}';
 
   /// Deterministically hashes [id] to a positive 32-bit int using FNV-1a.
   ///
@@ -82,21 +66,23 @@ class LocalNotificationsAdapter extends NimvelloPlugin
     return hash & 0x7FFFFFFF;
   }
 
-  final _taps = StreamController<Map<String, dynamic>>.broadcast();
+  final _activations = LocalNotificationActivationBuffer();
 
-  /// The client reports the launch tap at every [init], one per login.
-  bool _launchTapDelivered = false;
+  /// Set by the first [init], the only one that can tell what launched the app.
+  /// The client is asked again at later ones, such as at the next login, and
+  /// Windows then reports the last press made while the app ran.
+  bool _launchRead = false;
 
   @override
-  Stream<Map<String, dynamic>> get onTap => _taps.stream;
+  Stream<LocalNotificationActivation> get activations => _activations.stream;
 
   @override
-  Future<void> init() {
+  Future<void> init() async {
     final client = _client;
     if (client is! LocalNotificationsStartupClient) {
       return client.initialize(onActivation: _onActivation);
     }
-    return client.initializeWithStartup(
+    await client.initializeWithStartup(
       onActivation: _onActivation,
       onStartupActivation:
           ({
@@ -106,11 +92,19 @@ class LocalNotificationsAdapter extends NimvelloPlugin
             String? payload,
             Map<String, dynamic> data = const {},
           }) {
-            if (_launchTapDelivered) return;
-            _launchTapDelivered = true;
-            _onActivation(id: id, payload: payload);
+            if (_launchRead) return;
+            _launchRead = true;
+            _onActivation(
+              id: id,
+              actionId: actionId,
+              input: input,
+              payload: payload,
+              data: data,
+              launch: true,
+            );
           },
     );
+    _launchRead = true;
   }
 
   void _onActivation({
@@ -119,14 +113,28 @@ class LocalNotificationsAdapter extends NimvelloPlugin
     String? input,
     String? payload,
     Map<String, dynamic> data = const {},
-  }) => _taps.add(_decodePayload(payload));
+    bool launch = false,
+  }) {
+    final map = _decodePayload(payload);
+    final stringId = map.remove(_idKey) ?? map.remove(_legacyIdKey) ?? id;
+    _activations.add(
+      LocalNotificationActivation(
+        id: stringId.toString(),
+        actionId: actionId,
+        input: input,
+        payload: map,
+        data: data,
+      ),
+      retain: launch,
+    );
+  }
 
   Map<String, dynamic> _decodePayload(String? payload) {
-    if (payload == null || payload.isEmpty) return const {};
+    if (payload == null || payload.isEmpty) return {};
     try {
       return Map<String, dynamic>.from(jsonDecode(payload) as Map);
     } on Object {
-      return const {};
+      return {};
     }
   }
 
@@ -140,12 +148,29 @@ class LocalNotificationsAdapter extends NimvelloPlugin
 
   @override
   Future<void> show({
+    String? id,
     required String title,
     required String body,
     Map<String, dynamic> payload = const {},
+    List<LocalNotificationAction> actions = const [],
+    bool silent = false,
   }) {
-    final id = _getAndIncrementShowId();
-    return _client.show(id, title, body, payload: _encodePayload(payload));
+    final stringId = id ?? _newId();
+    return _client.show(
+      _hashId(stringId),
+      title,
+      body,
+      payload: _encodePayload(stringId, payload),
+      actions: [
+        for (final action in actions)
+          {
+            'id': action.id,
+            'label': action.label,
+            'textInputPlaceholder': action.textInputPlaceholder,
+          },
+      ],
+      silent: silent,
+    );
   }
 
   @override
@@ -156,13 +181,12 @@ class LocalNotificationsAdapter extends NimvelloPlugin
     required DateTime dateTime,
     Map<String, dynamic> payload = const {},
   }) {
-    final intId = _hashId(id);
     return _client.zonedSchedule(
-      intId,
+      _hashId(id),
       title,
       body,
       dateTime,
-      payload: _encodePayload(payload),
+      payload: _encodePayload(id, payload),
     );
   }
 
@@ -177,11 +201,7 @@ class LocalNotificationsAdapter extends NimvelloPlugin
   }
 
   /// `flutter_local_notifications` carries the payload as a single opaque
-  /// `String?`, so a non-empty payload map is serialized to JSON; an empty
-  /// map (the default) is passed through as `null` to avoid sending an
-  /// empty `'{}'` string with every call.
-  String? _encodePayload(Map<String, dynamic> payload) {
-    if (payload.isEmpty) return null;
-    return jsonEncode(payload);
-  }
+  /// `String?`.
+  String _encodePayload(String id, Map<String, dynamic> payload) =>
+      jsonEncode({...payload, _idKey: id});
 }
