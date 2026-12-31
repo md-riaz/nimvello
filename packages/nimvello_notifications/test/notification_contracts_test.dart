@@ -74,6 +74,48 @@ void main() {
     },
   );
 
+  test(
+    'in-memory local adapter replaces by id and keeps what was asked',
+    () async {
+      final adapter = InMemoryLocalNotificationAdapter();
+      await adapter.init();
+      await adapter.show(id: 'a', title: 'v1', body: 'b');
+      await adapter.show(
+        id: 'a',
+        title: 'v2',
+        body: 'b',
+        silent: true,
+        actions: const [LocalNotificationAction(id: 'reply', label: 'Reply')],
+      );
+
+      expect(adapter.shown.single.title, 'v2');
+      expect(adapter.shown.single.silent, isTrue);
+      expect(adapter.shown.single.actions.single.id, 'reply');
+      await adapter.cancel('a');
+      expect(adapter.shown, isEmpty);
+      await expectLater(
+        adapter.show(title: 't', body: 'b', payload: {'at': DateTime(2026)}),
+        throwsA(isA<Error>()),
+      );
+    },
+  );
+
+  test('in-memory activations arrive as on a device', () async {
+    final adapter = InMemoryLocalNotificationAdapter();
+    adapter.simulateActivation(const LocalNotificationActivation(id: 'early'));
+    adapter.simulateLaunch(const LocalNotificationActivation(id: 'launch'));
+    await adapter.init();
+
+    final ids = <String>[];
+    final subscription = adapter.activations.listen((a) => ids.add(a.id));
+    adapter.simulateActivation(const LocalNotificationActivation(id: 'live'));
+    adapter.simulateActivation(const LocalNotificationActivation(id: 'live'));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(ids, ['launch', 'live']);
+    await subscription.cancel();
+  });
+
   test('noop push adapter can initialize, emit and dispose', () async {
     final adapter = NoopPushAdapter(permissionGranted: true, token: 'token');
     final messages = <PushMessage>[];

@@ -54,8 +54,11 @@ class FakeNotificationService implements NotificationService {
   int disposals = 0;
   int abandons = 0;
 
-  /// The titles given to [showLocal].
-  final shown = <String>[];
+  /// The local notifications that are shown, as [showLocal] got them.
+  final shown = <LocalNotificationRecord>[];
+
+  final _actions = LocalNotificationActivationBuffer();
+  int _ids = 0;
 
   /// The ids of the local notifications that are scheduled.
   final scheduled = <String>{};
@@ -109,12 +112,37 @@ class FakeNotificationService implements NotificationService {
   }
 
   @override
+  Stream<LocalNotificationActivation> get localActions => _actions.stream;
+
+  /// A press of an action of a local notification of the signed-in user. As
+  /// with a `NimvelloNotify`, nothing arrives before [initForUser], a press
+  /// waits for the first listener and [disposeForUser] forgets it.
+  void pressAction(LocalNotificationActivation activation) {
+    if (!initialized.value || activation.actionId == null) return;
+    _actions.add(activation, retain: true);
+  }
+
+  @override
   Future<void> showLocal({
+    String? id,
     required String title,
     required String body,
     Map<String, dynamic> payload = const {},
+    List<LocalNotificationAction> actions = const [],
+    bool silent = false,
   }) async {
-    shown.add(title);
+    final record = LocalNotificationRecord(
+      id: id ?? 'fake-${_ids++}',
+      title: title,
+      body: body,
+      payload: payload,
+      actions: actions,
+      silent: silent,
+      createdAt: DateTime.now(),
+    );
+    shown
+      ..removeWhere((other) => other.id == record.id)
+      ..add(record);
     lastEvent.value = NotificationEvent(
       type: NotificationEventType.localShown,
       data: payload,
@@ -137,10 +165,16 @@ class FakeNotificationService implements NotificationService {
   }
 
   @override
-  Future<void> cancelLocal(String id) async => scheduled.remove(id);
+  Future<void> cancelLocal(String id) async {
+    scheduled.remove(id);
+    shown.removeWhere((record) => record.id == id);
+  }
 
   @override
-  Future<void> cancelAllLocal() async => scheduled.clear();
+  Future<void> cancelAllLocal() async {
+    scheduled.clear();
+    shown.clear();
+  }
 
   @override
   bool canHandleNotification(NotificationPayload notification) => canHandle;
@@ -160,6 +194,7 @@ class FakeNotificationService implements NotificationService {
   @override
   Future<void> disposeForUser() async {
     disposals++;
+    _actions.clear();
     notifications.clear();
     unreadCount.value = 0;
     permissionGranted.value = false;
@@ -169,7 +204,10 @@ class FakeNotificationService implements NotificationService {
   }
 
   @override
-  void abandon() => abandons++;
+  void abandon() {
+    abandons++;
+    _actions.clear();
+  }
 
   void _countUnread() {
     unreadCount.value = notifications

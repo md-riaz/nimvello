@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -143,15 +144,7 @@ class FlutterLocalNotificationsClient
 
     void Function(NotificationResponse)? responseCallback;
     if (onActivation != null) {
-      responseCallback = (response) {
-        onActivation(
-          id: response.id ?? 0,
-          actionId: response.actionId,
-          input: response.input,
-          payload: response.payload,
-          data: response.data,
-        );
-      };
+      responseCallback = (response) => _report(response, onActivation);
     }
 
     await _plugin.initialize(
@@ -162,15 +155,53 @@ class FlutterLocalNotificationsClient
       final launchDetails = await _plugin.getNotificationAppLaunchDetails();
       final response = launchDetails?.notificationResponse;
       if (launchDetails?.didNotificationLaunchApp == true && response != null) {
-        onStartupActivation(
-          id: response.id ?? 0,
-          actionId: response.actionId,
-          input: response.input,
-          payload: response.payload,
-          data: response.data,
-        );
+        _report(response, onStartupActivation);
       }
     }
+  }
+
+  static const _actionKey = 'nimvello_action';
+  static const _payloadKey = 'nimvello_payload';
+
+  /// Windows reports the arguments of what was pressed as both the action id
+  /// and the payload: for a tap the payload itself, for a button what
+  /// [_notificationDetails] put there.
+  void _report(
+    NotificationResponse response,
+    void Function({
+      required int id,
+      String? actionId,
+      String? input,
+      String? payload,
+      Map<String, dynamic> data,
+    })
+    report,
+  ) {
+    var actionId = response.actionId;
+    var payload = response.payload;
+    if (actionId != null && actionId == payload) {
+      Map<Object?, Object?>? arguments;
+      try {
+        arguments = jsonDecode(actionId) as Map<Object?, Object?>;
+      } on Object {
+        // A button shown by an earlier version: only its action id.
+      }
+      if (arguments?[_actionKey] case final String pressed) {
+        actionId = pressed;
+        payload = arguments?[_payloadKey] as String?;
+      } else if (arguments != null || actionId.isEmpty) {
+        actionId = null;
+      } else {
+        payload = null;
+      }
+    }
+    report(
+      id: response.id ?? 0,
+      actionId: actionId,
+      input: response.input,
+      payload: payload,
+      data: response.data,
+    );
   }
 
   @override
@@ -224,6 +255,7 @@ class FlutterLocalNotificationsClient
       notificationDetails: _notificationDetails(
         actions: actions,
         silent: silent,
+        payload: payload,
       ),
       payload: payload,
     );
@@ -258,6 +290,7 @@ class FlutterLocalNotificationsClient
   NotificationDetails _notificationDetails({
     List<Map<String, String?>> actions = const [],
     bool silent = false,
+    String? payload,
   }) {
     final windowsActions = <WindowsAction>[];
     final windowsInputs = <WindowsInput>[];
@@ -266,16 +299,17 @@ class FlutterLocalNotificationsClient
       final label = action['label'];
       if (id == null || label == null) continue;
 
+      final arguments = jsonEncode({_actionKey: id, _payloadKey: payload});
       final placeholder = action['textInputPlaceholder'];
       if (placeholder != null) {
         windowsInputs.add(
           WindowsTextInput(id: id, placeHolderContent: placeholder),
         );
         windowsActions.add(
-          WindowsAction(content: label, arguments: id, inputId: id),
+          WindowsAction(content: label, arguments: arguments, inputId: id),
         );
       } else {
-        windowsActions.add(WindowsAction(content: label, arguments: id));
+        windowsActions.add(WindowsAction(content: label, arguments: arguments));
       }
     }
 

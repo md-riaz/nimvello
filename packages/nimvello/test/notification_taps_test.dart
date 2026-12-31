@@ -8,7 +8,7 @@ import 'package:nimvello/testing.dart';
 void main() {
   tearDown(Nimvello.reset);
 
-  Future<NotificationService> service({
+  Future<NimvelloNotify> service({
     PushAdapter? push,
     LocalNotificationAdapter? local,
     NotificationRepository? repository,
@@ -86,7 +86,7 @@ void main() {
 
   test('a tap on a shown local notification routes like the push', () async {
     final push = NoopPushAdapter();
-    final local = _TapLocalAdapter();
+    final local = InMemoryLocalNotificationAdapter();
     final opened = <NotificationPayload>[];
     final notify = await service(
       push: push,
@@ -106,7 +106,7 @@ void main() {
       ),
     );
     await Future<void>.delayed(Duration.zero);
-    local.taps.add(local.payloads.single);
+    local.tap(local.shown.single);
     await Future<void>.delayed(Duration.zero);
 
     expect(opened.single.id, '7');
@@ -114,7 +114,170 @@ void main() {
     expect(opened.single.data['order'], '3');
 
     await notify.disposeForUser();
-    expect(local.taps.hasListener, isFalse);
+    local.tap(local.shown.single, id: 'again');
+    await Future<void>.delayed(Duration.zero);
+    expect(opened, hasLength(1));
+  });
+
+  group('local notifications and the session', () {
+    late InMemoryLocalNotificationAdapter local;
+    late List<NotificationPayload> opened;
+    late List<LocalNotificationActivation> actions;
+    late NimvelloNotify notify;
+
+    setUp(() async {
+      local = InMemoryLocalNotificationAdapter();
+      opened = [];
+      actions = [];
+      notify = await service(
+        local: local,
+        onTap: (notification) async => opened.add(notification),
+      );
+      await notify.initForUser();
+    });
+
+    void listen() {
+      final subscription = notify.localActions.listen(actions.add);
+      addTearDown(subscription.cancel);
+    }
+
+    Future<void> delivered() => Future<void>.delayed(Duration.zero);
+
+    /// Shows a notification as the signed-in user, or as nobody.
+    Future<LocalNotificationRecord> show(String id) async {
+      await notify.showLocal(
+        id: id,
+        title: 'Title',
+        body: 'Body',
+        payload: {'route': '/orders'},
+        actions: const [LocalNotificationAction(id: 'approve', label: 'OK')],
+      );
+      return local.shown.last;
+    }
+
+    Future<void> switchTo(AuthUser? user) async {
+      await notify.disposeForUser();
+      if (user == null) {
+        Nimvello.auth.currentUser.value = null;
+        Nimvello.auth.state.value = SessionState.guest;
+      } else {
+        Nimvello.actingAs(user);
+        await notify.initForUser();
+      }
+    }
+
+    test('an action and a tap of the user arrive without the owner', () async {
+      final record = await show('a');
+      expect(record.payload['nimvello_user'], '1');
+      expect(record.actions.single.id, 'approve');
+      listen();
+
+      local.tap(record, actionId: 'approve', input: 'yes');
+      local.tap(record);
+      await delivered();
+
+      expect(actions.single.id, 'a');
+      expect(actions.single.input, 'yes');
+      expect(actions.single.payload, {'route': '/orders'});
+      expect(opened.single.route, '/orders');
+      expect(opened.single.data, {'route': '/orders'});
+    });
+
+    test('a scheduled notification belongs to its user too', () async {
+      await notify.scheduleLocal(
+        id: 'later',
+        title: 'T',
+        body: 'B',
+        dateTime: DateTime(2030),
+      );
+      expect(local.scheduled['later']!.payload['nimvello_user'], '1');
+    });
+
+    test('another user gets neither its action nor its tap', () async {
+      final record = await show('a');
+      await switchTo(const AuthUser(id: 2, name: 'Bob'));
+      listen();
+
+      local.tap(record, actionId: 'approve');
+      local.tap(record);
+      await delivered();
+
+      expect(actions, isEmpty);
+      expect(opened, isEmpty);
+    });
+
+    test('the launch activation of another user is dropped at login', () async {
+      final record = await show('a');
+      await switchTo(null);
+      local.simulateLaunch(_activation(record, actionId: 'approve'));
+
+      Nimvello.actingAs(const AuthUser(id: 2, name: 'Bob'));
+      await notify.initForUser();
+      listen();
+      await delivered();
+
+      expect(actions, isEmpty);
+    });
+
+    test('the launch activation waits for its user and a listener', () async {
+      final record = await show('a');
+      await switchTo(null);
+      local.simulateLaunch(_activation(record, actionId: 'approve'));
+
+      Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
+      await notify.initForUser();
+      await delivered();
+      listen();
+      await delivered();
+
+      expect(actions.single.actionId, 'approve');
+    });
+
+    test('a logout forgets an action nobody has heard', () async {
+      final record = await show('a');
+      local.tap(record, actionId: 'approve');
+      await delivered();
+      await switchTo(const AuthUser(id: 2, name: 'Bob'));
+
+      listen();
+      await delivered();
+
+      expect(actions, isEmpty);
+    });
+
+    test('a notification shown signed out acts only signed out', () async {
+      await switchTo(null);
+      final record = await show('a');
+      expect(record.payload, isNot(contains('nimvello_user')));
+
+      Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
+      await notify.initForUser();
+      listen();
+      local.tap(record, actionId: 'approve');
+      // Its tap still navigates, as one of an earlier version does.
+      local.tap(record);
+      await delivered();
+      expect(actions, isEmpty);
+      expect(opened.single.route, '/orders');
+
+      await switchTo(null);
+      await notify.initForUser();
+      // Another id: the adapter reports a repeated press once.
+      local.tap(record, id: 'b', actionId: 'approve');
+      await delivered();
+      expect(actions.single.actionId, 'approve');
+    });
+
+    test('a user without an id gets no action', () async {
+      await switchTo(const AuthUser(id: 0, name: 'No id'));
+      final record = await show('a');
+      listen();
+
+      local.tap(record, actionId: 'approve');
+      await delivered();
+
+      expect(actions, isEmpty);
+    });
   });
 
   test('a replaced device token is registered', () async {
@@ -209,16 +372,28 @@ class _RecordingPushAdapter extends NoopPushAdapter {
   }
 }
 
-class _TapLocalAdapter extends InMemoryLocalNotificationAdapter
-    implements LocalNotificationTapSource {
-  final taps = StreamController<Map<String, dynamic>>.broadcast();
+LocalNotificationActivation _activation(
+  LocalNotificationRecord record, {
+  String? id,
+  String? actionId,
+  String? input,
+}) => LocalNotificationActivation(
+  id: id ?? record.id,
+  actionId: actionId,
+  input: input,
+  payload: record.payload,
+);
 
-  List<Map<String, dynamic>> get payloads => [
-    for (final record in shown) record.payload,
-  ];
-
-  @override
-  Stream<Map<String, dynamic>> get onTap => taps.stream;
+extension on InMemoryLocalNotificationAdapter {
+  /// Taps [record], or one of its actions.
+  void tap(
+    LocalNotificationRecord record, {
+    String? id,
+    String? actionId,
+    String? input,
+  }) => simulateActivation(
+    _activation(record, id: id, actionId: actionId, input: input),
+  );
 }
 
 class _RefreshingPushAdapter extends NoopPushAdapter

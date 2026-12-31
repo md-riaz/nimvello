@@ -662,8 +662,6 @@ List<String> doctorPackageWarnings(
         !_constructsPlugin(body, package.pluginExpr!) &&
         !constructed(package.pluginExpr!.split('(').first) &&
         !(package.name == 'nimvello_db' && constructed('AppDatabase')) &&
-        !(package.name == 'nimvello_local_notifications' &&
-            constructed('FlutterLocalNotificationsNativeAdapter')) &&
         !(package.name == 'nimvello_offline' &&
             (constructed('OfflineFirstRepository') ||
                 constructed('ToggleConnectivitySource') ||

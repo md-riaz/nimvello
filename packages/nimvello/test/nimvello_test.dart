@@ -1122,9 +1122,12 @@ class _FakeLocalNotificationAdapter implements LocalNotificationAdapter {
 
   @override
   Future<void> show({
+    String? id,
     required String title,
     required String body,
     Map<String, dynamic> payload = const {},
+    List<LocalNotificationAction> actions = const [],
+    bool silent = false,
   }) async {
     shownTitles.add(title);
   }

@@ -1,7 +1,8 @@
 import 'dart:async';
 
+import 'package:nimvello/nimvello.dart'
+    show LocalNotificationActivation, LocalNotificationActivationSource;
 import 'package:nimvello_desktop/nimvello_desktop.dart';
-import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 
 import '../contracts/realtime_port.dart';
@@ -14,7 +15,7 @@ import 'realtime_readiness_scenario.dart';
 /// connectivity/reachability, realtime transport, and durable outbox replay.
 class ReadinessCoordinator {
   final DesktopService desktop;
-  final NimvelloNativeNotifications notifications;
+  final LocalNotificationActivationSource notifications;
   final ReadinessRealtimePort realtime;
   final ReadinessRemoteGateway gateway;
   final ReadinessWorkStore store;
@@ -78,7 +79,7 @@ class ReadinessCoordinator {
 
     _subscriptions.add(desktop.events.listen(_handleDesktopEvent));
     _subscriptions.add(
-      notifications.activations.listen(_handleNativeNotificationActivation),
+      notifications.activations.listen(_handleNotificationActivation),
     );
     _subscriptions.add(realtime.events.listen(_handleRealtimeEvent));
     _subscriptions.add(
@@ -338,8 +339,8 @@ class ReadinessCoordinator {
     await reconcileAndFlush();
   }
 
-  Future<void> _handleNativeNotificationActivation(
-    NimvelloNotificationActivation activation,
+  Future<void> _handleNotificationActivation(
+    LocalNotificationActivation activation,
   ) async {
     final activationId =
         (activation.payload['activationId'] as String?) ?? activation.id;

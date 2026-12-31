@@ -60,7 +60,11 @@ class NimvelloNotify implements NotificationService {
   StreamSubscription<PushMessage>? _foregroundSubscription;
   StreamSubscription<PushMessage>? _openedSubscription;
   StreamSubscription<String>? _tokenSubscription;
-  StreamSubscription<Map<String, dynamic>>? _localTapSubscription;
+  StreamSubscription<LocalNotificationActivation>? _localSubscription;
+  final _actions = LocalNotificationActivationBuffer();
+
+  /// The payload key that names the user a local notification belongs to.
+  static const _ownerKey = 'nimvello_user';
 
   /// The latest tap that waits for the app to be on screen.
   FutureOr<void> Function()? _pendingOpen;
@@ -263,14 +267,27 @@ class NimvelloNotify implements NotificationService {
   }
 
   @override
+  Stream<LocalNotificationActivation> get localActions => _actions.stream;
+
+  @override
   Future<void> showLocal({
+    String? id,
     required String title,
     required String body,
     Map<String, dynamic> payload = const {},
+    List<LocalNotificationAction> actions = const [],
+    bool silent = false,
   }) async {
     if (!config.enabled) return;
 
-    await localAdapter.show(title: title, body: body, payload: payload);
+    await localAdapter.show(
+      id: id,
+      title: title,
+      body: body,
+      payload: _owned(payload),
+      actions: actions,
+      silent: silent,
+    );
     lastEvent.value = NotificationEvent(
       type: NotificationEventType.localShown,
       data: payload,
@@ -292,13 +309,19 @@ class NimvelloNotify implements NotificationService {
       title: title,
       body: body,
       dateTime: dateTime,
-      payload: payload,
+      payload: _owned(payload),
     );
     lastEvent.value = NotificationEvent(
       type: NotificationEventType.localScheduled,
       data: {'id': id, ...payload},
     );
   }
+
+  /// [payload] with the signed-in user in it, whom its activations belong to.
+  Map<String, dynamic> _owned(Map<String, dynamic> payload) => {
+    ...payload,
+    if (auth.check && auth.userId != null) _ownerKey: auth.userId,
+  };
 
   @override
   Future<void> cancelLocal(String id) {
@@ -424,13 +447,15 @@ class NimvelloNotify implements NotificationService {
     _tokenSubscription?.cancel().ignore();
     _foregroundSubscription?.cancel().ignore();
     _openedSubscription?.cancel().ignore();
-    _localTapSubscription?.cancel().ignore();
+    _localSubscription?.cancel().ignore();
+    _actions.clear();
   }
 
   @override
   Future<void> disposeForUser() async {
     _disposals++;
     _pendingOpen = null;
+    _actions.clear();
     final starting = _startingAdapters;
     _starting = null;
     _startingAdapters = null;
@@ -460,10 +485,12 @@ class NimvelloNotify implements NotificationService {
     } finally {
       await _foregroundSubscription?.cancel();
       await _openedSubscription?.cancel();
-      await _localTapSubscription?.cancel();
+      await _localSubscription?.cancel();
       _foregroundSubscription = null;
       _openedSubscription = null;
-      _localTapSubscription = null;
+      _localSubscription = null;
+      // What arrived while the session ended.
+      _actions.clear();
 
       notifications.clear();
       unreadCount.value = 0;
@@ -487,7 +514,7 @@ class NimvelloNotify implements NotificationService {
     attempt('Push messages', _listenToForegroundMessages);
     attempt('Push notification taps', _listenToNotificationOpenedApp);
     attempt('Push token changes', _listenToTokenRefresh);
-    attempt('Local notification taps', _listenToLocalTaps);
+    attempt('Local notification taps', _listenToLocalActivations);
   }
 
   void _listenToForegroundMessages() {
@@ -550,21 +577,35 @@ class NimvelloNotify implements NotificationService {
     }
   }
 
-  void _listenToLocalTaps() {
-    if (localAdapter case final LocalNotificationTapSource source) {
-      _localTapSubscription ??= source.onTap.listen((payload) async {
-        final notification = AppNotification.fromPushMessage(
-          PushMessage(data: payload),
-        );
-        // Only the id of a server notification can be marked as read, not an
-        // `id` the app put into its own payload.
-        await handleTap(
-          notification.copyWith(
-            id: payload['notification_id']?.toString() ?? '',
-          ),
-        );
-      });
+  void _listenToLocalActivations() {
+    if (localAdapter case final LocalNotificationActivationSource source) {
+      _localSubscription ??= source.activations.listen(_openLocal);
     }
+  }
+
+  Future<void> _openLocal(LocalNotificationActivation activation) async {
+    final payload = Map<String, dynamic>.of(activation.payload);
+    final owner = payload.remove(_ownerKey)?.toString();
+    final user = auth.check ? auth.userId : null;
+
+    if (activation.actionId != null) {
+      // An action does something, so it needs the very session that showed
+      // it. A signed-in user without an id can't be told apart.
+      final mine = auth.check ? user != null && owner == user : owner == null;
+      if (mine) _actions.add(activation.withPayload(payload), retain: true);
+      return;
+    }
+
+    // A tap only navigates: it is dropped when it is surely another user's.
+    if (auth.check && owner != null && owner != user) return;
+    final notification = AppNotification.fromPushMessage(
+      PushMessage(data: payload),
+    );
+    // Only the id of a server notification can be marked as read, not an
+    // `id` the app put into its own payload.
+    await handleTap(
+      notification.copyWith(id: payload['notification_id']?.toString() ?? ''),
+    );
   }
 
   void _recalculateUnread() {

@@ -99,7 +99,7 @@ A class that uses notifications takes a `NotificationService` in its constructor
 
 ## Testing
 
-`FakeNotificationService` from `package:nimvello/testing.dart` keeps the notifications in memory and records what the app asked for. It needs no adapter, server or widget:
+`FakeNotificationService` from `package:nimvello/testing.dart` keeps the notifications in memory and records what the app asked for; `pressAction` presses a button of a local notification. It needs no adapter, server or widget:
 
 ```dart
 final notify = FakeNotificationService(
@@ -128,9 +128,11 @@ When a user is signed in, the login, and `Nimvello.boot()` after the first frame
 
 A tap on a push or local notification goes to `onNotificationTap` when you pass one to `boot()`, else to the notification's `route`. A tap that arrives before there is a screen, such as the one that launched the app, waits for it.
 
+`showLocal` also takes an `id` that replaces a shown notification, `actions` and `silent`. Presses of actions arrive in `Nimvello.notify.localActions`. A local notification belongs to the user who showed it: see [Which user gets it](packages/local-notifications.md#which-user-gets-it).
+
 A notification is marked as read at once, and as unread again when the server does not confirm it.
 
-Adapters of your own can add optional interfaces: `PushTokenRefreshSource` (a replaced device token is registered), `LocalNotificationTapSource` (taps are routed) and `LocalNotificationPermissionRequester` (asks apart from `init()`). Make `onMessage` and `onMessageOpenedApp` readable before `init()`, so that nothing `init()` delivers is lost.
+Adapters of your own can add optional interfaces: `PushTokenRefreshSource` (a replaced device token is registered), `LocalNotificationActivationSource` (taps are routed and actions reach `localActions`) and `LocalNotificationPermissionRequester` (asks apart from `init()`). Make `onMessage` and `onMessageOpenedApp` readable before `init()`, so that nothing `init()` delivers is lost.
 
 ## Rules
 

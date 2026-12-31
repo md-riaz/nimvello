@@ -99,6 +99,48 @@ void main() {
     expect(notify.pushToken.value, 'token');
   });
 
+  test('the fake records local notifications and reports presses', () async {
+    final notify = FakeNotificationService();
+    const press = LocalNotificationActivation(id: 'a', actionId: 'reply');
+    final presses = <String?>[];
+    final subscription = notify.localActions.listen(
+      (a) => presses.add(a.actionId),
+    );
+    addTearDown(subscription.cancel);
+
+    await notify.showLocal(id: 'a', title: 'v1', body: 'b');
+    await notify.showLocal(id: 'a', title: 'v2', body: 'b', silent: true);
+    expect(notify.shown.single.title, 'v2');
+    await notify.cancelLocal('a');
+    expect(notify.shown, isEmpty);
+
+    notify.pressAction(press);
+    await Future<void>.delayed(Duration.zero);
+    expect(presses, isEmpty, reason: 'not started');
+
+    await notify.initForUser();
+    notify.pressAction(press);
+    notify.pressAction(press);
+    await Future<void>.delayed(Duration.zero);
+    expect(presses, ['reply']);
+  });
+
+  test('the fake forgets an unheard press at logout', () async {
+    final notify = FakeNotificationService();
+    await notify.initForUser();
+    notify.pressAction(
+      const LocalNotificationActivation(id: 'a', actionId: 'reply'),
+    );
+    await notify.disposeForUser();
+
+    final presses = <LocalNotificationActivation>[];
+    final subscription = notify.localActions.listen(presses.add);
+    addTearDown(subscription.cancel);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(presses, isEmpty);
+  });
+
   test('a tap the user may not handle leaves the item unread', () async {
     final notify = FakeNotificationService(
       notifications: [_notification('1')],

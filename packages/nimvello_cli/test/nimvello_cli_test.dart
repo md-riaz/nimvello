@@ -2968,7 +2968,7 @@ dependencies:
 void startApp() {
   Nimvello.boot(plugins: [NimvelloDbPlugin.fromSchema(schema)]);
   DesktopCoordinator();
-  FlutterLocalNotificationsNativeAdapter();
+  LocalNotificationsAdapter();
   ToggleConnectivitySource();
   // FcmAdapter(); Firebase.initializeApp();
 }

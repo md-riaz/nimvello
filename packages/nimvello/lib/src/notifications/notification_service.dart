@@ -55,10 +55,20 @@ abstract interface class NotificationService {
   /// Like [markAsRead], for every notification.
   Future<void> markAllAsRead();
 
+  /// Shows a notification on the device. One with the [id] of a shown
+  /// notification replaces it, [actions] are its buttons and [silent]
+  /// suppresses sound and vibration.
+  ///
+  /// The notification belongs to the signed-in user: its taps and actions
+  /// reach nobody else. A notification shown while signed out belongs to
+  /// nobody.
   Future<void> showLocal({
+    String? id,
     required String title,
     required String body,
     Map<String, dynamic> payload = const {},
+    List<LocalNotificationAction> actions = const [],
+    bool silent = false,
   });
 
   Future<void> scheduleLocal({
@@ -68,6 +78,14 @@ abstract interface class NotificationService {
     required DateTime dateTime,
     Map<String, dynamic> payload = const {},
   });
+
+  /// The presses of the actions of local notifications. A tap on the
+  /// notification itself goes to [handleTap] instead.
+  ///
+  /// A press waits for the first listener, such as the one that launched the
+  /// app, and is forgotten at logout. It is delivered only when the
+  /// notification belongs to the session it arrives in.
+  Stream<LocalNotificationActivation> get localActions;
 
   Future<void> cancelLocal(String id);
 

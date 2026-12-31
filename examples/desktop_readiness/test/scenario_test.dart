@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
-import 'package:nimvello_local_notifications/nimvello_local_notifications.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 import 'package:nimvello_realtime/nimvello_realtime.dart';
 
@@ -21,7 +20,7 @@ class _TestHarness {
   final FakeTrayPort tray;
   final FakePowerPort power;
   final DesktopCoordinator desktop;
-  final FakeNativeNotifications notifications;
+  final InMemoryLocalNotificationAdapter notifications;
   final ToggleConnectivitySource connectivity;
   final SimulatedRealtimeAdapter realtime;
   final SimulatedRemoteGateway gateway;
@@ -75,8 +74,8 @@ class _TestHarness {
     );
     await desktop.initialize();
 
-    final notifications = FakeNativeNotifications();
-    await notifications.initialize();
+    final notifications = InMemoryLocalNotificationAdapter();
+    await notifications.init();
 
     final connectivity = ToggleConnectivitySource(online: online);
     final realtime = SimulatedRealtimeAdapter(networkAvailable: online);
@@ -143,7 +142,6 @@ class _TestHarness {
     await coordinator.dispose();
     await realtime.dispose();
     connectivity.dispose();
-    await notifications.dispose();
     await desktop.dispose();
     await diagnostics.dispose();
     if (closeDb) {
@@ -445,7 +443,7 @@ void main() {
 
       // Foreground activation.
       h.notifications.simulateActivation(
-        const NimvelloNotificationActivation(
+        const LocalNotificationActivation(
           id: 'act-1',
           payload: {'activationId': 'act-1', 'itemId': 'WI-102'},
         ),
@@ -459,7 +457,7 @@ void main() {
         h.controller.items.firstWhere((i) => i.id == 'WI-101'),
       );
       h.notifications.simulateActivation(
-        const NimvelloNotificationActivation(
+        const LocalNotificationActivation(
           id: 'act-1',
           payload: {'activationId': 'act-1', 'itemId': 'WI-102'},
         ),
@@ -471,7 +469,7 @@ void main() {
       await h.coordinator.hideToTray();
       expect(h.window.visible, isFalse);
       h.notifications.simulateActivation(
-        const NimvelloNotificationActivation(
+        const LocalNotificationActivation(
           id: 'act-2',
           payload: {'activationId': 'act-2', 'itemId': 'WI-103'},
         ),
@@ -483,7 +481,7 @@ void main() {
 
       // Malformed payload is safely ignored.
       h.notifications.simulateActivation(
-        const NimvelloNotificationActivation(
+        const LocalNotificationActivation(
           id: 'act-bad',
           payload: {'activationId': 'act-bad', 'itemId': 999},
         ),
