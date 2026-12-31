@@ -100,3 +100,26 @@ A class that extends `ApiRepository` now inherits an `api` getter; rename a memb
 | `getJson(key) == null` to spot a broken or non-object value | `on StorageException` |
 
 A write that the platform answered with `false` passed silently before and throws now. A class of your own that replaces the storage implements `NimvelloStorage`; extending `StorageService` still works.
+
+## Permissions
+
+The methods of `Nimvello.permission` are unchanged. It returns the `PermissionService` interface, which has no `auth` field and no `GetxService` members: use `Nimvello.auth` for the former. `PermissionService` is now an interface: replace `PermissionService(auth: ...)` and `extends PermissionService` with `AuthPermissionService`. Tests can use `FakePermissionService`, see [Permissions](../permissions.md#testing).
+
+In `nimvello_desktop`, the permissions of the operating system are renamed:
+
+| Before | After |
+|---|---|
+| `NimvelloDesktop.permissions` | `NimvelloDesktop.osPermissions` |
+| `DesktopPermissions`, `PermissionPort` | `OsPermissions` (one interface; `DesktopPermissions(port: p)` is just `p`) |
+| `DesktopPermission` | `OsPermission` |
+| `PermissionStatus` | `OsPermissionStatus` |
+| `request(p, openSettingsIfDenied: true)` | `requestOrOpenSettings(p)` |
+| `PermissionsAdapter` | `OsPermissionsAdapter` |
+| `UnsupportedPermissionPort` | `UnsupportedOsPermissions` |
+| `NimvelloDesktopPlugin(permissionPort: ...)` | `NimvelloDesktopPlugin(osPermissions: ...)` |
+| `FakePermissionPort` | `FakeOsPermissions` from `package:nimvello_desktop/testing.dart`; `openSettingsResult: false` is `openSettingsFails: true` (settings that don't open) or `supported: false` (no settings) |
+
+`check`, `request` and `openSettings` now throw `OsPermissionException` when the platform call fails or the settings don't open. They answered `unsupported` or `false` before. `unsupported` and `false` now mean only that the platform doesn't have the permission.
+
+`requestOrOpenSettings` is therefore not a plain rename: when the status is `denied` and the settings don't open, it throws and you don't get the status. `request(p, openSettingsIfDenied: true)` returned `denied` then. To keep it, call `request` and `openSettings` yourself.
+

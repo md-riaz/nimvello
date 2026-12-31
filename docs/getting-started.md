@@ -111,7 +111,7 @@ After boot, all core services are accessible through `Nimvello.*` — no manual 
 | `Nimvello.api` | `ApiClient` | HTTP client, request helpers |
 | `Nimvello.nav` | `NimvelloNav` | Named routes, route arguments and parameters |
 | `Nimvello.storage` | `NimvelloStorage` | Key-value persistence |
-| `Nimvello.permission` | `PermissionService` | Role and permission checks |
+| `Nimvello.permission` | `PermissionService` | Role and permission checks of the signed-in user |
 | `Nimvello.notify` | `NotificationService` | Push + in-app notifications |
 
 ---

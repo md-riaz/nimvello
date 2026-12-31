@@ -4,7 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_desktop/src/permissions/windows.dart';
+import 'package:nimvello_desktop/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:win32/win32.dart';
 
 class _FakeWindowsDriver implements WindowsPermissionDriver {
   final Map<String, String?> registryValues = {};
@@ -123,189 +126,153 @@ class _TestConfig implements NimvelloCoreConfig {
 }
 
 void main() {
-  group('DesktopPermissions & FakePermissionPort', () {
-    test('check and isGranted reflect current port statuses', () async {
-      final port = FakePermissionPort(
-        statuses: {
-          DesktopPermission.microphone: PermissionStatus.granted,
-          DesktopPermission.accessibility: PermissionStatus.denied,
-        },
-      );
-      final permissions = DesktopPermissions(port: port);
-
-      final mic = await permissions.check(DesktopPermission.microphone);
-      final ax = await permissions.check(DesktopPermission.accessibility);
-      final input = await permissions.check(DesktopPermission.inputMonitoring);
-
-      expect(mic, PermissionStatus.granted);
-      expect(mic.isGranted, isTrue);
-      expect(ax, PermissionStatus.denied);
-      expect(ax.isGranted, isFalse);
-      expect(input, PermissionStatus.notDetermined);
-      expect(port.checkedPermissions, [
-        DesktopPermission.microphone,
-        DesktopPermission.accessibility,
-        DesktopPermission.inputMonitoring,
-      ]);
-    });
-
+  group('OsPermissionsX & FakeOsPermissions', () {
     test('checkAll returns unmodifiable map for all or subset', () async {
-      final port = FakePermissionPort(
+      final os = FakeOsPermissions(
         statuses: {
-          DesktopPermission.microphone: PermissionStatus.granted,
-          DesktopPermission.accessibility: PermissionStatus.restricted,
-          DesktopPermission.inputMonitoring: PermissionStatus.denied,
+          OsPermission.microphone: OsPermissionStatus.granted,
+          OsPermission.accessibility: OsPermissionStatus.restricted,
+          OsPermission.inputMonitoring: OsPermissionStatus.denied,
         },
       );
-      final permissions = DesktopPermissions(port: port);
 
-      final all = await permissions.checkAll();
+      final all = await os.checkAll();
       expect(all, {
-        DesktopPermission.microphone: PermissionStatus.granted,
-        DesktopPermission.accessibility: PermissionStatus.restricted,
-        DesktopPermission.inputMonitoring: PermissionStatus.denied,
+        OsPermission.microphone: OsPermissionStatus.granted,
+        OsPermission.accessibility: OsPermissionStatus.restricted,
+        OsPermission.inputMonitoring: OsPermissionStatus.denied,
       });
+      expect(all[OsPermission.microphone]!.isGranted, isTrue);
       expect(
-        () => all[DesktopPermission.microphone] = PermissionStatus.denied,
+        () => all[OsPermission.microphone] = OsPermissionStatus.denied,
         throwsUnsupportedError,
       );
 
-      final subset = await permissions.checkAll([DesktopPermission.microphone]);
-      expect(subset.keys, [DesktopPermission.microphone]);
+      final subset = await os.checkAll([OsPermission.microphone]);
+      expect(subset.keys, [OsPermission.microphone]);
     });
 
-    test(
-      'request updates notDetermined and optionally opens settings on denial',
-      () async {
-        final port = FakePermissionPort(
-          requestOutcomes: {
-            DesktopPermission.accessibility: PermissionStatus.denied,
-          },
-        );
-        final permissions = DesktopPermissions(port: port);
-
-        // notDetermined defaults to granted on request.
-        final mic = await permissions.request(
-          DesktopPermission.microphone,
-          openSettingsIfDenied: true,
-        );
-        expect(mic, PermissionStatus.granted);
-        expect(port.openedSettingsFor, isEmpty);
-
-        // Explicit denial triggers settings deep-link when opted in.
-        final ax = await permissions.request(
-          DesktopPermission.accessibility,
-          openSettingsIfDenied: true,
-        );
-        expect(ax, PermissionStatus.denied);
-        expect(port.openedSettingsFor, [DesktopPermission.accessibility]);
-
-        // Without openSettingsIfDenied, settings are not opened.
-        await permissions.request(DesktopPermission.accessibility);
-        expect(port.openedSettingsFor, [DesktopPermission.accessibility]);
-      },
-    );
-
-    test('openSettings delegates to port', () async {
-      final port = FakePermissionPort(openSettingsResult: true);
-      final permissions = DesktopPermissions(port: port);
-
-      expect(
-        await permissions.openSettings(DesktopPermission.inputMonitoring),
-        isTrue,
+    test('requestOrOpenSettings opens settings only on denial', () async {
+      final os = FakeOsPermissions(
+        requestOutcomes: {
+          OsPermission.accessibility: OsPermissionStatus.denied,
+        },
       );
-      expect(port.openedSettingsFor, [DesktopPermission.inputMonitoring]);
 
-      port.openSettingsResult = false;
       expect(
-        await permissions.openSettings(DesktopPermission.microphone),
-        isFalse,
+        await os.requestOrOpenSettings(OsPermission.microphone),
+        OsPermissionStatus.granted,
+      );
+      expect(os.openedSettingsFor, isEmpty);
+
+      expect(
+        await os.requestOrOpenSettings(OsPermission.accessibility),
+        OsPermissionStatus.denied,
+      );
+      expect(os.openedSettingsFor, [OsPermission.accessibility]);
+    });
+
+    test('simulates an unsupported platform and a failing one', () async {
+      final os = FakeOsPermissions(supported: false);
+      expect(
+        await os.requestOrOpenSettings(OsPermission.microphone),
+        OsPermissionStatus.unsupported,
+      );
+      expect(await os.openSettings(OsPermission.microphone), isFalse);
+
+      os.fails = true;
+      await expectLater(
+        os.check(OsPermission.microphone),
+        throwsA(isA<OsPermissionException>()),
       );
     });
 
-    test('FakePermissionPort supports unsupported simulation', () async {
-      final port = FakePermissionPort(supported: false);
-      final permissions = DesktopPermissions(port: port);
+    test('fails only to open the settings of a denied permission', () async {
+      final os = FakeOsPermissions(
+        requestOutcomes: {OsPermission.microphone: OsPermissionStatus.denied},
+        openSettingsFails: true,
+      );
 
       expect(
-        await permissions.check(DesktopPermission.microphone),
-        PermissionStatus.unsupported,
+        await os.request(OsPermission.microphone),
+        OsPermissionStatus.denied,
       );
-      expect(
-        await permissions.request(
-          DesktopPermission.microphone,
-          openSettingsIfDenied: true,
-        ),
-        PermissionStatus.unsupported,
+      await expectLater(
+        os.requestOrOpenSettings(OsPermission.microphone),
+        throwsA(isA<OsPermissionException>()),
       );
-      expect(
-        await permissions.openSettings(DesktopPermission.microphone),
-        isFalse,
-      );
+      expect(os.openedSettingsFor, [OsPermission.microphone]);
+    });
+
+    test('is a plugin that registers itself as OsPermissions', () async {
+      final os = FakeOsPermissions();
+      await os.register(const NimvelloContext(_TestConfig()));
+      expect(NimvelloDesktop.osPermissions, same(os));
+      Get.reset();
     });
   });
 
-  group('UnsupportedPermissionPort', () {
+  group('UnsupportedOsPermissions', () {
     test('returns unsupported and false for all operations', () async {
-      const port = UnsupportedPermissionPort();
-      for (final permission in DesktopPermission.values) {
-        expect(await port.check(permission), PermissionStatus.unsupported);
-        expect(await port.request(permission), PermissionStatus.unsupported);
+      const port = UnsupportedOsPermissions();
+      for (final permission in OsPermission.values) {
+        expect(await port.check(permission), OsPermissionStatus.unsupported);
+        expect(await port.request(permission), OsPermissionStatus.unsupported);
         expect(await port.openSettings(permission), isFalse);
       }
     });
   });
 
-  group('PermissionsAdapter', () {
+  group('OsPermissionsAdapter', () {
     test('routes to macOS, Windows, or unsupported fallback', () async {
-      final macos = FakePermissionPort(
-        statuses: {DesktopPermission.microphone: PermissionStatus.restricted},
+      final macos = FakeOsPermissions(
+        statuses: {OsPermission.microphone: OsPermissionStatus.restricted},
       );
-      final windows = FakePermissionPort(
-        statuses: {DesktopPermission.microphone: PermissionStatus.granted},
+      final windows = FakeOsPermissions(
+        statuses: {OsPermission.microphone: OsPermissionStatus.granted},
       );
 
-      final macAdapter = PermissionsAdapter(
+      final macAdapter = OsPermissionsAdapter(
         macos: macos,
         windows: windows,
         isMacOs: true,
         isWindows: false,
       );
       expect(
-        await macAdapter.check(DesktopPermission.microphone),
-        PermissionStatus.restricted,
+        await macAdapter.check(OsPermission.microphone),
+        OsPermissionStatus.restricted,
       );
-      expect(macos.checkedPermissions, [DesktopPermission.microphone]);
+      expect(macos.checkedPermissions, [OsPermission.microphone]);
       expect(windows.checkedPermissions, isEmpty);
 
-      final winAdapter = PermissionsAdapter(
+      final winAdapter = OsPermissionsAdapter(
         macos: macos,
         windows: windows,
         isMacOs: false,
         isWindows: true,
       );
       expect(
-        await winAdapter.check(DesktopPermission.microphone),
-        PermissionStatus.granted,
+        await winAdapter.check(OsPermission.microphone),
+        OsPermissionStatus.granted,
       );
-      expect(windows.checkedPermissions, [DesktopPermission.microphone]);
+      expect(windows.checkedPermissions, [OsPermission.microphone]);
 
-      final linuxAdapter = PermissionsAdapter(
+      final linuxAdapter = OsPermissionsAdapter(
         macos: macos,
         windows: windows,
         isMacOs: false,
         isWindows: false,
       );
       expect(
-        await linuxAdapter.check(DesktopPermission.microphone),
-        PermissionStatus.unsupported,
+        await linuxAdapter.check(OsPermission.microphone),
+        OsPermissionStatus.unsupported,
       );
       expect(
-        await linuxAdapter.request(DesktopPermission.accessibility),
-        PermissionStatus.unsupported,
+        await linuxAdapter.request(OsPermission.accessibility),
+        OsPermissionStatus.unsupported,
       );
       expect(
-        await linuxAdapter.openSettings(DesktopPermission.inputMonitoring),
+        await linuxAdapter.openSettings(OsPermission.inputMonitoring),
         isFalse,
       );
     });
@@ -324,14 +291,14 @@ void main() {
         isWindowsOverride: false,
       );
       expect(
-        await adapter.check(DesktopPermission.microphone),
-        PermissionStatus.unsupported,
+        await adapter.check(OsPermission.microphone),
+        OsPermissionStatus.unsupported,
       );
       expect(
-        await adapter.request(DesktopPermission.microphone),
-        PermissionStatus.unsupported,
+        await adapter.request(OsPermission.microphone),
+        OsPermissionStatus.unsupported,
       );
-      expect(await adapter.openSettings(DesktopPermission.microphone), isFalse);
+      expect(await adapter.openSettings(OsPermission.microphone), isFalse);
     });
 
     test('checks microphone privacy ConsentStore across hives', () async {
@@ -343,8 +310,8 @@ void main() {
 
       // Default / Allow -> granted
       expect(
-        await adapter.check(DesktopPermission.microphone),
-        PermissionStatus.granted,
+        await adapter.check(OsPermission.microphone),
+        OsPermissionStatus.granted,
       );
 
       driver.setValue(
@@ -366,8 +333,8 @@ void main() {
         'Allow',
       );
       expect(
-        await adapter.check(DesktopPermission.microphone),
-        PermissionStatus.granted,
+        await adapter.check(OsPermission.microphone),
+        OsPermissionStatus.granted,
       );
 
       // NonPackaged Deny -> denied
@@ -378,8 +345,8 @@ void main() {
         ' Deny ',
       );
       expect(
-        await adapter.check(DesktopPermission.microphone),
-        PermissionStatus.denied,
+        await adapter.check(OsPermission.microphone),
+        OsPermissionStatus.denied,
       );
 
       // HKCU Deny -> denied
@@ -391,8 +358,8 @@ void main() {
       );
       driver.setValue(WindowsRegistryHive.currentUser, micKey, 'Value', 'Deny');
       expect(
-        await adapter.check(DesktopPermission.microphone),
-        PermissionStatus.denied,
+        await adapter.check(OsPermission.microphone),
+        OsPermissionStatus.denied,
       );
 
       // HKLM Deny -> denied
@@ -409,8 +376,8 @@ void main() {
         'deny',
       );
       expect(
-        await adapter.check(DesktopPermission.microphone),
-        PermissionStatus.denied,
+        await adapter.check(OsPermission.microphone),
+        OsPermissionStatus.denied,
       );
     });
 
@@ -424,20 +391,20 @@ void main() {
         );
 
         expect(
-          await adapter.check(DesktopPermission.accessibility),
-          PermissionStatus.granted,
+          await adapter.check(OsPermission.accessibility),
+          OsPermissionStatus.granted,
         );
         expect(
-          await adapter.check(DesktopPermission.inputMonitoring),
-          PermissionStatus.granted,
+          await adapter.check(OsPermission.inputMonitoring),
+          OsPermissionStatus.granted,
         );
         expect(
-          await adapter.request(DesktopPermission.accessibility),
-          PermissionStatus.granted,
+          await adapter.request(OsPermission.accessibility),
+          OsPermissionStatus.granted,
         );
         expect(
-          await adapter.request(DesktopPermission.inputMonitoring),
-          PermissionStatus.granted,
+          await adapter.request(OsPermission.inputMonitoring),
+          OsPermissionStatus.granted,
         );
       },
     );
@@ -449,45 +416,108 @@ void main() {
         isWindowsOverride: true,
       );
 
-      expect(await adapter.openSettings(DesktopPermission.microphone), isTrue);
-      expect(
-        await adapter.openSettings(DesktopPermission.accessibility),
-        isTrue,
-      );
-      expect(
-        await adapter.openSettings(DesktopPermission.inputMonitoring),
-        isTrue,
-      );
+      expect(await adapter.openSettings(OsPermission.microphone), isTrue);
+      expect(await adapter.openSettings(OsPermission.accessibility), isTrue);
+      expect(await adapter.openSettings(OsPermission.inputMonitoring), isTrue);
       expect(driver.openedUris, [
         WindowsPermissionAdapter.microphoneSettingsUri,
         WindowsPermissionAdapter.accessibilitySettingsUri,
         WindowsPermissionAdapter.inputMonitoringSettingsUri,
       ]);
 
+      driver.openResult = false;
+      await expectLater(
+        adapter.openSettings(OsPermission.microphone),
+        throwsA(isA<OsPermissionException>()),
+      );
+
       driver.throwOnRead = true;
-      expect(
-        await adapter.check(DesktopPermission.microphone),
-        PermissionStatus.unsupported,
+      await expectLater(
+        adapter.check(OsPermission.microphone),
+        throwsA(
+          isA<OsPermissionException>().having(
+            (e) => e.cause,
+            'cause',
+            isA<StateError>(),
+          ),
+        ),
       );
 
       driver.throwOnOpen = true;
-      expect(await adapter.openSettings(DesktopPermission.microphone), isFalse);
+      await expectLater(
+        adapter.openSettings(OsPermission.microphone),
+        throwsA(isA<OsPermissionException>()),
+      );
     });
 
     test(
       'live Win32 registry check runs without throwing on Windows host',
       () async {
         final adapter = WindowsPermissionAdapter();
-        final mic = await adapter.check(DesktopPermission.microphone);
-        final ax = await adapter.check(DesktopPermission.accessibility);
-        final input = await adapter.check(DesktopPermission.inputMonitoring);
+        final mic = await adapter.check(OsPermission.microphone);
+        final ax = await adapter.check(OsPermission.accessibility);
+        final input = await adapter.check(OsPermission.inputMonitoring);
 
-        expect(mic, anyOf(PermissionStatus.granted, PermissionStatus.denied));
-        expect(ax, PermissionStatus.granted);
-        expect(input, PermissionStatus.granted);
+        expect(
+          mic,
+          anyOf(OsPermissionStatus.granted, OsPermissionStatus.denied),
+        );
+        expect(ax, OsPermissionStatus.granted);
+        expect(input, OsPermissionStatus.granted);
       },
       skip: !Platform.isWindows,
     );
+  });
+
+  group('Win32PermissionDriver', () {
+    WindowsPermissionAdapter adapter({
+      WIN32_ERROR open = ERROR_SUCCESS,
+      WIN32_ERROR query = ERROR_SUCCESS,
+      void Function()? onClose,
+    }) => WindowsPermissionAdapter(
+      isWindowsOverride: true,
+      driver: Win32PermissionDriver(
+        openKey: (_, _, _, _, _) => open,
+        queryValue: (_, _, _, _, _) => query,
+        closeKey: (_) {
+          onClose?.call();
+          return ERROR_SUCCESS;
+        },
+      ),
+    );
+
+    test('reads a missing key or value as no denial', () async {
+      for (final missing in [ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND]) {
+        expect(
+          await adapter(open: missing).check(OsPermission.microphone),
+          OsPermissionStatus.granted,
+        );
+        expect(
+          await adapter(query: missing).check(OsPermission.microphone),
+          OsPermissionStatus.granted,
+        );
+      }
+    });
+
+    test('fails when the registry cannot be read', () async {
+      var closed = 0;
+      for (final denied in [
+        adapter(open: ERROR_ACCESS_DENIED),
+        adapter(query: ERROR_ACCESS_DENIED, onClose: () => closed++),
+      ]) {
+        await expectLater(
+          denied.check(OsPermission.microphone),
+          throwsA(
+            isA<OsPermissionException>().having(
+              (e) => e.cause,
+              'cause',
+              isA<WindowsException>(),
+            ),
+          ),
+        );
+      }
+      expect(closed, 1);
+    });
   });
 
   group('MacOsPermissionAdapter', () {
@@ -498,17 +528,14 @@ void main() {
         isMacOsOverride: false,
       );
       expect(
-        await adapter.check(DesktopPermission.microphone),
-        PermissionStatus.unsupported,
+        await adapter.check(OsPermission.microphone),
+        OsPermissionStatus.unsupported,
       );
       expect(
-        await adapter.request(DesktopPermission.accessibility),
-        PermissionStatus.unsupported,
+        await adapter.request(OsPermission.accessibility),
+        OsPermissionStatus.unsupported,
       );
-      expect(
-        await adapter.openSettings(DesktopPermission.inputMonitoring),
-        isFalse,
-      );
+      expect(await adapter.openSettings(OsPermission.inputMonitoring), isFalse);
     });
 
     test(
@@ -522,51 +549,51 @@ void main() {
 
         driver.micStatus = MacOsAvAuthorizationStatus.notDetermined;
         expect(
-          await adapter.check(DesktopPermission.microphone),
-          PermissionStatus.notDetermined,
+          await adapter.check(OsPermission.microphone),
+          OsPermissionStatus.notDetermined,
         );
 
         driver.micStatus = MacOsAvAuthorizationStatus.restricted;
         expect(
-          await adapter.check(DesktopPermission.microphone),
-          PermissionStatus.restricted,
+          await adapter.check(OsPermission.microphone),
+          OsPermissionStatus.restricted,
         );
 
         driver.micStatus = MacOsAvAuthorizationStatus.denied;
         expect(
-          await adapter.check(DesktopPermission.microphone),
-          PermissionStatus.denied,
+          await adapter.check(OsPermission.microphone),
+          OsPermissionStatus.denied,
         );
 
         driver.micStatus = MacOsAvAuthorizationStatus.authorized;
         expect(
-          await adapter.check(DesktopPermission.microphone),
-          PermissionStatus.granted,
+          await adapter.check(OsPermission.microphone),
+          OsPermissionStatus.granted,
         );
 
         driver.micStatus = MacOsAvAuthorizationStatus.unknown;
         expect(
-          await adapter.check(DesktopPermission.microphone),
-          PermissionStatus.unsupported,
+          await adapter.check(OsPermission.microphone),
+          OsPermissionStatus.unsupported,
         );
 
         driver.micRequestResult = true;
         expect(
-          await adapter.request(DesktopPermission.microphone),
-          PermissionStatus.granted,
+          await adapter.request(OsPermission.microphone),
+          OsPermissionStatus.granted,
         );
 
         driver.micRequestResult = false;
         driver.micStatus = MacOsAvAuthorizationStatus.restricted;
         expect(
-          await adapter.request(DesktopPermission.microphone),
-          PermissionStatus.restricted,
+          await adapter.request(OsPermission.microphone),
+          OsPermissionStatus.restricted,
         );
 
         driver.micRequestResult = null;
         expect(
-          await adapter.request(DesktopPermission.microphone),
-          PermissionStatus.unsupported,
+          await adapter.request(OsPermission.microphone),
+          OsPermissionStatus.unsupported,
         );
         expect(driver.micRequests, 3);
       },
@@ -581,30 +608,30 @@ void main() {
 
       driver.accessibilityStatus = false;
       expect(
-        await adapter.check(DesktopPermission.accessibility),
-        PermissionStatus.denied,
+        await adapter.check(OsPermission.accessibility),
+        OsPermissionStatus.denied,
       );
       driver.accessibilityRequestResult = true;
       expect(
-        await adapter.request(DesktopPermission.accessibility),
-        PermissionStatus.granted,
+        await adapter.request(OsPermission.accessibility),
+        OsPermissionStatus.granted,
       );
 
       driver.inputMonitoringStatus = false;
       expect(
-        await adapter.check(DesktopPermission.inputMonitoring),
-        PermissionStatus.denied,
+        await adapter.check(OsPermission.inputMonitoring),
+        OsPermissionStatus.denied,
       );
       driver.inputMonitoringRequestResult = false;
       expect(
-        await adapter.request(DesktopPermission.inputMonitoring),
-        PermissionStatus.denied,
+        await adapter.request(OsPermission.inputMonitoring),
+        OsPermissionStatus.denied,
       );
 
       driver.inputMonitoringStatus = null;
       expect(
-        await adapter.check(DesktopPermission.inputMonitoring),
-        PermissionStatus.unsupported,
+        await adapter.check(OsPermission.inputMonitoring),
+        OsPermissionStatus.unsupported,
       );
       expect(driver.accessibilityChecks, 1);
       expect(driver.accessibilityRequests, 1);
@@ -621,16 +648,10 @@ void main() {
           isMacOsOverride: true,
         );
 
+        expect(await adapter.openSettings(OsPermission.microphone), isTrue);
+        expect(await adapter.openSettings(OsPermission.accessibility), isTrue);
         expect(
-          await adapter.openSettings(DesktopPermission.microphone),
-          isTrue,
-        );
-        expect(
-          await adapter.openSettings(DesktopPermission.accessibility),
-          isTrue,
-        );
-        expect(
-          await adapter.openSettings(DesktopPermission.inputMonitoring),
+          await adapter.openSettings(OsPermission.inputMonitoring),
           isTrue,
         );
         expect(driver.openedUrls, [
@@ -639,34 +660,35 @@ void main() {
           MacOsPermissionAdapter.inputMonitoringSettingsUrl,
         ]);
 
+        driver.openResult = false;
+        await expectLater(
+          adapter.openSettings(OsPermission.microphone),
+          throwsA(isA<OsPermissionException>()),
+        );
+
         driver.throwOnCall = true;
-        expect(
-          await adapter.check(DesktopPermission.microphone),
-          PermissionStatus.unsupported,
-        );
-        expect(
-          await adapter.request(DesktopPermission.accessibility),
-          PermissionStatus.unsupported,
-        );
-        expect(
-          await adapter.openSettings(DesktopPermission.microphone),
-          isFalse,
-        );
+        for (final call in [
+          () => adapter.check(OsPermission.microphone),
+          () => adapter.request(OsPermission.accessibility),
+          () => adapter.openSettings(OsPermission.microphone),
+        ]) {
+          await expectLater(call(), throwsA(isA<OsPermissionException>()));
+        }
       },
     );
   });
 
-  group('NimvelloDesktopPlugin & NimvelloDesktop.permissions', () {
+  group('NimvelloDesktopPlugin & NimvelloDesktop.osPermissions', () {
     tearDown(() => Get.reset());
 
-    test('registers DesktopPermissions on NimvelloDesktop facade', () async {
+    test('registers OsPermissions on NimvelloDesktop facade', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       SharedPreferences.setMockInitialValues({});
       Get.testMode = true;
-      final fakePermissions = FakePermissionPort(
+      final fakePermissions = FakeOsPermissions(
         statuses: {
-          DesktopPermission.microphone: PermissionStatus.granted,
-          DesktopPermission.accessibility: PermissionStatus.denied,
+          OsPermission.microphone: OsPermissionStatus.granted,
+          OsPermission.accessibility: OsPermissionStatus.denied,
         },
       );
       final plugin = NimvelloDesktopPlugin(
@@ -676,20 +698,18 @@ void main() {
           singleInstance: false,
           persistWindowBounds: false,
         ),
-        permissionPort: fakePermissions,
+        osPermissions: fakePermissions,
       );
 
       await plugin.register(const NimvelloContext(_TestConfig()));
 
       expect(
-        await NimvelloDesktop.permissions.check(DesktopPermission.microphone),
-        PermissionStatus.granted,
+        await NimvelloDesktop.osPermissions.check(OsPermission.microphone),
+        OsPermissionStatus.granted,
       );
       expect(
-        await NimvelloDesktop.permissions.check(
-          DesktopPermission.accessibility,
-        ),
-        PermissionStatus.denied,
+        await NimvelloDesktop.osPermissions.check(OsPermission.accessibility),
+        OsPermissionStatus.denied,
       );
       await NimvelloDesktop.service.dispose();
     });

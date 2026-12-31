@@ -96,6 +96,14 @@ extension ListObs<E> on List<E> {
 }
 ''');
 
+  final nimvelloLib = Directory.fromUri(workspace.uri.resolve('nimvello/lib/'))
+    ..createSync(recursive: true);
+  File.fromUri(nimvelloLib.uri.resolve('nimvello.dart')).writeAsStringSync('''
+abstract interface class PermissionService {
+  bool can(String permission);
+}
+''');
+
   final packageConfigDir = Directory.fromUri(app.uri.resolve('.dart_tool/'))
     ..createSync();
   File.fromUri(packageConfigDir.uri.resolve('package_config.json'))
@@ -112,6 +120,12 @@ extension ListObs<E> on List<E> {
             {
               'name': 'get',
               'rootUri': getPackage.uri.toString(),
+              'packageUri': 'lib/',
+              'languageVersion': '3.11',
+            },
+            {
+              'name': 'nimvello',
+              'rootUri': workspace.uri.resolve('nimvello/').toString(),
               'packageUri': 'lib/',
               'languageVersion': '3.11',
             },

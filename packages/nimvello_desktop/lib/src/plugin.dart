@@ -44,10 +44,12 @@ import 'startup.dart';
 /// [NimvelloConfig.extensions]. On non-desktop platforms an inert service is
 /// registered so [NimvelloDesktop] calls stay safe.
 class NimvelloDesktopPlugin extends NimvelloPlugin {
-  const NimvelloDesktopPlugin({this.config, this.permissionPort});
+  const NimvelloDesktopPlugin({this.config, this.osPermissions});
 
   final DesktopConfig? config;
-  final PermissionPort? permissionPort;
+
+  /// Replaces the platform's [OsPermissions].
+  final OsPermissions? osPermissions;
 
   @override
   String get name => 'nimvello_desktop';
@@ -58,7 +60,7 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         config ?? context.configExtension<DesktopConfigExtension>()?.config;
     final DesktopService service;
     final DesktopCoordinator? coordinator;
-    final DesktopPermissions permissions;
+    final OsPermissions permissions;
     if (_isDesktop) {
       if (resolved == null) {
         throw StateError(
@@ -100,19 +102,15 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
         ),
         startup: const DesktopStartup(),
       );
-      permissions = DesktopPermissions(
-        port: permissionPort ?? PermissionsAdapter(),
-      );
+      permissions = osPermissions ?? OsPermissionsAdapter();
     } else {
       coordinator = null;
       service = _InertDesktopService(resolved?.titleBarTheme);
-      permissions = DesktopPermissions(
-        port: permissionPort ?? const UnsupportedPermissionPort(),
-      );
+      permissions = osPermissions ?? const UnsupportedOsPermissions();
     }
 
     context.put<DesktopService>(service);
-    context.put<DesktopPermissions>(permissions);
+    context.put<OsPermissions>(permissions);
     // The desktop service is app-wide (tray, window, protocol links), not
     // user-scoped, so it is intentionally not disposed on logout: it could not
     // be revived after re-login.

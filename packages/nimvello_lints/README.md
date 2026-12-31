@@ -3,7 +3,7 @@
 Dart analyzer rules for Nimvello apps:
 
 - `obx_missing_reactive_read` — an Rx object passed into an `Obx` child without a `.value` read.
-- `obx_with_no_reads` — an `Obx` whose builder reads no observable. Interpolation, loops, spreads, operators, `call()`, and helpers of the same file count as reads; so does a helper in another file.
+- `obx_with_no_reads` — an `Obx` whose builder reads no observable. Interpolation, loops, spreads, operators, `call()`, and helpers of the same file count as reads; so does a helper in another file. The checks of `Nimvello.permission` (`PermissionService`) count too.
 - `rx_in_build_without_obx` — a `.value` read in `build()` outside `Obx`.
 - `ever_in_widget_build` — GetX's `ever()` / `once()` / `debounce()` / `interval()` registered inside `build()` or a widget builder.
 - `hardcoded_ui_color` — hardcoded colors in UI files; use theme or status colors.

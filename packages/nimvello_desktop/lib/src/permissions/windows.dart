@@ -18,7 +18,8 @@ enum WindowsRegistryHive {
 /// Low-level Windows OS operations used by [WindowsPermissionAdapter].
 abstract interface class WindowsPermissionDriver {
   /// Reads a `REG_SZ` / `REG_EXPAND_SZ` string value from the Windows registry,
-  /// or returns `null` when the key or value is absent.
+  /// or returns `null` when the key or value is absent. Throws when the registry
+  /// cannot be read.
   String? readRegistryString(
     WindowsRegistryHive hive,
     String subKey,
@@ -29,7 +30,7 @@ abstract interface class WindowsPermissionDriver {
   bool openSettingsUri(String uri);
 }
 
-/// [PermissionPort] for Windows using Win32 Registry CapabilityAccessManager
+/// [OsPermissions] for Windows using Win32 Registry CapabilityAccessManager
 /// checks and `ms-settings:` deep-links.
 ///
 /// - **Microphone**: inspects Windows Privacy ConsentStore registry entries
@@ -38,14 +39,14 @@ abstract interface class WindowsPermissionDriver {
 /// - **Accessibility** & **Input Monitoring**: Windows does not gate standard
 ///   desktop apps behind per-app OS consent prompts for UI Automation,
 ///   synthetic input, or keyboard/input hooks, so checks report
-///   [PermissionStatus.granted].
+///   [OsPermissionStatus.granted].
 /// - **Settings deep-links**: opens the corresponding `ms-settings:` page via
 ///   `ShellExecuteW`.
-class WindowsPermissionAdapter implements PermissionPort {
+class WindowsPermissionAdapter implements OsPermissions {
   WindowsPermissionAdapter({
     WindowsPermissionDriver? driver,
     this._isWindowsOverride,
-  }) : _driver = driver ?? const _Win32PermissionDriver();
+  }) : _driver = driver ?? const Win32PermissionDriver();
 
   static const _microphoneConsentSubKey =
       r'SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone';
@@ -67,42 +68,51 @@ class WindowsPermissionAdapter implements PermissionPort {
   bool get _isWindows => _isWindowsOverride ?? Platform.isWindows;
 
   @override
-  Future<PermissionStatus> check(DesktopPermission permission) async {
+  Future<OsPermissionStatus> check(OsPermission permission) async {
     if (!_isWindows) {
-      return PermissionStatus.unsupported;
+      return OsPermissionStatus.unsupported;
     }
     return switch (permission) {
-      DesktopPermission.microphone => _checkMicrophone(),
+      OsPermission.microphone => _checkMicrophone(),
       // Windows does not gate accessibility or input monitoring behind a TCC
       // consent prompt for standard desktop processes.
-      DesktopPermission.accessibility => PermissionStatus.granted,
-      DesktopPermission.inputMonitoring => PermissionStatus.granted,
+      OsPermission.accessibility => OsPermissionStatus.granted,
+      OsPermission.inputMonitoring => OsPermissionStatus.granted,
     };
   }
 
   @override
-  Future<PermissionStatus> request(DesktopPermission permission) {
+  Future<OsPermissionStatus> request(OsPermission permission) {
     // Win32 desktop apps cannot trigger a modal privacy prompt; re-check the
     // current Windows privacy state instead.
     return check(permission);
   }
 
   @override
-  Future<bool> openSettings(DesktopPermission permission) async {
+  Future<bool> openSettings(OsPermission permission) async {
     if (!_isWindows) return false;
     final uri = switch (permission) {
-      DesktopPermission.microphone => microphoneSettingsUri,
-      DesktopPermission.accessibility => accessibilitySettingsUri,
-      DesktopPermission.inputMonitoring => inputMonitoringSettingsUri,
+      OsPermission.microphone => microphoneSettingsUri,
+      OsPermission.accessibility => accessibilitySettingsUri,
+      OsPermission.inputMonitoring => inputMonitoringSettingsUri,
     };
+    final bool opened;
     try {
-      return _driver.openSettingsUri(uri);
-    } on Object {
-      return false;
+      opened = _driver.openSettingsUri(uri);
+    } on Object catch (error, stackTrace) {
+      _fail(permission, error, stackTrace);
     }
+    if (!opened) throw OsPermissionException(permission);
+    return true;
   }
 
-  PermissionStatus _checkMicrophone() {
+  Never _fail(OsPermission permission, Object error, StackTrace stackTrace) =>
+      Error.throwWithStackTrace(
+        OsPermissionException(permission, cause: error),
+        stackTrace,
+      );
+
+  OsPermissionStatus _checkMicrophone() {
     try {
       final values = <String?>[
         _driver.readRegistryString(
@@ -123,18 +133,54 @@ class WindowsPermissionAdapter implements PermissionPort {
       ];
       for (final value in values) {
         if (value != null && value.trim().toLowerCase() == 'deny') {
-          return PermissionStatus.denied;
+          return OsPermissionStatus.denied;
         }
       }
-      return PermissionStatus.granted;
-    } on Object {
-      return PermissionStatus.unsupported;
+      return OsPermissionStatus.granted;
+    } on Object catch (error, stackTrace) {
+      _fail(OsPermission.microphone, error, stackTrace);
     }
   }
 }
 
-class _Win32PermissionDriver implements WindowsPermissionDriver {
-  const _Win32PermissionDriver();
+/// The [WindowsPermissionDriver] over the Win32 API.
+///
+/// Not exported: tests replace the registry functions to run it on any host.
+class Win32PermissionDriver implements WindowsPermissionDriver {
+  const Win32PermissionDriver({
+    this._openKey = win32.RegOpenKeyEx,
+    this._queryValue = win32.RegQueryValueEx,
+    this._closeKey = win32.RegCloseKey,
+  });
+
+  final win32.WIN32_ERROR Function(
+    win32.HKEY,
+    win32.PCWSTR?,
+    int?,
+    win32.REG_SAM_FLAGS,
+    Pointer<Pointer>,
+  )
+  _openKey;
+  final win32.WIN32_ERROR Function(
+    win32.HKEY,
+    win32.PCWSTR?,
+    Pointer<Uint32>?,
+    Pointer<Uint8>?,
+    Pointer<Uint32>?,
+  )
+  _queryValue;
+  final win32.WIN32_ERROR Function(win32.HKEY) _closeKey;
+
+  /// Whether [status] says the key or value does not exist. Any other failure
+  /// throws, so that it is not read as an absent value.
+  static bool _isAbsent(win32.WIN32_ERROR status) {
+    if (status == win32.ERROR_SUCCESS) return false;
+    if (status == win32.ERROR_FILE_NOT_FOUND ||
+        status == win32.ERROR_PATH_NOT_FOUND) {
+      return true;
+    }
+    throw win32.WindowsException(status.toHRESULT());
+  }
 
   @override
   String? readRegistryString(
@@ -149,16 +195,14 @@ class _Win32PermissionDriver implements WindowsPermissionDriver {
     return using((arena) {
       final keyPtr = arena<Pointer>();
       final subKeyPtr = win32.PCWSTR(subKey.toNativeUtf16(allocator: arena));
-      final openStatus = win32.RegOpenKeyEx(
+      final openStatus = _openKey(
         rootKey,
         subKeyPtr,
         0,
         win32.KEY_READ,
         keyPtr,
       );
-      if (openStatus != win32.ERROR_SUCCESS) {
-        return null;
-      }
+      if (_isAbsent(openStatus)) return null;
 
       final hKey = win32.HKEY(keyPtr.value);
       try {
@@ -167,14 +211,14 @@ class _Win32PermissionDriver implements WindowsPermissionDriver {
         );
         final typePtr = arena<Uint32>();
         final sizePtr = arena<Uint32>();
-        final querySizeStatus = win32.RegQueryValueEx(
+        final querySizeStatus = _queryValue(
           hKey,
           valuePtr,
           typePtr,
           nullptr,
           sizePtr,
         );
-        if (querySizeStatus != win32.ERROR_SUCCESS || sizePtr.value == 0) {
+        if (_isAbsent(querySizeStatus) || sizePtr.value == 0) {
           return null;
         }
         final type = win32.REG_VALUE_TYPE(typePtr.value);
@@ -183,16 +227,14 @@ class _Win32PermissionDriver implements WindowsPermissionDriver {
         }
 
         final buffer = arena<Uint8>(sizePtr.value);
-        final queryDataStatus = win32.RegQueryValueEx(
+        final queryDataStatus = _queryValue(
           hKey,
           valuePtr,
           typePtr,
           buffer,
           sizePtr,
         );
-        if (queryDataStatus != win32.ERROR_SUCCESS) {
-          return null;
-        }
+        if (_isAbsent(queryDataStatus)) return null;
         final codeUnits = sizePtr.value ~/ 2;
         if (codeUnits == 0) return '';
         final raw = win32
@@ -200,7 +242,7 @@ class _Win32PermissionDriver implements WindowsPermissionDriver {
             .toDartString(length: codeUnits);
         return raw.replaceAll('\x00', '');
       } finally {
-        win32.RegCloseKey(hKey);
+        _closeKey(hKey);
       }
     });
   }

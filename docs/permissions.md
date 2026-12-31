@@ -8,7 +8,7 @@
 
 Nimvello's permission system is a **frontend convenience layer** — it hides or disables UI that the user doesn't have access to. Your backend must still enforce every access rule. Frontend checks are never a security boundary.
 
-`PermissionService` reads the current user's roles and permissions from `Nimvello.auth.user` after login. Your `/auth/me` endpoint returns the arrays; Nimvello reads whatever strings your API provides.
+`Nimvello.permission` returns a `PermissionService`. The one `boot` registers, `AuthPermissionService`, reads the current user's roles and permissions from `Nimvello.user`. Your `/auth/me` endpoint returns the arrays; Nimvello reads whatever strings your API provides.
 
 ## Checking in code
 
@@ -24,35 +24,37 @@ if (Nimvello.permission.hasRole('admin')) {
 }
 ```
 
-## Gating widgets
+The checks never fail: without a signed-in user they answer `false`. Reads are observable, so an `Obx` around them rebuilds when the answer may have changed.
 
-Use `Can` to conditionally show a subtree based on a permission, or `RoleOnly` for a role:
+A class that takes the checks takes a `PermissionService` in its constructor, and its module factory passes `Nimvello.permission`.
+
+These are the permissions of the signed-in user. Permissions of the operating system, such as the microphone, are [`NimvelloDesktop.osPermissions`](packages/desktop.md#desktop-os-permissions) on desktop.
+
+## Testing
+
+`FakePermissionService` from `package:nimvello/testing.dart` grants what the test gives it, whoever is signed in:
 
 ```dart
-// Show only to users with the 'users.delete' permission
-Can(
-  permission: 'users.delete',
-  child: IconButton(
-    onPressed: controller.deleteUser,
-    icon: const Icon(Icons.delete),
-  ),
-)
-
-// Show only to the 'admin' role
-RoleOnly(
-  role: 'admin',
-  child: const AdminPanel(),
-)
-
-// With a fallback when permission is absent
-Can(
-  permission: 'users.create',
-  child: const CreateUserButton(),
-  fallback: const SizedBox.shrink(),
-)
+final permission = FakePermissionService(permissions: ['users.view']);
+await Nimvello.testBoot(permission: permission);
+permission.roles.add('admin'); // widgets in an Obx follow
 ```
 
-Both widgets are reactive — they rebuild automatically if permissions change after a token refresh.
+`Nimvello.boot(permission: ...)` takes another implementation the same way. To change only how one permission string is decided, set `AuthConfig.permissionResolver` instead.
+
+## Gating widgets
+
+The framework has no permission widgets; an app writes its own:
+
+```dart
+Obx(() {
+  if (!Nimvello.permission.can('users.delete')) return const SizedBox.shrink();
+  return IconButton(
+    onPressed: controller.deleteUser,
+    icon: const Icon(Icons.delete),
+  );
+})
+```
 
 ## Feature flags
 
@@ -97,7 +99,7 @@ const mockUser = AuthUser(
 );
 ```
 
-To test a restricted user, remove permissions from the seed and verify that `Can` widgets hide the correct affordances.
+To test a restricted user, remove permissions from the seed and verify that the gated widgets are hidden.
 
 ---
 

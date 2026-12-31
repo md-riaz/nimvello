@@ -282,20 +282,19 @@ On non-desktop platforms an inert service is registered — `NimvelloDesktop` ca
 
 ## NimvelloDesktop facade
 
-Static accessors for the registered desktop service and OS permissions facade:
+Static accessors for the registered desktop service and OS permissions:
 
 ```dart
 // Access the full service
 NimvelloDesktop.service
 
 // Check, request, and deep-link desktop OS permissions
-final status = await NimvelloDesktop.permissions.check(
-  DesktopPermission.microphone,
+final status = await NimvelloDesktop.osPermissions.check(
+  OsPermission.microphone,
 );
 if (!status.isGranted) {
-  await NimvelloDesktop.permissions.request(
-    DesktopPermission.microphone,
-    openSettingsIfDenied: true,
+  await NimvelloDesktop.osPermissions.requestOrOpenSettings(
+    OsPermission.microphone,
   );
 }
 
@@ -696,36 +695,39 @@ NimvelloDesktop.events.listen((event) {
 
 ## Desktop OS permissions
 
-`NimvelloDesktop.permissions` (or a standalone `DesktopPermissions(port: ...)` instance) exposes a unified `check` / `request` / `openSettings` API for desktop OS permissions via `PermissionPort` (and `PermissionsAdapter`):
+`NimvelloDesktop.osPermissions` returns an `OsPermissions`: `check`, `request` and `openSettings` for permissions of the operating system, with `checkAll` and `requestOrOpenSettings` built on them. These are not the roles and permissions of the signed-in user, which [`Nimvello.permission`](../permissions.md) answers.
 
 ```dart
 // Check one or all permissions without prompting
-final statuses = await NimvelloDesktop.permissions.checkAll();
-final ax = await NimvelloDesktop.permissions.check(
-  DesktopPermission.accessibility,
+final statuses = await NimvelloDesktop.osPermissions.checkAll();
+final ax = await NimvelloDesktop.osPermissions.check(
+  OsPermission.accessibility,
 );
 
-// Request access, optionally deep-linking to OS settings when denied
-final mic = await NimvelloDesktop.permissions.request(
-  DesktopPermission.microphone,
-  openSettingsIfDenied: true,
+// Request access, and open the OS settings when it is denied
+final mic = await NimvelloDesktop.osPermissions.requestOrOpenSettings(
+  OsPermission.microphone,
 );
 
 // Open the relevant OS privacy/accessibility pane directly
-await NimvelloDesktop.permissions.openSettings(
-  DesktopPermission.inputMonitoring,
+await NimvelloDesktop.osPermissions.openSettings(
+  OsPermission.inputMonitoring,
 );
 ```
 
+A platform without a permission answers `unsupported`, and `openSettings` answers `false`. A platform call that fails, or settings that don't open, throw an `OsPermissionException` with the permission and the `cause`. That includes `requestOrOpenSettings`: when the settings don't open, the `denied` status is not returned.
+
+A class that needs these takes an `OsPermissions` in its constructor. `NimvelloDesktopPlugin(osPermissions: ...)` replaces the platform's implementation.
+
 ### Permission types and platform behavior
 
-| Permission (`DesktopPermission`) | macOS (`MacOsPermissionAdapter`) | Windows (`WindowsPermissionAdapter`) | Other platforms |
+| Permission (`OsPermission`) | macOS (`MacOsPermissionAdapter`) | Windows (`WindowsPermissionAdapter`) | Other platforms |
 |---|---|---|---|
 | `microphone` | `AVCaptureDevice.authorizationStatus(for: .audio)` / `requestAccess(for: .audio)` | Reads `CapabilityAccessManager\ConsentStore\microphone` (`HKLM`, `HKCU`, and `NonPackaged`) | `unsupported` |
 | `accessibility` | `AXIsProcessTrusted` / `AXIsProcessTrustedWithOptions` (`kAXTrustedCheckOptionPrompt`) | `granted` (no per-app OS prompt on Windows) | `unsupported` |
 | `inputMonitoring` | `CGPreflightListenEventAccess` / `CGRequestListenEventAccess` | `granted` (no per-app OS prompt on Windows) | `unsupported` |
 
-`openSettings` launches the corresponding macOS System Settings Privacy & Security pane (`Privacy_Microphone`, `Privacy_Accessibility`, `Privacy_ListenEvent`) or Windows Settings page (`ms-settings:privacy-microphone`, `ms-settings:easeofaccess`, `ms-settings:privacy`). On unsupported platforms, `check` and `request` return `PermissionStatus.unsupported` and `openSettings` returns `false`.
+`openSettings` launches the corresponding macOS System Settings Privacy & Security pane (`Privacy_Microphone`, `Privacy_Accessibility`, `Privacy_ListenEvent`) or Windows Settings page (`ms-settings:privacy-microphone`, `ms-settings:easeofaccess`, `ms-settings:privacy`). On unsupported platforms, `check` and `request` return `OsPermissionStatus.unsupported` and `openSettings` returns `false`.
 
 ## Foreground detection, clipboard-preserving paste, text injection, and secure-field guard
 
@@ -854,7 +856,7 @@ The widget test for this layout resizes the window 120 times and checks that the
 
 ## Testing
 
-Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `testing.dart` with in-memory fakes of every port:
+Import `package:nimvello_desktop/nimvello_desktop.dart` — it exports in-memory fakes of the ports below. `FakeOsPermissions` is in `package:nimvello_desktop/testing.dart`.
 
 - `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, button visibility, and `dockIconVisible`; call `onForcedClose` to send a forced close
 - `FakeTrayPort` — exposes `onActivate`/`onShow`/`onQuit` triggers; tracks `iconAsset`, `isTemplate`, `tooltip`, `menuItems`
@@ -867,7 +869,6 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `
 - `FakeDesktopStoragePort` — `Map<String, String>` backed storage
 - `FakeSessionMarkerPort` — in-memory session record with a write history and controllable failures
 - `FakeSessionEndPort` — ends the session as a shutdown or an installer does
-- `FakePermissionPort` — controllable permission statuses, request outcomes, and settings deep-link tracking
 - `FakeForegroundAppPort` — controllable foreground status and `ForegroundTarget`
 - `FakeClipboardPastePort` — in-memory multi-format snapshot/restore with external-write simulation
 - `FakeTextInjectionPort` — records modifier waits, paste shortcuts, and Unicode typing in order
@@ -875,3 +876,10 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — the barrel exports `
 - `FakeOverlayHudPort` — tracks show/hide/update/level history without stealing focus
 
 The coordinator is fully testable without native dependencies or a desktop environment.
+
+`FakeOsPermissions` has settable statuses and request outcomes, records each call, and simulates an unsupported (`supported`) or failing (`fails`) platform, or settings that don't open (`openSettingsFails`). Without a desktop service, install it as a plugin:
+
+```dart
+final os = FakeOsPermissions();
+await Nimvello.testBoot(plugins: [os]);
+```

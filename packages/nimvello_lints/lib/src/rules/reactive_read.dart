@@ -32,6 +32,17 @@ bool isGetxRxType(DartType? type) {
   return false;
 }
 
+/// Whether [type] is a Nimvello contract whose members are documented as
+/// observable. It is an interface, so no GetX base class marks it.
+bool _isObservableContract(DartType? type) {
+  if (type is! InterfaceType) return false;
+  return [type, ...type.allSupertypes].any(
+    (t) =>
+        t.element.name == 'PermissionService' &&
+        t.element.library.uri.toString().startsWith('package:nimvello/'),
+  );
+}
+
 bool _isGetxController(DartType? type) {
   if (type is! InterfaceType) return false;
   const bases = {
@@ -194,7 +205,9 @@ class _ReactiveReadDetector extends RecursiveAstVisitor<void> {
       found = true;
       return;
     }
-    if (!_isGetxController(targetType)) return;
+    if (!_isGetxController(targetType) && !_isObservableContract(targetType)) {
+      return;
+    }
     // A tear-off such as `onTap: controller.save` runs nothing.
     if (element is MethodElement) return;
     if (!controllerFieldsCount &&
