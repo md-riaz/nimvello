@@ -391,7 +391,7 @@ void main() {
       s.write('lib/main.dart', 'void main() {}\n');
       await s.run(['install', 'nimvello_db', '--no-pub-get']);
       s.delete('lib/main.dart');
-      await s.run(['install', 'nimvello_env', '--no-pub-get']);
+      await s.run(['install', 'nimvello_offline', '--no-pub-get']);
     });
     golden('install_pub_get', (s) async {
       fromPath(s);

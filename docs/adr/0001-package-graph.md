@@ -48,7 +48,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `nimvello_core` | — | `get` |
 | `nimvello_db` | `nimvello_core`, `nimvello_http` | `dio`, `drift`, `get`, `path`, `path_provider`, `sqlite3` |
 | `nimvello_desktop` | `nimvello_core` | `app_links`, `ffi`, `get`, `nativeapi`, `nativeapi_flutter`, `path_provider`, `shared_preferences`, `tray_manager`, `win32`, `window_manager`, `windows_single_instance` |
-| `nimvello_env` | `nimvello_core` | `get` |
+| `nimvello_env` | — | — |
 | `nimvello_fcm` | `nimvello_core`, `nimvello_notifications` | `firebase_core`, `firebase_messaging` |
 | `nimvello_flutter_ui` | — | `material_ui` |
 | `nimvello_http` | — | `dio`, `get`, `logger` |
@@ -69,7 +69,7 @@ Read from each package's imports and usages:
 |---|---|---|
 | `nimvello_fcm` | `PushAdapter`, `NotificationConfig`, `NimvelloConfig` | `nimvello_notifications` |
 | `nimvello_local_notifications` | `LocalNotificationAdapter` | `nimvello_notifications` |
-| `nimvello_env` | `NimvelloPlugin`, `NimvelloContext`, `NimvelloConfig` | `nimvello_core` |
+| `nimvello_env` | nothing | unchanged |
 | `nimvello_db` | `NimvelloPlugin`, `NimvelloContext`, `Repository`, `RemoteDataSource`, `ApiException`, `NimvelloApiService`, `StorageService` | `nimvello_core`, `nimvello_http`, `nimvello_storage` |
 | `nimvello_offline` | `Repository`, `NimvelloPlugin`, `NimvelloContext`, `ApiHttpClient`, `ApiInterceptor`, `ApiException`, `NimvelloStorage`, `AuthConfig` | `nimvello_core`, `nimvello_http`, `nimvello_storage`, `nimvello_auth`, `nimvello_db` |
 | `nimvello_flutter_ui` | nothing | unchanged |
@@ -104,7 +104,7 @@ nimvello_core            plugin contract, lifecycle/logout registry, base config
   ← nimvello_auth        auth service, session state, logout coordinator   (→ nimvello_http)
   ← nimvello_notifications   provider-neutral models, adapters, config
   ← nimvello_media       pickers, attachment models and state, upload contracts
-  ← nimvello_db, nimvello_offline, nimvello_env, nimvello_fcm, nimvello_local_notifications
+  ← nimvello_db, nimvello_offline, nimvello_fcm, nimvello_local_notifications
 
 nimvello                 umbrella: the `Nimvello` facade, `NimvelloConfig` composition,
                        `Nimvello.boot`, GetX-based controllers, guards, permissions,
@@ -134,7 +134,7 @@ Extracting GetX is not part of this plan. Controllers, routing, guards, and serv
 2. **`nimvello_storage`.** `storage/` imports no other folder. Extracting it removes `flutter_secure_storage` and `shared_preferences` from core. Requires the `TokenStore` contract first, so HTTP and auth stop importing the concrete service.
 3. **`nimvello_media`.** The picker contract and service, attachment model and mixin, and upload contract live in `nimvello_media`, with the picker and upload fakes in its `testing.dart`. It owns the `file_picker` and `image_picker` dependencies. The umbrella re-exports the package and keeps `Nimvello.media` and the HTTP-backed `LaravelMediaAdapter`. Attachment widgets remain app-owned.
 4. **`nimvello_http`, then `nimvello_auth`.** The HTTP client, response configuration, types, interceptors, and mock API live in `nimvello_http`. The umbrella's `NimvelloApiService` connects the standalone client to `NimvelloConfig` and `TokenStore`. `nimvello_auth` now owns auth settings, user/session types, and `AuthService`, depending on `nimvello_http` and `nimvello_storage`; the umbrella-owned `LogoutCoordinator` implements its logout-handler contract because routing and lifecycle teardown still compose there.
-5. **Extract `nimvello_core` and repoint `nimvello_env`, `nimvello_db`, and `nimvello_offline`.** The umbrella re-exports plugin, lifecycle, and repository contracts.
+5. **Extract `nimvello_core` and repoint `nimvello_db` and `nimvello_offline`.** The umbrella re-exports plugin, lifecycle, and repository contracts.
 
 Each step keeps a compatibility re-export in `nimvello`, so app imports do not change.
 

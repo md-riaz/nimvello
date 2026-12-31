@@ -1,8 +1,6 @@
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
-import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_env/nimvello_env.dart';
 
 void main() {
@@ -404,78 +402,6 @@ FOO=bar
       expect(NimvelloEnv.current, Environment.dev);
     });
   });
-
-  group('NimvelloEnvPlugin', () {
-    setUp(() => Get.testMode = true);
-    tearDown(() {
-      Get.reset();
-      NimvelloEnv.reset();
-    });
-
-    test('register() loads env via the injected bundle/environment and puts a '
-        'resolvable EnvService', () async {
-      final bundle = _FakeAssetBundle({
-        'assets/env/.env.staging': 'API_URL=https://staging.example.test',
-      });
-
-      const config = _Config();
-      final context = NimvelloContext(config);
-
-      final plugin = NimvelloEnvPlugin(
-        environment: Environment.staging,
-        bundle: bundle,
-      );
-      await plugin.register(context);
-
-      expect(NimvelloEnv.get('API_URL'), 'https://staging.example.test');
-      final service = Get.find<EnvService>();
-      expect(service.environment, Environment.staging);
-      expect(service.get('API_URL'), 'https://staging.example.test');
-    });
-
-    test('register() does not throw when loadIfNeeded is true and no assets '
-        'exist -- boot continues without crashing', () async {
-      const config = _Config();
-      final context = NimvelloContext(config);
-
-      final plugin = NimvelloEnvPlugin(asset: 'assets/definitely-missing.env');
-
-      await plugin.register(context);
-
-      expect(Get.find<EnvService>(), isA<EnvService>());
-    });
-
-    test('register() with loadIfNeeded: false does not call load, but still '
-        'registers the service', () async {
-      const config = _Config();
-      final context = NimvelloContext(config);
-
-      final plugin = NimvelloEnvPlugin(loadIfNeeded: false);
-      await plugin.register(context);
-
-      expect(NimvelloEnv.isLoaded, isFalse);
-      expect(Get.find<EnvService>(), isA<EnvService>());
-    });
-
-    test(
-      'register() skips loading when NimvelloEnv is already loaded',
-      () async {
-        NimvelloEnv.loadFromMap({'ALREADY': 'loaded'});
-
-        const config = _Config();
-        final context = NimvelloContext(config);
-
-        final plugin = NimvelloEnvPlugin(
-          asset: 'assets/definitely-missing.env',
-        );
-        await plugin.register(context);
-
-        // Still loaded with the pre-existing value -- the plugin didn't
-        // attempt (and fail/override via) its own load call.
-        expect(NimvelloEnv.get('ALREADY'), 'loaded');
-      },
-    );
-  });
 }
 
 /// A minimal in-memory [AssetBundle] for tests, backed by a fixed map of
@@ -504,11 +430,4 @@ class _FakeAssetBundle extends AssetBundle {
     }
     return content;
   }
-}
-
-class _Config implements NimvelloCoreConfig {
-  const _Config();
-
-  @override
-  T? extension<T extends NimvelloConfigExtension>() => null;
 }

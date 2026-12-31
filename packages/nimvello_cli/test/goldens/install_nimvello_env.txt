@@ -2,87 +2,15 @@ $ nimvello install nimvello_env --no-pub-get
 exit: 0
 --- stdout
 Added nimvello_env to pubspec.yaml.
-Wired NimvelloEnvPlugin() into Nimvello.boot().
-Create your env files: assets/env/.env (base) and per-flavor assets/env/.env.staging / .env.development / .env.production (both the long form -- .env.development, .env.production, recommended -- and the short form -- .env.dev, .env.prod -- are accepted), and declare `assets/env/` under flutter: assets: in pubspec.yaml.
-For config needed to BUILD NimvelloConfig (e.g. apiBaseUrl per environment), call `await NimvelloEnv.load();` in main() BEFORE Nimvello.boot(...) and read via NimvelloEnv.get(...)/NimvelloEnv.pick(dev: ..., staging: ..., prod: ...).
+nimvello_env is not a NimvelloPlugin, so finish the setup yourself:
+1. Create assets/env/.env (base) and, if you need them, per-flavor files: assets/env/.env.development, .env.staging or .env.production (the short forms .env.dev and .env.prod work too).
+2. Declare `- assets/env/` under flutter: assets: in pubspec.yaml.
+3. In main(), import 'package:nimvello_env/nimvello_env.dart' and call `await NimvelloEnv.load();` after WidgetsFlutterBinding.ensureInitialized() and BEFORE Nimvello.boot(...).
+Upgrading? Delete `NimvelloEnvPlugin()` from `plugins:` in Nimvello.boot(...): the class is removed, so the app no longer compiles with it.
+Read values with NimvelloEnv.get(...), require(...) or pick(dev: ..., staging: ..., prod: ...).
 Select the flavor at build/run time with --dart-define=NIMVELLO_ENV=staging (values: dev, staging, prod).
 Note: .env assets are bundled into the app and are readable — use them for config/flavor switching, NOT for secrets.
 Installed nimvello_env.
---- changed lib/main.dart
-import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
-import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/material.dart';
-import 'package:nimvello/nimvello.dart';
-import 'package:nimvello_env/nimvello_env.dart';
-
-import 'app/routes/app_router.dart';
-import 'app/routes/app_routes.dart';
-import 'resources/theme/app_theme.dart';
-
-// Everything awaited before runApp delays the first frame. Don't add awaits
-// here: put slow work in boot's `afterFirstFrame`, or in the
-// `afterFirstFrame` of a NimvelloPlugin.
-Future<void> main() async {
-  // Prints startup timings in debug and profile builds.
-  final timer = kReleaseMode ? null : BootTimer(observer: const PrintStartup());
-  WidgetsFlutterBinding.ensureInitialized();
-  await Nimvello.boot(
-    timer: timer,
-    feedback: const MaterialFeedbackPresenter(),
-    config: const NimvelloConfig(
-      appName: 'App',
-      apiBaseUrl: String.fromEnvironment(
-        'API_BASE_URL',
-        defaultValue: 'https://api.example.com/api',
-      ),
-      locales: ['en'],
-      // `nimvello make:notifications` and the push packages turn this on.
-      notifications: NotificationConfig(enabled: false),
-    ),
-   plugins: [NimvelloEnvPlugin()]);
-  runApp(const AppApp());
-  if (timer != null) {
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => timer.mark('first_frame'),
-    );
-  }
-}
-
-class PrintStartup extends BootObserver {
-  const PrintStartup();
-
-  @override
-  void onMeasurement(BootMeasurement measurement) =>
-      debugPrint('$measurement');
-}
-
-class AppApp extends StatelessWidget {
-  const AppApp({this.initialRoute = AppRoutes.dashboard, super.key});
-
-  final String initialRoute;
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: Get.key,
-      // Feeds Get.currentRoute and Get.arguments, so that Nimvello.nav
-      // doesn't push the route that is already open.
-      navigatorObservers: [GetObserver(null, Get.routing)],
-      title: 'App',
-      debugShowCheckedModeBanner: false,
-      locale: Nimvello.locale,
-      supportedLocales: Nimvello.supportedLocales,
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      initialRoute: initialRoute,
-      onGenerateInitialRoutes: (name) => [
-        AppRouter.onGenerateRoute(RouteSettings(name: name)),
-      ],
-      onGenerateRoute: AppRouter.onGenerateRoute,
-    );
-  }
-}
 --- changed pubspec.yaml
 name: app
 description: Nimvello generated app.
@@ -118,9 +46,12 @@ $ nimvello install nimvello_env --no-pub-get
 exit: 0
 --- stdout
 Added nimvello_env to pubspec.yaml.
-lib/main.dart already creates NimvelloEnvPlugin, so it was left as it is.
-Create your env files: assets/env/.env (base) and per-flavor assets/env/.env.staging / .env.development / .env.production (both the long form -- .env.development, .env.production, recommended -- and the short form -- .env.dev, .env.prod -- are accepted), and declare `assets/env/` under flutter: assets: in pubspec.yaml.
-For config needed to BUILD NimvelloConfig (e.g. apiBaseUrl per environment), call `await NimvelloEnv.load();` in main() BEFORE Nimvello.boot(...) and read via NimvelloEnv.get(...)/NimvelloEnv.pick(dev: ..., staging: ..., prod: ...).
+nimvello_env is not a NimvelloPlugin, so finish the setup yourself:
+1. Create assets/env/.env (base) and, if you need them, per-flavor files: assets/env/.env.development, .env.staging or .env.production (the short forms .env.dev and .env.prod work too).
+2. Declare `- assets/env/` under flutter: assets: in pubspec.yaml.
+3. In main(), import 'package:nimvello_env/nimvello_env.dart' and call `await NimvelloEnv.load();` after WidgetsFlutterBinding.ensureInitialized() and BEFORE Nimvello.boot(...).
+Upgrading? Delete `NimvelloEnvPlugin()` from `plugins:` in Nimvello.boot(...): the class is removed, so the app no longer compiles with it.
+Read values with NimvelloEnv.get(...), require(...) or pick(dev: ..., staging: ..., prod: ...).
 Select the flavor at build/run time with --dart-define=NIMVELLO_ENV=staging (values: dev, staging, prod).
 Note: .env assets are bundled into the app and are readable — use them for config/flavor switching, NOT for secrets.
 Installed nimvello_env.
@@ -143,7 +74,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-3115262e8925d72b  lib/main.dart
+3dad4bc80f3629d4  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 3a24e428bfc07f1f  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart

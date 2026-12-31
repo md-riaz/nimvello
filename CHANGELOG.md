@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Breaking: `EnvService` and `NimvelloEnvPlugin` are removed from `nimvello_env`, which is now a plain library without `nimvello_core` and `get`. Call `await NimvelloEnv.load()` before `Nimvello.boot()` and read through `NimvelloEnv`. `nimvello install nimvello_env` adds the dependency and prints the steps. See [migration](docs/migration/v-next.md#environment).
 - `PermissionService` is now an interface. What `Nimvello.boot` registers is an `AuthPermissionService`; code that constructed or extended `PermissionService` has to use that. `Nimvello.permission` no longer has `auth` or the `GetxService` members. See [migration](docs/migration/v-next.md#permissions).
 - The desktop permissions of the operating system are `OsPermissions`, at `NimvelloDesktop.osPermissions`, so that they aren't confused with `Nimvello.permission`. A failing platform call throws `OsPermissionException` instead of answering `unsupported` or `false`. See [migration](docs/migration/v-next.md#permissions).
 - The minimum toolchain is Flutter 3.50.0 / Dart 3.14.0.
