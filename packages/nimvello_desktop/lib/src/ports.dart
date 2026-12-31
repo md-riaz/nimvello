@@ -92,6 +92,11 @@ abstract interface class AlwaysOnTopPort {
   /// [UnsupportedError], leaving the window as it was, when the platform ignores
   /// the change.
   Future<void> setAlwaysOnTop(bool value);
+
+  /// Set before [WindowPort.attach]. Called when the user unpinned the window
+  /// outside the app, as with a window manager's menu. The port has then given
+  /// up the pin.
+  set onAlwaysOnTopLost(void Function()? callback);
 }
 
 /// The app's main window.

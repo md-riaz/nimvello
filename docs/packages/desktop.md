@@ -416,15 +416,18 @@ no `Overlay`, and renders nothing where pinning is unsupported.
 |---|---|
 | Windows | Topmost window. It is pinned again if other code unpins it, such as `windows_single_instance` when a second launch brings the window forward |
 | macOS | Floating window level, suspended while the window is full screen |
-| Linux, X11 | A request to the window manager, which may ignore it |
+| Linux, X11 | A request to the window manager, which may ignore it. An unpin from the window manager's menu sets `alwaysOnTop` to `false` and is saved |
 | Linux, Wayland | Unsupported |
 | Other platforms | Unsupported |
 
 The window stays pinned through `show`, `hide`, compact mode and hiding to the
-tray. A file dialog of [`nimvello_media`](media.md) opens above it on Windows.
-A dialog of your own has to be owned by the app window to do that.
+tray. A dialog opens above a pinned window only if the app window owns it. On
+Windows a file dialog of [`nimvello_media`](media.md) is owned by the window in
+front when it opens, which is the app window after a click in the app. On Linux
+its file dialog has no owner, so it can open behind a pinned window.
 
-A custom `WindowPort` supports pinning by implementing `AlwaysOnTopPort`.
+A custom `WindowPort` supports pinning by implementing `AlwaysOnTopPort`, and
+calls `onAlwaysOnTopLost` when the user unpins the window outside the app.
 Custom `DesktopService` implementations implement `alwaysOnTop` and
 `setAlwaysOnTop`.
 
@@ -902,7 +905,7 @@ The widget test for this layout resizes the window 120 times and checks that the
 
 Import `package:nimvello_desktop/nimvello_desktop.dart` — it exports in-memory fakes of the ports below. `FakeOsPermissions` is in `package:nimvello_desktop/testing.dart`.
 
-- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, button visibility, `dockIconVisible`, and `alwaysOnTop` (set `supportsAlwaysOnTop` or `ignoreAlwaysOnTop` to simulate a platform that can't pin); call `onForcedClose` to send a forced close
+- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, button visibility, `dockIconVisible`, and `alwaysOnTop` (set `supportsAlwaysOnTop` or `ignoreAlwaysOnTop` to simulate a platform that can't pin, or `alwaysOnTop = false` and call `onAlwaysOnTopLost` to unpin from outside); call `onForcedClose` to send a forced close
 - `FakeTrayPort` — exposes `onActivate`/`onShow`/`onQuit` triggers; tracks `iconAsset`, `isTemplate`, `tooltip`, `menuItems`
 - `FakeAutoStartPort` — in-memory enabled flag
 - `FakeSingleInstancePort` — controllable claim success

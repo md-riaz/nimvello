@@ -26,8 +26,8 @@ import 'media_picker.dart';
 class MediaService extends GetxService implements MediaPicker {
   final _img = ImagePicker();
 
-  // Owned by the app window, so the dialog opens above it even when the window
-  // is kept on top.
+  // Owned by the window in front, normally the app window, so the dialog opens
+  // above it even when it is kept on top. Without this it has no owner.
   static const _windowsOptions = WindowsOptions(lockParentWindow: true);
 
   @override

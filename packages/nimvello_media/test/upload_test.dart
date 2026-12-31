@@ -64,7 +64,7 @@ void main() {
     expect(many, hasLength(1));
   });
 
-  test('file dialogs are owned by the app window on Windows', () async {
+  test('file dialogs lock their parent window on Windows', () async {
     final previous = FilePickerPlatform.instance;
     final picker = _WebPicker();
     FilePickerPlatform.instance = picker;

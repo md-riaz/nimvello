@@ -29,6 +29,7 @@ class WindowManagerAdapter
     @visibleForTesting this._setMacosDockIconVisible,
     @visibleForTesting this._isLinux = _defaultIsLinux,
     @visibleForTesting Map<String, String>? environment,
+    @visibleForTesting this._setGtkKeepAbove = _defaultSetGtkKeepAbove,
   }) : assert(attachMaxAttempts >= 1),
        assert(!attachRetryDelay.isNegative),
        _getCurrentWindow = getCurrentWindow ?? _findMainWindow,
@@ -48,15 +49,21 @@ class WindowManagerAdapter
   final bool Function(bool visible)? _setMacosDockIconVisible;
   final bool Function() _isLinux;
   final Map<String, String> _environment;
+  final void Function(nativeapi.Window window, bool above) _setGtkKeepAbove;
 
   /// An X11 window manager applies the state after the call returns.
   static const _readBackAttempts = 10;
   static const _readBackDelay = Duration(milliseconds: 20);
   bool _pinned = false;
+
+  /// Whether this adapter has set the state on the GtkWindow.
+  bool _setOnGtk = false;
   nativeapi.Window? _window;
   bool Function()? _onCloseRequested;
   @override
   void Function()? onForcedClose;
+  @override
+  void Function()? onAlwaysOnTopLost;
   nativeapi.ListenerId? _listenerId;
   TitleBarTheme? _titleBarTheme;
   bool _skippedTaskbar = false;
@@ -65,6 +72,18 @@ class WindowManagerAdapter
   static bool _defaultIsWindows() => Platform.isWindows;
 
   static bool _defaultIsLinux() => Platform.isLinux;
+
+  /// nativeapi sets the state on the GDK window, which GTK clears again each
+  /// time it maps the window, the first time included. GTK keeps a state set on
+  /// the GtkWindow and applies it on every map.
+  static void _defaultSetGtkKeepAbove(nativeapi.Window window, bool above) {
+    final handle = window.nativeObject;
+    if (handle == nullptr) return;
+    DynamicLibrary.process().lookupFunction<
+      Void Function(Pointer<Void>, Int32),
+      void Function(Pointer<Void>, int)
+    >('gtk_window_set_keep_above')(handle, above ? 1 : 0);
+  }
 
   /// On Windows, `getCurrent` answers with the foreground window of the
   /// process, which is the native startup window until the first frame. So this
@@ -110,7 +129,7 @@ class WindowManagerAdapter
     _listenerId = resolved.addListener((event) {
       if (event is nativeapi.WindowPropertyChangedEvent) {
         if (event.property == nativeapi.WindowProperty.alwaysOnTop) {
-          _keepPinned();
+          unawaited(_onAlwaysOnTopChanged());
         }
       } else if (event is nativeapi.WindowCloseRequestedEvent) {
         // Windows also reports a session end as a close that cannot be
@@ -131,14 +150,48 @@ class WindowManagerAdapter
     return true;
   }
 
-  /// Pins again after somebody else unpinned the window. `windows_single_instance`
-  /// does that when it brings the window to the front, and so do some runners.
-  /// Windows only: on Linux the window manager's menu unpins for the user.
-  void _keepPinned() {
+  /// Somebody else changed the state of a pinned window.
+  ///
+  /// On Windows that is code which brings the window to the front, such as
+  /// `windows_single_instance` and some runners, so the window is pinned again.
+  /// On Linux it is the user, in the window manager's menu, so the pin is given
+  /// up and reported to [onAlwaysOnTopLost].
+  Future<void> _onAlwaysOnTopChanged() async {
     final w = _window;
-    if (_pinned && _isWindows() && w != null && !w.isAlwaysOnTop) {
-      w.isAlwaysOnTop = true;
+    if (w == null || !_pinned) return;
+    if (_isWindows()) {
+      if (!w.isAlwaysOnTop) w.isAlwaysOnTop = true;
+      return;
     }
+    if (!_isLinux()) return;
+    // The window manager also drops the state of a hidden window, and answers
+    // late after it is shown again. Only a state that stays off counts.
+    for (var attempt = 0; attempt < _readBackAttempts; attempt++) {
+      if (!identical(w, _window) || !_pinned) return;
+      if (!w.isVisible || w.isAlwaysOnTop) return;
+      await Future<void>.delayed(_readBackDelay);
+    }
+    if (!identical(w, _window) || !_pinned) return;
+    if (!w.isVisible || w.isAlwaysOnTop) return;
+    _pinned = false;
+    // Or GTK pins the window again the next time it maps it.
+    _apply(w, false);
+    onAlwaysOnTopLost?.call();
+  }
+
+  void _apply(nativeapi.Window w, bool value) {
+    if (_isLinux()) {
+      _setGtkKeepAbove(w, value);
+      _setOnGtk = true;
+    }
+    w.isAlwaysOnTop = value;
+  }
+
+  /// GTK takes the state of a window it unmaps from GDK, which does not forget
+  /// an earlier pin when a shown window is unpinned. Only a call on the hidden
+  /// window corrects both.
+  void _keepGtkState(nativeapi.Window w) {
+    if (_setOnGtk && !w.isVisible) _setGtkKeepAbove(w, _pinned);
   }
 
   // Wayland has no way for a window to ask to be above the others.
@@ -157,14 +210,14 @@ class WindowManagerAdapter
     final previous = w.isAlwaysOnTop;
     final wasPinned = _pinned;
     _pinned = value;
-    w.isAlwaysOnTop = value;
+    _apply(w, value);
     // A hidden GTK window takes the state when it is mapped, so there is
     // nothing to read back yet, as before the first frame.
     if (_isLinux() && !w.isVisible) return;
     for (var attempt = 1; w.isAlwaysOnTop != value; attempt++) {
       if (attempt == _readBackAttempts) {
         _pinned = wasPinned;
-        w.isAlwaysOnTop = previous;
+        _apply(w, previous);
         throw UnsupportedError('The platform ignored always on top.');
       }
       await Future<void>.delayed(_readBackDelay);
@@ -193,14 +246,15 @@ class WindowManagerAdapter
       w.isVisibleInTaskbar = true;
       _skippedTaskbar = false;
     }
+    _keepGtkState(w);
     if (focus) {
       w.show();
       w.focus();
     } else {
       w.showInactive();
     }
-    // GTK can lose the state while the window is hidden.
-    if (_pinned) w.isAlwaysOnTop = true;
+    // A platform can lose the state while the window is hidden.
+    if (_pinned) _apply(w, true);
   }
 
   @override
@@ -212,6 +266,7 @@ class WindowManagerAdapter
       _skippedTaskbar = true;
     }
     w.hide();
+    _keepGtkState(w);
   }
 
   @override
@@ -383,5 +438,6 @@ class WindowManagerAdapter
     _titleBarTheme = null;
     _skippedTaskbar = false;
     _pinned = false;
+    _setOnGtk = false;
   }
 }

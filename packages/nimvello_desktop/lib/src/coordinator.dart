@@ -256,6 +256,9 @@ class DesktopCoordinator implements DesktopService {
     if (windowPort is ForcedClosePort) {
       (windowPort as ForcedClosePort).onForcedClose = _onForcedClose;
     }
+    if (windowPort is AlwaysOnTopPort) {
+      (windowPort as AlwaysOnTopPort).onAlwaysOnTopLost = _onAlwaysOnTopLost;
+    }
     final window = await attempt('window', () async {
       return _window.attach(onCloseRequested: _onCloseRequested);
     });
@@ -552,17 +555,29 @@ class DesktopCoordinator implements DesktopService {
         throw UnsupportedError('Always on top is not available');
       }
       await port.setAlwaysOnTop(value);
-      _alwaysOnTop.value = value;
-      final problems = Map.of(_capabilities.problems)..remove('alwaysOnTop');
-      try {
-        await _storage?.set(alwaysOnTopKey, '$value');
-      } on Object catch (error) {
-        problems['alwaysOnTop'] = 'The choice was not saved: $error';
-      }
-      _rebuildCapabilities(problems: problems);
+      await _commitAlwaysOnTop(value);
     });
     _windowUpdate = next.catchError((_) {});
     return next;
+  }
+
+  /// The user unpinned the window outside the app, which counts as a choice.
+  void _onAlwaysOnTopLost() {
+    _windowUpdate = _windowUpdate.then((_) async {
+      if (_disposed || !_alwaysOnTop.value) return;
+      await _commitAlwaysOnTop(false);
+    });
+  }
+
+  Future<void> _commitAlwaysOnTop(bool value) async {
+    _alwaysOnTop.value = value;
+    final problems = Map.of(_capabilities.problems)..remove('alwaysOnTop');
+    try {
+      await _storage?.set(alwaysOnTopKey, '$value');
+    } on Object catch (error) {
+      problems['alwaysOnTop'] = 'The choice was not saved: $error';
+    }
+    _rebuildCapabilities(problems: problems);
   }
 
   AlwaysOnTopPort? get _alwaysOnTopPort {

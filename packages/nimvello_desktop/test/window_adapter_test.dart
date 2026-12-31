@@ -38,6 +38,24 @@ class _FakeNativeWindow implements nativeapi.Window {
 
   bool _alwaysOnTop = false;
 
+  /// What GTK keeps on the GtkWindow and applies each time it maps it.
+  bool gtkKeepAbove = false;
+
+  /// GDK's own flag, which only changes while the window is hidden.
+  bool _gdkAbove = false;
+
+  void setGtkKeepAbove(bool above) {
+    gtkKeepAbove = above;
+    if (!isVisible) _gdkAbove = above;
+  }
+
+  /// GTK drops any other above state when it maps a window.
+  void map() {
+    isVisible = true;
+    _gdkAbove = gtkKeepAbove;
+    _alwaysOnTop = gtkKeepAbove;
+  }
+
   @override
   bool get isAlwaysOnTop => _alwaysOnTop;
 
@@ -83,6 +101,7 @@ class _FakeNativeWindow implements nativeapi.Window {
   @override
   void show() {
     showCalls++;
+    if (!isVisible) map();
   }
 
   @override
@@ -98,6 +117,8 @@ class _FakeNativeWindow implements nativeapi.Window {
   @override
   void hide() {
     hideCalls++;
+    isVisible = false;
+    gtkKeepAbove = _gdkAbove;
   }
 
   final closes = <String>[];
@@ -157,6 +178,7 @@ void main() {
         isWindows: () => windows,
         isLinux: () => linux,
         environment: environment,
+        setGtkKeepAbove: (_, above) => nativeWindow.setGtkKeepAbove(above),
       );
       await adapter.attach(onCloseRequested: () => true);
       return adapter;
@@ -193,6 +215,65 @@ void main() {
       expect(nativeWindow.isAlwaysOnTop, isTrue);
     });
 
+    test('a pin set before the first map survives it', () async {
+      final adapter = await attached(linux: true);
+      nativeWindow.isVisible = false;
+
+      await adapter.setAlwaysOnTop(true);
+      nativeWindow.map();
+
+      expect(nativeWindow.isAlwaysOnTop, isTrue);
+    });
+
+    for (final throughAdapter in [true, false]) {
+      test('an unpin holds through a hide and a show'
+          '${throughAdapter ? '' : ' by other code'}', () async {
+        final adapter = await attached(linux: true);
+        nativeWindow.isVisible = false;
+        await adapter.setAlwaysOnTop(true);
+        nativeWindow.map();
+        await adapter.setAlwaysOnTop(false);
+
+        throughAdapter ? await adapter.hide() : nativeWindow.hide();
+        await adapter.show(focus: true);
+
+        expect(nativeWindow.isAlwaysOnTop, isFalse);
+      });
+    }
+
+    test('an unpin from the window manager gives up the pin', () async {
+      final adapter = await attached(linux: true);
+      final lost = Completer<void>();
+      adapter.onAlwaysOnTopLost = lost.complete;
+      await adapter.setAlwaysOnTop(true);
+
+      nativeWindow.unpinFromOutside();
+      await lost.future.timeout(const Duration(seconds: 5));
+      await adapter.show(focus: true);
+      nativeWindow.map();
+
+      expect(nativeWindow.isAlwaysOnTop, isFalse);
+    });
+
+    for (final hidden in [true, false]) {
+      test('the pin stays when the state is off '
+          '${hidden ? 'while hidden' : 'only for a moment'}', () async {
+        final adapter = await attached(linux: true);
+        var lost = 0;
+        adapter.onAlwaysOnTopLost = () => lost++;
+        await adapter.setAlwaysOnTop(true);
+
+        nativeWindow.isVisible = !hidden;
+        nativeWindow.unpinFromOutside();
+        if (!hidden) nativeWindow.isAlwaysOnTop = true;
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        nativeWindow.map();
+
+        expect(lost, 0);
+        expect(nativeWindow.isAlwaysOnTop, isTrue);
+      });
+    }
+
     test('pins again when shown', () async {
       final adapter = await attached();
       await adapter.setAlwaysOnTop(true);
@@ -204,18 +285,15 @@ void main() {
     });
 
     for (final windows in [true, false]) {
-      test(
-        'an unpin from outside is '
-        '${windows ? 'undone on Windows' : 'left alone elsewhere'}',
-        () async {
-          final adapter = await attached(windows: windows);
-          await adapter.setAlwaysOnTop(true);
+      test('an unpin from outside is '
+          '${windows ? 'undone on Windows' : 'left alone on macOS'}', () async {
+        final adapter = await attached(windows: windows);
+        await adapter.setAlwaysOnTop(true);
 
-          nativeWindow.unpinFromOutside();
+        nativeWindow.unpinFromOutside();
 
-          expect(nativeWindow.isAlwaysOnTop, windows);
-        },
-      );
+        expect(nativeWindow.isAlwaysOnTop, windows);
+      });
     }
 
     test('does not pin a window that the user did not pin', () async {

@@ -49,6 +49,19 @@ void main() {
       expect(service.capabilities.alwaysOnTop, isTrue);
     });
 
+    test('an unpin from outside the app is saved', () async {
+      final service = build();
+      await service.initialize();
+      await service.setAlwaysOnTop(true);
+
+      window.alwaysOnTop = false;
+      window.onAlwaysOnTopLost!();
+      await pumpEventQueue();
+
+      expect(service.alwaysOnTop.value, isFalse);
+      expect(storage.values[_key], 'false');
+    });
+
     test('reapplies a saved pin at initialize, and only a pin', () async {
       storage.values[_key] = 'true';
       final service = build();

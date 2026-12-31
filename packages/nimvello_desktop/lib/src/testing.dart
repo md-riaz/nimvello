@@ -29,6 +29,10 @@ class FakeWindowPort
   bool Function()? onCloseRequested;
   @override
   void Function()? onForcedClose;
+
+  /// Set [alwaysOnTop] to `false` and call this to unpin from outside the app.
+  @override
+  void Function()? onAlwaysOnTopLost;
   WindowBounds? currentBounds;
   List<Rect> workAreas = const [];
   Size? minimumSize;

@@ -19,7 +19,7 @@
 ### Added
 
 - `nimvello_desktop`: the user can pin the window above other windows, with `DesktopService.setAlwaysOnTop`, `alwaysOnTop`, `AlwaysOnTopButton` and `TitleBarFrame(showAlwaysOnTopButton: true)`. The choice is restored at the next launch. See [Always on top](docs/packages/desktop.md#always-on-top).
-- `nimvello_media`: on Windows, the file dialog is owned by the app window, so it can't open behind it.
+- `nimvello_media`: on Windows, the file dialog is owned by the window in front when it opens. After a click in the app that is the app window, so the dialog opens above it, also when it is always on top.
 - `FakeNav` and `NavCall` in `package:nimvello/testing.dart`, `Nimvello.boot(nav:)` and `testBoot(nav:)`, and `arguments` and `parameters` on `Nimvello.nav`.
 - `ApiClient`, the contract of `Nimvello.api`, and `FakeApiClient` in `package:nimvello_http/testing.dart` and `package:nimvello/testing.dart`. Install it with `Nimvello.testBoot(api:)`; `Nimvello.boot(api:)` takes any client. `ApiRepository` and `LaravelMediaAdapter` take one as `api:`. `ApiResponse.body` is the whole decoded answer, and `addInterceptor` ignores an interceptor that the client already has.
 - `NimvelloStorage`, the storage contract, `StorageException`, and `FakeStorage` in `package:nimvello/testing.dart` and `package:nimvello_storage/testing.dart`.
