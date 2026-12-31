@@ -26,6 +26,10 @@ import 'media_picker.dart';
 class MediaService extends GetxService implements MediaPicker {
   final _img = ImagePicker();
 
+  // Owned by the app window, so the dialog opens above it even when the window
+  // is kept on top.
+  static const _windowsOptions = WindowsOptions(lockParentWindow: true);
+
   @override
   Future<MediaAttachment?> pickImage({
     ImageSource source = ImageSource.gallery,
@@ -65,6 +69,7 @@ class MediaService extends GetxService implements MediaPicker {
     final f = await FilePicker.pickFile(
       type: allowedExtensions != null ? FileType.custom : type,
       allowedExtensions: allowedExtensions,
+      windowsOptions: _windowsOptions,
     );
     if (f == null) return null;
     return await _file(f);
@@ -78,6 +83,7 @@ class MediaService extends GetxService implements MediaPicker {
     final files = await FilePicker.pickFiles(
       type: allowedExtensions != null ? FileType.custom : type,
       allowedExtensions: allowedExtensions,
+      windowsOptions: _windowsOptions,
     );
     return await Future.wait(files.map(_file));
   });

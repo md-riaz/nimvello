@@ -384,6 +384,50 @@ display data, valid saved coordinates are restored as supplied.
 
 Custom setups can pass any `DesktopStoragePort` implementation to the coordinator, or omit the `storage` parameter to disable persistence.
 
+## Always on top
+
+The user can pin the window above other windows. `alwaysOnTop` is a
+`ValueListenable<bool>` with the state, and `setAlwaysOnTop` changes it:
+
+```dart
+if (NimvelloDesktop.capabilities.alwaysOnTop) {
+  await NimvelloDesktop.setAlwaysOnTop(!NimvelloDesktop.alwaysOnTop.value);
+}
+```
+
+`setAlwaysOnTop` throws `UnsupportedError` where the capability is `false`, and
+when the platform ignores the change. The state and the saved choice then stay
+as they were.
+
+The choice is saved through `DesktopStoragePort` under
+`nimvello_desktop.always_on_top`, whatever `persistWindowBounds` says, and
+`initialize()` reapplies a saved pin before the first frame. A choice that can't
+be restored or saved is listed in `capabilities.problems['alwaysOnTop']`.
+
+Put `AlwaysOnTopButton` in your own title bar, or set
+`showAlwaysOnTopButton: true` on `TitleBarFrame` to have it left of Minimize.
+The frame draws a title bar only in
+[the Windows 10 caption fallback](#windows-10-caption-color-fallback), so where
+the system draws the title bar, as on Windows 11, use the button in your own UI.
+The button shows the state, reports it to assistive technology as a toggle, needs
+no `Overlay`, and renders nothing where pinning is unsupported.
+
+| Platform | Behavior |
+|---|---|
+| Windows | Topmost window. It is pinned again if other code unpins it, such as `windows_single_instance` when a second launch brings the window forward |
+| macOS | Floating window level, suspended while the window is full screen |
+| Linux, X11 | A request to the window manager, which may ignore it |
+| Linux, Wayland | Unsupported |
+| Other platforms | Unsupported |
+
+The window stays pinned through `show`, `hide`, compact mode and hiding to the
+tray. A file dialog of [`nimvello_media`](media.md) opens above it on Windows.
+A dialog of your own has to be owned by the app window to do that.
+
+A custom `WindowPort` supports pinning by implementing `AlwaysOnTopPort`.
+Custom `DesktopService` implementations implement `alwaysOnTop` and
+`setAlwaysOnTop`.
+
 ## Windows startup
 
 By default, a Flutter app on Windows shows nothing until its first frame, and a second launch starts a whole engine before Dart finds out that the app is already running. Four calls in your runner change that:
@@ -858,7 +902,7 @@ The widget test for this layout resizes the window 120 times and checks that the
 
 Import `package:nimvello_desktop/nimvello_desktop.dart` — it exports in-memory fakes of the ports below. `FakeOsPermissions` is in `package:nimvello_desktop/testing.dart`.
 
-- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, button visibility, and `dockIconVisible`; call `onForcedClose` to send a forced close
+- `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, button visibility, `dockIconVisible`, and `alwaysOnTop` (set `supportsAlwaysOnTop` or `ignoreAlwaysOnTop` to simulate a platform that can't pin); call `onForcedClose` to send a forced close
 - `FakeTrayPort` — exposes `onActivate`/`onShow`/`onQuit` triggers; tracks `iconAsset`, `isTemplate`, `tooltip`, `menuItems`
 - `FakeAutoStartPort` — in-memory enabled flag
 - `FakeSingleInstancePort` — controllable claim success
@@ -866,7 +910,7 @@ Import `package:nimvello_desktop/nimvello_desktop.dart` — it exports in-memory
 - `FakeLinkPort` — settable initial link and stream
 - `FakePowerPort` — emits power signals on demand
 - `FakeHotkeyPort` — simulates registrations, conflicts, and `trigger()`/`press()`/`release()` signals
-- `FakeDesktopStoragePort` — `Map<String, String>` backed storage
+- `FakeDesktopStoragePort` — `Map<String, String>` backed storage with controllable failures
 - `FakeSessionMarkerPort` — in-memory session record with a write history and controllable failures
 - `FakeSessionEndPort` — ends the session as a shutdown or an installer does
 - `FakeForegroundAppPort` — controllable foreground status and `ForegroundTarget`

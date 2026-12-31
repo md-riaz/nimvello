@@ -73,6 +73,9 @@ class DesktopCoordinator implements DesktopService {
 
   /// Storage key under which the window bounds are saved.
   static const boundsKey = 'velora_desktop.window_bounds';
+
+  /// Storage key under which the always-on-top choice is saved.
+  static const alwaysOnTopKey = 'nimvello_desktop.always_on_top';
   final DateTime Function() _now;
 
   late final StreamController<DesktopEvent> _events =
@@ -103,7 +106,11 @@ class DesktopCoordinator implements DesktopService {
   late Size? _startupMinimumSize = config.minimumSize;
   WindowBounds? _normalBounds;
   Future<void> _compactToggle = Future<void>.value();
-  Future<void> _titleBarUpdate = Future<void>.value();
+
+  /// Orders the title bar and always-on-top changes, which both rewrite
+  /// [DesktopCapabilities.problems].
+  Future<void> _windowUpdate = Future<void>.value();
+  final ValueNotifier<bool> _alwaysOnTop = ValueNotifier<bool>(false);
   Future<void> _hotkeyUpdate = Future<void>.value();
   final Map<String, HotkeyDefinition> _desiredHotkeys = {};
   final Map<String, HotkeyDefinition> _registeredHotkeys = {};
@@ -269,6 +276,7 @@ class DesktopCoordinator implements DesktopService {
         });
       }
       await _restoreBounds();
+      await _restoreAlwaysOnTop(problems);
       if (config.titleBarStyle != TitleBarStyle.normal) {
         await attempt('titleBarStyle', () async {
           await _window.setTitleBarStyle(config.titleBarStyle);
@@ -321,6 +329,7 @@ class DesktopCoordinator implements DesktopService {
       clipboardPaste: _clipboard != null,
       textInjection: _textInjection != null,
       secureFieldGuard: _secureField != null,
+      alwaysOnTop: window && _alwaysOnTopPort != null,
       titleBarCaptionMode: _titleBarCaptionMode,
       problems: Map.unmodifiable(problems),
     );
@@ -443,6 +452,7 @@ class DesktopCoordinator implements DesktopService {
       textInjection: current.textInjection,
       secureFieldGuard: current.secureFieldGuard,
       overlay: _overlayReady,
+      alwaysOnTop: current.alwaysOnTop,
       titleBarCaptionMode: _titleBarCaptionMode,
       // The window phase and later title bar changes reported theirs already.
       problems: Map.unmodifiable({...current.problems, ...problems}),
@@ -530,8 +540,56 @@ class DesktopCoordinator implements DesktopService {
   }
 
   @override
+  ValueListenable<bool> get alwaysOnTop => _alwaysOnTop;
+
+  @override
+  Future<void> setAlwaysOnTop(bool value) {
+    final next = _windowUpdate.then((_) async {
+      await initializeWindow();
+      if (_disposed) return;
+      final port = _capabilities.alwaysOnTop ? _alwaysOnTopPort : null;
+      if (port == null) {
+        throw UnsupportedError('Always on top is not available');
+      }
+      await port.setAlwaysOnTop(value);
+      _alwaysOnTop.value = value;
+      final problems = Map.of(_capabilities.problems)..remove('alwaysOnTop');
+      try {
+        await _storage?.set(alwaysOnTopKey, '$value');
+      } on Object catch (error) {
+        problems['alwaysOnTop'] = 'The choice was not saved: $error';
+      }
+      _rebuildCapabilities(problems: problems);
+    });
+    _windowUpdate = next.catchError((_) {});
+    return next;
+  }
+
+  AlwaysOnTopPort? get _alwaysOnTopPort {
+    final window = _window;
+    if (window is! AlwaysOnTopPort) return null;
+    final port = window as AlwaysOnTopPort;
+    return port.supportsAlwaysOnTop ? port : null;
+  }
+
+  Future<void> _restoreAlwaysOnTop(Map<String, String> problems) async {
+    try {
+      if (await _storage?.get(alwaysOnTopKey) != 'true') return;
+      final port = _alwaysOnTopPort;
+      if (port == null) {
+        problems['alwaysOnTop'] = 'Not supported on this platform.';
+        return;
+      }
+      await port.setAlwaysOnTop(true);
+      _alwaysOnTop.value = true;
+    } on Object catch (error) {
+      problems['alwaysOnTop'] = '$error';
+    }
+  }
+
+  @override
   Future<void> setTitleBarStyle(TitleBarStyle style) {
-    final next = _titleBarUpdate.then((_) async {
+    final next = _windowUpdate.then((_) async {
       await initializeWindow();
       if (_disposed) return;
       try {
@@ -551,13 +609,13 @@ class DesktopCoordinator implements DesktopService {
         _updateTitleBarCapabilities(Map.of(_capabilities.problems));
       }
     });
-    _titleBarUpdate = next.catchError((_) {});
+    _windowUpdate = next.catchError((_) {});
     return next;
   }
 
   @override
   Future<void> setTitleBarTheme(TitleBarTheme? theme) =>
-      _titleBarUpdate = _titleBarUpdate.then((_) => _applyTitleBarTheme(theme));
+      _windowUpdate = _windowUpdate.then((_) => _applyTitleBarTheme(theme));
 
   Future<void> _applyTitleBarTheme(TitleBarTheme? theme) async {
     await initializeWindow();
@@ -592,6 +650,7 @@ class DesktopCoordinator implements DesktopService {
       textInjection: current.textInjection,
       secureFieldGuard: current.secureFieldGuard,
       overlay: current.overlay,
+      alwaysOnTop: current.alwaysOnTop,
       titleBarCaptionMode: _titleBarCaptionMode,
       problems: problems == null
           ? current.problems
@@ -1099,7 +1158,7 @@ class DesktopCoordinator implements DesktopService {
     try {
       await _initializingWindow;
       await _initializing;
-      await _titleBarUpdate;
+      await _windowUpdate;
       await _hotkeyUpdate;
     } on Object {
       // Initialization may have failed; still clean up whatever was set up.
@@ -1123,6 +1182,7 @@ class DesktopCoordinator implements DesktopService {
     _hotkeysAvailable = false;
     _overlayReady = false;
     _titleBarNotifier.dispose();
+    _alwaysOnTop.dispose();
     await _events.close();
   }
 

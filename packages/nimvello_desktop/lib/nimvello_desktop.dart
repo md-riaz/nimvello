@@ -37,5 +37,6 @@ export 'src/plugin.dart';
 export 'src/overlay/adapter.dart';
 export 'src/overlay/overlay_hud.dart';
 export 'src/overlay/surface.dart' show OverlayWindowSurface;
+export 'src/widgets/always_on_top_button.dart';
 export 'src/widgets/rail_layout.dart';
 export 'src/widgets/title_bar_frame.dart';

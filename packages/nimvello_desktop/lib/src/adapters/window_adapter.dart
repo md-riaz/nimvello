@@ -17,7 +17,8 @@ import '../startup.dart';
 ///
 /// window_manager 0.6 re-exports [nativeapi.WindowManager] — we go through
 /// nativeapi directly so the adapter has no dependency on the legacy surface.
-class WindowManagerAdapter implements WindowPort, DisplayPort, ForcedClosePort {
+class WindowManagerAdapter
+    implements WindowPort, DisplayPort, ForcedClosePort, AlwaysOnTopPort {
   WindowManagerAdapter({
     @visibleForTesting nativeapi.Window? Function()? getCurrentWindow,
     @visibleForTesting int attachMaxAttempts = 10,
@@ -26,11 +27,14 @@ class WindowManagerAdapter implements WindowPort, DisplayPort, ForcedClosePort {
     @visibleForTesting this._isMacOS,
     @visibleForTesting this._isWindows = _defaultIsWindows,
     @visibleForTesting this._setMacosDockIconVisible,
+    @visibleForTesting this._isLinux = _defaultIsLinux,
+    @visibleForTesting Map<String, String>? environment,
   }) : assert(attachMaxAttempts >= 1),
        assert(!attachRetryDelay.isNegative),
        _getCurrentWindow = getCurrentWindow ?? _findMainWindow,
        _attachMaxAttempts = attachMaxAttempts,
-       _attachRetryDelay = attachRetryDelay;
+       _attachRetryDelay = attachRetryDelay,
+       _environment = environment ?? Platform.environment;
 
   static const _channel = MethodChannel(DesktopStartup.channelName);
   static const _closes = MethodChannel('${DesktopStartup.channelName}/close');
@@ -42,6 +46,13 @@ class WindowManagerAdapter implements WindowPort, DisplayPort, ForcedClosePort {
   final bool Function()? _isMacOS;
   final bool Function() _isWindows;
   final bool Function(bool visible)? _setMacosDockIconVisible;
+  final bool Function() _isLinux;
+  final Map<String, String> _environment;
+
+  /// An X11 window manager applies the state after the call returns.
+  static const _readBackAttempts = 10;
+  static const _readBackDelay = Duration(milliseconds: 20);
+  bool _pinned = false;
   nativeapi.Window? _window;
   bool Function()? _onCloseRequested;
   @override
@@ -52,6 +63,8 @@ class WindowManagerAdapter implements WindowPort, DisplayPort, ForcedClosePort {
   int _attachGeneration = 0;
 
   static bool _defaultIsWindows() => Platform.isWindows;
+
+  static bool _defaultIsLinux() => Platform.isLinux;
 
   /// On Windows, `getCurrent` answers with the foreground window of the
   /// process, which is the native startup window until the first frame. So this
@@ -95,7 +108,11 @@ class WindowManagerAdapter implements WindowPort, DisplayPort, ForcedClosePort {
 
     _window = resolved;
     _listenerId = resolved.addListener((event) {
-      if (event is nativeapi.WindowCloseRequestedEvent) {
+      if (event is nativeapi.WindowPropertyChangedEvent) {
+        if (event.property == nativeapi.WindowProperty.alwaysOnTop) {
+          _keepPinned();
+        }
+      } else if (event is nativeapi.WindowCloseRequestedEvent) {
         // Windows also reports a session end as a close that cannot be
         // refused, even while another app can still cancel the shutdown. The
         // app must neither quit nor hide then. A forced close arrives through
@@ -112,6 +129,47 @@ class WindowManagerAdapter implements WindowPort, DisplayPort, ForcedClosePort {
       await _holdClose(true);
     }
     return true;
+  }
+
+  /// Pins again after somebody else unpinned the window. `windows_single_instance`
+  /// does that when it brings the window to the front, and so do some runners.
+  /// Windows only: on Linux the window manager's menu unpins for the user.
+  void _keepPinned() {
+    final w = _window;
+    if (_pinned && _isWindows() && w != null && !w.isAlwaysOnTop) {
+      w.isAlwaysOnTop = true;
+    }
+  }
+
+  // Wayland has no way for a window to ask to be above the others.
+  @override
+  bool get supportsAlwaysOnTop =>
+      !_isLinux() ||
+      (_environment['WAYLAND_DISPLAY'] ?? '').isEmpty ||
+      (_environment['GDK_BACKEND'] ?? '').startsWith('x11');
+
+  @override
+  Future<void> setAlwaysOnTop(bool value) async {
+    final w = _window;
+    if (w == null || !supportsAlwaysOnTop) {
+      throw UnsupportedError('Always on top is not available.');
+    }
+    final previous = w.isAlwaysOnTop;
+    final wasPinned = _pinned;
+    _pinned = value;
+    w.isAlwaysOnTop = value;
+    // A hidden GTK window takes the state when it is mapped, so there is
+    // nothing to read back yet, as before the first frame.
+    if (_isLinux() && !w.isVisible) return;
+    for (var attempt = 1; w.isAlwaysOnTop != value; attempt++) {
+      if (attempt == _readBackAttempts) {
+        _pinned = wasPinned;
+        w.isAlwaysOnTop = previous;
+        throw UnsupportedError('The platform ignored always on top.');
+      }
+      await Future<void>.delayed(_readBackDelay);
+      if (!identical(w, _window)) return;
+    }
   }
 
   /// While held, the native plugin reports a `WM_CLOSE` instead of letting it
@@ -141,6 +199,8 @@ class WindowManagerAdapter implements WindowPort, DisplayPort, ForcedClosePort {
     } else {
       w.showInactive();
     }
+    // GTK can lose the state while the window is hidden.
+    if (_pinned) w.isAlwaysOnTop = true;
   }
 
   @override
@@ -322,5 +382,6 @@ class WindowManagerAdapter implements WindowPort, DisplayPort, ForcedClosePort {
     _window = null;
     _titleBarTheme = null;
     _skippedTaskbar = false;
+    _pinned = false;
   }
 }

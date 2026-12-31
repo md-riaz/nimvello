@@ -83,6 +83,17 @@ abstract interface class ForcedClosePort {
   set onForcedClose(void Function()? callback);
 }
 
+/// A [WindowPort] that can keep its window above other windows.
+abstract interface class AlwaysOnTopPort {
+  /// Whether this platform honours it.
+  bool get supportsAlwaysOnTop;
+
+  /// Pins or unpins the window and reads the value back. Throws
+  /// [UnsupportedError], leaving the window as it was, when the platform ignores
+  /// the change.
+  Future<void> setAlwaysOnTop(bool value);
+}
+
 /// The app's main window.
 abstract interface class WindowPort {
   /// Starts intercepting close requests. Returns `false` when the platform has

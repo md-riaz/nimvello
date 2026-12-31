@@ -42,6 +42,17 @@ The [native widget table](../packages/ui.md#deleted-wrappers) lists the deleted 
 
 Without a mounted navigator, `to`, `off`, `offAll` and `back` throw a `NavigationException`. Before, they did nothing in GetX test mode and threw a `String` otherwise. In a test without widgets, boot with `Nimvello.testBoot(nav: FakeNav())`.
 
+## Desktop
+
+`DesktopService` has two new members. A class that implements it adds them:
+
+| Member | Without pinning support |
+|---|---|
+| `ValueListenable<bool> get alwaysOnTop` | a `ValueNotifier(false)` |
+| `Future<void> setAlwaysOnTop(bool value)` | throw `UnsupportedError` |
+
+A custom `WindowPort` needs no change; it implements `AlwaysOnTopPort` to support pinning. See [Always on top](../packages/desktop.md#always-on-top).
+
 ## Media
 
 | Before | Now |

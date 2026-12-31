@@ -31,6 +31,35 @@ class _FakeNativeWindow implements nativeapi.Window {
   bool isVisibleInTaskbar = true;
 
   @override
+  bool isVisible = true;
+
+  /// Set to `true` to simulate a platform that ignores the change.
+  bool ignoreAlwaysOnTop = false;
+
+  bool _alwaysOnTop = false;
+
+  @override
+  bool get isAlwaysOnTop => _alwaysOnTop;
+
+  @override
+  set isAlwaysOnTop(bool value) {
+    if (!ignoreAlwaysOnTop) _alwaysOnTop = value;
+  }
+
+  /// Somebody outside the adapter unpins the window.
+  void unpinFromOutside() {
+    _alwaysOnTop = false;
+    for (final cb in List.of(listeners.values)) {
+      cb(
+        const nativeapi.WindowPropertyChangedEvent(
+          windowId: 1,
+          property: nativeapi.WindowProperty.alwaysOnTop,
+        ),
+      );
+    }
+  }
+
+  @override
   nativeapi.Rectangle bounds = const nativeapi.Rectangle(
     x: 100,
     y: 120,
@@ -114,6 +143,107 @@ class _FakeNativeWindow implements nativeapi.Window {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('WindowManagerAdapter always on top', () {
+    late _FakeNativeWindow nativeWindow;
+
+    Future<WindowManagerAdapter> attached({
+      bool windows = false,
+      bool linux = false,
+      Map<String, String> environment = const {},
+    }) async {
+      final adapter = WindowManagerAdapter(
+        getCurrentWindow: () => nativeWindow,
+        isWindows: () => windows,
+        isLinux: () => linux,
+        environment: environment,
+      );
+      await adapter.attach(onCloseRequested: () => true);
+      return adapter;
+    }
+
+    setUp(() => nativeWindow = _FakeNativeWindow());
+
+    test('sets the window and reads it back', () async {
+      final adapter = await attached();
+
+      await adapter.setAlwaysOnTop(true);
+      expect(nativeWindow.isAlwaysOnTop, isTrue);
+      await adapter.setAlwaysOnTop(false);
+      expect(nativeWindow.isAlwaysOnTop, isFalse);
+    });
+
+    test('throws when the platform ignores the change', () async {
+      final adapter = await attached();
+      nativeWindow.ignoreAlwaysOnTop = true;
+
+      await expectLater(adapter.setAlwaysOnTop(true), throwsUnsupportedError);
+    });
+
+    test('does not read back a hidden Linux window', () async {
+      final adapter = await attached(linux: true);
+      nativeWindow
+        ..isVisible = false
+        ..ignoreAlwaysOnTop = true;
+
+      await adapter.setAlwaysOnTop(true);
+      nativeWindow.ignoreAlwaysOnTop = false;
+      await adapter.show(focus: true);
+
+      expect(nativeWindow.isAlwaysOnTop, isTrue);
+    });
+
+    test('pins again when shown', () async {
+      final adapter = await attached();
+      await adapter.setAlwaysOnTop(true);
+      nativeWindow.isAlwaysOnTop = false;
+
+      await adapter.show(focus: false);
+
+      expect(nativeWindow.isAlwaysOnTop, isTrue);
+    });
+
+    for (final windows in [true, false]) {
+      test(
+        'an unpin from outside is '
+        '${windows ? 'undone on Windows' : 'left alone elsewhere'}',
+        () async {
+          final adapter = await attached(windows: windows);
+          await adapter.setAlwaysOnTop(true);
+
+          nativeWindow.unpinFromOutside();
+
+          expect(nativeWindow.isAlwaysOnTop, windows);
+        },
+      );
+    }
+
+    test('does not pin a window that the user did not pin', () async {
+      final adapter = await attached(windows: true);
+      await adapter.setAlwaysOnTop(true);
+      await adapter.setAlwaysOnTop(false);
+
+      nativeWindow.unpinFromOutside();
+      await adapter.show(focus: true);
+
+      expect(nativeWindow.isAlwaysOnTop, isFalse);
+    });
+
+    test('is not supported on Wayland', () async {
+      Future<bool> supported(Map<String, String> environment) async =>
+          (await attached(
+            linux: true,
+            environment: environment,
+          )).supportsAlwaysOnTop;
+
+      expect(await supported({'WAYLAND_DISPLAY': 'wayland-0'}), isFalse);
+      expect(
+        await supported({'WAYLAND_DISPLAY': 'wayland-0', 'GDK_BACKEND': 'x11'}),
+        isTrue,
+      );
+      expect(await supported({}), isTrue);
+    });
+  });
 
   group('WindowManagerAdapter.attach', () {
     test('retries until native window becomes available', () async {

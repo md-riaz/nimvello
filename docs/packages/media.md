@@ -39,6 +39,10 @@ should handle both, for example with `Nimvello.api.upload(bytes: ...)` or
 `filePath:`. A file picked on another platform without a local path is read
 into `bytes` too. Build one yourself with `MediaAttachment.memory`.
 
+On Windows, the dialog of `pickFile` and `pickFiles` is owned by the app window,
+so it opens above it, also when the window is
+[always on top](desktop.md#always-on-top).
+
 ## Attachments and uploads
 
 Use `AttachmentsMixin` in your controller to track attachment status,

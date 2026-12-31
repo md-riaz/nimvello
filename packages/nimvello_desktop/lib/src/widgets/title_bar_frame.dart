@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
@@ -9,6 +8,8 @@ import 'package:nativeapi_flutter/nativeapi_flutter.dart'
 
 import '../service.dart';
 import '../facade.dart';
+import 'always_on_top_button.dart';
+import 'caption_button.dart';
 
 /// Window operations used by [TitleBarFrame] when rendering the
 /// Flutter-based caption fallback.
@@ -165,6 +166,7 @@ class TitleBarFrame extends StatefulWidget {
     this.height = 32,
     this.service,
     this.windowActions,
+    this.showAlwaysOnTopButton = false,
   });
 
   /// The application content rendered below the fallback caption bar.
@@ -182,6 +184,11 @@ class TitleBarFrame extends StatefulWidget {
 
   /// Optional window action delegate for testing.
   final TitleBarWindowActions? windowActions;
+
+  /// Whether the fallback caption bar has an [AlwaysOnTopButton] left of
+  /// Minimize. The bar, and so the button, exists only in
+  /// [TitleBarCaptionMode.flutterFallback].
+  final bool showAlwaysOnTopButton;
 
   @override
   State<TitleBarFrame> createState() => _TitleBarFrameState();
@@ -330,18 +337,24 @@ class _TitleBarFrameState extends State<TitleBarFrame> {
         child: Row(
           children: [
             Expanded(child: dragArea),
-            _NimvelloCaptionButton(
+            if (widget.showAlwaysOnTopButton)
+              AlwaysOnTopButton(
+                service: service,
+                color: foreground,
+                height: widget.height,
+              ),
+            CaptionButton(
               label: 'Minimize',
-              kind: _CaptionButtonKind.minimize,
+              kind: CaptionButtonKind.minimize,
               foreground: foreground,
               height: widget.height,
               onPressed: _actions.minimize,
             ),
-            _NimvelloCaptionButton(
+            CaptionButton(
               label: _isMaximized ? 'Restore' : 'Maximize',
               kind: _isMaximized
-                  ? _CaptionButtonKind.restore
-                  : _CaptionButtonKind.maximize,
+                  ? CaptionButtonKind.restore
+                  : CaptionButtonKind.maximize,
               foreground: foreground,
               height: widget.height,
               onPressed: () {
@@ -353,9 +366,9 @@ class _TitleBarFrameState extends State<TitleBarFrame> {
                 scheduleMicrotask(() => _syncWindowState(notify: true));
               },
             ),
-            _NimvelloCaptionButton(
+            CaptionButton(
               label: 'Close',
-              kind: _CaptionButtonKind.close,
+              kind: CaptionButtonKind.close,
               foreground: foreground,
               height: widget.height,
               isClose: true,
@@ -396,172 +409,4 @@ class _TitleBarFrameState extends State<TitleBarFrame> {
 
     return content;
   }
-}
-
-enum _CaptionButtonKind { minimize, maximize, restore, close }
-
-class _NimvelloCaptionButton extends StatefulWidget {
-  const _NimvelloCaptionButton({
-    required this.label,
-    required this.kind,
-    required this.foreground,
-    required this.height,
-    required this.onPressed,
-    this.isClose = false,
-  });
-
-  final String label;
-  final _CaptionButtonKind kind;
-  final Color foreground;
-  final double height;
-  final VoidCallback onPressed;
-  final bool isClose;
-
-  @override
-  State<_NimvelloCaptionButton> createState() => _NimvelloCaptionButtonState();
-}
-
-class _NimvelloCaptionButtonState extends State<_NimvelloCaptionButton> {
-  bool _hovered = false;
-  bool _focused = false;
-  bool _pressed = false;
-
-  static final Map<ShortcutActivator, Intent> _shortcuts = {
-    const SingleActivator(LogicalKeyboardKey.enter): const ActivateIntent(),
-    const SingleActivator(LogicalKeyboardKey.space): const ActivateIntent(),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final active = _hovered || _focused;
-    final Color bg;
-    final Color iconColor;
-    if (widget.isClose) {
-      if (_pressed) {
-        bg = const Color(0xFFB3261E);
-        iconColor = const Color(0xFFFFFFFF);
-      } else if (active) {
-        bg = const Color(0xFFC42B1C);
-        iconColor = const Color(0xFFFFFFFF);
-      } else {
-        bg = const Color(0x00000000);
-        iconColor = widget.foreground;
-      }
-    } else {
-      if (_pressed) {
-        bg = widget.foreground.withValues(alpha: 0.14);
-      } else if (active) {
-        bg = widget.foreground.withValues(alpha: 0.08);
-      } else {
-        bg = const Color(0x00000000);
-      }
-      iconColor = widget.foreground;
-    }
-
-    return Semantics(
-      button: true,
-      enabled: true,
-      label: widget.label,
-      child: FocusableActionDetector(
-        shortcuts: _shortcuts,
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              widget.onPressed();
-              return null;
-            },
-          ),
-        },
-        onShowHoverHighlight: (value) {
-          if (_hovered != value) setState(() => _hovered = value);
-        },
-        onShowFocusHighlight: (value) {
-          if (_focused != value) setState(() => _focused = value);
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapCancel: () => setState(() => _pressed = false),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTap: widget.onPressed,
-          child: Container(
-            width: 46,
-            height: widget.height,
-            decoration: BoxDecoration(
-              color: bg,
-              border: _focused
-                  ? Border.all(
-                      color: widget.foreground.withValues(alpha: 0.65),
-                      width: 1.5,
-                    )
-                  : null,
-            ),
-            child: Center(
-              child: CustomPaint(
-                size: const Size(10, 10),
-                painter: _CaptionIconPainter(widget.kind, iconColor),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CaptionIconPainter extends CustomPainter {
-  const _CaptionIconPainter(this.kind, this.color);
-
-  final _CaptionButtonKind kind;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.0
-      ..style = PaintingStyle.stroke;
-
-    switch (kind) {
-      case _CaptionButtonKind.minimize:
-        final y = size.height / 2;
-        canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-      case _CaptionButtonKind.maximize:
-        canvas.drawRect(
-          Rect.fromLTWH(0.5, 0.5, size.width - 1, size.height - 1),
-          paint,
-        );
-      case _CaptionButtonKind.restore:
-        // Back square (top-right)
-        canvas.drawPath(
-          Path()
-            ..moveTo(2.5, 2.5)
-            ..lineTo(2.5, 0.5)
-            ..lineTo(size.width - 0.5, 0.5)
-            ..lineTo(size.width - 0.5, size.height - 2.5)
-            ..lineTo(size.width - 2.5, size.height - 2.5),
-          paint,
-        );
-        // Front square (bottom-left)
-        canvas.drawRect(
-          Rect.fromLTWH(0.5, 2.5, size.width - 3, size.height - 3),
-          paint,
-        );
-      case _CaptionButtonKind.close:
-        canvas.drawLine(
-          const Offset(0.5, 0.5),
-          Offset(size.width - 0.5, size.height - 0.5),
-          paint,
-        );
-        canvas.drawLine(
-          Offset(size.width - 0.5, 0.5),
-          Offset(0.5, size.height - 0.5),
-          paint,
-        );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _CaptionIconPainter oldDelegate) =>
-      oldDelegate.kind != kind || oldDelegate.color != color;
 }

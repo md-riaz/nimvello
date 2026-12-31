@@ -219,6 +219,7 @@ final class DesktopCapabilities {
     this.textInjection = false,
     this.secureFieldGuard = false,
     this.overlay = false,
+    this.alwaysOnTop = false,
     this.titleBarCaptionMode = TitleBarCaptionMode.system,
     this.problems = const {},
     this.hotkeyConflicts = const {},
@@ -252,6 +253,9 @@ final class DesktopCapabilities {
   /// Non-activating floating overlay / HUD window.
   final bool overlay;
 
+  /// Keeping the window above other windows.
+  final bool alwaysOnTop;
+
   /// Active caption coloring implementation.
   final TitleBarCaptionMode titleBarCaptionMode;
 
@@ -274,6 +278,7 @@ final class DesktopCapabilities {
       'foregroundDetection: $foregroundDetection, '
       'clipboardPaste: $clipboardPaste, textInjection: $textInjection, '
       'secureFieldGuard: $secureFieldGuard, overlay: $overlay, '
+      'alwaysOnTop: $alwaysOnTop, '
       'titleBarCaptionMode: $titleBarCaptionMode, '
       'lockEvents: $lockEvents, problems: $problems, '
       'hotkeyConflicts: $hotkeyConflicts)';
@@ -315,6 +320,17 @@ abstract interface class DesktopService {
 
   /// Toggles between normal window bounds and [compactSize].
   Future<void> toggleCompactWindow(Size compactSize);
+
+  /// Whether the window is pinned above other windows.
+  ValueListenable<bool> get alwaysOnTop;
+
+  /// Pins or unpins the window, and saves the choice for the next launch, where
+  /// [initialize] reapplies it. A save that fails is listed in
+  /// [DesktopCapabilities.problems] under `alwaysOnTop`.
+  ///
+  /// Throws [UnsupportedError] when [DesktopCapabilities.alwaysOnTop] is `false`
+  /// or the platform ignores the change.
+  Future<void> setAlwaysOnTop(bool value);
 
   /// Updates the title bar style.
   Future<void> setTitleBarStyle(TitleBarStyle style);
