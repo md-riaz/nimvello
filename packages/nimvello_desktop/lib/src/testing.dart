@@ -18,7 +18,8 @@ import 'input/text_injection.dart';
 import 'overlay/overlay_hud.dart';
 
 /// In-memory [WindowPort].
-class FakeWindowPort implements WindowPort, DisplayPort, ForcedClosePort {
+class FakeWindowPort
+    implements WindowPort, DisplayPort, ForcedClosePort, AlwaysOnTopPort {
   bool attached = false;
   bool visible = true;
   bool focused = true;
@@ -28,6 +29,10 @@ class FakeWindowPort implements WindowPort, DisplayPort, ForcedClosePort {
   bool Function()? onCloseRequested;
   @override
   void Function()? onForcedClose;
+
+  /// Set [alwaysOnTop] to `false` and call this to unpin from outside the app.
+  @override
+  void Function()? onAlwaysOnTopLost;
   WindowBounds? currentBounds;
   List<Rect> workAreas = const [];
   Size? minimumSize;
@@ -40,6 +45,24 @@ class FakeWindowPort implements WindowPort, DisplayPort, ForcedClosePort {
 
   /// Set to `false` before [attach] to simulate a platform without a window.
   bool supported = true;
+
+  /// Whether the window is pinned above other windows.
+  bool alwaysOnTop = false;
+
+  /// Set to `false` before [attach] to simulate a platform that can't pin.
+  @override
+  bool supportsAlwaysOnTop = true;
+
+  /// Set to `true` to simulate a platform that ignores the change.
+  bool ignoreAlwaysOnTop = false;
+
+  @override
+  Future<void> setAlwaysOnTop(bool value) async {
+    if (!supportsAlwaysOnTop || (ignoreAlwaysOnTop && value != alwaysOnTop)) {
+      throw UnsupportedError('Always on top was not applied.');
+    }
+    alwaysOnTop = value;
+  }
 
   @override
   Future<bool> attach({required bool Function() onCloseRequested}) async {
@@ -119,11 +142,21 @@ class FakeWindowPort implements WindowPort, DisplayPort, ForcedClosePort {
 class FakeDesktopStoragePort implements DesktopStoragePort {
   final Map<String, String> values = {};
 
-  @override
-  Future<String?> get(String key) async => values[key];
+  /// Set to make reads or writes fail.
+  bool failReads = false;
+  bool failWrites = false;
 
   @override
-  Future<void> set(String key, String value) async => values[key] = value;
+  Future<String?> get(String key) async {
+    if (failReads) throw StateError('Storage is not readable');
+    return values[key];
+  }
+
+  @override
+  Future<void> set(String key, String value) async {
+    if (failWrites) throw StateError('Storage is not writable');
+    values[key] = value;
+  }
 }
 
 /// In-memory [SessionMarkerPort].

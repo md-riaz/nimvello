@@ -7,6 +7,7 @@
 - `PermissionService` is now an interface. What `Nimvello.boot` registers is an `AuthPermissionService`; code that constructed or extended `PermissionService` has to use that. `Nimvello.permission` no longer has `auth` or the `GetxService` members. See [migration](docs/migration/v-next.md#permissions).
 - The desktop permissions of the operating system are `OsPermissions`, at `NimvelloDesktop.osPermissions`, so that they aren't confused with `Nimvello.permission`. A failing platform call throws `OsPermissionException` instead of answering `unsupported` or `false`. See [migration](docs/migration/v-next.md#permissions).
 - The minimum toolchain is Flutter 3.50.0 / Dart 3.14.0.
+- `DesktopService` has two new members, `alwaysOnTop` and `setAlwaysOnTop`; a class that implements it adds them. See [Desktop](docs/migration/v-next.md#desktop).
 - `NimvelloNav` is an `abstract interface class` and no longer a `GetxService`: implement it, with `isReady`, instead of extending it. A notification tap waits for `isReady`, so a navigation of your own gets the tap that launched the app. `Nimvello.nav.guard`, `authOnly` and `guestOnly` are removed; use `Nimvello.guard`, `Nimvello.authOnly` and `Nimvello.guestOnly`. Without a mounted navigator, `Nimvello.nav` throws a `NavigationException` instead of doing nothing (or throwing a `String`). A test without widgets that reaches it needs `Nimvello.testBoot(nav: FakeNav())`. See [Navigation](docs/migration/v-next.md#navigation).
 - `Nimvello.media` is a `MediaPicker`: a failed pick throws a `MediaPickerException`, and `boot(media:)` replaces the picker instead of `Get.put<MediaService>`. `nimvello.dart` now exports `ImageSource` and `FileType`, which can clash with your own types of these names. See [Media](docs/migration/v-next.md#media).
 - `Nimvello.storage` is a `NimvelloStorage`, and `boot`, `testBoot`, `AuthService` and `OfflineRequestQueue` take one. `StorageService` implements it. See [Storage](docs/migration/v-next.md#storage).
@@ -17,6 +18,8 @@
 
 ### Added
 
+- `nimvello_desktop`: the user can pin the window above other windows, with `DesktopService.setAlwaysOnTop`, `alwaysOnTop`, `AlwaysOnTopButton` and `TitleBarFrame(showAlwaysOnTopButton: true)`. The choice is restored at the next launch. See [Always on top](docs/packages/desktop.md#always-on-top).
+- `nimvello_media`: on Windows, the file dialog is owned by the window in front when it opens. After a click in the app that is the app window, so the dialog opens above it, also when it is always on top.
 - `FakeNav` and `NavCall` in `package:nimvello/testing.dart`, `Nimvello.boot(nav:)` and `testBoot(nav:)`, and `arguments` and `parameters` on `Nimvello.nav`.
 - `ApiClient`, the contract of `Nimvello.api`, and `FakeApiClient` in `package:nimvello_http/testing.dart` and `package:nimvello/testing.dart`. Install it with `Nimvello.testBoot(api:)`; `Nimvello.boot(api:)` takes any client. `ApiRepository` and `LaravelMediaAdapter` take one as `api:`. `ApiResponse.body` is the whole decoded answer, and `addInterceptor` ignores an interceptor that the client already has.
 - `NimvelloStorage`, the storage contract, `StorageException`, and `FakeStorage` in `package:nimvello/testing.dart` and `package:nimvello_storage/testing.dart`.

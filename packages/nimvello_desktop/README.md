@@ -9,6 +9,7 @@ Desktop lifecycle for Nimvello apps: close-to-tray, single instance, protocol ac
 | Capability | Package | Port |
 |---|---|---|
 | Window close interception, show/hide, Dock policy | nativeapi 0.6.x (via window_manager 0.7) | `WindowPort` |
+| Always on top | nativeapi 0.6.x | `AlwaysOnTopPort` |
 | Tray icon (including macOS templates) and context menu | nativeapi 0.6.x (via tray_manager 0.9) | `TrayPort` |
 | Launch at login | nativeapi 0.6.x (`LaunchAtLogin`) | `AutoStartPort` |
 | Single instance | The Windows runner, or `windows_single_instance` 1.2 without its support; `nativeapi` 0.6.x + macOS reopen plugin (macOS) | `SingleInstancePort` |
@@ -70,6 +71,14 @@ desktop.events.listen((event) {
   }
 });
 ```
+
+## Always on top
+
+`setAlwaysOnTop(true)` pins the window and saves the choice; `alwaysOnTop` is the
+state. `AlwaysOnTopButton` is the control for a title bar, and
+`TitleBarFrame(showAlwaysOnTopButton: true)` adds it to the fallback caption bar.
+The constructor above saves nothing until you pass `storage:`. See
+[Always on top](../../docs/packages/desktop.md#always-on-top).
 
 ## Testing
 

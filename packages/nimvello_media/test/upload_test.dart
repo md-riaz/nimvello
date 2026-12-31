@@ -64,6 +64,18 @@ void main() {
     expect(many, hasLength(1));
   });
 
+  test('file dialogs lock their parent window on Windows', () async {
+    final previous = FilePickerPlatform.instance;
+    final picker = _WebPicker();
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = previous);
+
+    await MediaService().pickFile();
+    await MediaService().pickFiles();
+
+    expect(picker.windowsLocks, [true, true]);
+  });
+
   test('a failed pick throws and a cancelled one does not', () async {
     final previous = FilePickerPlatform.instance;
     addTearDown(() => FilePickerPlatform.instance = previous);
@@ -177,6 +189,9 @@ class _WebPicker extends FilePickerPlatform {
   final bool cancels;
   final Exception? error;
 
+  /// `lockParentWindow` of every pick, oldest first.
+  final windowsLocks = <bool>[];
+
   T _answer<T>(T value) {
     if (error case final error?) throw error;
     return value;
@@ -195,7 +210,10 @@ class _WebPicker extends FilePickerPlatform {
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
-  }) async => _answer(cancels ? null : _BlobFile());
+  }) async {
+    windowsLocks.add(windowsOptions.lockParentWindow);
+    return _answer(cancels ? null : _BlobFile());
+  }
 
   @override
   Future<List<PlatformFile>> pickFiles({
@@ -210,5 +228,8 @@ class _WebPicker extends FilePickerPlatform {
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
-  }) async => _answer([if (!cancels) _BlobFile()]);
+  }) async {
+    windowsLocks.add(windowsOptions.lockParentWindow);
+    return _answer([if (!cancels) _BlobFile()]);
+  }
 }

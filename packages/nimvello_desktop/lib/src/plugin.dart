@@ -135,6 +135,7 @@ class _InertDesktopService implements DesktopService {
   final _titleBarNotifier = ValueNotifier<int>(0);
   DesktopCapabilities _capabilities = const DesktopCapabilities();
   TitleBarTheme? _titleBarTheme;
+  final _alwaysOnTop = ValueNotifier<bool>(false);
   bool _initialized = false;
 
   @override
@@ -178,6 +179,14 @@ class _InertDesktopService implements DesktopService {
 
   @override
   Future<void> toggleCompactWindow(Size compactSize) async {}
+
+  @override
+  ValueListenable<bool> get alwaysOnTop => _alwaysOnTop;
+
+  @override
+  Future<void> setAlwaysOnTop(bool value) async {
+    throw UnsupportedError('Always on top is not available on this platform.');
+  }
 
   @override
   Future<void> setTitleBarStyle(TitleBarStyle style) async {}
@@ -292,6 +301,7 @@ class _InertDesktopService implements DesktopService {
   @override
   Future<void> dispose() async {
     _titleBarNotifier.dispose();
+    _alwaysOnTop.dispose();
     await _events.close();
   }
 }

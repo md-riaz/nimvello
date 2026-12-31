@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 import 'event.dart';
@@ -90,6 +91,11 @@ class NimvelloDesktop {
     required String id,
     Map<String, Object?> data = const {},
   }) => service.reportNotificationActivation(id: id, data: data);
+
+  static ValueListenable<bool> get alwaysOnTop => service.alwaysOnTop;
+
+  static Future<void> setAlwaysOnTop(bool value) =>
+      service.setAlwaysOnTop(value);
 
   static Future<void> setDockIconVisible(bool visible) =>
       service.setDockIconVisible(visible);
