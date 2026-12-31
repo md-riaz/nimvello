@@ -60,6 +60,22 @@ void main() {
       ]);
     });
 
+    test('a later init does not take a live press for the launch', () async {
+      listen();
+      await adapter.init();
+      // Windows reports the last press as the one that launched the app.
+      client.startupActivation = _response(
+        42,
+        actionId: 'delete',
+        payload: '{"nimvello_id":"message-42"}',
+      );
+
+      await adapter.init(); // the next login
+      await delivered();
+
+      expect(activations, isEmpty);
+    });
+
     test('keeps the launch tap for a listener that comes after init, and drops '
         'a live one nobody heard', () async {
       client.activationDuringInitialization = _response(

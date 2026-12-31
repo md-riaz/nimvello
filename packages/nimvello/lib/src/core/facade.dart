@@ -427,8 +427,9 @@ class Nimvello {
     await Future.wait([
       if (config.notifications.enabled)
         step(BootPhase.notifications, 'notifications', () async {
-          // Also false while a logout runs.
-          if (!auth.check) return;
+          // Also false while a logout runs. A guest's taps and presses, and
+          // the one that launched the app, need no user.
+          if (!auth.check) return notify.initLocal();
           await notify.initForUser(
             prompt: config.notifications.requestPermissionAfterLogin,
           );

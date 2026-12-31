@@ -68,19 +68,21 @@ class LocalNotificationsAdapter extends NimvelloPlugin
 
   final _activations = LocalNotificationActivationBuffer();
 
-  /// The client reports the launch tap at every [init], one per login.
-  bool _launchDelivered = false;
+  /// Set by the first [init], the only one that can tell what launched the app.
+  /// The client is asked again at later ones, such as at the next login, and
+  /// Windows then reports the last press made while the app ran.
+  bool _launchRead = false;
 
   @override
   Stream<LocalNotificationActivation> get activations => _activations.stream;
 
   @override
-  Future<void> init() {
+  Future<void> init() async {
     final client = _client;
     if (client is! LocalNotificationsStartupClient) {
       return client.initialize(onActivation: _onActivation);
     }
-    return client.initializeWithStartup(
+    await client.initializeWithStartup(
       onActivation: _onActivation,
       onStartupActivation:
           ({
@@ -90,8 +92,8 @@ class LocalNotificationsAdapter extends NimvelloPlugin
             String? payload,
             Map<String, dynamic> data = const {},
           }) {
-            if (_launchDelivered) return;
-            _launchDelivered = true;
+            if (_launchRead) return;
+            _launchRead = true;
             _onActivation(
               id: id,
               actionId: actionId,
@@ -102,6 +104,7 @@ class LocalNotificationsAdapter extends NimvelloPlugin
             );
           },
     );
+    _launchRead = true;
   }
 
   void _onActivation({

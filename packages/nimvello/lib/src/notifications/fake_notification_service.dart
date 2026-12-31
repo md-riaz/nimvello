@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:get/get.dart';
+import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_notifications/nimvello_notifications.dart';
 
+import 'local_notification_owner.dart';
 import 'notification_service.dart';
 
 /// A [NotificationService] that keeps everything in memory and records what
@@ -60,6 +64,13 @@ class FakeNotificationService implements NotificationService {
   final _actions = LocalNotificationActivationBuffer();
   int _ids = 0;
 
+  /// The user who showed or scheduled each local notification.
+  final _owners = <String, Object?>{};
+  bool _listening = false;
+
+  AuthService? get _auth =>
+      Get.isRegistered<AuthService>() ? Get.find<AuthService>() : null;
+
   /// The ids of the local notifications that are scheduled.
   final scheduled = <String>{};
 
@@ -67,7 +78,11 @@ class FakeNotificationService implements NotificationService {
   final tapped = <NotificationPayload>[];
 
   @override
+  Future<void> initLocal() async => _listening = true;
+
+  @override
   Future<void> initForUser({bool prompt = true}) async {
+    await initLocal();
     initCalls.add(prompt);
     initialized.value = true;
     _countUnread();
@@ -112,14 +127,39 @@ class FakeNotificationService implements NotificationService {
   }
 
   @override
-  Stream<LocalNotificationActivation> get localActions => _actions.stream;
+  Stream<LocalNotificationActivation> get localActions => _actions.stream
+      .where((activation) => mayActOnLocal(activation, _auth))
+      .map(withoutLocalOwner);
 
-  /// A press of an action of a local notification of the signed-in user. As
-  /// with a `NimvelloNotify`, nothing arrives before [initForUser], a press
-  /// waits for the first listener and [disposeForUser] forgets it.
+  /// A press of an action of a local notification. As with a `NimvelloNotify`,
+  /// nothing arrives before [initLocal] or [initForUser], a press waits for the
+  /// first listener and [disposeForUser] forgets it.
+  ///
+  /// It belongs to the user who showed or scheduled the notification with its
+  /// id through this fake, and reaches only them. One that was never shown
+  /// belongs to nobody, and arrives only while nobody is signed in.
   void pressAction(LocalNotificationActivation activation) {
-    if (!initialized.value || activation.actionId == null) return;
-    _actions.add(activation, retain: true);
+    if (!_listening || activation.actionId == null) return;
+    final owner = localOwnerOf(activation) ?? _owners[activation.id];
+    _actions.add(
+      activation.withPayload({
+        ...activation.payload,
+        localNotificationOwnerKey: ?owner,
+      }),
+      retain: true,
+    );
+  }
+
+  /// [payload] as a device gives it back, which fails for what JSON can't hold.
+  Map<String, dynamic> _stored(String id, Map<String, dynamic> payload) {
+    final stored = Map<String, dynamic>.from(
+      jsonDecode(jsonEncode(payload)) as Map,
+    );
+    final auth = _auth;
+    _owners[id] = auth != null && auth.check && auth.userId != null
+        ? auth.userId
+        : stored[localNotificationOwnerKey];
+    return stored;
   }
 
   @override
@@ -131,11 +171,12 @@ class FakeNotificationService implements NotificationService {
     List<LocalNotificationAction> actions = const [],
     bool silent = false,
   }) async {
+    final recordId = id ?? 'fake-${_ids++}';
     final record = LocalNotificationRecord(
-      id: id ?? 'fake-${_ids++}',
+      id: recordId,
       title: title,
       body: body,
-      payload: payload,
+      payload: _stored(recordId, payload),
       actions: actions,
       silent: silent,
       createdAt: DateTime.now(),
@@ -157,6 +198,7 @@ class FakeNotificationService implements NotificationService {
     required DateTime dateTime,
     Map<String, dynamic> payload = const {},
   }) async {
+    _stored(id, payload);
     scheduled.add(id);
     lastEvent.value = NotificationEvent(
       type: NotificationEventType.localScheduled,

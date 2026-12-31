@@ -85,6 +85,8 @@ await Nimvello.notify.cancelAllLocal();
 
 A **tap on the notification**, also one that launched the app, routes through `NotificationService.handleTap` like a tap on a push: the payload's `route`, `feature` and `permission` apply, and `notification_id` is marked as read. The local copy of a foreground push message carries these keys.
 
+`notification.data` is the payload, or its `data` map when it has one, as for a push. The notification's string id is added as `local_notification_id`, and what the platform reports on top, if anything, as `local_notification_data`.
+
 A **press of an action** arrives in `Nimvello.notify.localActions`:
 
 ```dart
@@ -106,6 +108,10 @@ A `LocalNotificationActivation` has the notification's string `id`, the `actionI
 | By the signed-in user | Routes | Delivered |
 | By another user | Dropped | Dropped |
 | While signed out, or by an earlier version | Routes | Delivered only while signed out |
+
+The user is the one signed in when the tap or press is delivered, also when it waited for a listener. A tap on a user's notification while nobody is signed in waits for the next login, and routes only if it is theirs.
+
+`Nimvello.boot()` calls `init()` also while nobody is signed in, when `NotificationConfig.enabled` is true, so guests and apps without a sign-in get taps and presses. Without a user, `handleTap` routes to `unauthenticatedRoute`: pass `onNotificationTap` to `boot()` to route elsewhere.
 
 A logout forgets presses that nobody has heard. A user whose model has no id (see `AuthConfig.userIdExtractor`) gets no action presses. A logout does not remove shown or scheduled notifications, so their text stays visible: call `cancelAllLocal()` when it is private.
 
@@ -140,10 +146,13 @@ final notify = FakeNotificationService();
 await Nimvello.testBoot(notify: notify);
 await notify.initForUser();
 
+await notify.showLocal(id: 'msg-42', title: 'New message', body: 'Hello');
 notify.pressAction(
   const LocalNotificationActivation(id: 'msg-42', actionId: 'reply'),
 );
 ```
+
+The fake applies the rules of [Which user gets it](#which-user-gets-it): a press reaches the user who showed the notification.
 
 To test the real service, or a class that takes the adapter, use `InMemoryLocalNotificationAdapter`. It records `shown` and `scheduled`, and reports `simulateActivation` (a tap while the app runs) and `simulateLaunch` (the tap that started it).
 

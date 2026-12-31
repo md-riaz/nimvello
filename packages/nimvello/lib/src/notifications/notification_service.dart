@@ -29,6 +29,12 @@ abstract interface class NotificationService {
 
   Rxn<NotificationEvent> get lastEvent;
 
+  /// Gets the local notifications of the device ready and listens to their taps
+  /// and presses, which needs no user. It never asks for a permission.
+  /// `Nimvello.boot()` calls this while nobody is signed in; [initForUser] does
+  /// the same for a user.
+  Future<void> initLocal();
+
   /// Starts listening for messages and taps, and loads the notifications of
   /// the signed-in user. A call while one runs joins it.
   ///
@@ -84,7 +90,8 @@ abstract interface class NotificationService {
   ///
   /// A press waits for the first listener, such as the one that launched the
   /// app, and is forgotten at logout. It is delivered only when the
-  /// notification belongs to the session it arrives in.
+  /// notification belongs to the user who is signed in when it is delivered,
+  /// or, shown signed out, while nobody is.
   Stream<LocalNotificationActivation> get localActions;
 
   Future<void> cancelLocal(String id);
@@ -100,7 +107,8 @@ abstract interface class NotificationService {
   Future<void> handleTap(NotificationPayload notification);
 
   /// Stops everything of the signed-in user and clears the state. A logout
-  /// calls this; a later [initForUser] starts again.
+  /// calls this; a later [initForUser] starts again. Local taps and presses are
+  /// still heard.
   Future<void> disposeForUser();
 
   /// Drops the listeners and whatever still runs, and tells the server

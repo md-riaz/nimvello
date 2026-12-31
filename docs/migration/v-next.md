@@ -213,12 +213,12 @@ The members that an app uses on `Nimvello.notify` are unchanged: the observable 
 | Before | After |
 |---|---|
 | `FlutterLocalNotificationsNativeAdapter()` | `plugins: [LocalNotificationsAdapter()]`, used through `Nimvello.notify` |
-| `initialize()` | `Nimvello.notify` calls `init()`. It never prompts: ask with `requestPermission()` |
+| `initialize()` | `boot()` and the login call `init()`, also with nobody signed in, when `NotificationConfig.enabled` is true. It never prompts: ask with `requestPermission()` |
 | `show(NimvelloNativeNotification(...))` | `Nimvello.notify.showLocal(id:, title:, body:, payload:, actions:, silent:)`. `body` is required; pass `''` for none |
 | `NimvelloNativeAction` | `LocalNotificationAction` |
 | `NimvelloNotificationActivation` | `LocalNotificationActivation` |
 | `activations.listen`, `actionId != null` | `Nimvello.notify.localActions.listen` |
-| `activations.listen`, `actionId == null` | `onNotificationTap` of `boot()`; the payload is in `notification.data` |
+| `activations.listen`, `actionId == null` | `onNotificationTap` of `boot()`; `notification.data` is the payload (or its `data` map, when it has one) with the id as `local_notification_id` and any platform data as `local_notification_data` |
 | `cancel`, `cancelAll` | `cancelLocal`, `cancelAllLocal` |
 | `dispose()` | Delete it |
 | `FakeNativeNotifications` | `FakeNotificationService`, or `InMemoryLocalNotificationAdapter` |
@@ -228,7 +228,7 @@ Adapters and fakes of your own:
 
 - `show` takes `id`, `actions` and `silent`.
 - `LocalNotificationTapSource.onTap` is replaced by `LocalNotificationActivationSource.activations`.
-- `NotificationService` has `localActions`, and `showLocal` takes `id`, `actions` and `silent`. `FakeNotificationService.shown` holds `LocalNotificationRecord`s, not titles.
+- `NotificationService` has `initLocal()` and `localActions`, and `showLocal` takes `id`, `actions` and `silent`. `FakeNotificationService.shown` holds `LocalNotificationRecord`s, not titles.
 
 Who receives a tap or a press now depends on the user who showed the notification: see [Which user gets it](../packages/local-notifications.md#which-user-gets-it).
 

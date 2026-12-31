@@ -114,6 +114,8 @@ void main() {
     expect(opened.single.data['order'], '3');
 
     await notify.disposeForUser();
+    Nimvello.auth.currentUser.value = null;
+    Nimvello.auth.state.value = SessionState.guest;
     local.tap(local.shown.single, id: 'again');
     await Future<void>.delayed(Duration.zero);
     expect(opened, hasLength(1));
@@ -180,7 +182,49 @@ void main() {
       expect(actions.single.input, 'yes');
       expect(actions.single.payload, {'route': '/orders'});
       expect(opened.single.route, '/orders');
-      expect(opened.single.data, {'route': '/orders'});
+      expect(opened.single.data, {
+        'route': '/orders',
+        'local_notification_id': 'a',
+      });
+    });
+
+    test('a press waiting when another user signs in is dropped', () async {
+      final record = await show('a');
+      local.tap(record, actionId: 'approve');
+      await delivered();
+      // A login over a live session runs no logout.
+      Nimvello.actingAs(const AuthUser(id: 2, name: 'Bob'));
+
+      listen();
+      await delivered();
+
+      expect(actions, isEmpty);
+    });
+
+    test('a tap while signed out waits for the login of its user', () async {
+      final record = await show('a');
+      await switchTo(null);
+      local.tap(record);
+      await delivered();
+      expect(opened, isEmpty);
+
+      Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
+      await notify.initForUser();
+      await delivered();
+
+      expect(opened.single.data['local_notification_id'], 'a');
+    });
+
+    test('a tap while signed out is not given to another user', () async {
+      final record = await show('a');
+      await switchTo(null);
+      local.tap(record);
+      await delivered();
+
+      await switchTo(const AuthUser(id: 2, name: 'Bob'));
+      await delivered();
+
+      expect(opened, isEmpty);
     });
 
     test('a scheduled notification belongs to its user too', () async {
@@ -278,6 +322,36 @@ void main() {
 
       expect(actions, isEmpty);
     });
+  });
+
+  test('boot hears local notifications while signed out', () async {
+    final local = InMemoryLocalNotificationAdapter();
+    final opened = <NotificationPayload>[];
+    final actions = <LocalNotificationActivation>[];
+    local.simulateLaunch(
+      const LocalNotificationActivation(id: 'cold', actionId: 'open'),
+    );
+    Get.testMode = true;
+
+    await Nimvello.boot(
+      config: const NimvelloConfig(
+        appName: 'Test',
+        apiBaseUrl: 'http://localhost:1',
+      ),
+      storage: FakeStorage(),
+      localAdapter: local,
+      onNotificationTap: (notification) async => opened.add(notification),
+      deferStartup: false,
+    );
+    final subscription = Nimvello.notify.localActions.listen(actions.add);
+    addTearDown(subscription.cancel);
+    await Nimvello.notify.showLocal(id: 'a', title: 'T', body: 'B');
+    local.tap(local.shown.single);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(Nimvello.auth.check, isFalse);
+    expect(actions.single.id, 'cold');
+    expect(opened.single.data['local_notification_id'], 'a');
   });
 
   test('a replaced device token is registered', () async {
