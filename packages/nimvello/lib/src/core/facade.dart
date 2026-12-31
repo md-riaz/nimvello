@@ -26,7 +26,9 @@ import '../routing/nav.dart';
 import '../routing/route_guard.dart';
 
 import 'package:nimvello_storage/nimvello_storage.dart';
-// Only for the default storage of [Nimvello.testBoot].
+// The one testing library that production code imports, for the default storage
+// of [Nimvello.testBoot]: a static method can't come from `testing.dart`. See
+// the Fake rule in docs/redesign-spec.md.
 import 'package:nimvello_storage/testing.dart';
 
 import '../validation/validator.dart';

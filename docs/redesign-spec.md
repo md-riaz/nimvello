@@ -29,7 +29,7 @@ Every capability follows all six.
 | Entry | One public entry point: `Nimvello.x` for core, `NimvelloX` for packages |
 | Contract | One `abstract interface class`; the entry point returns that type |
 | Injection | Testable classes take the contract in their constructor. Facades are for UI, controllers and module factories. App code never calls `Get.find` for a framework capability |
-| Fake | `FakeX` exported from `package:<pkg>/testing.dart`, installable through `testBoot`. No fakes in the main export |
+| Fake | `FakeX` exported from `package:<pkg>/testing.dart`, installable through `testBoot`. No fakes in the main export. Production code imports no testing library, except `nimvello`'s facade for the default `FakeStorage` of `testBoot`, which it does not export |
 | Registration | Core is registered by `boot`; packages through `plugins:` |
 | Failures | A failed operation throws a typed exception. Expected outcomes are sealed results. `null` means only "nothing" or "cancelled". No empty list standing in for an error, no `debugPrint` as the only report |
 
