@@ -14,4 +14,4 @@ Rules:
 - Do not store notification state in controllers.
 - Do not directly use FirebaseMessaging inside views/controllers.
 - Do not directly use FlutterLocalNotificationsPlugin inside views/controllers.
-- Use Nimvello.notify when runtime support is bound, otherwise inject NotificationService from the generated binding.
+- A class that uses notifications takes a NotificationService in its constructor; its module factory passes Nimvello.notify.

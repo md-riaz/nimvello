@@ -76,7 +76,7 @@ class Nimvello {
   static AuthService get auth => Get.find<AuthService>();
   static LogoutCoordinator get logoutCoordinator =>
       Get.find<LogoutCoordinator>();
-  static NimvelloNotify get notify => Get.find<NimvelloNotify>();
+  static NotificationService get notify => Get.find<NotificationService>();
   static NimvelloStorage get storage => Get.find<NimvelloStorage>();
   static NimvelloNav get nav => Get.find<NimvelloNav>();
   static FeedbackPresenter get feedback => Get.isRegistered<FeedbackPresenter>()
@@ -174,6 +174,7 @@ class Nimvello {
     NimvelloNav? nav,
     MediaPicker? media,
     PermissionService? permission,
+    NotificationService? notify,
     List<NimvelloPlugin> plugins = const [],
     BootTimer? timer,
     AuthDriver? authDriver,
@@ -193,6 +194,7 @@ class Nimvello {
       feedback: feedback ?? const NoopFeedbackPresenter(),
       nav: nav,
       permission: permission,
+      notify: notify,
       plugins: plugins,
       storage: storage ?? FakeStorage(),
       media: media,
@@ -267,6 +269,12 @@ class Nimvello {
     /// Defaults to an [AuthPermissionService], which reads the signed-in user.
     PermissionService? permission,
 
+    /// Replaces what [Nimvello.notify] returns, also after an earlier boot.
+    /// Defaults to a [NimvelloNotify]. A replacement brings its own adapters,
+    /// server calls and tap routing: [pushAdapter], [localAdapter],
+    /// [onNotificationTap] and adapter plugins are for the built-in one.
+    NotificationService? notify,
+
     /// HTTP interceptors applied (in order) after the built-in auth injector.
     List<ApiInterceptor> interceptors = const [],
 
@@ -324,6 +332,7 @@ class Nimvello {
         nav: nav,
         media: media,
         permission: permission,
+        notify: notify,
         interceptors: interceptors,
         pushAdapter: pushAdapter,
         localAdapter: localAdapter,
@@ -455,6 +464,7 @@ class Nimvello {
     required NimvelloNav? nav,
     required MediaPicker? media,
     required PermissionService? permission,
+    required NotificationService? notify,
     required List<ApiInterceptor> interceptors,
     required PushAdapter? pushAdapter,
     required LocalNotificationAdapter? localAdapter,
@@ -476,6 +486,17 @@ class Nimvello {
     void put<T>(T dependency) {
       if (!Get.isRegistered<T>()) undo.add(() => Get.delete<T>(force: true));
       Get.put<T>(dependency, permanent: true);
+    }
+
+    // put() keeps the instance of an earlier boot, so a replacement needs the
+    // place to be free. Returns what it took out.
+    Future<T?> makeRoom<T>(T? replacement) async {
+      if (replacement == null || !Get.isRegistered<T>()) return null;
+      final previous = Get.find<T>();
+      if (identical(previous, replacement)) return null;
+      await Get.delete<T>(force: true);
+      undo.add(() => Get.put<T>(previous, permanent: true));
+      return previous;
     }
 
     _plugins.clear();
@@ -586,14 +607,7 @@ class Nimvello {
           auth: auth,
           permissionResolver: config.auth.permissionResolver,
         );
-    // Get.put keeps the service of an earlier boot; a replacement takes over.
-    if (permission != null && Get.isRegistered<PermissionService>()) {
-      final previous = Get.find<PermissionService>();
-      if (!identical(previous, permission)) {
-        await Get.delete<PermissionService>(force: true);
-        undo.add(() => Get.put<PermissionService>(previous, permanent: true));
-      }
-    }
+    await makeRoom<PermissionService>(permission);
     put<PermissionService>(permissions);
 
     // Feature and notification services outlive a boot, so they ask whatever
@@ -614,28 +628,27 @@ class Nimvello {
     );
     put<NotificationRepository>(notificationRepository);
 
-    final resolvedPushAdapter =
-        pushAdapter ??
-        plugins.whereType<PushAdapter>().firstOrNull ??
-        NoopPushAdapter();
-    final resolvedLocalAdapter =
-        localAdapter ??
-        plugins.whereType<LocalNotificationAdapter>().firstOrNull ??
-        InMemoryLocalNotificationAdapter();
-
-    final notify = NimvelloNotify(
-      repository: notificationRepository,
-      pushAdapter: resolvedPushAdapter,
-      localAdapter: resolvedLocalAdapter,
-      onNotificationTap: onNotificationTap,
-      auth: auth,
-      feature: feature,
-      permission: registered,
-      nav: navigation,
-      config: config.notifications,
+    final replacedNotify = await makeRoom<NotificationService>(notify);
+    put<NotificationService>(
+      notify ??
+          NimvelloNotify(
+            repository: notificationRepository,
+            pushAdapter:
+                pushAdapter ??
+                plugins.whereType<PushAdapter>().firstOrNull ??
+                NoopPushAdapter(),
+            localAdapter:
+                localAdapter ??
+                plugins.whereType<LocalNotificationAdapter>().firstOrNull ??
+                InMemoryLocalNotificationAdapter(),
+            onNotificationTap: onNotificationTap,
+            auth: auth,
+            feature: feature,
+            permission: registered,
+            nav: navigation,
+            config: config.notifications,
+          ),
     );
-    put<NimvelloNotify>(notify);
-    put<NotificationService>(notify);
     if (auth.check && auth.currentUser.value != null) {
       feature.syncFromUserFeatures(auth.currentUser.value!.features);
     }
@@ -668,6 +681,8 @@ class Nimvello {
       _plugins.add(p);
     }
     client.onUnauthorized ??= onUnauthorized;
+    // Only now: a boot that fails puts the earlier service back.
+    replacedNotify?.abandon();
   }
 
   static Future<void> _loadLocale(List<String> locales, String? saved) async {
