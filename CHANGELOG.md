@@ -4,7 +4,7 @@
 
 ### Changed
 
-- `PermissionService` is now an interface. What `Nimvello.boot` registers is an `AuthPermissionService`; code that constructed or extended `PermissionService` has to use that. See [migration](docs/migration/v-next.md#permissions).
+- `PermissionService` is now an interface. What `Nimvello.boot` registers is an `AuthPermissionService`; code that constructed or extended `PermissionService` has to use that. `Nimvello.permission` no longer has `auth` or the `GetxService` members. See [migration](docs/migration/v-next.md#permissions).
 - The desktop permissions of the operating system are `OsPermissions`, at `NimvelloDesktop.osPermissions`, so that they aren't confused with `Nimvello.permission`. A failing platform call throws `OsPermissionException` instead of answering `unsupported` or `false`. See [migration](docs/migration/v-next.md#permissions).
 - The minimum toolchain is Flutter 3.50.0 / Dart 3.14.0.
 - `NimvelloNav` is an `abstract interface class` and no longer a `GetxService`: implement it, with `isReady`, instead of extending it. A notification tap waits for `isReady`, so a navigation of your own gets the tap that launched the app. `Nimvello.nav.guard`, `authOnly` and `guestOnly` are removed; use `Nimvello.guard`, `Nimvello.authOnly` and `Nimvello.guestOnly`. Without a mounted navigator, `Nimvello.nav` throws a `NavigationException` instead of doing nothing (or throwing a `String`). A test without widgets that reaches it needs `Nimvello.testBoot(nav: FakeNav())`. See [Navigation](docs/migration/v-next.md#navigation).

@@ -20,6 +20,7 @@ class FakeOsPermissions extends NimvelloPlugin implements OsPermissions {
     Map<OsPermission, OsPermissionStatus>? requestOutcomes,
     this.supported = true,
     this.fails = false,
+    this.openSettingsFails = false,
   }) : statuses = {
          for (final permission in OsPermission.values)
            permission:
@@ -35,6 +36,10 @@ class FakeOsPermissions extends NimvelloPlugin implements OsPermissions {
 
   /// Set to `true` to make every call throw an [OsPermissionException].
   bool fails;
+
+  /// Set to `true` to make only [openSettings] throw an
+  /// [OsPermissionException], as when the settings don't open.
+  bool openSettingsFails;
 
   final List<OsPermission> checkedPermissions = [];
   final List<OsPermission> requestedPermissions = [];
@@ -74,6 +79,7 @@ class FakeOsPermissions extends NimvelloPlugin implements OsPermissions {
   Future<bool> openSettings(OsPermission permission) async {
     openedSettingsFor.add(permission);
     _maybeFail(permission);
+    if (openSettingsFails) throw OsPermissionException(permission);
     return supported;
   }
 

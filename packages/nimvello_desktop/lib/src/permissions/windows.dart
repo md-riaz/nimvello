@@ -18,7 +18,8 @@ enum WindowsRegistryHive {
 /// Low-level Windows OS operations used by [WindowsPermissionAdapter].
 abstract interface class WindowsPermissionDriver {
   /// Reads a `REG_SZ` / `REG_EXPAND_SZ` string value from the Windows registry,
-  /// or returns `null` when the key or value is absent.
+  /// or returns `null` when the key or value is absent. Throws when the registry
+  /// cannot be read.
   String? readRegistryString(
     WindowsRegistryHive hive,
     String subKey,
@@ -45,7 +46,7 @@ class WindowsPermissionAdapter implements OsPermissions {
   WindowsPermissionAdapter({
     WindowsPermissionDriver? driver,
     this._isWindowsOverride,
-  }) : _driver = driver ?? const _Win32PermissionDriver();
+  }) : _driver = driver ?? const Win32PermissionDriver();
 
   static const _microphoneConsentSubKey =
       r'SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone';
@@ -142,8 +143,44 @@ class WindowsPermissionAdapter implements OsPermissions {
   }
 }
 
-class _Win32PermissionDriver implements WindowsPermissionDriver {
-  const _Win32PermissionDriver();
+/// The [WindowsPermissionDriver] over the Win32 API.
+///
+/// Not exported: tests replace the registry functions to run it on any host.
+class Win32PermissionDriver implements WindowsPermissionDriver {
+  const Win32PermissionDriver({
+    this._openKey = win32.RegOpenKeyEx,
+    this._queryValue = win32.RegQueryValueEx,
+    this._closeKey = win32.RegCloseKey,
+  });
+
+  final win32.WIN32_ERROR Function(
+    win32.HKEY,
+    win32.PCWSTR?,
+    int?,
+    win32.REG_SAM_FLAGS,
+    Pointer<Pointer>,
+  )
+  _openKey;
+  final win32.WIN32_ERROR Function(
+    win32.HKEY,
+    win32.PCWSTR?,
+    Pointer<Uint32>?,
+    Pointer<Uint8>?,
+    Pointer<Uint32>?,
+  )
+  _queryValue;
+  final win32.WIN32_ERROR Function(win32.HKEY) _closeKey;
+
+  /// Whether [status] says the key or value does not exist. Any other failure
+  /// throws, so that it is not read as an absent value.
+  static bool _isAbsent(win32.WIN32_ERROR status) {
+    if (status == win32.ERROR_SUCCESS) return false;
+    if (status == win32.ERROR_FILE_NOT_FOUND ||
+        status == win32.ERROR_PATH_NOT_FOUND) {
+      return true;
+    }
+    throw win32.WindowsException(status.toHRESULT());
+  }
 
   @override
   String? readRegistryString(
@@ -158,16 +195,14 @@ class _Win32PermissionDriver implements WindowsPermissionDriver {
     return using((arena) {
       final keyPtr = arena<Pointer>();
       final subKeyPtr = win32.PCWSTR(subKey.toNativeUtf16(allocator: arena));
-      final openStatus = win32.RegOpenKeyEx(
+      final openStatus = _openKey(
         rootKey,
         subKeyPtr,
         0,
         win32.KEY_READ,
         keyPtr,
       );
-      if (openStatus != win32.ERROR_SUCCESS) {
-        return null;
-      }
+      if (_isAbsent(openStatus)) return null;
 
       final hKey = win32.HKEY(keyPtr.value);
       try {
@@ -176,14 +211,14 @@ class _Win32PermissionDriver implements WindowsPermissionDriver {
         );
         final typePtr = arena<Uint32>();
         final sizePtr = arena<Uint32>();
-        final querySizeStatus = win32.RegQueryValueEx(
+        final querySizeStatus = _queryValue(
           hKey,
           valuePtr,
           typePtr,
           nullptr,
           sizePtr,
         );
-        if (querySizeStatus != win32.ERROR_SUCCESS || sizePtr.value == 0) {
+        if (_isAbsent(querySizeStatus) || sizePtr.value == 0) {
           return null;
         }
         final type = win32.REG_VALUE_TYPE(typePtr.value);
@@ -192,16 +227,14 @@ class _Win32PermissionDriver implements WindowsPermissionDriver {
         }
 
         final buffer = arena<Uint8>(sizePtr.value);
-        final queryDataStatus = win32.RegQueryValueEx(
+        final queryDataStatus = _queryValue(
           hKey,
           valuePtr,
           typePtr,
           buffer,
           sizePtr,
         );
-        if (queryDataStatus != win32.ERROR_SUCCESS) {
-          return null;
-        }
+        if (_isAbsent(queryDataStatus)) return null;
         final codeUnits = sizePtr.value ~/ 2;
         if (codeUnits == 0) return '';
         final raw = win32
@@ -209,7 +242,7 @@ class _Win32PermissionDriver implements WindowsPermissionDriver {
             .toDartString(length: codeUnits);
         return raw.replaceAll('\x00', '');
       } finally {
-        win32.RegCloseKey(hKey);
+        _closeKey(hKey);
       }
     });
   }

@@ -89,6 +89,10 @@ extension OsPermissionsX on OsPermissions {
 
   /// Requests [permission] and, when the result is
   /// [OsPermissionStatus.denied], opens its settings pane.
+  ///
+  /// Settings that don't open throw an [OsPermissionException], so the caller
+  /// does not get the `denied` status. To keep it, call [OsPermissions.request]
+  /// and [OsPermissions.openSettings] yourself.
   Future<OsPermissionStatus> requestOrOpenSettings(
     OsPermission permission,
   ) async {

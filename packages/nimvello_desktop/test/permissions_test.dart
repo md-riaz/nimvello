@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_desktop/src/permissions/windows.dart';
 import 'package:nimvello_desktop/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:win32/win32.dart';
 
 class _FakeWindowsDriver implements WindowsPermissionDriver {
   final Map<String, String?> registryValues = {};
@@ -183,6 +185,23 @@ void main() {
         os.check(OsPermission.microphone),
         throwsA(isA<OsPermissionException>()),
       );
+    });
+
+    test('fails only to open the settings of a denied permission', () async {
+      final os = FakeOsPermissions(
+        requestOutcomes: {OsPermission.microphone: OsPermissionStatus.denied},
+        openSettingsFails: true,
+      );
+
+      expect(
+        await os.request(OsPermission.microphone),
+        OsPermissionStatus.denied,
+      );
+      await expectLater(
+        os.requestOrOpenSettings(OsPermission.microphone),
+        throwsA(isA<OsPermissionException>()),
+      );
+      expect(os.openedSettingsFor, [OsPermission.microphone]);
     });
 
     test('is a plugin that registers itself as OsPermissions', () async {
@@ -448,6 +467,57 @@ void main() {
       },
       skip: !Platform.isWindows,
     );
+  });
+
+  group('Win32PermissionDriver', () {
+    WindowsPermissionAdapter adapter({
+      WIN32_ERROR open = ERROR_SUCCESS,
+      WIN32_ERROR query = ERROR_SUCCESS,
+      void Function()? onClose,
+    }) => WindowsPermissionAdapter(
+      isWindowsOverride: true,
+      driver: Win32PermissionDriver(
+        openKey: (_, _, _, _, _) => open,
+        queryValue: (_, _, _, _, _) => query,
+        closeKey: (_) {
+          onClose?.call();
+          return ERROR_SUCCESS;
+        },
+      ),
+    );
+
+    test('reads a missing key or value as no denial', () async {
+      for (final missing in [ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND]) {
+        expect(
+          await adapter(open: missing).check(OsPermission.microphone),
+          OsPermissionStatus.granted,
+        );
+        expect(
+          await adapter(query: missing).check(OsPermission.microphone),
+          OsPermissionStatus.granted,
+        );
+      }
+    });
+
+    test('fails when the registry cannot be read', () async {
+      var closed = 0;
+      for (final denied in [
+        adapter(open: ERROR_ACCESS_DENIED),
+        adapter(query: ERROR_ACCESS_DENIED, onClose: () => closed++),
+      ]) {
+        await expectLater(
+          denied.check(OsPermission.microphone),
+          throwsA(
+            isA<OsPermissionException>().having(
+              (e) => e.cause,
+              'cause',
+              isA<WindowsException>(),
+            ),
+          ),
+        );
+      }
+      expect(closed, 1);
+    });
   });
 
   group('MacOsPermissionAdapter', () {

@@ -715,7 +715,7 @@ await NimvelloDesktop.osPermissions.openSettings(
 );
 ```
 
-A platform without a permission answers `unsupported`, and `openSettings` answers `false`. A platform call that fails, or settings that don't open, throw an `OsPermissionException` with the permission and the `cause`.
+A platform without a permission answers `unsupported`, and `openSettings` answers `false`. A platform call that fails, or settings that don't open, throw an `OsPermissionException` with the permission and the `cause`. That includes `requestOrOpenSettings`: when the settings don't open, the `denied` status is not returned.
 
 A class that needs these takes an `OsPermissions` in its constructor. `NimvelloDesktopPlugin(osPermissions: ...)` replaces the platform's implementation.
 

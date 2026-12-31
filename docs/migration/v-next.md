@@ -103,7 +103,7 @@ A write that the platform answered with `false` passed silently before and throw
 
 ## Permissions
 
-`Nimvello.permission` and its methods are unchanged. `PermissionService` is now an interface: replace `PermissionService(auth: ...)` and `extends PermissionService` with `AuthPermissionService`. Tests can use `FakePermissionService`, see [Permissions](../permissions.md#testing).
+The methods of `Nimvello.permission` are unchanged. It returns the `PermissionService` interface, which has no `auth` field and no `GetxService` members: use `Nimvello.auth` for the former. `PermissionService` is now an interface: replace `PermissionService(auth: ...)` and `extends PermissionService` with `AuthPermissionService`. Tests can use `FakePermissionService`, see [Permissions](../permissions.md#testing).
 
 In `nimvello_desktop`, the permissions of the operating system are renamed:
 
@@ -117,7 +117,9 @@ In `nimvello_desktop`, the permissions of the operating system are renamed:
 | `PermissionsAdapter` | `OsPermissionsAdapter` |
 | `UnsupportedPermissionPort` | `UnsupportedOsPermissions` |
 | `NimvelloDesktopPlugin(permissionPort: ...)` | `NimvelloDesktopPlugin(osPermissions: ...)` |
-| `FakePermissionPort` | `FakeOsPermissions` from `package:nimvello_desktop/testing.dart`; `openSettingsResult: false` is `supported: false` or `fails: true` |
+| `FakePermissionPort` | `FakeOsPermissions` from `package:nimvello_desktop/testing.dart`; `openSettingsResult: false` is `openSettingsFails: true` (settings that don't open) or `supported: false` (no settings) |
 
 `check`, `request` and `openSettings` now throw `OsPermissionException` when the platform call fails or the settings don't open. They answered `unsupported` or `false` before. `unsupported` and `false` now mean only that the platform doesn't have the permission.
+
+`requestOrOpenSettings` is therefore not a plain rename: when the status is `denied` and the settings don't open, it throws and you don't get the status. `request(p, openSettingsIfDenied: true)` returned `denied` then. To keep it, call `request` and `openSettings` yourself.
 
