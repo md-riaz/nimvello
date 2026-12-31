@@ -113,18 +113,33 @@ A custom `WindowPort` needs no change; it implements `AlwaysOnTopPort` to suppor
 
 ## Media
 
+`nimvello` no longer depends on `nimvello_media`, which is now an optional plugin.
+An app that picks or uploads files runs `nimvello install nimvello_media`, and
+imports `package:nimvello_media/nimvello_media.dart` in the files that use it.
+`boot()` registers no picker by itself.
+
 | Before | Now |
 |---|---|
+| `Nimvello.media` | `NimvelloMedia.picker`, a `MediaPicker` |
+| `Nimvello.boot()` registers the pickers | `Nimvello.boot(plugins: [NimvelloMediaPlugin()])`; the install command writes it |
+| `Nimvello.boot(media: picker)` | `Nimvello.boot(plugins: [NimvelloMediaPlugin(picker: picker)])` |
+| `Nimvello.testBoot(media: fake)` | `Nimvello.testBoot(plugins: [fake])`, a `FakeMediaPicker` |
+| `package:nimvello/nimvello.dart` exports `MediaPicker`, `MediaService`, `MediaAttachment`, `AttachmentStatus`, `PickerConfig`, `AttachmentsMixin`, `UploadAdapter`, `UploadResult`, `MediaPickerException`, `MediaUploadException`, `FileType`, `ImageSource` | Import `package:nimvello_media/nimvello_media.dart` |
+| `package:nimvello/nimvello.dart` exports `LaravelMediaAdapter` | Import `package:nimvello_media/nimvello_media.dart` |
+| `package:nimvello/testing.dart` exports `FakeMediaPicker`, `FakeUploadAdapter`, `MediaPickRequest` | Import `package:nimvello_media/testing.dart` |
 | A failed pick returns `null` or `[]` | It throws a `MediaPickerException`; catch it where the pick starts, such as around `showAttachmentPicker`. A cancelled pick is still `null` or `[]` |
 | `MediaService(rethrowErrors: true)`, then `on PlatformException` | `MediaService()`, then `on MediaPickerException`; the platform's error is its `cause` |
 | `uploadAll` throws `StateError` | It throws `MediaUploadException` |
 | `LaravelMediaAdapter` throws a plain `Exception` for an answer without a URL | It throws a `MediaUploadException` |
 | `AttachmentsMixin` without an `uploadAdapter` uploads to `MockUploadAdapter` | Implement `uploadAdapter`. In tests, use `FakeUploadAdapter` from `testing.dart` |
 | `MockUploadAdapter(totalDelayMs: ...)` | `FakeUploadAdapter()` in tests. A demo that needs a delay has its own adapter |
-| `Nimvello.media` is a `MediaService`; `Get.find<MediaService>()` | It is a `MediaPicker`. Take that type in constructors and use `Nimvello.media` |
+| `Get.find<MediaService>()` | `NimvelloMedia.picker`; take `MediaPicker` in constructors |
 | `extends UploadAdapter` | `implements UploadAdapter` |
-| `Get.put<MediaService>(...)` before `boot` replaces the picker | It is ignored. Pass your `MediaPicker` to `Nimvello.boot(media: ...)` |
-| `nimvello.dart` does not export `FileType` or `ImageSource` | It exports both. A file that also imports its own type of either name adds `hide FileType, ImageSource` to one import, or uses a prefix |
+| `Get.put<MediaService>(...)` before `boot` replaces the picker | The plugin replaces it. Pass your `MediaPicker` to `NimvelloMediaPlugin(picker: ...)` |
+
+`nimvello_media.dart` exports `FileType` and `ImageSource`. A file that also imports its own type of either name adds `hide FileType, ImageSource` to one import, or uses a prefix.
+
+`dio` is no longer a direct dependency of `nimvello`. Your app gets it through `nimvello_http` as before; declare it if your code imports it.
 
 ## Analyzer configuration
 

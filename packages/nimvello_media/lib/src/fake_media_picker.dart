@@ -2,10 +2,12 @@ import 'dart:collection';
 
 import 'package:file_picker/file_picker.dart' show FileType;
 import 'package:image_picker/image_picker.dart' show ImageSource;
+import 'package:nimvello_core/nimvello_core.dart';
 
 import 'attachment.dart';
 import 'media_exceptions.dart';
 import 'media_picker.dart';
+import 'plugin.dart';
 
 /// One call to a [FakeMediaPicker].
 class MediaPickRequest {
@@ -33,13 +35,15 @@ class MediaPickRequest {
 
 /// A [MediaPicker] that answers with [picks] and records what was asked.
 ///
+/// It is also a plugin, so that `NimvelloMedia.picker` returns it:
+///
 /// ```dart
 /// final media = FakeMediaPicker(
 ///   picks: [MediaAttachment.local(path: '/a.pdf', name: 'a.pdf')],
 /// );
-/// await Nimvello.testBoot(media: media);
+/// await Nimvello.testBoot(plugins: [media]);
 /// ```
-class FakeMediaPicker implements MediaPicker {
+class FakeMediaPicker extends NimvelloPlugin implements MediaPicker {
   FakeMediaPicker({this.picks = const [], this.failure});
 
   /// What a pick returns, as copies with new ids. A single pick returns the
@@ -51,6 +55,13 @@ class FakeMediaPicker implements MediaPicker {
 
   final _requests = <MediaPickRequest>[];
   late final List<MediaPickRequest> requests = UnmodifiableListView(_requests);
+
+  @override
+  String get name => 'fake_media_picker';
+
+  @override
+  Future<void> register(NimvelloContext context) =>
+      registerMediaPicker(context, this);
 
   @override
   Future<MediaAttachment?> pickImage({

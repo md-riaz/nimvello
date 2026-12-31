@@ -1,5 +1,6 @@
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_media/nimvello_media.dart';
 
 import '../../../resources/theme/claude_colors.dart';
 import '../../../resources/theme/claude_extensions.dart';

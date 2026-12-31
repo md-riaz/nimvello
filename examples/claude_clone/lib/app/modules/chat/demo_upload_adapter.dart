@@ -1,4 +1,4 @@
-import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_media/nimvello_media.dart';
 
 /// Stands in for an upload endpoint, like the demo's mock data sources.
 ///

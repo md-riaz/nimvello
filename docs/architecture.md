@@ -32,7 +32,7 @@ Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresente
 [nimvello_core](packages/core.md) owns the shared plugin and logout lifecycle
 contracts. The umbrella composes configuration and HTTP integration.
 
-File and image picking and attachment state live in [nimvello_media](packages/media.md).
+File and image picking and attachment state live in the optional [nimvello_media](packages/media.md) plugin; `nimvello` does not depend on it.
 The umbrella re-exports those APIs and wires the default picker service into
 `Nimvello.boot()`.
 

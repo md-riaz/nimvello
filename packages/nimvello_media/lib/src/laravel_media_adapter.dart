@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
+import 'package:get/get.dart' show Get, Inst;
 import 'package:nimvello_http/nimvello_http.dart';
-import 'package:nimvello_media/nimvello_media.dart';
 
-import '../core/facade.dart';
+import 'attachment.dart';
+import 'media_exceptions.dart';
+import 'upload_adapter.dart';
 
 /// Ready-to-use adapter for [Spatie Laravel Media Library](https://spatie.be/docs/laravel-medialibrary).
 ///
@@ -41,8 +43,9 @@ import '../core/facade.dart';
 ///
 /// ## Another client
 ///
-/// By default the adapter uploads through `Nimvello.api` (already authenticated
-/// and error-normalized); pass [api] to use another [ApiClient]. Pass your own
+/// By default the adapter uploads through the app's [ApiClient], the one
+/// `Nimvello.api` returns, which is authenticated and error-normalized. Pass
+/// [api] to use another one, which an app without `Nimvello.boot` has to. Pass your own
 /// [Dio] only if you need a separate HTTP client that bypasses both:
 /// ```dart
 /// LaravelMediaAdapter(dio: myCustomDio, endpoint: '/api/v2/media')
@@ -103,7 +106,7 @@ class LaravelMediaAdapter implements UploadAdapter {
       return _result(body, body is Map ? body['data'] : null);
     }
 
-    final response = await (_api ?? Nimvello.api).upload<Object?>(
+    final response = await (_api ?? Get.find<ApiClient>()).upload<Object?>(
       endpoint,
       filePath: bytes == null ? localPath : null,
       bytes: bytes,

@@ -141,7 +141,7 @@ Installable packages:
 | `nimvello_local_notifications` | On-device local notifications adapter. | `plugins: [LocalNotificationsAdapter()]` (automatic) | [local-notifications](packages/local-notifications.md) |
 | `nimvello_desktop` | Desktop lifecycle: close-to-tray, single instance, protocol activation, auto-start, suspend/resume. | Manual — construct `DesktopCoordinator` in `main()` | [desktop](packages/desktop.md) |
 | `nimvello_http` | Typed Dio requests, API errors, interceptors, and mock APIs. | Manual — construct `ApiHttpClient` | [http](packages/http.md) |
-| `nimvello_media` | File and image picking, reactive attachments, and upload contracts. | Manual — construct `MediaService` and provide an upload adapter | [media](packages/media.md) |
+| `nimvello_media` | File and image picking, reactive attachments, and upload contracts. | `plugins: [NimvelloMediaPlugin()]` (automatic) | [media](packages/media.md) |
 | `nimvello_app_updates` | Official-store update checks and installation for Android and Windows. | Manual — construct `NimvelloAppUpdates.official()` | [app-updates](packages/app-updates.md) |
 | `nimvello_flutter_ui` | Material theme presets, tokens, and composite components. | `theme: ThemePreset.aurora.light()` on your app (manual) | [ui](packages/ui.md) |
 <!-- /generated:installable-packages -->

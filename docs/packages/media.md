@@ -1,22 +1,36 @@
 # nimvello_media
 
 `nimvello_media` provides file and image pickers, attachment models, reactive
-attachment state, and upload contracts. Use the package on its own in a Flutter
-app, or continue importing `package:nimvello/nimvello.dart` to use it through the
-Nimvello umbrella.
+attachment state, and upload contracts. It is an optional package: `nimvello`
+does not depend on it.
 
-## Standalone use
+## Install
 
-Add `nimvello_media` as a Git or path dependency. Create a picker service where
-you wire the feature and pass it to the code that presents the picker.
+```sh
+nimvello install nimvello_media
+```
+
+This adds the dependency and passes `NimvelloMediaPlugin()` to `Nimvello.boot()`:
 
 ```dart
 import 'package:nimvello_media/nimvello_media.dart';
 
-final MediaPicker media = MediaService();
-final document = await media.pickFile(allowedExtensions: ['pdf']);
-final photo = await media.pickImage(source: ImageSource.camera);
+await Nimvello.boot(config: config, plugins: [NimvelloMediaPlugin()]);
+
+final document = await NimvelloMedia.picker.pickFile(allowedExtensions: ['pdf']);
+final photo = await NimvelloMedia.picker.pickImage(source: ImageSource.camera);
 ```
+
+`NimvelloMedia.picker` returns the `MediaPicker` that the plugin registered. A
+file that uses these types imports `package:nimvello_media/nimvello_media.dart`,
+also for `FileType` and `ImageSource`. Pass
+`NimvelloMediaPlugin(picker: ...)` to replace the platform's pickers. Without
+`Nimvello.boot()`, construct a `MediaService` and pass it to the code that
+picks.
+
+iOS needs the `NSPhotoLibraryUsageDescription` and `NSCameraUsageDescription`
+keys for the sources you use, and macOS the
+`com.apple.security.files.user-selected.read-only` entitlement.
 
 `MediaPicker` is the contract and `MediaService` the implementation over the
 platform's pickers. Single-item picks return `null` when cancelled, and
@@ -56,25 +70,31 @@ your app's picker UI, and `uploadAdapter` to return your `UploadAdapter`.
 earlier by `uploadAttachment` or `retryAttachment`. If an attachment is in the
 error state it throws a `MediaUploadException`, which lists them in `failed`.
 
-Umbrella apps can use `Nimvello.media`, a `MediaPicker`, after `Nimvello.boot()`.
-`boot(media: ...)` replaces it. They can use
-`LaravelMediaAdapter` for a multipart endpoint that returns a Laravel Media
-Library response. The record is the response body when that has a URL, else what
-it holds under `data`. The Laravel adapter lives in the umbrella because its
-default upload path uses `Nimvello.api`. Picker sheets, attachment rows,
-and previews belong to the app.
+### Laravel Media Library
+
+`LaravelMediaAdapter` uploads to a multipart endpoint that returns a Laravel
+Media Library response. The record is the response body when that has a URL,
+else what it holds under `data`. It uploads through the app's authenticated
+`ApiClient`, the one `Nimvello.api` returns. Pass `api:` to use another client,
+which an app without `Nimvello.boot()` has to, or `dio:` for a separate Dio.
+
+Picker sheets, attachment rows, and previews belong to the app.
 
 ## Testing
 
-`package:nimvello_media/testing.dart`, also exported by
-`package:nimvello/testing.dart`, has `FakeMediaPicker` and `FakeUploadAdapter`.
+`package:nimvello_media/testing.dart` has `FakeMediaPicker` and
+`FakeUploadAdapter`.
 
 ```dart
 final media = FakeMediaPicker(
   picks: [MediaAttachment.local(path: '/a.pdf', name: 'a.pdf')],
 );
-await Nimvello.testBoot(media: media);
+await Nimvello.testBoot(plugins: [media]);
 ```
+
+`FakeMediaPicker` is also a plugin, so `NimvelloMedia.picker` returns it. A test
+that passes the app's own plugin list replaces `NimvelloMediaPlugin()` with
+`NimvelloMediaPlugin(picker: media)`.
 
 A pick returns copies of `picks` with new ids, as each real pick does, and an
 empty list means that the user cancels. Set

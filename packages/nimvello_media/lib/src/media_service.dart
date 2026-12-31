@@ -9,16 +9,16 @@ import 'media_picker.dart';
 
 /// The [MediaPicker] of the platform's file and image pickers.
 ///
-/// Construct this service directly or access it through `Nimvello.media` after
-/// booting the Nimvello umbrella.
+/// Construct this service directly, or access it through `NimvelloMedia.picker`
+/// in an app that boots with `NimvelloMediaPlugin`.
 ///
 /// Usage:
 /// ```dart
-/// final photo  = await Nimvello.media.pickImage();
-/// final shot   = await Nimvello.media.pickImage(source: ImageSource.camera);
-/// final photos = await Nimvello.media.pickMultiImage();
-/// final doc    = await Nimvello.media.pickFile(allowedExtensions: ['pdf','docx']);
-/// final files  = await Nimvello.media.pickFiles();
+/// final photo  = await NimvelloMedia.picker.pickImage();
+/// final shot   = await NimvelloMedia.picker.pickImage(source: ImageSource.camera);
+/// final photos = await NimvelloMedia.picker.pickMultiImage();
+/// final doc    = await NimvelloMedia.picker.pickFile(allowedExtensions: ['pdf','docx']);
+/// final files  = await NimvelloMedia.picker.pickFiles();
 /// ```
 ///
 /// Use `AttachmentsMixin` in your controller for reactive attachment

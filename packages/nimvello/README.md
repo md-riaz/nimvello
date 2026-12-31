@@ -4,8 +4,8 @@ Laravel-inspired productivity for Flutter apps — works with **any JSON API**.
 
 Nimvello is a batteries-included DX framework that gives Flutter apps the same
 convention-over-configuration feel that makes Laravel enjoyable on the backend.
-It wires up auth, routing, storage, permissions, notifications, HTTP, and media
-attachments with sensible defaults — but every default is overridable.
+It wires up auth, routing, storage, permissions, notifications, and HTTP
+with sensible defaults — but every default is overridable.
 
 ---
 
@@ -25,8 +25,8 @@ attachments with sensible defaults — but every default is overridable.
   per-user scope flushing on logout
 - **Notifications** — push (FCM or custom adapter), local, and in-app
   notification centre with a no-op adapter for dev/testing
-- **Media attachments** — pick → upload → submit flow with progress, retry, and
-  a built-in `LaravelMediaAdapter` for Laravel Media Library endpoints
+- **Media attachments** — in the optional
+  [nimvello_media](../../docs/packages/media.md) package
 - **Feedback** — app-injected `FeedbackPresenter` for messages and confirmations, with `MaterialFeedbackPresenter` in `package:nimvello/material.dart` and `FakeFeedback` in `package:nimvello/testing.dart`
 - **Storage** — `Nimvello.storage` is a `NimvelloStorage` over `SharedPreferences`
   and `FlutterSecureStorage`, with typed JSON helpers, generic `setSecure` /
@@ -195,10 +195,13 @@ class MyInterceptor extends ApiInterceptor {
 
 ## File attachments
 
-The umbrella re-exports [nimvello_media](../../docs/packages/media.md) and
-provides the HTTP-backed `LaravelMediaAdapter`.
+Install the optional [nimvello_media](../../docs/packages/media.md) package
+with `nimvello install nimvello_media`. It has the pickers, the attachment state
+and the `LaravelMediaAdapter`.
 
 ```dart
+import 'package:nimvello_media/nimvello_media.dart';
+
 class PostController extends NimvelloController with AttachmentsMixin {
   @override
   UploadAdapter get uploadAdapter => LaravelMediaAdapter(
