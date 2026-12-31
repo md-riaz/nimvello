@@ -26,7 +26,7 @@ Add a route for `NotificationsPage.route` to your app router. Neither widget kee
 ```text
 NotificationsPage / NotificationBadge
   ↓
-Nimvello.notify (NotificationService, owns the list and unread count)
+Nimvello.notify (NimvelloNotify, owns the list and unread count)
   ↓
 NotificationRepository
   ↓
@@ -84,7 +84,7 @@ nimvello install:push --local
 
 ## Using `Nimvello.notify`
 
-`Nimvello.boot` registers the service. Use it through the facade:
+`Nimvello.notify` returns a `NotificationService`. The one `Nimvello.boot` registers is a `NimvelloNotify`. Use it through the facade:
 
 ```dart
 Nimvello.notify.unreadCount;           // Rx<int> — reactive badge count
@@ -92,6 +92,35 @@ Nimvello.notify.notifications;         // RxList<NotificationPayload>
 await Nimvello.notify.markAsRead(id);
 await Nimvello.notify.markAllAsRead();
 ```
+
+A class that uses notifications takes a `NotificationService` in its constructor, and its module factory passes `Nimvello.notify`.
+
+`boot(notify: ...)` replaces the service with one of your own. It brings its own adapters, server calls and tap routing, so `pushAdapter`, `localAdapter`, `onNotificationTap` and adapter plugins don't reach it. The login, logout, `Nimvello.boot()` and `Nimvello.reset()` call its `initForUser`, `disposeForUser` and `abandon`.
+
+## Testing
+
+`FakeNotificationService` from `package:nimvello/testing.dart` keeps the notifications in memory and records what the app asked for. It needs no adapter, server or widget:
+
+```dart
+final notify = FakeNotificationService(
+  notifications: [
+    AppNotification(
+      id: '1',
+      type: 'system',
+      title: 'Welcome',
+      body: 'Hello',
+      createdAt: DateTime(2026),
+    ),
+  ],
+);
+await Nimvello.testBoot(notify: notify);
+
+await Nimvello.notify.markAllAsRead();
+
+expect(notify.unreadCount.value, 0);
+```
+
+`boot` and the login start the service only when `NotificationConfig.enabled` is true. The config of `testBoot` turns it off, so pass a `config:` to test that start.
 
 ## Permission, taps and tokens
 

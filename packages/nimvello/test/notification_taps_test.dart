@@ -17,7 +17,7 @@ void main() {
   }) async {
     await Nimvello.testBoot(nav: nav);
     Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
-    return NotificationService(
+    return NimvelloNotify(
       repository: repository ?? InMemoryNotificationRepository(),
       pushAdapter: push ?? NoopPushAdapter(),
       localAdapter: local ?? InMemoryLocalNotificationAdapter(),

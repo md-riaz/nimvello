@@ -373,7 +373,7 @@ void main() {
       const notificationConfig = NotificationConfig(
         provider: PushProvider.none,
       );
-      final service = NotificationService(
+      final service = NimvelloNotify(
         repository: repository,
         pushAdapter: pushAdapter,
         localAdapter: localAdapter,
@@ -421,7 +421,7 @@ void main() {
     final push = _RecordingPushAdapter();
     final auth = await _authService();
     final permission = AuthPermissionService(auth: auth);
-    final service = NotificationService(
+    final service = NimvelloNotify(
       repository: _RefusingNotificationRepository(),
       pushAdapter: push,
       localAdapter: InMemoryLocalNotificationAdapter(),
@@ -444,7 +444,7 @@ void main() {
     final repository = _SlowNotificationRepository();
     final auth = await _authService();
     final permission = AuthPermissionService(auth: auth);
-    final service = NotificationService(
+    final service = NimvelloNotify(
       repository: repository,
       pushAdapter: NoopPushAdapter(),
       localAdapter: InMemoryLocalNotificationAdapter(),
@@ -519,7 +519,7 @@ void main() {
         requestPermissionAfterLogin: true,
       );
       final nav = NimvelloNav();
-      notify = NotificationService(
+      notify = NimvelloNotify(
         repository: repository,
         pushAdapter: NoopPushAdapter(
           permissionGranted: true,
@@ -888,45 +888,43 @@ void main() {
     expect(instance, isA<_LazyFakeService>());
   });
 
-  test(
-    'boot wires a custom localAdapter into NimvelloNotify/NotificationService',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final fakeLocalAdapter = _FakeLocalNotificationAdapter();
+  test('boot wires a custom localAdapter into NimvelloNotify', () async {
+    SharedPreferences.setMockInitialValues({});
+    final fakeLocalAdapter = _FakeLocalNotificationAdapter();
 
-      await Nimvello.boot(
-        config: const NimvelloConfig(
-          appName: 'Test',
-          apiBaseUrl: 'https://example.test',
-          notifications: NotificationConfig(
-            enabled: true,
-            provider: PushProvider.none,
-          ),
+    await Nimvello.boot(
+      config: const NimvelloConfig(
+        appName: 'Test',
+        apiBaseUrl: 'https://example.test',
+        notifications: NotificationConfig(
+          enabled: true,
+          provider: PushProvider.none,
         ),
-        localAdapter: fakeLocalAdapter,
-      );
+      ),
+      localAdapter: fakeLocalAdapter,
+    );
 
-      // The facade's getter and the NotificationService locator entry must
-      // both resolve to the same NimvelloNotify instance wired with our fake.
-      expect(Get.find<NotificationService>(), same(Nimvello.notify));
+    // One registration, under the contract.
+    expect(Get.find<NotificationService>(), same(Nimvello.notify));
+    expect(Nimvello.notify, isA<NimvelloNotify>());
+    expect(Get.isRegistered<NimvelloNotify>(), isFalse);
 
-      await Nimvello.notify.initForUser();
-      await Nimvello.notify.showLocal(title: 'Hello', body: 'World');
-      await Nimvello.notify.scheduleLocal(
-        id: 'reminder_1',
-        title: 'Reminder',
-        body: 'Submit',
-        dateTime: DateTime.now().add(const Duration(hours: 1)),
-      );
+    await Nimvello.notify.initForUser();
+    await Nimvello.notify.showLocal(title: 'Hello', body: 'World');
+    await Nimvello.notify.scheduleLocal(
+      id: 'reminder_1',
+      title: 'Reminder',
+      body: 'Submit',
+      dateTime: DateTime.now().add(const Duration(hours: 1)),
+    );
 
-      expect(fakeLocalAdapter.initCalled, isTrue);
-      expect(fakeLocalAdapter.shownTitles, ['Hello']);
-      expect(fakeLocalAdapter.scheduledIds, contains('reminder_1'));
+    expect(fakeLocalAdapter.initCalled, isTrue);
+    expect(fakeLocalAdapter.shownTitles, ['Hello']);
+    expect(fakeLocalAdapter.scheduledIds, contains('reminder_1'));
 
-      await Nimvello.notify.cancelLocal('reminder_1');
-      expect(fakeLocalAdapter.cancelledIds, contains('reminder_1'));
-    },
-  );
+    await Nimvello.notify.cancelLocal('reminder_1');
+    expect(fakeLocalAdapter.cancelledIds, contains('reminder_1'));
+  });
 
   test('boot uses the adapters among its plugins', () async {
     SharedPreferences.setMockInitialValues({});
@@ -942,20 +940,20 @@ void main() {
     );
 
     await boot();
-    expect(Nimvello.notify.localAdapter, same(local));
-    expect(Nimvello.notify.pushAdapter, same(push));
+    expect((Nimvello.notify as NimvelloNotify).localAdapter, same(local));
+    expect((Nimvello.notify as NimvelloNotify).pushAdapter, same(push));
     expect(Nimvello.plugins, hasLength(3));
 
     await Nimvello.reset();
     final named = NoopPushAdapter();
     await boot(pushAdapter: named);
-    expect(Nimvello.notify.pushAdapter, same(named));
+    expect((Nimvello.notify as NimvelloNotify).pushAdapter, same(named));
   });
 
   test('an adapter that fails to start does not stop the rest', () async {
     final auth = await _authService();
     final permission = AuthPermissionService(auth: auth);
-    final service = NotificationService(
+    final service = NimvelloNotify(
       repository: InMemoryNotificationRepository([
         AppNotification(
           id: 'one',
@@ -1109,8 +1107,8 @@ class _ThrowingSecureStorage extends FlutterSecureStorage {
 }
 
 /// Records every call made through it, proving [Nimvello.boot]'s `localAdapter`
-/// parameter is actually threaded into the registered [NimvelloNotify] /
-/// [NotificationService] instead of the hardcoded in-memory default.
+/// parameter is actually threaded into the registered [NimvelloNotify]
+/// instead of the hardcoded in-memory default.
 class _FakeLocalNotificationAdapter implements LocalNotificationAdapter {
   bool initCalled = false;
   final List<String> shownTitles = [];

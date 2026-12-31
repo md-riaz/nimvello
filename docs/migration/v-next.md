@@ -192,3 +192,16 @@ In `nimvello_desktop`, the permissions of the operating system are renamed:
 
 `requestOrOpenSettings` is therefore not a plain rename: when the status is `denied` and the settings don't open, it throws and you don't get the status. `request(p, openSettingsIfDenied: true)` returned `denied` then. To keep it, call `request` and `openSettings` yourself.
 
+
+## Notification service
+
+The members that an app uses on `Nimvello.notify` are unchanged: the observable state is still `Rx`, and the actions have the same names. It is now typed as the `NotificationService` interface.
+
+| Before | After |
+|---|---|
+| `NotificationService(repository: ..., ...)` | `NimvelloNotify(repository: ..., ...)` |
+| `extends NotificationService` | `extends NimvelloNotify`, or `implements NotificationService` for one of your own |
+| `Get.find<NimvelloNotify>()` | `Nimvello.notify` |
+| `Nimvello.notify.repository`, `pushAdapter`, `localAdapter`, `auth`, `feature`, `permission`, `nav`, `config`, `onNotificationTap` | Keep your own reference to what you passed to `boot`, or use the facade (`Nimvello.auth`, `Nimvello.feature`, ...) |
+
+`Nimvello.boot(notify:)` replaces the service. Tests can pass a `FakeNotificationService`, see [Testing notifications](../notifications.md#testing).

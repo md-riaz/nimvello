@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Breaking: `NotificationService` is now an interface and the type of `Nimvello.notify`. `NimvelloNotify` is the implementation, and `Nimvello.boot` registers it once, under `NotificationService`. Code that constructed or extended `NotificationService` uses `NimvelloNotify`; `Get.find<NimvelloNotify>()` no longer finds it. See [migration](docs/migration/v-next.md#notification-service).
 - Breaking: `EnvService` and `NimvelloEnvPlugin` are removed from `nimvello_env`, which is now a plain library without `nimvello_core` and `get`. Call `await NimvelloEnv.load()` before `Nimvello.boot()` and read through `NimvelloEnv`. `nimvello install nimvello_env` adds the dependency and prints the steps. See [migration](docs/migration/v-next.md#environment).
 - `PermissionService` is now an interface. What `Nimvello.boot` registers is an `AuthPermissionService`; code that constructed or extended `PermissionService` has to use that. `Nimvello.permission` no longer has `auth` or the `GetxService` members. See [migration](docs/migration/v-next.md#permissions).
 - The desktop permissions of the operating system are `OsPermissions`, at `NimvelloDesktop.osPermissions`, so that they aren't confused with `Nimvello.permission`. A failing platform call throws `OsPermissionException` instead of answering `unsupported` or `false`. See [migration](docs/migration/v-next.md#permissions).
@@ -26,6 +27,7 @@
 - `NimvelloStorage`, the storage contract, `StorageException`, and `FakeStorage` in `package:nimvello/testing.dart` and `package:nimvello_storage/testing.dart`.
 - `MediaPicker`, the type of `Nimvello.media`; `boot(media:)` and `testBoot(media:)` replace it. `FakeMediaPicker` and `FakeUploadAdapter` in `package:nimvello_media/testing.dart` and `package:nimvello/testing.dart`.
 - `MediaPickerException` and `MediaUploadException`.
+- `Nimvello.boot(notify:)`, `Nimvello.testBoot(notify:)` and `FakeNotificationService` in `package:nimvello/testing.dart`. See [Testing notifications](docs/notifications.md#testing).
 - `Nimvello.boot(permission:)`, `Nimvello.testBoot(permission:)` and `FakePermissionService` in `package:nimvello/testing.dart`. `FakeOsPermissions` in `package:nimvello_desktop/testing.dart`.
 - `nimvello new` writes a `README.md` for the app, `make:module --offline` prints what the server has to do, and `nimvello doctor` checks the Linux build tools.
 - `MaterialFeedbackPresenter` in `package:nimvello/material.dart` and `FakeFeedback` in `package:nimvello/testing.dart`. `nimvello new` and the examples use the shipped presenter. An app generated earlier keeps working; to switch, delete its `MaterialFeedback` class, `messengerKey` and `scaffoldMessengerKey`, import `package:nimvello/material.dart`, pass `feedback: const MaterialFeedbackPresenter()`, and keep `navigatorKey: Get.key`. `nimvello` now depends on `material_ui`. One difference from the old generated class: `confirm` before the app's navigator is mounted throws a `StateError` instead of answering `false`.

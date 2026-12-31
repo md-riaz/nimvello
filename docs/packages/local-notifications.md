@@ -15,7 +15,7 @@ await Nimvello.boot(
 );
 ```
 
-`Nimvello.boot()` hands it to `NotificationService`. An app that passes `localAdapter: LocalNotificationsAdapter()` works as before. Without an adapter, `Nimvello.boot()` falls back to `InMemoryLocalNotificationAdapter`, which only records calls in memory and shows nothing on-screen — fine for early development, not for a real app.
+`Nimvello.boot()` hands it to `NimvelloNotify`. An app that passes `localAdapter: LocalNotificationsAdapter()` works as before. Without an adapter, `Nimvello.boot()` falls back to `InMemoryLocalNotificationAdapter`, which only records calls in memory and shows nothing on-screen — fine for early development, not for a real app.
 
 The package is intentionally small:
 

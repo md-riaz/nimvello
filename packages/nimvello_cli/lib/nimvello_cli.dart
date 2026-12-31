@@ -372,7 +372,7 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     pluginExpr: 'LocalNotificationsAdapter()',
     notes: [
       'ANDROID: add the notification permission and icon your channel needs; notification channels themselves are created automatically by the adapter on init() — no manual channel setup required.',
-      'iOS/macOS: request permission is handled by NimvelloNotify — no extra Info.plist entries are required for basic local notifications.',
+      'iOS/macOS: request permission is handled by Nimvello.notify — no extra Info.plist entries are required for basic local notifications.',
     ],
   ),
   'nimvello_desktop': NimvelloPackageInstall(

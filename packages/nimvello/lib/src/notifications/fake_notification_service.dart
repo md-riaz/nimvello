@@ -1,0 +1,173 @@
+import 'package:get/get.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
+
+import 'notification_service.dart';
+
+/// A [NotificationService] that keeps everything in memory and records what
+/// the app asked for. It needs no adapter, server or widget.
+///
+/// ```dart
+/// final notify = FakeNotificationService(notifications: [notification]);
+/// await Nimvello.testBoot(notify: notify);
+/// await Nimvello.notify.markAllAsRead();
+/// expect(notify.unreadCount.value, 0);
+/// ```
+///
+/// `boot` and the login call [initForUser] only when
+/// `NotificationConfig.enabled` is true, which it is not in the config of
+/// `testBoot`.
+class FakeNotificationService implements NotificationService {
+  FakeNotificationService({
+    Iterable<NotificationPayload> notifications = const [],
+    this.grantsPermission = true,
+    this.token,
+    this.canHandle = true,
+  }) : notifications = RxList<NotificationPayload>(List.of(notifications)) {
+    _countUnread();
+  }
+
+  /// What [requestPermission] answers.
+  bool grantsPermission;
+
+  /// The device token that [registerDeviceToken] registers.
+  String? token;
+
+  /// What [canHandleNotification] answers.
+  bool canHandle;
+
+  @override
+  final RxList<NotificationPayload> notifications;
+  @override
+  final RxInt unreadCount = 0.obs;
+  @override
+  final RxBool permissionGranted = false.obs;
+  @override
+  final RxBool initialized = false.obs;
+  @override
+  final RxnString pushToken = RxnString();
+  @override
+  final Rxn<NotificationEvent> lastEvent = Rxn<NotificationEvent>();
+
+  /// The `prompt` of each [initForUser] call.
+  final initCalls = <bool>[];
+  int fetches = 0;
+  int disposals = 0;
+  int abandons = 0;
+
+  /// The titles given to [showLocal].
+  final shown = <String>[];
+
+  /// The ids of the local notifications that are scheduled.
+  final scheduled = <String>{};
+
+  /// The notifications given to [handleTap].
+  final tapped = <NotificationPayload>[];
+
+  @override
+  Future<void> initForUser({bool prompt = true}) async {
+    initCalls.add(prompt);
+    initialized.value = true;
+    _countUnread();
+    if (prompt) await requestPermission();
+  }
+
+  @override
+  Future<bool> requestPermission() async {
+    permissionGranted.value = grantsPermission;
+    if (grantsPermission) await registerDeviceToken();
+    return grantsPermission;
+  }
+
+  @override
+  Future<void> registerDeviceToken() async => pushToken.value = token;
+
+  @override
+  Future<void> fetch() async {
+    fetches++;
+    _countUnread();
+  }
+
+  @override
+  Future<void> markAsRead(String id) async =>
+      _markRead((item) => item.id == id);
+
+  @override
+  Future<void> markAllAsRead() async => _markRead((_) => true);
+
+  void _markRead(bool Function(NotificationPayload item) matches) {
+    final now = DateTime.now();
+    notifications.assignAll([
+      for (final item in notifications)
+        item.readAt == null && matches(item)
+            ? item.copyWith(readAt: now)
+            : item,
+    ]);
+    _countUnread();
+  }
+
+  @override
+  Future<void> showLocal({
+    required String title,
+    required String body,
+    Map<String, dynamic> payload = const {},
+  }) async {
+    shown.add(title);
+    lastEvent.value = NotificationEvent(
+      type: NotificationEventType.localShown,
+      data: payload,
+    );
+  }
+
+  @override
+  Future<void> scheduleLocal({
+    required String id,
+    required String title,
+    required String body,
+    required DateTime dateTime,
+    Map<String, dynamic> payload = const {},
+  }) async {
+    scheduled.add(id);
+    lastEvent.value = NotificationEvent(
+      type: NotificationEventType.localScheduled,
+      data: {'id': id, ...payload},
+    );
+  }
+
+  @override
+  Future<void> cancelLocal(String id) async => scheduled.remove(id);
+
+  @override
+  Future<void> cancelAllLocal() async => scheduled.clear();
+
+  @override
+  bool canHandleNotification(NotificationPayload notification) => canHandle;
+
+  @override
+  Future<void> handleTap(NotificationPayload notification) async {
+    tapped.add(notification);
+    lastEvent.value = NotificationEvent(
+      type: NotificationEventType.tapped,
+      notification: notification,
+    );
+  }
+
+  @override
+  Future<void> disposeForUser() async {
+    disposals++;
+    notifications.clear();
+    unreadCount.value = 0;
+    permissionGranted.value = false;
+    initialized.value = false;
+    pushToken.value = null;
+    lastEvent.value = null;
+  }
+
+  @override
+  void abandon() => abandons++;
+
+  void _countUnread() {
+    unreadCount.value = notifications
+        .where((item) => item.readAt == null)
+        .length;
+  }
+}

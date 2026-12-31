@@ -4140,6 +4140,10 @@ with the endpoints of `NotificationConfig`.
 Adapters come from packages: `nimvello_fcm` for push and
 `nimvello_local_notifications` for local display. Without them both do nothing.
 
+A class that uses notifications takes a `NotificationService` in its
+constructor. Its tests pass a `FakeNotificationService` from
+`package:nimvello/testing.dart`.
+
 Rules:
 
 - Do not store notification state in controllers.

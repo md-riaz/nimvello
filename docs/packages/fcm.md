@@ -15,7 +15,7 @@ await Nimvello.boot(
 );
 ```
 
-`Nimvello.boot()` hands it to `NotificationService`, so the core package never depends on Firebase. An app that passes `pushAdapter: FcmAdapter()` works as before.
+`Nimvello.boot()` hands it to `NimvelloNotify`, so the core package never depends on Firebase. An app that passes `pushAdapter: FcmAdapter()` works as before.
 
 The package is intentionally small:
 
