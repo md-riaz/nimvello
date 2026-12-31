@@ -42,6 +42,46 @@ The [native widget table](../packages/ui.md#deleted-wrappers) lists the deleted 
 
 Without a mounted navigator, `to`, `off`, `offAll` and `back` throw a `NavigationException`. Before, they did nothing in GetX test mode and threw a `String` otherwise. In a test without widgets, boot with `Nimvello.testBoot(nav: FakeNav())`.
 
+## Push notifications
+
+`FcmPushAdapter` is removed from `nimvello_notifications`, and so from `nimvello.dart`. `PushAdapter` and `PushTokenRefreshSource` are unchanged.
+
+### Firebase Cloud Messaging
+
+Use `FcmAdapter` from [`nimvello_fcm`](../packages/fcm.md):
+
+1. Delete the `pushAdapter: FcmPushAdapter(...)` argument of `Nimvello.boot()`. A `pushAdapter:` wins over `plugins:`.
+2. Run `nimvello install nimvello_fcm`. It adds the dependency and puts `FcmAdapter()` into `plugins: [...]`, which `boot()` uses as the push adapter.
+3. Keep `await Firebase.initializeApp()` before `Nimvello.boot()`. `FcmAdapter` does not call it.
+
+`FcmAdapter` covers token, permission, message, tap and token-refresh handling. It differs from closures of your own in these ways:
+
+- A provisional permission counts as granted.
+- It delivers the tap that launched the app. Delete your own `getInitialMessage()` handling.
+- There is no `onDispose` callback. Override `dispose()` in a subclass and call `super.dispose()`.
+
+To change a Firebase call, such as to pass a VAPID key on web, give the adapter a client. Keep `firebase_messaging` in your `pubspec.yaml` for this:
+
+```dart
+class WebPushClient extends FirebaseMessagingClient {
+  @override
+  Future<String?> getToken() =>
+      // ignore: deprecated_member_use
+      FirebaseMessaging.instance.getToken(vapidKey: 'your-vapid-key');
+}
+
+// In Nimvello.boot():
+plugins: [FcmAdapter(client: WebPushClient())],
+```
+
+### Another provider, or your own closures
+
+Implement `PushAdapter` and pass it as `pushAdapter:`. Add `PushTokenRefreshSource` if the token can change, so that the new one is registered with your server.
+
+- `provider` is sent to your server with the token. `FcmPushAdapter` always answered `'fcm'`.
+- Return the same `onMessage`, `onMessageOpenedApp` and `onTokenRefresh` streams for the life of the adapter. They are read before `init()`.
+- A logout calls `dispose()` and the next login calls `init()` again, so don't close those streams in `dispose()`.
+
 ## Desktop
 
 `DesktopService` has two new members. A class that implements it adds them:

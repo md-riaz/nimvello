@@ -78,6 +78,7 @@
 
 ### Breaking
 
+- `FcmPushAdapter` is removed. Use `FcmAdapter` from `nimvello_fcm`, or implement `PushAdapter` yourself. See [Push notifications](docs/migration/v-next.md#push-notifications).
 - `Nimvello.api` returns an `ApiClient`, not a `NimvelloApiService`, and `ApiHttpClient.uploadFile` is now `upload`, which returns a typed `ApiResponse<T>` instead of a map. See [HTTP client](docs/migration/v-next.md#http-client).
 - `InMemoryStorage` is removed; tests use `FakeStorage`. A preference write that fails, and `getJson` of something that is no JSON object, throw a `StorageException`, and so do `StorageService.init()` and `initialize()` when the preferences cannot be opened, instead of the platform's error. A plugin that looked up `StorageService` in its context looks up `NimvelloStorage`. See [Storage](docs/migration/v-next.md#storage).
 - Media: a failed pick throws `MediaPickerException` instead of returning `null` or `[]`, and `rethrowErrors` is gone. `uploadAll` throws `MediaUploadException` instead of `StateError`. `AttachmentsMixin.uploadAdapter` has no default and `MockUploadAdapter` is gone. `Nimvello.media` is a `MediaPicker`, not a `MediaService`, and `UploadAdapter` can only be implemented, not extended. See [the migration](docs/migration/v-next.md#media).
