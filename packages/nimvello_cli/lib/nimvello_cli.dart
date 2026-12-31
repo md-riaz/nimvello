@@ -343,6 +343,7 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
       '1. Create assets/env/.env (base) and, if you need them, per-flavor files: assets/env/.env.development, .env.staging or .env.production (the short forms .env.dev and .env.prod work too).',
       '2. Declare `- assets/env/` under flutter: assets: in pubspec.yaml.',
       "3. In main(), import 'package:nimvello_env/nimvello_env.dart' and call `await NimvelloEnv.load();` after WidgetsFlutterBinding.ensureInitialized() and BEFORE Nimvello.boot(...).",
+      'Upgrading? Delete `NimvelloEnvPlugin()` from `plugins:` in Nimvello.boot(...): the class is removed, so the app no longer compiles with it.',
       'Read values with NimvelloEnv.get(...), require(...) or pick(dev: ..., staging: ..., prod: ...).',
       'Select the flavor at build/run time with --dart-define=NIMVELLO_ENV=staging (values: dev, staging, prod).',
       'Note: .env assets are bundled into the app and are readable — use them for config/flavor switching, NOT for secrets.',

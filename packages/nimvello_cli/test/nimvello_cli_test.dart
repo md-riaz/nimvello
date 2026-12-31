@@ -2710,6 +2710,7 @@ Future<void> main() async {
       expect(stdoutText, isNot(contains('Wired')));
       expect(stdoutText, contains('assets/env/'));
       expect(stdoutText, contains('await NimvelloEnv.load();'));
+      expect(stdoutText, contains('Delete `NimvelloEnvPlugin()`'));
       expect(stdoutText, contains('NIMVELLO_ENV'));
     },
   );
