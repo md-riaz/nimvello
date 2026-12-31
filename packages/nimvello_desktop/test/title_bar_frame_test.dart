@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_desktop/testing.dart';
 
 class _FakeWindowActions implements TitleBarWindowActions {
   @override

@@ -18,9 +18,9 @@ void main() {
     await Nimvello.testBoot(nav: nav);
     Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
     return NimvelloNotify(
-      repository: repository ?? InMemoryNotificationRepository(),
+      repository: repository ?? FakeNotificationRepository(),
       pushAdapter: push ?? NoopPushAdapter(),
-      localAdapter: local ?? InMemoryLocalNotificationAdapter(),
+      localAdapter: local ?? FakeLocalNotificationAdapter(),
       auth: Nimvello.auth,
       feature: Nimvello.feature,
       permission: Nimvello.permission,
@@ -86,7 +86,7 @@ void main() {
 
   test('a tap on a shown local notification routes like the push', () async {
     final push = NoopPushAdapter();
-    final local = InMemoryLocalNotificationAdapter();
+    final local = FakeLocalNotificationAdapter();
     final opened = <NotificationPayload>[];
     final notify = await service(
       push: push,
@@ -122,13 +122,13 @@ void main() {
   });
 
   group('local notifications and the session', () {
-    late InMemoryLocalNotificationAdapter local;
+    late FakeLocalNotificationAdapter local;
     late List<NotificationPayload> opened;
     late List<LocalNotificationActivation> actions;
     late NimvelloNotify notify;
 
     setUp(() async {
-      local = InMemoryLocalNotificationAdapter();
+      local = FakeLocalNotificationAdapter();
       opened = [];
       actions = [];
       notify = await service(
@@ -325,7 +325,7 @@ void main() {
   });
 
   test('boot hears local notifications while signed out', () async {
-    final local = InMemoryLocalNotificationAdapter();
+    final local = FakeLocalNotificationAdapter();
     final opened = <NotificationPayload>[];
     final actions = <LocalNotificationActivation>[];
     local.simulateLaunch(
@@ -356,7 +356,7 @@ void main() {
 
   test('a replaced device token is registered', () async {
     final push = _RefreshingPushAdapter();
-    final repository = InMemoryNotificationRepository();
+    final repository = FakeNotificationRepository();
     final notify = await service(push: push, repository: repository);
     await notify.initForUser();
 
@@ -458,7 +458,7 @@ LocalNotificationActivation _activation(
   payload: record.payload,
 );
 
-extension on InMemoryLocalNotificationAdapter {
+extension on FakeLocalNotificationAdapter {
   /// Taps [record], or one of its actions.
   void tap(
     LocalNotificationRecord record, {
@@ -480,7 +480,7 @@ class _RefreshingPushAdapter extends NoopPushAdapter
   Stream<String> get onTokenRefresh => tokens.stream;
 }
 
-class _FailingReadRepository extends InMemoryNotificationRepository {
+class _FailingReadRepository extends FakeNotificationRepository {
   _FailingReadRepository(super.initialItems);
 
   @override

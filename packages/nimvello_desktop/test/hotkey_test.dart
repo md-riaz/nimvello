@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_desktop/testing.dart';
 
 void main() {
   late FakeWindowPort window;

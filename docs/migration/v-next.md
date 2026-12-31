@@ -221,7 +221,7 @@ The members that an app uses on `Nimvello.notify` are unchanged: the observable 
 | `activations.listen`, `actionId == null` | `onNotificationTap` of `boot()`; `notification.data` is the payload (or its `data` map, when it has one) with the id as `local_notification_id` and any platform data as `local_notification_data` |
 | `cancel`, `cancelAll` | `cancelLocal`, `cancelAllLocal` |
 | `dispose()` | Delete it |
-| `FakeNativeNotifications` | `FakeNotificationService`, or `InMemoryLocalNotificationAdapter` |
+| `FakeNativeNotifications` | `FakeNotificationService`, or `FakeLocalNotificationAdapter` ([Test doubles](#test-doubles)) |
 | `NativeNotificationsCompat(native)` | `LocalNotificationsAdapter()` |
 
 Adapters and fakes of your own:
@@ -237,3 +237,30 @@ The payload key `veloraId` is gone; the id is now under `nimvello_id`. Notificat
 - An action press is delivered only while nobody is signed in, because the notification names no user.
 - A button of a Windows toast shown by an earlier version reports its action id, but not the notification's id or payload.
 
+## Test doubles
+
+Fakes are exported only by the `testing.dart` library of their package. Add the import to the tests that use them.
+
+| Before | After | Import |
+|---|---|---|
+| `FakeWindowPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeDesktopStoragePort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeSessionMarkerPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeSessionEndPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeTrayPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeAutoStartPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeSingleInstancePort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeStartupPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeLinkPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakePowerPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeHotkeyPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeForegroundAppPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeClipboardPastePort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeTextInjectionPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeSecureFieldGuardPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `FakeOverlayHudPort` | unchanged | `package:nimvello_desktop/testing.dart`, no longer `nimvello_desktop.dart` |
+| `InMemoryNotificationRepository` | `FakeNotificationRepository` | `package:nimvello/testing.dart`, no longer `nimvello.dart` |
+| `InMemoryLocalNotificationAdapter` in a test | `FakeLocalNotificationAdapter` | `package:nimvello_notifications/testing.dart` or `package:nimvello/testing.dart` |
+| `InMemoryLocalNotificationAdapter` in app code, to show nothing | `const NoopLocalNotificationAdapter()` | `package:nimvello_notifications/nimvello_notifications.dart` or `package:nimvello/nimvello.dart` |
+
+`Nimvello.boot` without a local notification adapter now uses `NoopLocalNotificationAdapter`. It records nothing, so a test that reads `shown` or `scheduled` passes `localAdapter: FakeLocalNotificationAdapter()`. It also accepts a payload that cannot be stored as JSON, which the old default rejected; a device adapter and the fake reject it.

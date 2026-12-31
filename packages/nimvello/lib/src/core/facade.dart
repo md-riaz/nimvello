@@ -26,6 +26,9 @@ import '../routing/nav.dart';
 import '../routing/route_guard.dart';
 
 import 'package:nimvello_storage/nimvello_storage.dart';
+// The one testing library that production code imports, for the default storage
+// of [Nimvello.testBoot]: a static method can't come from `testing.dart`. See
+// the Fake rule in docs/redesign-spec.md.
 import 'package:nimvello_storage/testing.dart';
 
 import '../validation/validator.dart';
@@ -284,7 +287,7 @@ class Nimvello {
 
     /// The local-notification adapter, for one that isn't a plugin. Defaults to
     /// the first of [plugins] that is a [LocalNotificationAdapter], else to
-    /// [InMemoryLocalNotificationAdapter].
+    /// [NoopLocalNotificationAdapter].
     LocalNotificationAdapter? localAdapter,
 
     /// Optional handler invoked when a notification is tapped, so the app owns
@@ -641,7 +644,7 @@ class Nimvello {
             localAdapter:
                 localAdapter ??
                 plugins.whereType<LocalNotificationAdapter>().firstOrNull ??
-                InMemoryLocalNotificationAdapter(),
+                const NoopLocalNotificationAdapter(),
             onNotificationTap: onNotificationTap,
             auth: auth,
             feature: feature,

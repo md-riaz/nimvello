@@ -1,5 +1,5 @@
-/// In-memory fakes of every port, for unit-testing the coordinator without
-/// any desktop package.
+/// In-memory fakes of the desktop ports, for unit-testing the coordinator
+/// without any desktop package.
 library;
 
 import 'dart:async';

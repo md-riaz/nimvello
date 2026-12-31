@@ -903,7 +903,7 @@ The widget test for this layout resizes the window 120 times and checks that the
 
 ## Testing
 
-Import `package:nimvello_desktop/nimvello_desktop.dart` — it exports in-memory fakes of the ports below. `FakeOsPermissions` is in `package:nimvello_desktop/testing.dart`.
+Import `package:nimvello_desktop/testing.dart`. It has in-memory fakes of the ports below, and `FakeOsPermissions`.
 
 - `FakeWindowPort` — tracks show/hide/close/bounds, minimum size, size, title bar style and colors, button visibility, `dockIconVisible`, and `alwaysOnTop` (set `supportsAlwaysOnTop` or `ignoreAlwaysOnTop` to simulate a platform that can't pin, or `alwaysOnTop = false` and call `onAlwaysOnTopLost` to unpin from outside); call `onForcedClose` to send a forced close
 - `FakeTrayPort` — exposes `onActivate`/`onShow`/`onQuit` triggers; tracks `iconAsset`, `isTemplate`, `tooltip`, `menuItems`

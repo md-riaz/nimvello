@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
+import 'package:nimvello_desktop/testing.dart';
 
 /// A second copy: the platform hands its arguments over and ends the process,
 /// so the claim never returns.

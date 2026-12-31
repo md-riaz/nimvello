@@ -25,7 +25,7 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 | `http` | 1 | 1 | nimvello_http, nimvello_storage | config |
 | `localization` | 1 | 1 | flutter, get | — |
 | `media` | 1 | 1 | dio, nimvello_http, nimvello_media | core |
-| `notifications` | 6 | 4 | flutter, get, nimvello_auth, nimvello_http, nimvello_notifications | features, permissions, routing |
+| `notifications` | 7 | 4 | flutter, get, nimvello_auth, nimvello_http, nimvello_notifications | features, permissions, routing |
 | `permissions` | 2 | 1 | get, nimvello_auth | — |
 | `routing` | 3 | 2 | flutter, get, nimvello_auth | config |
 | `support` | 1 | 1 | — | — |
