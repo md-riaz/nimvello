@@ -79,13 +79,35 @@ void main() {
     final subscription = controller.notify.unreadCount.listen(counts.add);
     addTearDown(subscription.cancel);
 
-    await controller.open(controller.notify.notifications.first);
+    await controller.notify.handleTap(controller.notify.notifications.first);
     expect(controller.notify.unreadCount.value, 1);
     await controller.notify.markAllAsRead();
 
     expect(counts, [1, 0]);
     expect(notify.tapped.single.id, '1');
     expect(notify.notifications.every((n) => n.isRead), isTrue);
+  });
+
+  test('the fake registers a token only for a started user', () async {
+    final notify = FakeNotificationService(token: 'token');
+
+    await notify.requestPermission();
+    expect(notify.pushToken.value, isNull);
+
+    await notify.initForUser(prompt: false);
+    await notify.requestPermission();
+    expect(notify.pushToken.value, 'token');
+  });
+
+  test('a tap the user may not handle leaves the item unread', () async {
+    final notify = FakeNotificationService(
+      notifications: [_notification('1')],
+      canHandle: false,
+    );
+
+    await notify.handleTap(notify.notifications.single);
+
+    expect(notify.unreadCount.value, 1);
   });
 }
 
@@ -118,11 +140,6 @@ class _InboxController extends NimvelloController {
   _InboxController(this.notify);
 
   final NotificationService notify;
-
-  Future<void> open(NotificationPayload notification) async {
-    await notify.handleTap(notification);
-    await notify.markAsRead(notification.id);
-  }
 }
 
 class _FailingPlugin extends NimvelloPlugin {

@@ -74,7 +74,8 @@ class FakeNotificationService implements NotificationService {
   @override
   Future<bool> requestPermission() async {
     permissionGranted.value = grantsPermission;
-    if (grantsPermission) await registerDeviceToken();
+    // Before initForUser, initForUser registers the token itself.
+    if (grantsPermission && initialized.value) await registerDeviceToken();
     return grantsPermission;
   }
 
@@ -149,6 +150,9 @@ class FakeNotificationService implements NotificationService {
       type: NotificationEventType.tapped,
       notification: notification,
     );
+    if (canHandleNotification(notification) && notification.id.isNotEmpty) {
+      await markAsRead(notification.id);
+    }
   }
 
   @override
