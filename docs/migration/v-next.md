@@ -67,8 +67,8 @@ To change a Firebase call, such as to pass a VAPID key on web, give the adapter 
 ```dart
 class WebPushClient extends FirebaseMessagingClient {
   @override
-  // ignore: deprecated_member_use
   Future<String?> getToken() =>
+      // ignore: deprecated_member_use
       FirebaseMessaging.instance.getToken(vapidKey: 'your-vapid-key');
 }
 
