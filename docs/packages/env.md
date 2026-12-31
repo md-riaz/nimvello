@@ -6,11 +6,10 @@
 
 ## What it does
 
-`nimvello_env` is a Laravel-style environment/config facade for Nimvello apps: `.env`-style asset files, parsed into typed values, with a base + flavor merge convention. Unlike most official packages, its primary API — the static **`NimvelloEnv`** class — doesn't need `Nimvello.boot()` to have run at all:
+`nimvello_env` is a Laravel-style environment/config facade for Nimvello apps: `.env`-style asset files, parsed into typed values, with a base + flavor merge convention. It is a plain library, not a [Nimvello plugin](../plugins.md): nothing goes into `Nimvello.boot()`.
 
 - **`NimvelloEnv`** — a plain static holder. `NimvelloEnv.load()` can run directly in `main()`, *before* `Nimvello.boot()`, so its values are available to build `NimvelloConfig` itself (e.g. `apiBaseUrl: NimvelloEnv.require('API_BASE_URL')`).
 - **`Environment`** — the `dev` / `staging` / `prod` enum, resolved from the `NIMVELLO_ENV` compile-time define (`--dart-define=NIMVELLO_ENV=staging`), defaulting to `dev`.
-- **`NimvelloEnvPlugin`** — an optional [Nimvello plugin](../plugins.md) that registers a `EnvService` for DI/introspection (e.g. `Get.find<EnvService>()` in a widget test). Most apps don't need it — see [Boot](#boot) below.
 
 It also ships a small, dependency-free `.env` parser supporting comments, `export KEY=VALUE`, and single/double-quoted values (with backslash escapes inside double quotes).
 
@@ -28,9 +27,9 @@ Or let the CLI do it:
 nimvello install nimvello_env
 ```
 
-This adds the dependency, adds the import, and wires `NimvelloEnvPlugin()` into your `Nimvello.boot(plugins: [...])` call. But because `NimvelloEnv` is a static facade, wiring the plugin is only half the setup — you still need to:
+This adds the dependency and prints the remaining steps. It doesn't change `lib/main.dart`:
 
-1. Create your env files under `assets/env/`: a shared base `assets/env/.env`, plus optional per-flavor overrides — `assets/env/.env.staging` for staging, and for dev/prod either the long form (`assets/env/.env.development`, `assets/env/.env.production` — recommended) or the short form (`assets/env/.env.dev`, `assets/env/.env.prod`) is accepted (missing files are tolerated — nothing throws if one flavor has no override).
+1. Create your env files under `assets/env/`: a shared base `assets/env/.env`, plus optional per-flavor overrides — `assets/env/.env.staging` for staging, and for dev/prod either the long form (`assets/env/.env.development`, `assets/env/.env.production` — recommended) or the short form (`assets/env/.env.dev`, `assets/env/.env.prod`) is accepted (see [Missing files](#missing-files)).
 2. Declare that directory as a Flutter asset in `pubspec.yaml`:
 
    ```yaml
@@ -38,7 +37,7 @@ This adds the dependency, adds the import, and wires `NimvelloEnvPlugin()` into 
      assets:
        - assets/env/
    ```
-3. Call `NimvelloEnv.load()` yourself, early in `main()` — the plugin does not replace this if you need env values to build `NimvelloConfig` (see [Boot](#boot)).
+3. Call `await NimvelloEnv.load()` in `main()`, after `WidgetsFlutterBinding.ensureInitialized()` and before `Nimvello.boot()` (see [Boot](#boot)).
 4. Select the active flavor at build/run time:
 
    ```bash
@@ -65,15 +64,17 @@ Future<void> main() async {
       appName: 'My App',
       apiBaseUrl: NimvelloEnv.require('API_BASE_URL'),
     ),
-    plugins: [
-      // Optional: only needed for DI/introspection (Get.find<EnvService>()).
-      NimvelloEnvPlugin(),
-    ],
   );
 }
 ```
 
-`NimvelloEnvPlugin()` (what `nimvello install nimvello_env` wires in) defaults `loadIfNeeded: true`, so if nothing called `NimvelloEnv.load()` earlier it loads during `register()` as a safety net — but for config that has to shape `NimvelloConfig` itself, call `NimvelloEnv.load()` explicitly before `Nimvello.boot(...)` as shown above, since the plugin only registers *after* `NimvelloConfig` is already built.
+Nothing loads the files for you. Without the `load()` call, `get` returns `null` and `require` throws a `StateError`.
+
+### Missing files
+
+`load()` without `asset:` skips a base or flavor file that it can't read. With neither file, it completes with no values and doesn't throw. It can't read assets before `WidgetsFlutterBinding.ensureInitialized()`, and that is silent too. Check the keys your app needs with `require`.
+
+`load(asset: 'assets/env/custom.env')` reads only that file, and throws when it is missing.
 
 ## Usage
 
@@ -157,8 +158,8 @@ test('reads from a pre-built map', () {
 });
 ```
 
-If you need to exercise the real asset-loading path (`NimvelloEnv.load()`), inject a fake `AssetBundle` — `NimvelloEnv.load(bundle: myFakeBundle)` and `NimvelloEnvPlugin(bundle: myFakeBundle)` both accept one for exactly this.
+If you need to exercise the real asset-loading path (`NimvelloEnv.load()`), inject a fake `AssetBundle` — `NimvelloEnv.load(bundle: myFakeBundle)` accepts one for exactly this.
 
 ---
 
-**See also:** [Plugins →](../plugins.md) for the `NimvelloPlugin` / `NimvelloContext` contract `NimvelloEnvPlugin` implements, and [nimvello_db →](db.md) for another official package built on the same contract.
+**See also:** [Scaffolding →](../scaffolding.md) for how `nimvello install` adds a package.

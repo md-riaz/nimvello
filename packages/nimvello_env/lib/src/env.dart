@@ -5,10 +5,9 @@ import 'environment.dart';
 
 /// Laravel-style static environment/config facade.
 ///
-/// `NimvelloEnv` is the **primary API** of this package. It's a plain static
-/// holder — no GetX, no plugin registration required — so it can be read as
-/// early as `main()`, *before* `Nimvello.boot()` runs, to build the
-/// `NimvelloConfig` itself:
+/// `NimvelloEnv` is a plain static holder: there is no plugin or service to
+/// register. Load it in `main()`, *before* `Nimvello.boot()` runs, so that its
+/// values can build the `NimvelloConfig` itself:
 ///
 /// ```dart
 /// Future<void> main() async {
@@ -20,10 +19,6 @@ import 'environment.dart';
 ///       appName: 'My App',
 ///       apiBaseUrl: NimvelloEnv.require('API_BASE_URL'),
 ///     ),
-///     plugins: [
-///       // Optional: only needed for DI/introspection (Get.find<EnvService>()).
-///       NimvelloEnvPlugin(),
-///     ],
 ///   );
 /// }
 /// ```

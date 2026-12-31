@@ -82,6 +82,24 @@ Implement `PushAdapter` and pass it as `pushAdapter:`. Add `PushTokenRefreshSour
 - Return the same `onMessage`, `onMessageOpenedApp` and `onTokenRefresh` streams for the life of the adapter. They are read before `init()`.
 - A logout calls `dispose()` and the next login calls `init()` again, so don't close those streams in `dispose()`.
 
+## Environment
+
+`nimvello_env` is a plain library. `NimvelloEnvPlugin` and `EnvService` are removed, and `NimvelloEnv` stays.
+
+| Before | Replacement |
+|---|---|
+| `plugins: [NimvelloEnvPlugin()]` | Delete it, and call `await NimvelloEnv.load()` in `main()` before `Nimvello.boot()` |
+| `NimvelloEnvPlugin(asset:, environment:, bundle:)` | `NimvelloEnv.load(asset:, environment:, bundle:)` |
+| `NimvelloEnvPlugin(loadIfNeeded: false)` | Delete it |
+| `Get.find<EnvService>().get`, `.require`, `.has`, `.all` | `NimvelloEnv.get`, `.require`, `.has`, `.all` |
+| `Get.find<EnvService>().environment` | `NimvelloEnv.current` |
+
+The plugin loaded the `.env` files when nothing else had. The app now has to call `load()` itself, after `WidgetsFlutterBinding.ensureInitialized()`. Without it, `get` returns `null` and `require` throws a `StateError`.
+
+Without `asset:`, `load()` skips a file it can't read, and completes with no values when there is none. With `asset:`, a missing file throws. The plugin only logged that error, so catch it around `load()` if the app should start anyway.
+
+If your code took `get` or `nimvello_core` from `nimvello_env`'s dependencies, declare them yourself.
+
 ## Desktop
 
 `DesktopService` has two new members. A class that implements it adds them:

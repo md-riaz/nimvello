@@ -2547,7 +2547,8 @@ dependencies:
     expect(nimvelloPackageCatalog.containsKey('nimvello_env'), isTrue);
     final package = nimvelloPackageCatalog['nimvello_env']!;
     expect(package.name, 'nimvello_env');
-    expect(package.pluginExpr, 'NimvelloEnvPlugin()');
+    expect(package.pluginExpr, isNull);
+    expect(package.wiresPlugin, isFalse);
     expect(
       package.importLine,
       "import 'package:nimvello_env/nimvello_env.dart';",
@@ -2555,9 +2556,9 @@ dependencies:
     expect(package.notes, isNotEmpty);
   });
 
-  test('nimvello_offline, nimvello_db, and nimvello_env wire a plugin '
+  test('nimvello_offline and nimvello_db wire a plugin '
       '(wiresPlugin == true)', () {
-    for (final name in ['nimvello_offline', 'nimvello_db', 'nimvello_env']) {
+    for (final name in ['nimvello_offline', 'nimvello_db']) {
       final package = nimvelloPackageCatalog[name]!;
       expect(package.wiresPlugin, isTrue, reason: name);
       expect(package.importLine, isNotNull, reason: name);
@@ -2576,7 +2577,7 @@ dependencies:
       ..createSync(recursive: true)
       ..writeAsStringSync('''
 Future<void> main() async {
-  await Nimvello.boot(config: config, plugins: [NimvelloEnvPlugin()]);
+  await Nimvello.boot(config: config, plugins: [NimvelloOfflinePlugin()]);
 }
 ''');
     Future<String> install(String name) async {
@@ -2601,7 +2602,7 @@ Future<void> main() async {
       main,
       contains(
         'plugins: [FcmAdapter(), LocalNotificationsAdapter(), '
-        'NimvelloEnvPlugin()]',
+        'NimvelloOfflinePlugin()]',
       ),
     );
     expect(main, contains("import 'package:nimvello_fcm/nimvello_fcm.dart';"));
@@ -2659,8 +2660,8 @@ Future<void> main() async {
   });
 
   test(
-    'install nimvello_env --no-pub-get adds the dependency, wires '
-    'NimvelloEnvPlugin() into Nimvello.boot(), and prints the setup notes',
+    'install nimvello_env --no-pub-get adds the dependency, leaves main.dart '
+    'as it is, and prints the setup steps',
     () async {
       final temp = Directory.systemTemp.createTempSync(
         'nimvello_cli_install_env_',
@@ -2684,11 +2685,12 @@ dependencies:
     path: ../nimvello
 ''');
       Directory('${app.path}/lib').createSync();
-      File('${app.path}/lib/main.dart').writeAsStringSync('''
+      const mainSource = '''
 Future<void> main() async {
   await Nimvello.boot(config: config);
 }
-''');
+''';
+      File('${app.path}/lib/main.dart').writeAsStringSync(mainSource);
 
       final install = await runCli(<String>[
         'install',
@@ -2701,21 +2703,13 @@ Future<void> main() async {
           .readAsStringSync();
       expect(pubspecContent, contains('path: ../nimvello_env'));
 
-      final mainContent = File('${app.path}/lib/main.dart').readAsStringSync();
-      expect(mainContent, contains('NimvelloEnvPlugin()'));
-      expect(
-        mainContent,
-        contains("import 'package:nimvello_env/nimvello_env.dart';"),
-      );
-      expect(mainContent, contains('plugins: [NimvelloEnvPlugin()]'));
+      expect(File('${app.path}/lib/main.dart').readAsStringSync(), mainSource);
 
       final stdoutText = install.stdout.toString();
       expect(stdoutText, contains('Added nimvello_env to pubspec.yaml'));
-      expect(
-        stdoutText,
-        contains('Wired NimvelloEnvPlugin() into Nimvello.boot()'),
-      );
-      expect(stdoutText, contains('NimvelloEnv.load()'));
+      expect(stdoutText, isNot(contains('Wired')));
+      expect(stdoutText, contains('assets/env/'));
+      expect(stdoutText, contains('await NimvelloEnv.load();'));
       expect(stdoutText, contains('NIMVELLO_ENV'));
     },
   );
@@ -2959,7 +2953,6 @@ Future<void> main() async {
 dependencies:
   nimvello_db: ^0.1.0
   nimvello_offline: ^0.1.0
-  nimvello_env: ^0.1.0
   nimvello_desktop: ^0.1.0
   nimvello_local_notifications: ^0.1.0
   nimvello_fcm: ^0.1.0
@@ -2976,12 +2969,11 @@ void startApp() {
   DesktopCoordinator();
   FlutterLocalNotificationsNativeAdapter();
   ToggleConnectivitySource();
-  // NimvelloEnvPlugin(); FcmAdapter(); Firebase.initializeApp();
+  // FcmAdapter(); Firebase.initializeApp();
 }
 ''',
         ],
       ).join('\n');
-      expect(warnings, contains('NimvelloEnvPlugin()'));
       expect(warnings, contains('FcmAdapter() is not wired'));
       expect(warnings, contains('Firebase.initializeApp()'));
       expect(warnings, isNot(contains('nimvello_db is declared')));
@@ -3017,19 +3009,19 @@ dependencies:
       final warnings = doctorPackageWarnings(
         '''
 dependencies:
-  nimvello_env: ^0.1.0
+  nimvello_db: ^0.1.0
   nimvello_fcm: ^0.1.0
   nimvello_local_notifications: ^0.1.0
   nimvello_desktop: ^0.1.0
 ''',
         mainContent: '''
 // DesktopCoordinator()
-void main() => Nimvello.boot(plugins: [/* NimvelloEnvPlugin() */]);
+void main() => Nimvello.boot(plugins: [/* NimvelloDbPlugin() */]);
 // pushAdapter: FcmAdapter()
 ''',
       );
       final output = warnings.join('\n');
-      expect(output, contains('NimvelloEnvPlugin()'));
+      expect(output, contains('nimvello_db is declared'));
       expect(output, contains('FcmAdapter() is not wired'));
       expect(output, contains('LocalNotificationsAdapter() is not wired'));
       expect(output, contains('DesktopCoordinator'));
@@ -3052,7 +3044,7 @@ dependencies:
 void main() {
   final desktop = DesktopCoordinator();
   Firebase.initializeApp();
-  Nimvello.boot(plugins: [NimvelloEnvPlugin(), NimvelloDbPlugin(databaseName: 'app'), NimvelloOfflinePlugin(), LocalNotificationsAdapter()],
+  Nimvello.boot(plugins: [NimvelloDbPlugin(databaseName: 'app'), NimvelloOfflinePlugin(), LocalNotificationsAdapter()],
     pushAdapter: FcmAdapter());
 }
 ''',

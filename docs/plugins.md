@@ -128,17 +128,15 @@ Six official packages are installable with `nimvello install <package>`:
 
 - [`nimvello_offline`](packages/offline.md) — the reference implementation: connectivity awareness plus an offline write queue, installed as `plugins: [NimvelloOfflinePlugin()]`.
 - [`nimvello_db`](packages/db.md) — a cross-platform local database with an Eloquent-style query API, installed as `plugins: [NimvelloDbPlugin(location: DbLocation.applicationSupport)]`.
-- [`nimvello_env`](packages/env.md) — Laravel-style `.env` config and dev/staging/prod flavors, installed as `plugins: [NimvelloEnvPlugin()]`.
+- [`nimvello_env`](packages/env.md) — Laravel-style `.env` config and dev/staging/prod flavors. Not a plugin: you call `NimvelloEnv.load()` before `Nimvello.boot()`.
 - [`nimvello_fcm`](packages/fcm.md) — a Firebase Cloud Messaging `PushAdapter`, installed as `plugins: [FcmAdapter()]`. Firebase itself is yours to set up.
 - [`nimvello_local_notifications`](packages/local-notifications.md) — a `flutter_local_notifications`-backed `LocalNotificationAdapter`, installed as `plugins: [LocalNotificationsAdapter()]`.
 - [`nimvello_flutter_ui`](packages/ui.md) — the design system. Not a plugin: it is applied through your app's `theme:`.
 
-`nimvello install <package>` adds the dependency and puts the plugin into `plugins: [...]` in `lib/main.dart`. Steps that need you, such as Firebase's own setup, are printed.
+`nimvello install <package>` adds the dependency and, for a plugin, puts it into `plugins: [...]` in `lib/main.dart`. Steps that need you, such as Firebase's own setup, are printed.
 
-Note that `nimvello_env` is a special case: its primary API, the static `NimvelloEnv` facade, is designed to be used in `main()` *before* `Nimvello.boot()` runs at all (e.g. to build `NimvelloConfig.apiBaseUrl` from a loaded `.env` value) — `NimvelloEnvPlugin` itself is only needed for DI/introspection. See [nimvello_env →](packages/env.md) for the full boot sequence.
-
-Read any of the five pages alongside this one as a worked example of everything above.
+Read any of the four plugin pages alongside this one as a worked example of everything above.
 
 ---
 
-**See also:** [API Client →](api-client.md) for `ApiInterceptor`, [Framework / App Boundary →](framework-app-boundary.md) for how core and app-owned code stay decoupled, [nimvello_offline →](packages/offline.md), [nimvello_db →](packages/db.md), [nimvello_env →](packages/env.md), [nimvello_fcm →](packages/fcm.md), and [nimvello_local_notifications →](packages/local-notifications.md) for real packages built on these contracts.
+**See also:** [API Client →](api-client.md) for `ApiInterceptor`, [Framework / App Boundary →](framework-app-boundary.md) for how core and app-owned code stay decoupled, [nimvello_offline →](packages/offline.md), [nimvello_db →](packages/db.md), [nimvello_fcm →](packages/fcm.md), and [nimvello_local_notifications →](packages/local-notifications.md) for real packages built on these contracts.
