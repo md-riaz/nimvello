@@ -80,7 +80,9 @@ class FakeNotificationService implements NotificationService {
   }
 
   @override
-  Future<void> registerDeviceToken() async => pushToken.value = token;
+  Future<void> registerDeviceToken() async {
+    if (token?.isNotEmpty ?? false) pushToken.value = token;
+  }
 
   @override
   Future<void> fetch() async {
