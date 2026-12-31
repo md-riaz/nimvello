@@ -54,8 +54,6 @@ Use `FcmAdapter` from [`nimvello_fcm`](../packages/fcm.md):
 2. Run `nimvello install nimvello_fcm`. It adds the dependency and puts `FcmAdapter()` into `plugins: [...]`, which `boot()` uses as the push adapter.
 3. Keep `await Firebase.initializeApp()` before `Nimvello.boot()`. `FcmAdapter` does not call it.
 
-`nimvello_fcm` is not on pub.dev yet, so it needs an app that takes Nimvello from Git. Otherwise write your own adapter, as below.
-
 `FcmAdapter` covers token, permission, message, tap and token-refresh handling. It differs from closures of your own in these ways:
 
 - A provisional permission counts as granted.
