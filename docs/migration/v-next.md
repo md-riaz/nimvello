@@ -279,3 +279,12 @@ Fakes are exported only by the `testing.dart` library of their package. Add the 
 | `InMemoryLocalNotificationAdapter` in app code, to show nothing | `const NoopLocalNotificationAdapter()` | `package:nimvello_notifications/nimvello_notifications.dart` or `package:nimvello/nimvello.dart` |
 
 `Nimvello.boot` without a local notification adapter now uses `NoopLocalNotificationAdapter`. It records nothing, so a test that reads `shown` or `scheduled` passes `localAdapter: FakeLocalNotificationAdapter()`. It also accepts a payload that cannot be stored as JSON, which the old default rejected; a device adapter and the fake reject it.
+
+## Typed failures
+
+`NimvelloFailure` and `Result<T>` are in `nimvello_core`; see [Failures and results](../packages/core.md#failures-and-results). Nothing that an app calls throws or returns something else than before.
+
+| Before | After |
+|---|---|
+| `implements ApiException` | Add `toFailure` and `isTimeout` |
+| A class of your own named `Result`, `Success`, `Failed`, `FailureSource` or like a failure case, such as `NetworkFailure` | Your own declaration wins over the import. Where two imports clash, add `hide` to one of them or use a prefix |

@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Breaking: `ApiException`, `SecureStorageException`, `StorageException` and `AuthSessionEndedException` implement `FailureSource`, so a class of your own that implements `ApiException` adds `toFailure` and `isTimeout`. `nimvello_core` now exports `Result`, `Success`, `Failed` and the `NimvelloFailure` cases, names that can clash with your own. See [migration](docs/migration/v-next.md#typed-failures).
 - Breaking: test doubles are only in the `testing.dart` library of their package. `nimvello_desktop.dart` no longer exports the fake ports, `InMemoryNotificationRepository` is now `FakeNotificationRepository`, and `InMemoryLocalNotificationAdapter` is now `FakeLocalNotificationAdapter`. Without a local notification adapter, `Nimvello.boot` uses `NoopLocalNotificationAdapter`, which keeps nothing. See [migration](docs/migration/v-next.md#test-doubles).
 - Breaking: there is one local notification API, `LocalNotificationAdapter`. `NimvelloNativeNotifications`, `FlutterLocalNotificationsNativeAdapter`, `FakeNativeNotifications`, `NativeNotificationsCompat` and their models are removed. `show` and `Nimvello.notify.showLocal` take `id`, `actions` and `silent`, action presses arrive in `Nimvello.notify.localActions`, and `LocalNotificationTapSource` is replaced by `LocalNotificationActivationSource`. A tap or press on another user's local notification is dropped. The payload key `veloraId` is now `nimvello_id`. See [migration](docs/migration/v-next.md#local-notifications).
 - Fixed: on Windows, pressing a notification button lost the notification's id and payload, and a tap on the notification was reported as an action.
@@ -23,6 +24,7 @@
 
 ### Added
 
+- `NimvelloFailure`, a sealed class that says why an operation failed, `FailureSource`, and `Result<T>` in `nimvello_core`, exported by `nimvello` too. `ApiException.isTimeout`. See [Failures and results](docs/packages/core.md#failures-and-results).
 - `nimvello_desktop`: the user can pin the window above other windows, with `DesktopService.setAlwaysOnTop`, `alwaysOnTop`, `AlwaysOnTopButton` and `TitleBarFrame(showAlwaysOnTopButton: true)`. The choice is restored at the next launch. See [Always on top](docs/packages/desktop.md#always-on-top).
 - `nimvello_media`: on Windows, the file dialog is owned by the window in front when it opens. After a click in the app that is the app window, so the dialog opens above it, also when it is always on top.
 - `FakeNav` and `NavCall` in `package:nimvello/testing.dart`, `Nimvello.boot(nav:)` and `testBoot(nav:)`, and `arguments` and `parameters` on `Nimvello.nav`.

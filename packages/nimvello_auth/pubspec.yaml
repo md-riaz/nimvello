@@ -8,6 +8,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  nimvello_core:
+    path: ../nimvello_core
   get: ^4.7.2
   nimvello_http:
     path: ../nimvello_http

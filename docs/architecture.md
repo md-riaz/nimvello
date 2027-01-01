@@ -30,7 +30,7 @@ Route guards are `Nimvello.authOnly`, `guestOnly()` and `guard()`; see [Protect 
 Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Nimvello.boot. Without a presenter, messages are no-ops and confirmation throws. `package:nimvello/material.dart` has `MaterialFeedbackPresenter`, a library apart from `nimvello.dart` so that the main export stays UI-free. It shows snack bars and dialogs on the navigator of `Get.key`, or of the `navigatorKey` you pass; before that navigator is mounted it drops messages and `confirm` throws. Above the navigator it needs the `ScaffoldMessenger` and `MaterialLocalizations` of `material_ui`. A `material_ui` `MaterialApp` has both. `GetMaterialApp` builds the `MaterialApp` of `package:flutter`, so add `localizationsDelegates: [DefaultMaterialLocalizations.delegate]` and `builder: (context, child) => ScaffoldMessenger(child: child!)` from `material_ui`, or messages are dropped and `confirm` fails. In tests, `FakeFeedback` from `package:nimvello/testing.dart` records them: `Nimvello.testBoot(feedback: FakeFeedback(confirms: true))`. nimvello_flutter_ui is an optional Material theme foundation; see [nimvello_flutter_ui](packages/ui.md).
 
 [nimvello_core](packages/core.md) owns the shared plugin and logout lifecycle
-contracts. The umbrella composes configuration and HTTP integration.
+contracts, and the [failure types](packages/core.md#failures-and-results). The umbrella composes configuration and HTTP integration.
 
 File and image picking and attachment state live in the optional [nimvello_media](packages/media.md) plugin; `nimvello` does not depend on it.
 Apps add it with `nimvello install nimvello_media`, which passes

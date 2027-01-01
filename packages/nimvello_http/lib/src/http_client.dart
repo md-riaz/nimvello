@@ -246,7 +246,8 @@ class ApiHttpClient extends GetxService implements ApiClient {
         options: Options(extra: {userScopedExtra: false, _bearerKey: ?token}),
       );
     } on DioException catch (error) {
-      throw _normalize(error);
+      // Only the timer cancels this request.
+      throw _normalize(error, timedOut: cancelToken.isCancelled);
     } finally {
       timer.cancel();
     }
@@ -403,13 +404,18 @@ class ApiHttpClient extends GetxService implements ApiClient {
     return report(token);
   }
 
-  ApiException _normalize(DioException error, {bool sessionEnded = false}) {
+  ApiException _normalize(
+    DioException error, {
+    bool sessionEnded = false,
+    bool timedOut = false,
+  }) {
     return errorFromResponse(
       error.response?.data,
       config: responseConfig,
       statusCode: error.response?.statusCode,
       fallbackMessage: error.message,
       isConnectionError: _connectionErrorTypes.contains(error.type),
+      isTimeout: timedOut || _timeoutTypes.contains(error.type),
       sessionEnded: sessionEnded,
       cause: error.error,
     );
@@ -422,6 +428,11 @@ class ApiHttpClient extends GetxService implements ApiClient {
 /// original [DioException].
 const _connectionErrorTypes = {
   DioExceptionType.connectionError,
+  ..._timeoutTypes,
+};
+
+/// Those of them that mean "no answer came in time".
+const _timeoutTypes = {
   DioExceptionType.connectionTimeout,
   DioExceptionType.receiveTimeout,
   DioExceptionType.sendTimeout,

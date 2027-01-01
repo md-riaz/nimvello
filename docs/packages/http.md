@@ -135,6 +135,10 @@ Failures are `ApiException`s. When the server answered but the response could
 not be read (for example, a `parser` threw), `cause` holds the original error. So it
 does when the file of an upload can't be read.
 
+A request that ran out of time has `isTimeout` set, next to `isConnectionError`.
+`NimvelloFailure.from` turns an `ApiException` into a
+[typed failure](core.md#failures-and-results).
+
 Apps using the umbrella can keep importing `package:nimvello/nimvello.dart`.
 `Nimvello.boot()` registers a `NimvelloApiService` that wires the HTTP client to the
 umbrella configuration and token store, and returns it from `Nimvello.api` as an

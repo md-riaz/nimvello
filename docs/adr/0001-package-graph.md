@@ -42,7 +42,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 |---|---|---|
 | `nimvello` | `nimvello_auth`, `nimvello_core`, `nimvello_http`, `nimvello_notifications`, `nimvello_storage` | `get`, `material_ui` |
 | `nimvello_app_updates` | — | `in_app_update_flutter`, `material_ui`, `url_launcher` |
-| `nimvello_auth` | `nimvello_http`, `nimvello_storage` | `get` |
+| `nimvello_auth` | `nimvello_core`, `nimvello_http`, `nimvello_storage` | `get` |
 | `nimvello_cli` | — | `path`, `pub_semver`, `yaml` |
 | `nimvello_core` | — | `get` |
 | `nimvello_db` | `nimvello_core`, `nimvello_http` | `dio`, `drift`, `get`, `path`, `path_provider`, `sqlite3` |
@@ -50,14 +50,14 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `nimvello_env` | — | — |
 | `nimvello_fcm` | `nimvello_core`, `nimvello_notifications` | `firebase_core`, `firebase_messaging` |
 | `nimvello_flutter_ui` | — | `material_ui` |
-| `nimvello_http` | — | `dio`, `get`, `logger` |
+| `nimvello_http` | `nimvello_core` | `dio`, `get`, `logger` |
 | `nimvello_lints` | — | `analysis_server_plugin`, `analyzer` |
 | `nimvello_local_notifications` | `nimvello_core`, `nimvello_notifications` | `flutter_local_notifications`, `flutter_timezone`, `timezone` |
 | `nimvello_media` | `nimvello_core`, `nimvello_http` | `dio`, `file_picker`, `get`, `image_picker` |
 | `nimvello_notifications` | — | — |
 | `nimvello_offline` | `nimvello_auth`, `nimvello_core`, `nimvello_db`, `nimvello_http`, `nimvello_storage` | `connectivity_plus`, `dio`, `get` |
 | `nimvello_realtime` | — | `resilient_ws` |
-| `nimvello_storage` | — | `flutter_secure_storage`, `get`, `shared_preferences` |
+| `nimvello_storage` | `nimvello_core` | `flutter_secure_storage`, `get`, `shared_preferences` |
 <!-- /generated:package-graph -->
 
 ### What downstream packages use from `nimvello`

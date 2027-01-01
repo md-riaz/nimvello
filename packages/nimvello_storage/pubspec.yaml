@@ -8,6 +8,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  nimvello_core:
+    path: ../nimvello_core
   flutter_secure_storage: ^11.2.0
   get: ^4.7.2
   shared_preferences: ^2.5.3

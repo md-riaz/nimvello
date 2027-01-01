@@ -1,3 +1,5 @@
+import 'package:nimvello_core/nimvello_core.dart';
+
 /// What was asked of the secure storage when it failed.
 enum SecureStorageOperation { read, write, delete }
 
@@ -7,13 +9,17 @@ enum SecureStorageOperation { read, write, delete }
 ///
 /// It never means that there is no value. A read that fails says nothing about
 /// what is stored, so don't delete or overwrite anything because of it.
-final class SecureStorageException implements Exception {
+final class SecureStorageException implements FailureSource {
   const SecureStorageException(this.operation, this.cause);
 
   final SecureStorageOperation operation;
 
   /// What the platform reported, such as a `PlatformException`.
   final Object cause;
+
+  @override
+  NimvelloFailure toFailure([StackTrace? stackTrace]) =>
+      StorageUnavailableFailure(this, stackTrace);
 
   @override
   String toString() =>

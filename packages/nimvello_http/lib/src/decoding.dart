@@ -42,6 +42,7 @@ ApiException errorFromResponse(
   int? statusCode,
   String? fallbackMessage,
   bool isConnectionError = false,
+  bool isTimeout = false,
   bool sessionEnded = false,
   Object? cause,
 }) {
@@ -56,6 +57,7 @@ ApiException errorFromResponse(
         errorsKey: config.errorsKey,
       ).errors,
       isConnectionError: isConnectionError,
+      isTimeout: isTimeout,
       sessionEnded: sessionEnded,
     );
   }
@@ -63,6 +65,7 @@ ApiException errorFromResponse(
     message: fallback,
     statusCode: statusCode,
     isConnectionError: isConnectionError,
+    isTimeout: isTimeout,
     sessionEnded: sessionEnded,
     cause: cause,
   );
