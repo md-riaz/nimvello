@@ -9,17 +9,19 @@ import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 import 'package:nimvello_storage/testing.dart';
 
+import 'support/session_stores.dart';
+
 const _ada = AuthUser(id: 1, name: 'Ada');
 const _bob = AuthUser(id: 2, name: 'Bob');
 
 Future<AuthService> _service(
   AuthDriver driver, {
   FakeStorage? storage,
-  TokenStore? tokens,
+  SessionSecretStore? secrets,
 }) async => AuthService(
   api: ApiHttpClient(baseUrl: ''),
   storage: storage ?? FakeStorage(),
-  tokenStore: tokens,
+  secretStore: secrets,
   config: const AuthConfig(),
   driver: driver,
 ).init();
@@ -114,10 +116,10 @@ void main() {
 
   test('an update while the session is stored is kept', () async {
     final storage = FakeStorage();
-    final tokens = _Tokens();
+    final secrets = MemorySecrets();
     final driver = FakeAuthDriver();
-    final auth = await _service(driver, storage: storage, tokens: tokens);
-    final gate = tokens.gate = Completer<void>();
+    final auth = await _service(driver, storage: storage, secrets: secrets);
+    final gate = secrets.gate = Completer<void>();
     final login = auth.login('me');
     await _settle();
 
@@ -128,15 +130,15 @@ void main() {
     await login;
 
     expect(auth.userId, '2');
-    expect(tokens.value, 'rotated');
-    expect(storage.getJson('velora.auth.user')?['id'], 2);
+    expect(secrets.values, {secretKey(storage): 'rotated'});
+    expect(storedUser(storage)?['id'], 2);
   });
 
   test('a sign-in that cannot be stored is undone', () async {
     final storage = FakeStorage()..failure = 'disk full';
-    final tokens = _Tokens();
+    final secrets = MemorySecrets();
     final driver = _Held();
-    final auth = await _service(driver, storage: storage, tokens: tokens);
+    final auth = await _service(driver, storage: storage, secrets: secrets);
     final login = expectLater(
       auth.login('me'),
       throwsA(isA<StorageException>()),
@@ -146,15 +148,15 @@ void main() {
     await login;
 
     expect(auth.check, isFalse);
-    expect(tokens.value, isNull);
+    expect(secrets.values, isEmpty);
     expect(driver.signOuts, [true]);
   });
 
   test('a logout while the session is stored ends that session', () async {
-    final tokens = _Tokens();
+    final secrets = MemorySecrets();
     final driver = FakeAuthDriver();
-    final auth = await _service(driver, tokens: tokens);
-    final gate = tokens.gate = Completer<void>();
+    final auth = await _service(driver, secrets: secrets);
+    final gate = secrets.gate = Completer<void>();
     final login = expectLater(
       auth.login('me'),
       throwsA(isA<AuthCancelledException>()),
@@ -167,7 +169,7 @@ void main() {
     await login;
 
     expect(auth.check, isFalse);
-    expect(tokens.value, isNull);
+    expect(secrets.values, isEmpty);
     expect(driver.signOuts, [true]);
   });
 
@@ -203,7 +205,7 @@ void main() {
 
     expect(auth.api.onUnauthorized, isNull);
     expect(auth.link.value, isNull);
-    expect(storage.getJson('velora.auth.user'), isNotNull);
+    expect(storedUser(storage), isNotNull);
     expect(await auth.token(), 'fake-secret');
   });
 
@@ -222,7 +224,7 @@ void main() {
     await login;
 
     expect(driver.cancelled, [driver.sink]);
-    expect(storage.getJson('velora.auth.user'), isNull);
+    expect(storedUser(storage), isNull);
   });
 
   test('the token API revokes an unused token with that token', () async {
@@ -270,25 +272,6 @@ base class _EndsAtOnce extends FakeAuthDriver {
     sink.end(AuthEnd.rejected);
     return super.signIn(credentials, sink);
   }
-}
-
-class _Tokens implements TokenStore {
-  String? value;
-  Completer<void>? gate;
-
-  @override
-  Future<String?> getToken() async => value;
-
-  @override
-  Future<void> setToken(String token) async {
-    final wait = gate;
-    gate = null;
-    if (wait != null) await wait.future;
-    value = token;
-  }
-
-  @override
-  Future<void> clearToken() async => value = null;
 }
 
 class _Server implements HttpClientAdapter {

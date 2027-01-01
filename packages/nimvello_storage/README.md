@@ -95,6 +95,10 @@ On Android, Nimvello uses the legacy `SharedPreferences` file and key prefix.
 Use `StorageService` on both sides for shared keys. The default Android
 `SharedPreferencesAsync` backend is DataStore and reads a separate store.
 
+With `nimvello_auth`, the token of the session is not in the token slot of
+`getToken()`. Read it with `AuthService.storedSecret(storage)`, see
+[What is stored](../../docs/auth.md#what-is-stored).
+
 The example only uses preferences, so it needs no custom Keychain options. By
 default, Apple secure tokens use `unlocked_this_device` and cannot be read while
 the device is locked. If an authenticated job must read a token while locked

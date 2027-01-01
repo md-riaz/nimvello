@@ -7,16 +7,18 @@ import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 import 'package:nimvello_storage/testing.dart';
 
+import 'support/session_stores.dart';
+
 const _ada = {'id': 7, 'name': 'Ada'};
 
 void main() {
   late FakeStorage storage;
-  late _Keyring keyring;
+  late MemorySecrets keyring;
   late _Server server;
 
   setUp(() async {
     storage = FakeStorage();
-    keyring = _Keyring();
+    keyring = MemorySecrets();
     server = _Server();
   });
 
@@ -26,11 +28,12 @@ void main() {
     return AuthService(
       api: api,
       storage: storage,
-      tokenStore: keyring,
+      secretStore: keyring,
       config: const AuthConfig(),
     ).init();
   }
 
+  /// A session as an earlier version stored it.
   Future<void> storeSession() async {
     await storage.setJson('velora.auth.user', _ada);
     keyring.token = 'stored';
@@ -49,6 +52,8 @@ void main() {
     );
     expect(keyring.token, 'stored');
     expect(storage.getJson('velora.auth.user'), _ada);
+    expect(storedRecord(storage), isNull);
+    expect(auth.storedUserId, '7');
 
     keyring.locked = false;
     // The token belongs to nobody in this run of the app.
@@ -71,10 +76,10 @@ void main() {
     );
 
     expect(auth.check, isFalse);
-    // Ada's token would be deleted first, and the locked store refuses.
+    // Bob's secret is written first, and the locked store refuses.
     expect(
       auth.secureStorageError.value?.operation,
-      SecureStorageOperation.delete,
+      SecureStorageOperation.write,
     );
     expect(server.revoked, ['Bearer new']);
     expect(keyring.token, 'stored');
@@ -93,8 +98,8 @@ void main() {
 
     expect(auth.check, isTrue);
     expect(auth.user?.id, 7);
-    expect(keyring.token, 'stored');
-    expect(storage.getJson('velora.auth.user'), _ada);
+    expect(keyring.values, {secretKey(storage): 'stored'});
+    expect(storedUser(storage), _ada);
   });
 
   test('a sign-in that can be stored ends the unavailability', () async {
@@ -125,7 +130,7 @@ void main() {
     keyring.locked = false;
     expect(await auth.token(), isNull, reason: 'it was to be deleted');
     expect((await boot()).check, isFalse);
-    expect(keyring.token, isNull);
+    expect(keyring.values, isEmpty);
   });
 
   test('a stored user that is no JSON object boots signed out', () async {
@@ -149,35 +154,8 @@ void main() {
     await expectLater(auth.logout(), throwsA(isA<StorageException>()));
 
     expect(auth.check, isFalse);
-    expect(keyring.token, isNull);
+    expect(keyring.values, isEmpty);
   });
-}
-
-class _Keyring implements TokenStore {
-  String? token;
-  bool locked = false;
-
-  void _open(SecureStorageOperation operation) {
-    if (locked) throw SecureStorageException(operation, 'locked');
-  }
-
-  @override
-  Future<String?> getToken() async {
-    _open(SecureStorageOperation.read);
-    return token;
-  }
-
-  @override
-  Future<void> setToken(String value) async {
-    _open(SecureStorageOperation.write);
-    token = value;
-  }
-
-  @override
-  Future<void> clearToken() async {
-    _open(SecureStorageOperation.delete);
-    token = null;
-  }
 }
 
 class _Server implements HttpClientAdapter {

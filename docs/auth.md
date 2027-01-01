@@ -166,7 +166,27 @@ If your API answers 401 for other reasons, set `AuthConfig(endSessionOnUnauthori
 
 `Nimvello.auth.me()` loads the signed-in user anew and applies their feature flags. When the session ends while the server answers, or another user signs in, the late answer is dropped and `me()` returns `null`.
 
-A session is restored at start when both the token and the user are stored. A token without its user is deleted: an iOS keychain can keep it over a reinstall.
+A session is restored at start when its record and secret are stored, see [What is stored](#what-is-stored). A session that the driver refuses to restore, or whose user can't be read, is ended: its secret is deleted and the app starts signed out.
+
+### What is stored
+
+| What | Where |
+|---|---|
+| One session record: phase, session id, user, expiry and whose data is on the device | The preferences of the storage. With `StorageService` on Linux and Windows it is the file `nimvello_session.json` in the application support directory, replaced by renaming a complete temporary file over it |
+| The secret, such as the token | Secure storage, under `nimvello.auth.secret.<session id>.<revision>` |
+
+A secret is never overwritten. A new one gets a new key, the record is pointed at it, and then the old one is deleted, so a write that fails or hangs leaves the stored session as it was. A logout records that it runs before it ends anything. When the app is killed during it, the next start deletes the secret and runs the [logout hooks](#lifecycle-hooks) again, without navigation.
+
+The first start after an update moves the session that an earlier version stored, and deletes the old `velora.auth.*` keys. An app rolled back to an earlier version has to sign in again.
+
+Code without `Nimvello.boot()`, such as a background isolate, reads the token with `AuthService.storedSecret(storage)`. It answers `null` when no session is stored and changes nothing:
+
+```dart
+final storage = await StorageService.initialize();
+final token = await AuthService.storedSecret(storage);
+```
+
+A client of your own that you pass to `boot(api: ...)` reads it with `readToken: () => Nimvello.auth.token()`.
 
 ### Session states
 
@@ -207,15 +227,15 @@ Get.find<LifecycleRegistry>().onHookError = (error, stack) {
 
 ## When secure storage is unavailable
 
-The token is kept in the Keychain, the Keystore or, on Linux, a Secret Service such as GNOME Keyring. That can be missing, locked or unable to decrypt what it holds. Every operation of `StorageService` on it then throws a `SecureStorageException`, with the `operation` that failed and what the platform reported as `cause`. It never means that there is no value.
+The secret of the session is kept in the Keychain, the Keystore or, on Linux, a Secret Service such as GNOME Keyring. That can be missing, locked or unable to decrypt what it holds. Every operation of `StorageService` on it then throws a `SecureStorageException`, with the `operation` that failed and what the platform reported as `cause`. It never means that there is no value.
 
 | When | What happens |
 |---|---|
-| The app starts | It boots signed out. The stored token and user are left as they are, so a later start restores the session. The token is not sent with requests meanwhile |
+| The app starts | It boots signed out. The stored record and secret are left as they are, so a later start restores the session. No token is sent with requests meanwhile |
 | Signing in | `login()` throws the exception, and the new session is signed out on the server. What was stored before stays |
-| Logging out | The app is signed out and `logout()` throws, because the token could not be deleted. It is not sent anymore, and the next start deletes it |
+| Logging out | The app is signed out and `logout()` throws, because the secret could not be deleted. It is not sent anymore, and a later start deletes it |
 | Somebody else signs in while a user is still stored | The [logout hooks](#lifecycle-hooks) run first, without navigation, so that the app's data of the stored user is cleared. A hook that fails or times out does not stop the sign-in, so the new user can then see what it left |
-| The driver updates the session, for example with a new token | The change is not saved. The app keeps reading the token that is stored, so once the server refuses the old one the user has to sign in again |
+| The driver updates the session, for example with a new token | The change is not saved. The app keeps reading the secret that is stored, so once the server refuses the old token the user has to sign in again |
 | A request of the session can't read the token | It fails with an `ApiException` whose `cause` is the exception. It is not sent without the token |
 | A request with `userScoped: false`, or without a session | It is sent without a token, and secure storage is not read |
 
@@ -399,7 +419,7 @@ await Nimvello.boot(
 );
 ```
 
-The secret still can't be read between a restart and the first unlock. One that was stored before keeps its old protection until the next sign-in. Pass `tokenKey` too if your config sets `tokenStorageKey`.
+The secret still can't be read between a restart and the first unlock. One that was stored before keeps its old protection until the session is updated or the user signs in again. Pass `tokenKey` too if your config sets `tokenStorageKey`, so that the token of an earlier version is found.
 
 ### Test a sign-in
 
@@ -426,6 +446,8 @@ Nimvello.actingAs(
   const AuthUser(id: 1, name: 'Ada', roles: ['admin'], permissions: ['posts.edit']),
 );
 ```
+
+Nothing is stored. Requests carry no token unless you pass one: `Nimvello.actingAs(user, token: 'test-token')`.
 
 ---
 

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -9,8 +8,9 @@ import 'auth_driver.dart';
 import 'auth_user.dart';
 import 'logout_handler.dart';
 import 'session.dart';
+import 'session_record.dart';
 import 'session_state.dart';
-import 'session_store.dart';
+import 'session_vault.dart';
 
 /// Owns the [Session] and the [SignInAttempt], and is the only writer of what
 /// is stored of them.
@@ -21,14 +21,14 @@ import 'session_store.dart';
 class SessionMachine {
   SessionMachine({
     required this.driver,
-    required this.store,
+    required this.vault,
     required this.idOf,
     required this.onRefreshed,
     this.onUserReplaced,
   });
 
   final AuthDriver driver;
-  final SessionStore store;
+  final SessionVault vault;
   final String? Function(Authenticatable user) idOf;
   final void Function(Authenticatable user) onRefreshed;
   final Future<void> Function()? onUserReplaced;
@@ -72,6 +72,25 @@ class SessionMachine {
   /// The open session, or `null` without one and while it ends.
   SessionHandle? get openHandle => (_live?.isOpen ?? false) ? _live : null;
 
+  /// Where the secret of the current session is, also while it ends.
+  String? get secretKey => switch (_session.value) {
+    SignedIn(:final handle) => _secretKeyOf(handle),
+    Ending(:final handle?) => _secretKeyOf(handle),
+    _ => null,
+  };
+
+  /// The secret of a session that [actAs] opened, which nothing stores.
+  String? get heldSecret => switch (_session.value) {
+    SignedIn(handle: final _Handle handle) when handle.unstored =>
+      handle.session.secret,
+    Ending(handle: final _Handle handle) when handle.unstored =>
+      handle.session.secret,
+    _ => null,
+  };
+
+  String? _secretKeyOf(SessionHandle handle) =>
+      vault.record.sessionId == handle.id ? vault.record.secretKey : null;
+
   AuthEnd? get endReason => switch (_session.value) {
     SignedOut(:final reason) || Ending(:final reason) => reason,
     SignedIn() => null,
@@ -98,53 +117,99 @@ class SessionMachine {
 
   /// Restores the stored session. See `AuthService.init`.
   Future<void> restore() => _queue.add(() async {
+    try {
+      await vault.load();
+    } on SecureStorageException catch (error) {
+      secureStorageError.value = error;
+      debugPrint('The stored session was not restored. $error');
+      return;
+    } on StorageException catch (error) {
+      debugPrint('The stored session was not restored. $error');
+      return;
+    }
+    _report(await vault.deleteStale());
+    switch (vault.record.phase) {
+      case SessionPhase.none:
+        break;
+      case SessionPhase.ending:
+        // Its cleanup runs in resume(), once the app has added its hooks.
+        _report(await vault.deleteSecrets());
+      case SessionPhase.active:
+        await _restoreActive(vault.record);
+    }
+  });
+
+  Future<void> _restoreActive(SessionRecord record) async {
+    // Still in the token slot of an earlier version.
+    final key = record.secretKey;
+    if (key == null) return;
     final String? secret;
     try {
-      secret = await store.readSecret();
+      secret = await vault.readSecret(key);
     } on SecureStorageException catch (error) {
       secureStorageError.value = error;
       debugPrint('The stored session was not restored. $error');
       return;
     }
-    final json = store.user();
     AuthSession? restored;
-    var broken = false;
-    if (json != null) {
+    if (record.user case final json?) {
       try {
         restored = await driver.restore(
           AuthSession(
             principal: driver.parsePrincipal(json),
             secret: secret,
-            expiresAt: store.expiresAt(),
+            expiresAt: record.expiresAt,
           ),
         );
       } catch (error) {
         debugPrint('The stored session was not restored: $error');
-        broken = true;
       }
     }
     if (restored != null) {
       currentUser.value = restored.principal;
-      _publish(SignedIn(_Handle(this, restored)));
-    } else if (broken || (secret != null && secret.isNotEmpty)) {
-      // Without its user this is no session, and its token must not be sent.
-      // It happens when a reinstalled iOS app finds it in the keychain.
-      try {
-        await _clear();
-      } catch (error) {
-        // A keychain error must not stop the app from starting.
-        debugPrint('A token without a user was not deleted: $error');
-      }
+      _publish(
+        SignedIn(
+          _Handle(this, restored, id: record.sessionId!)..rev = record.rev,
+        ),
+      );
+      return;
     }
-  });
+    // It is no session anymore, but its user's data is still there.
+    try {
+      await vault.save(record.ended(keepOwner: true));
+    } on StorageException catch (error) {
+      debugPrint('The refused session was not removed: $error');
+    }
+    _report(await vault.deleteStale());
+  }
 
-  /// Lets the driver reconnect the restored session, without waiting for it.
+  void _report(SecureStorageException? failure) {
+    if (failure != null) secureStorageError.value = failure;
+  }
+
+  /// Lets the driver reconnect the restored session, without waiting for it,
+  /// and finishes the cleanup of a session whose end was interrupted.
   void resume() {
+    if (vault.record.phase == SessionPhase.ending && _ending == null) {
+      unawaited(_finishEnding());
+      return;
+    }
     final handle = _live;
     if (handle == null || !handle.isOpen || handle.sink != null) return;
     final sink = handle.sink = _Sink(this);
     unawaited(_resume(handle.session, sink));
   }
+
+  Future<void> _finishEnding() => _queue.add(() async {
+    if (vault.record.phase != SessionPhase.ending) return;
+    try {
+      await onUserReplaced?.call();
+      await vault.save(vault.record.ended(keepOwner: false));
+    } catch (error) {
+      // It stays ending, so that the cleanup runs again.
+      debugPrint('The interrupted logout was not finished: $error');
+    }
+  });
 
   Future<void> _resume(AuthSession session, _Sink sink) async {
     try {
@@ -252,32 +317,50 @@ class SessionMachine {
         throw const AlreadySignedInException();
       }
       var saved = sink.updated ?? granted;
-      final handle = _opening = _Handle(this, saved)..sink = sink;
+      final handle = _opening = _Handle(
+        this,
+        saved,
+        id: SessionRecord.newSessionId(),
+      )..sink = sink;
       attempt.phase = _Phase.storing;
-      var secretStored = false;
+      var before = vault.record;
+      var persisted = false;
+      final written = <String>[];
+      Future<void> writeSecret() async {
+        if (saved.secret != null) {
+          written.add(SessionRecord.secretKeyOf(handle.id, handle.rev));
+          await vault.writeSecret(written.last, saved.secret);
+        }
+      }
+
       try {
-        if (_isAnotherUsers(saved.principal)) await _replaceStoredUser();
-        await store.saveSecret(saved);
-        secretStored = true;
-        await _saveProfile(saved);
+        // Nothing may be stored over a record that nobody has seen.
+        if (vault.isUnread) {
+          await vault.load();
+          before = vault.record;
+        }
+        // Before anything of the previous user is touched.
+        await writeSecret();
+        if (_owesCleanup(saved.principal)) {
+          // A cleanup that is interrupted runs again.
+          await vault.save(before.ending());
+          before = vault.record;
+          await onUserReplaced?.call();
+          before = before.ended(keepOwner: false);
+        }
+        await vault.save(_recordOf(before, handle, saved));
+        persisted = true;
         // The driver can change the session while it is saved.
         while (sink.updated != null && !identical(sink.updated, saved)) {
           saved = sink.updated!;
-          await store.saveSecret(saved);
-          await _saveProfile(saved);
+          handle.rev++;
+          await writeSecret();
+          await vault.save(_recordOf(vault.record, handle, saved));
         }
       } catch (error) {
         await _discard(saved);
         if (error is SecureStorageException) secureStorageError.value = error;
-        // When the secure storage refused the first change, whatever is stored
-        // is still there: leave it, the token of a locked keyring included.
-        if (secretStored || error is! SecureStorageException) {
-          try {
-            await _clear();
-          } catch (error) {
-            debugPrint('The unused session was not deleted: $error');
-          }
-        }
+        await vault.rollBack(before, written, persisted: persisted);
         _opening = null;
         if (handle.loggedOut) throw const AuthCancelledException();
         rethrow;
@@ -290,32 +373,31 @@ class SessionMachine {
       link.value = sink.lastLink;
       _publish(SignedIn(handle));
       if (sink.ended case final reason?) end(reason).ignore();
+      // A secret that stays here is deleted at a later start.
+      await vault.deleteStale();
       return handle;
     });
   }
 
-  /// Whether a user is stored who may not be [next]. Somebody is still stored
-  /// without a session when it couldn't be restored.
-  bool _isAnotherUsers(Authenticatable next) {
-    final json = store.user();
-    if (json == null) return false;
-    final String? stored;
-    try {
-      stored = idOf(driver.parsePrincipal(json));
-    } catch (error) {
-      debugPrint('The stored user could not be read: $error');
-      return true;
-    }
-    return stored == null || stored != idOf(next);
-  }
+  SessionRecord _recordOf(
+    SessionRecord base,
+    _Handle handle,
+    AuthSession session,
+  ) => base.opened(
+    sessionId: handle.id,
+    rev: handle.rev,
+    user: session.principal.toJson(),
+    expiresAt: session.expiresAt,
+    dataOwner: idOf(session.principal),
+  );
 
-  /// Ends what is left of the stored user. The token goes first: a locked
-  /// storage refuses that, and then nothing has changed. The stored user goes
-  /// after the teardown, so that one that was interrupted runs again.
-  Future<void> _replaceStoredUser() async {
-    await store.deleteSecret();
-    await onUserReplaced?.call();
-    await store.removeUser();
+  /// Whether [next] must not see what is on the device: it is or may be another
+  /// user's, or the cleanup of a logout was interrupted.
+  bool _owesCleanup(Authenticatable next) {
+    final record = vault.record;
+    if (record.phase == SessionPhase.ending) return true;
+    if (record.user == null && record.dataOwner == null) return false;
+    return record.dataOwner == null || record.dataOwner != idOf(next);
   }
 
   /// Ends a session that the driver made but that isn't kept.
@@ -325,11 +407,6 @@ class SessionMachine {
     } catch (error) {
       debugPrint('The unused session was not signed out: $error');
     }
-  }
-
-  Future<void> _saveProfile(AuthSession session) async {
-    await store.saveUser(session.principal.toJson());
-    await store.saveExpiry(session);
   }
 
   /// Gives up on the sign-in that runs and on the challenge that waits. A
@@ -394,11 +471,24 @@ class SessionMachine {
     if (reason == null) handle?.loggedOut = true;
     link.value = null;
     _publish(Ending(handle, reason));
+    try {
+      await vault.save(vault.record.ending());
+    } catch (error) {
+      // The logout goes on: what it can't record, it can still delete.
+      debugPrint('The logout was not recorded: $error');
+    }
     // A session that the server ended can't be revoked.
     Future<void> signOut() => _signOut(handle, revoke: reason == null);
+    var cleared = false;
+    Future<void> clear() {
+      cleared = true;
+      return _clear();
+    }
+
+    var cleanedUp = false;
     try {
       if (logoutHandler case final handler?) {
-        await handler.run(remoteLogout: signOut, clearSession: _clear);
+        await handler.run(remoteLogout: signOut, clearSession: clear);
       } else {
         try {
           await signOut();
@@ -406,10 +496,17 @@ class SessionMachine {
           // Local logout must finish even if the API is offline or the token
           // expired.
         }
-        await _clear();
+        await clear();
       }
+      cleanedUp = true;
     } finally {
-      _publish(SignedOut(reason));
+      try {
+        // A handler that failed early leaves the credential to delete.
+        if (!cleared) await _clear();
+        await vault.save(vault.record.ended(keepOwner: !cleanedUp));
+      } finally {
+        _publish(SignedOut(reason));
+      }
     }
   }
 
@@ -418,7 +515,10 @@ class SessionMachine {
     if (user == null) return;
     String? secret;
     try {
-      secret = await store.readSecret();
+      final key = handle == null ? null : _secretKeyOf(handle);
+      secret = key == null
+          ? handle?.session.secret
+          : await vault.readSecret(key);
     } catch (error) {
       // The driver still has to close its connection, and can revoke what the
       // session holds in memory.
@@ -443,18 +543,9 @@ class SessionMachine {
     // propagate rather than swallow).
     link.value = null;
     currentUser.value = null;
-    try {
-      await store.removeUser();
-    } finally {
-      // A preference that stays must not keep the token alive.
-      try {
-        await store.deleteSecret();
-        secureStorageError.value = null;
-      } on SecureStorageException catch (error) {
-        secureStorageError.value = error;
-        rethrow;
-      }
-    }
+    final failure = await vault.deleteSecrets();
+    secureStorageError.value = failure;
+    if (failure != null) throw failure;
   }
 
   /// Ends the session that was [open] when a request's token was rejected, if
@@ -485,7 +576,9 @@ class SessionMachine {
       );
       currentUser.value = user;
       try {
-        await store.saveUser(user.toJson());
+        if (vault.record.sessionId == handle.id) {
+          await vault.save(vault.record.withUser(user.toJson(), idOf(user)));
+        }
       } on StorageException {
         // The user in memory is the new one all the same.
         if (handle.isOpen) onRefreshed(user);
@@ -510,10 +603,15 @@ class SessionMachine {
       handle is _Handle ? handle.endedBy : null;
 
   /// Makes [user] the signed-in one, without a driver and without storing it.
-  void actAs(Authenticatable user) {
+  void actAs(Authenticatable user, String? secret) {
     _cancelAttempt();
     currentUser.value = user;
-    _publish(SignedIn(_Handle(this, AuthSession(principal: user))));
+    final handle = _Handle(
+      this,
+      AuthSession(principal: user, secret: secret),
+      id: SessionRecord.newSessionId(),
+    )..unstored = true;
+    _publish(SignedIn(handle));
   }
 
   /// Leaves this machine behind: cancels its sign-in and ignores what the
@@ -562,26 +660,26 @@ class SessionMachine {
       handle.session = session;
       currentUser.value = session.principal;
       try {
-        await store.saveSecret(session);
+        handle.rev++;
+        await vault.writeSecret(
+          SessionRecord.secretKeyOf(handle.id, handle.rev),
+          session.secret,
+        );
         secureStorageError.value = null;
-        // As in refresh(): a preference that can't be written leaves the new
-        // user in memory all the same, and keeps nothing else from being
-        // written.
-        for (final write in [
-          () => store.saveUser(session.principal.toJson()),
-          () => store.saveExpiry(session),
-        ]) {
-          try {
-            await write();
-          } on StorageException catch (error) {
-            debugPrint('The updated session was not saved: $error');
-          }
-        }
       } catch (error) {
         if (error is SecureStorageException) secureStorageError.value = error;
-        // The driver can do nothing about it, and the session goes on.
+        // The driver can do nothing about it, and the session goes on with the
+        // secret that is stored.
         debugPrint('The updated session was not saved: $error');
         return false;
+      }
+      try {
+        await vault.save(_recordOf(vault.record, handle, session));
+        await vault.deleteStale();
+      } on StorageException catch (error) {
+        // The new session is used all the same, and the old secret stays for
+        // what is stored.
+        debugPrint('The updated session was not saved: $error');
       }
       return true;
     });
@@ -626,7 +724,7 @@ class _Queue {
 }
 
 class _Handle implements SessionHandle {
-  _Handle(this._machine, this.session);
+  _Handle(this._machine, this.session, {required this.id});
 
   final SessionMachine _machine;
   AuthSession session;
@@ -640,15 +738,13 @@ class _Handle implements SessionHandle {
   AuthEnd? endedBy;
 
   @override
-  final String id = _newId();
+  final String id;
 
-  static String _newId() {
-    final random = Random.secure();
-    return [
-      for (var i = 0; i < 16; i++)
-        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ].join();
-  }
+  /// The revision of the stored secret.
+  int rev = 0;
+
+  /// Nothing of this session is stored.
+  bool unstored = false;
 
   @override
   Authenticatable get user => session.principal;

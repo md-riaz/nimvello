@@ -5,6 +5,7 @@ import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 import 'package:nimvello_storage/testing.dart';
 
+import 'support/session_stores.dart';
 import 'support/sip_auth_driver.dart';
 
 const _credentials = SipCredentials('sip:ada@pbx.test', 'secret');
@@ -60,7 +61,7 @@ void main() {
 
     expect(auth.status.value, const AuthStatus(SessionState.guest));
     expect(await auth.token(), isNull);
-    expect(storage.getJson('velora.auth.user'), isNull);
+    expect(storedRecord(storage), isNull);
   });
 
   test('a restored session reconnects only when started', () async {
@@ -194,10 +195,8 @@ void main() {
     );
 
     expect(refreshed, [renamed]);
-    expect(
-      storage.get<String>('velora.auth.expires_at'),
-      expiresAt.toIso8601String(),
-    );
+    // The secret of the update is the one that stays.
+    expect(await auth.token(), 'new');
   });
 
   test('a session without a secret is restored', () async {
@@ -264,13 +263,13 @@ base class _EndsAtOnce extends FakeAuthDriver {
   }
 }
 
-/// While [refuse] is set, the stored user can't be written.
+/// While [refuse] is set, the session record can't be written.
 class _UnwritableUser extends FakeStorage {
   bool refuse = false;
 
   @override
-  Future<void> setJson(String key, Object? value) async {
+  Future<void> set(String key, Object value) async {
     if (refuse) throw StorageException(key, 'refused');
-    await super.setJson(key, value);
+    await super.set(key, value);
   }
 }

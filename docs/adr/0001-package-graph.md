@@ -42,7 +42,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 |---|---|---|
 | `nimvello` | `nimvello_auth`, `nimvello_core`, `nimvello_http`, `nimvello_notifications`, `nimvello_storage` | `get`, `material_ui` |
 | `nimvello_app_updates` | — | `in_app_update_flutter`, `material_ui`, `url_launcher` |
-| `nimvello_auth` | `nimvello_core`, `nimvello_http`, `nimvello_storage` | `get` |
+| `nimvello_auth` | `nimvello_core`, `nimvello_http`, `nimvello_storage` | `get`, `path_provider` |
 | `nimvello_cli` | — | `path`, `pub_semver`, `yaml` |
 | `nimvello_core` | — | `get` |
 | `nimvello_db` | `nimvello_core`, `nimvello_http` | `dio`, `drift`, `get`, `path`, `path_provider`, `sqlite3` |

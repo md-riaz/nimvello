@@ -4,6 +4,8 @@
 
 `AuthDriver` is the seam for how an app signs in. `TokenApiAuthDriver` is the default; see [Custom drivers](../auth.md#custom-drivers) for others. `package:nimvello_auth/testing.dart` (or `package:nimvello/testing.dart`) has `FakeAuthDriver`.
 
-The package depends on `nimvello_http` and `nimvello_storage`. Apps should normally continue to configure auth through `NimvelloConfig.auth` and initialize the service through `Nimvello.boot()`.
+`AuthService` stores one session record and a secret per session revision, see [What is stored](../auth.md#what-is-stored). `Nimvello.boot()` uses the defaults. Where you create the service yourself, `secretStore` takes a `SessionSecretStore` (`read`, `write`, `delete` by key) and `recordStore` a `SessionRecordStore` (`read`, `write` of one string that is replaced as a whole). Their defaults are the secure values and the preferences of `storage`, or a file for `StorageService` on Linux and Windows.
+
+The package depends on `nimvello_http`, `nimvello_storage` and `path_provider`. Apps should normally continue to configure auth through `NimvelloConfig.auth` and initialize the service through `Nimvello.boot()`.
 
 `LogoutCoordinator` stays in the umbrella because its behavior coordinates `LifecycleRegistry` teardown with `NimvelloNav`. It implements the package's `LogoutHandler` seam, preserving participant ordering, remote logout failure handling, routing, and local storage cleanup.

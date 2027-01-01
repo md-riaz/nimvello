@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Upgrading an app must keep the user signed in, so these keys and what is
-/// stored under them must not change.
+/// Upgrading an app must keep the user signed in, so what earlier versions
+/// stored under these keys must still be read.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   tearDown(Nimvello.reset);

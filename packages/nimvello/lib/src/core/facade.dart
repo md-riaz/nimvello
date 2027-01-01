@@ -213,14 +213,14 @@ class Nimvello {
   /// Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada', roles: ['admin']));
   /// ```
   ///
-  /// Stores no token. Without one in the storage of [testBoot], [logout] sends
-  /// no request either. Throws a [StateError] outside [testBoot], because it
-  /// skips the login endpoint.
-  static void actingAs(Authenticatable user) {
+  /// Stores nothing. Requests carry [token]; without one they carry none and
+  /// [logout] sends no request. Throws a [StateError] outside [testBoot],
+  /// because it skips the login endpoint.
+  static void actingAs(Authenticatable user, {String? token}) {
     if (!isBooted || !Get.testMode) {
       throw StateError('Call Nimvello.testBoot() before Nimvello.actingAs().');
     }
-    auth.actAs(user);
+    auth.actAs(user, token: token);
     feature.syncFromUserFeatures(user.features);
   }
 

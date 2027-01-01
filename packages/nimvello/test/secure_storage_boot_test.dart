@@ -123,7 +123,7 @@ void main() {
 
     expect(hooks, ['before', 'dispose']);
     expect(Nimvello.user?.toJson()['id'], 8);
-    expect(Nimvello.storage.getJson('velora.auth.user')?['id'], 8);
+    expect(storedUser()?['id'], 8);
   });
 
   test('the stored user signing in again keeps what is theirs', () async {
@@ -154,6 +154,11 @@ void main() {
     expect(Nimvello.storage.getJson('velora.auth.user')?['id'], 7);
   });
 }
+
+/// The user of the session record.
+Map<String, dynamic>? storedUser() =>
+    Nimvello.storage.getJson('nimvello.auth.session')?['user']
+        as Map<String, dynamic>?;
 
 /// The platform's secure storage, which can be locked.
 class _Keyring {

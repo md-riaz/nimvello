@@ -9,11 +9,16 @@ import 'auth_config.dart';
 import 'auth_driver.dart';
 import 'auth_status.dart';
 import 'auth_user.dart';
+import 'legacy_session.dart';
 import 'logout_handler.dart';
+import 'platform_record_store.dart'
+    if (dart.library.io) 'platform_record_store_io.dart';
 import 'session.dart';
 import 'session_machine.dart';
+import 'session_record.dart';
 import 'session_state.dart';
-import 'session_store.dart';
+import 'session_stores.dart';
+import 'session_vault.dart';
 import 'token_api_auth_driver.dart';
 
 /// Owns the session: who is signed in, what is stored of it, and how it ends.
@@ -21,7 +26,6 @@ import 'token_api_auth_driver.dart';
 class AuthService extends GetxService {
   final ApiClient api;
   final NimvelloStorage storage;
-  final TokenStore tokenStore;
   final AuthConfig config;
   final AuthDriver driver;
 
@@ -40,24 +44,36 @@ class AuthService extends GetxService {
   /// the user. Like [onLoginSuccess] it cannot fail its caller.
   final void Function(Authenticatable user)? onUserRefreshed;
 
-  late final SessionStore _store;
+  late final SessionVault _vault;
   late final SessionMachine _machine;
 
   AuthService({
     required this.api,
     required this.storage,
-    TokenStore? tokenStore,
+    SessionSecretStore? secretStore,
+    SessionRecordStore? recordStore,
     required this.config,
     this.onLoginSuccess,
     this.onUserRefreshed,
     this.onUserReplaced,
     AuthDriver? driver,
-  }) : tokenStore = tokenStore ?? storage,
-       driver = driver ?? TokenApiAuthDriver(api: api, config: config) {
-    _store = SessionStore(storage: storage, tokens: this.tokenStore);
+  }) : driver = driver ?? TokenApiAuthDriver(api: api, config: config) {
+    _vault = SessionVault(
+      records: recordStore ?? platformRecordStore(storage),
+      secrets: secretStore ?? StorageSecretStore(storage),
+      // A custom store of earlier versions also holds their token.
+      legacy: LegacySession(
+        storage: storage,
+        tokens: switch (secretStore) {
+          final TokenStore tokens => tokens,
+          _ => storage,
+        },
+      ),
+      ownerOf: _ownerOf,
+    );
     _machine = SessionMachine(
       driver: this.driver,
-      store: _store,
+      vault: _vault,
       idOf: _idOf,
       onRefreshed: _refreshed,
       onUserReplaced: onUserReplaced,
@@ -116,14 +132,15 @@ class AuthService extends GetxService {
     return null;
   }
 
-  /// Whether a user is stored, with a session or without one.
-  bool get hasStoredUser => _store.user() != null;
+  /// Whether a user's session or data is stored. Known once [init] has run.
+  bool get hasStoredUser =>
+      _vault.record.user != null || _vault.record.dataOwner != null;
 
-  /// The id of the stored user, or `null` when there is none or it can't be
-  /// told. See [userId].
-  String? get storedUserId {
-    final json = _store.user();
-    if (json == null) return null;
+  /// The id of that user, or `null` when there is none or it can't be told. See
+  /// [userId].
+  String? get storedUserId => _vault.record.dataOwner;
+
+  String? _ownerOf(Map<String, dynamic> json) {
     try {
       return _idOf(driver.parsePrincipal(json));
     } catch (error) {
@@ -257,9 +274,9 @@ class AuthService extends GetxService {
 
   /// Signs [user] in without the [driver] and stores nothing. Only for tests:
   /// `Nimvello.actingAs` calls it. Throws a [StateError] outside GetX test mode.
-  void actAs(Authenticatable user) {
+  void actAs(Authenticatable user, {String? token}) {
     if (!Get.testMode) throw StateError('actAs() is only for tests.');
-    _machine.actAs(user);
+    _machine.actAs(user, token);
   }
 
   /// Ends the session whose [token] the server rejected.
@@ -297,7 +314,15 @@ class AuthService extends GetxService {
 
   Future<String?> _readToken() async {
     try {
-      final token = await _store.readSecret();
+      String? token;
+      // An update can replace and delete the secret while it is read.
+      String? key;
+      do {
+        key = _machine.secretKey;
+        token = key == null
+            ? _machine.heldSecret
+            : await _vault.readSecret(key);
+      } while (key != _machine.secretKey);
       if (secureStorageError.value?.operation == SecureStorageOperation.read) {
         secureStorageError.value = null;
       }
@@ -306,5 +331,35 @@ class AuthService extends GetxService {
       secureStorageError.value = error;
       rethrow;
     }
+  }
+
+  /// The secret of the stored session, for code without an [AuthService], such
+  /// as a background isolate. `null` when no session is stored. It changes
+  /// nothing, and doesn't read what an earlier version stored.
+  ///
+  /// Pass the stores that the app's service was given.
+  static Future<String?> storedSecret(
+    NimvelloStorage storage, {
+    SessionSecretStore? secretStore,
+    SessionRecordStore? recordStore,
+  }) async {
+    await storage.reload();
+    final records = recordStore ?? platformRecordStore(storage);
+    final secrets = secretStore ?? StorageSecretStore(storage);
+    Future<String?> currentKey() async {
+      final stored = await records.read();
+      if (stored == null) return null;
+      final record = SessionRecord.decode(stored);
+      return record.phase == SessionPhase.active ? record.secretKey : null;
+    }
+
+    final key = await currentKey();
+    if (key == null) return null;
+    final secret = await secrets.read(key);
+    if (secret != null) return secret;
+    // The app may have replaced it meanwhile.
+    await storage.reload();
+    final next = await currentKey();
+    return next == null || next == key ? null : secrets.read(next);
   }
 }

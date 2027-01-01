@@ -176,10 +176,10 @@ class _SlowStorage extends FakeStorage {
   Completer<void>? hold;
 
   @override
-  Future<void> setJson(String key, Object? value) async {
+  Future<void> set(String key, Object value) async {
     final held = hold;
     hold = null;
     await held?.future;
-    await super.setJson(key, value);
+    await super.set(key, value);
   }
 }

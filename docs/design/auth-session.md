@@ -1,6 +1,6 @@
 # Design: auth session (WP 4.1)
 
-Status: approved by the owner on 2026-12-27, including the three recommendations at the end. Delivery PR 1 is implemented; the record, cleanup results and request sessions are not.
+Status: approved by the owner on 2026-12-27, including the three recommendations at the end. Delivery PR 1 and 2 are implemented; cleanup results and request sessions are not.
 
 ## Problem
 
@@ -68,7 +68,9 @@ secure: nimvello.auth.secret.<sessionId>.<rev>
 
 A secret is **never overwritten**. Open or refresh: write the new key, point the record at it, delete the old key. A failed or slow write leaves the previous secret untouched, on every platform. A late write lands on a key nothing points to.
 
-Assumption to verify before coding: a single `SharedPreferences` string write is all-or-nothing on every supported platform, and survives process death once its future completes. If it does not, the record moves to `nimvello_db` or a file with atomic rename.
+Verified: `shared_preferences` on Linux and Windows (2.4.1) rewrites its JSON file in place, so a write there is not all-or-nothing. With `StorageService` on those two platforms the record is its own file, written as a temporary file and renamed over it. Elsewhere, and with another `NimvelloStorage`, it stays in the preferences.
+
+Until PR 3: a completed logout clears `dataOwner`, and `pendingCleanup` is not in the record.
 
 ### Opening a session
 
@@ -84,7 +86,7 @@ A failure at 2 or 3 revokes the new session and throws. A failure at 2 leaves th
 | Record | Action |
 |---|---|
 | `none` | SignedOut |
-| `ending` | Delete the secret, run pending cleanup (no navigation), SignedOut |
+| `ending` | Delete the secret, SignedOut. Pending cleanup runs (no navigation) in `start()`, once the hooks are registered |
 | `active`, secret unreadable | SignedOut, record untouched (as today) |
 | `active`, user unreadable or driver rejects | Delete the secret, keep `dataOwner`, SignedOut |
 | `active`, restored | SignedIn |

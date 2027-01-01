@@ -93,10 +93,11 @@ class AuthConfig {
   final bool Function(Authenticatable user, String permission)?
   permissionResolver;
 
-  /// Key used to store the auth token in secure storage / shared prefs.
+  /// Key under which earlier versions stored the auth token. The session now
+  /// has keys of its own; this one is read to move an old token there. It is
+  /// also the token key of the `StorageService` that `boot()` creates.
   ///
-  /// Override when multiple Nimvello-based apps share the same device and you
-  /// need to avoid token key collisions:
+  /// Keep it as it was when you update an app that set it:
   ///
   /// ```dart
   /// AuthConfig(tokenStorageKey: 'com.myapp.auth.token')

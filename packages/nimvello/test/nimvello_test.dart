@@ -620,7 +620,7 @@ void main() {
     expect(auth.isLoggingOut, isFalse);
     expect(auth.state.value, SessionState.guest);
     expect(await storage.getToken(), isNull);
-    expect(storage.getJson('velora.auth.user'), isNull);
+    expect(storage.getJson('nimvello.auth.session')?['user'], isNull);
   });
   testWidgets('logout clears the session while the guest route stays mounted', (
     tester,
@@ -660,7 +660,7 @@ void main() {
     expect(find.text('Dashboard'), findsNothing);
     expect(Nimvello.auth.state.value, SessionState.guest);
     expect(await storage.getToken(), isNull);
-    expect(storage.getJson('velora.auth.user'), isNull);
+    expect(storage.getJson('nimvello.auth.session')?['user'], isNull);
     await logout;
   });
 
@@ -734,8 +734,10 @@ void main() {
     expect(controllers.first.failure, isA<UnauthorizedFailure>());
 
     // Another user must not get what the last one passed to a page.
-    Nimvello.actingAs(const AuthUser(id: 7, name: 'Admin'));
-    await storage.setToken('auth-token-2');
+    Nimvello.actingAs(
+      const AuthUser(id: 7, name: 'Admin'),
+      token: 'auth-token-2',
+    );
     Nimvello.nav.to<void>('/posts/7', arguments: 'draft');
     await tester.pumpAndSettle();
     unawaited(controllers.first.load());
