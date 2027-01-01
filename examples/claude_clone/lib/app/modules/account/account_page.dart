@@ -425,13 +425,12 @@ class _SdkPatternsSection extends StatelessWidget {
         _CodeCard(
           title: 'Logout coordinator',
           code:
-              'await Nimvello.logoutCoordinator.run(\n'
-              '  remoteLogout: () => repository.logout(token),\n'
-              '  clearSession: () async {\n'
-              '    await Nimvello.storage.clearToken();\n'
-              '    Nimvello.auth.currentUser.value = null;\n'
-              '  },\n'
-              ');',
+              '// A hook clears what the app keeps of the user.\n'
+              'Get.find<LifecycleRegistry>().register(\n'
+              "  LogoutHook(id: 'drafts', onBeforeLogout: drafts.clear),\n"
+              ');\n\n'
+              '// Ends the session and runs the hooks.\n'
+              'final result = await Nimvello.logout();',
           scheme: scheme,
           textTheme: textTheme,
         ),

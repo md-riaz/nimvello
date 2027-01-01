@@ -13,7 +13,8 @@ abstract interface class SessionSecretStore {
 }
 
 /// Where the one record of the session is kept. A [write] replaces it as a
-/// whole or not at all, also when the process dies during it.
+/// whole or not at all, also when the process dies during it, and [read]
+/// answers exactly what was written: that tells another writer's record apart.
 ///
 /// Both methods throw a `StorageException` when the store can't be used.
 abstract interface class SessionRecordStore {

@@ -15,8 +15,7 @@ Map<String, dynamic>? storedUser(NimvelloStorage storage) =>
 /// The key of the secret that the record of [storage] points to.
 String? secretKey(NimvelloStorage storage) {
   final record = storedRecord(storage);
-  final id = record?['sessionId'];
-  return id == null ? null : 'nimvello.auth.secret.$id.${record!['rev']}';
+  return record?['secretKey'] as String?;
 }
 
 /// A secret store that can be locked, and whose next write can be held. It is

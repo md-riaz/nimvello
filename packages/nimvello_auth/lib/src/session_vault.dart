@@ -64,9 +64,12 @@ class SessionVault {
   bool get isUnread => _unread;
   bool _unread = false;
 
+  /// What the store held when this instance last read or wrote it.
+  String? _seen;
+
   /// Reads the record, and makes one from what an earlier version stored when
-  /// there is none. Throws when either can't be read or written; [record] then
-  /// says what is known.
+  /// there is none, or when an app rolled back to it signed in since. Throws
+  /// when either can't be read or written; [record] then says what is known.
   Future<void> load() async {
     final String? stored;
     try {
@@ -76,11 +79,44 @@ class SessionVault {
       _unread = true;
       rethrow;
     }
-    if (stored == null) return _migrate();
+    if (stored == null) return _migrate(const SessionRecord());
+    _seen = stored;
     record = SessionRecord.decode(stored);
+    if (legacy.isStored && !record.hasLegacy) await _takeLegacy();
   }
 
-  Future<void> _migrate() async {
+  /// An earlier version stored a session after this record was written: the
+  /// app was rolled back, and now runs this version again.
+  Future<void> _takeLegacy() async {
+    final user = legacy.user();
+    // A leftover that is nobody's: deleteStale() removes it.
+    if (user == null) {
+      record = record.withLegacy();
+      return;
+    }
+    final owner = ownerOf(user);
+    if (!record.hasData || (owner != null && owner == record.dataOwner)) {
+      return _migrate(record);
+    }
+    // Neither session can be opened without showing one user the other's data.
+    await save(record.withLegacy().unowned());
+  }
+
+  /// Takes over what another writer over the same stores, such as a background
+  /// isolate, saved since. Throws when the record can't be read.
+  Future<void> sync() async {
+    await reload();
+    if (_unread) return load();
+    final stored = await records.read();
+    if (stored == null || stored == _seen) return;
+    _seen = stored;
+    adopt(SessionRecord.decode(stored));
+  }
+
+  /// Goes on from [stored], which another writer stored.
+  void adopt(SessionRecord stored) => record = record.followedBy(stored);
+
+  Future<void> _migrate(SessionRecord previous) async {
     final user = legacy.user();
     final expiresAt = legacy.expiresAt();
     // Kept when the token can't be moved, so that the user is known to be there.
@@ -88,10 +124,13 @@ class SessionVault {
         ? const SessionRecord()
         : SessionRecord(
             phase: SessionPhase.active,
+            hasLegacy: true,
             user: user,
             expiresAt: expiresAt,
             dataOwner: ownerOf(user),
             hasData: true,
+            pendingCleanup: previous.pendingCleanup,
+            staleSecrets: previous.retired().staleSecrets,
           );
     final token = await legacy.tokens.getToken();
     if (user == null) {
@@ -101,20 +140,21 @@ class SessionVault {
       return;
     }
     final sessionId = SessionRecord.newSessionId();
-    final key = SessionRecord.secretKeyOf(sessionId, 0);
+    final key = SessionRecord.newSecretKey(sessionId, 0);
     await writeSecret(key, token);
     try {
       await save(
         unmigrated.opened(
           sessionId: sessionId,
           rev: 0,
+          secretKey: key,
           user: user,
           expiresAt: expiresAt,
           dataOwner: unmigrated.dataOwner,
         ),
       );
     } catch (_) {
-      record = unmigrated.withStale([key]);
+      record = unmigrated.withStale([...unmigrated.staleSecrets, key]);
       await deleteStale();
       rethrow;
     }
@@ -132,9 +172,35 @@ class SessionVault {
     if (secret != null) await secrets.write(key, secret);
   }
 
+  /// Stores [next]. It throws, and changes nothing in the store, when the
+  /// stored record was never read or another writer changed it since: call
+  /// [sync] before [next] is made from [record].
   Future<void> save(SessionRecord next) {
     record = next;
-    return records.write(next.encode());
+    return _write();
+  }
+
+  Future<void> _write() async {
+    await reload();
+    final stored = _unread ? null : await records.read();
+    if (_unread || (stored != null && stored != _seen)) {
+      throw const StorageException(
+        PreferenceSessionRecordStore.key,
+        'The stored record has not been read',
+      );
+    }
+    final next = record.encode();
+    await records.write(next);
+    _seen = next;
+  }
+
+  /// Deletes a secret that no record was pointed at. One that stays is nobody's.
+  Future<void> deleteSecret(String key) async {
+    try {
+      await secrets.delete(key);
+    } on SecureStorageException catch (error) {
+      debugPrint('An unused secret was not removed: $error');
+    }
   }
 
   /// Deletes the secrets that the record doesn't point to anymore, and the keys
@@ -142,9 +208,11 @@ class SessionVault {
   /// saved. Answers the first failure of the secure storage.
   Future<SecureStorageException?> deleteStale() async {
     SecureStorageException? failure;
-    if (!record.isUnmigrated && legacy.isStored) {
+    var dropped = false;
+    if (record.hasLegacy && !record.isUnmigrated) {
       try {
         await legacy.drop();
+        dropped = true;
       } on SecureStorageException catch (error) {
         failure = error;
       } on StorageException catch (error) {
@@ -161,11 +229,12 @@ class SessionVault {
         left.add(key);
       }
     }
-    if (left.length != stale.length) {
+    if (left.length != stale.length || dropped) {
       record = record.withStale(left);
+      if (dropped) record = record.withoutLegacy();
       if (!record.isUnmigrated) {
         try {
-          await records.write(record.encode());
+          await _write();
         } on StorageException catch (error) {
           debugPrint('The session record was not saved: $error');
         }
@@ -190,7 +259,7 @@ class SessionVault {
     record = before.withStale([...before.staleSecrets, ...written]);
     if (persisted) {
       try {
-        await records.write(record.encode());
+        await _write();
       } on StorageException catch (error) {
         debugPrint('The unused session was not removed: $error');
       }

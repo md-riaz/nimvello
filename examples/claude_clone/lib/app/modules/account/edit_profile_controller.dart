@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
+import '../auth/demo_auth_driver.dart';
+
 /// Demonstrates [NimvelloFormController] — the Nimvello form-layer base class.
 ///
 /// [NimvelloFormController.setErrors] populates field-level errors returned by
@@ -50,27 +52,24 @@ class EditProfileController extends NimvelloFormController {
       return;
     }
 
-    final result = await run(
-      () => Future<void>.delayed(const Duration(milliseconds: 600)),
-    );
-    if (result case Failed()) return;
-
-    final current = Nimvello.auth.user;
-    if (current is AuthUser) {
-      Nimvello.auth.currentUser.value = AuthUser(
-        id: current.id,
+    final result = await run(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      (Nimvello.auth.driver as DemoAuthDriver).updateProfile(
         name: name,
         email: email,
-        roles: current.roles,
-        permissions: current.permissions,
-        features: current.features,
       );
-      Nimvello.feedback.success('Profile updated');
-      Nimvello.nav.back();
-    } else {
-      Nimvello.feedback.error(
-        'Failed to update profile: User session not found',
-      );
+      return Nimvello.auth.me();
+    });
+    switch (result) {
+      case Failed():
+        return;
+      case Success(value: null):
+        Nimvello.feedback.error(
+          'Failed to update profile: User session not found',
+        );
+      case Success():
+        Nimvello.feedback.success('Profile updated');
+        Nimvello.nav.back();
     }
   }
 }

@@ -39,7 +39,7 @@ abstract interface class SessionHandle {
 
 One `SessionMachine` owns `Session` and `SignInAttempt` and is the only writer of credentials and the session record. Apps read them.
 
-**Transitions are serialized** through one queue: open, update, end, `commit`. Driver network calls and token reads for requests stay outside it. A `logout()` made from a logout hook returns the running future instead of queuing behind itself.
+**Transitions are serialized** through one queue: open, update, end, `commit`. Driver network calls and token reads for requests stay outside it. A `logout()` made from a logout hook returns the running future instead of queuing behind itself, also for the hooks of a sign-in or a boot retry. The hooks run in a zone of their own, which tells such a call from one of the app.
 
 | From | Event | To |
 |---|---|---|
@@ -58,20 +58,24 @@ One record in preferences, plus one secret per session revision.
 ```text
 nimvello.auth.session = {
   phase: active | ending | none,
-  sessionId, rev, user, expiresAt,
+  sessionId, rev, secretKey, user, expiresAt,
+  endReason,            // why the server ended a session that is ending
+  hasLegacy,            // keys of an earlier version still to be deleted
   dataOwner,            // whose data is on this device; outlives the session
   hasData,              // tells data of a user without an id from none
   pendingCleanup: [hook ids],
   staleSecrets: [keys]  // still to be deleted
 }
-secure: nimvello.auth.secret.<sessionId>.<rev>
+secure: nimvello.auth.secret.<sessionId>.<rev>.<random>
 ```
 
-A secret is **never overwritten**. Open or refresh: write the new key, point the record at it, delete the old key. A failed or slow write leaves the previous secret untouched, on every platform. A late write lands on a key nothing points to.
+A secret is **never overwritten**. The random part keeps two writers of one revision apart. Open or refresh: write the new key, point the record at it, delete the old key. A failed or slow write leaves the previous secret untouched, on every platform. A late write lands on a key nothing points to.
 
 Verified: `shared_preferences` on Linux and Windows (2.4.1) rewrites its JSON file in place, so a write there is not all-or-nothing. With `StorageService` on those two platforms the record is its own file, written as a temporary file and renamed over it. Elsewhere, and with another `NimvelloStorage`, it stays in the preferences.
 
 A clean cleanup clears `dataOwner` and `hasData`.
+
+**Other writers.** A background isolate has its own machine over the same stores. The record is read again before it is written; one that changed since is taken over, never written over. An update of a session that has ended is dropped, and a session that another one replaced ends in memory only, without hooks. An unread record is never written. This is a check and then a write without a lock, so writes at the same moment can still collide.
 
 ### Opening a session
 
@@ -87,7 +91,7 @@ A failure at 2 or 3 revokes the new session and throws. A failure at 2 leaves th
 | Record | Action |
 |---|---|
 | `none` | SignedOut |
-| `ending` | Delete the secret, SignedOut. Pending cleanup runs (no navigation) in `start()`, once the hooks are registered |
+| `ending` | Delete the secret, SignedOut with the stored reason. Pending cleanup runs (no navigation) in `start()`, once the hooks are registered |
 | `active`, secret unreadable | SignedOut, record untouched (as today) |
 | `active`, user unreadable or driver rejects | Delete the secret, keep `dataOwner`, SignedOut |
 | `active`, restored | SignedIn |
@@ -126,7 +130,7 @@ final class Pending extends CleanupResult { final List<String> hooks; }
 | Breaks | Sign-in over a live session throws. `LogoutAware` needs an `id`. A custom `TokenStore` must implement `SessionSecretStore` (`read`, `write`, `delete` by key). `onUserReplaced` is removed |
 | Deprecated | `hasStoredUser`, `storedUserId` (read from `dataOwner` until WP 4.2) |
 
-**Data migration:** on first boot, copy `velora.auth.*` into the record and a per-session secret, then delete the old keys. An app rolled back to an older version has to sign in again.
+**Data migration:** on first boot, copy `velora.auth.*` into the record and a per-session secret, then delete the old keys. An app rolled back to an older version has to sign in again. Old keys next to a record without `hasLegacy` mean that it did: on the next upgrade they are moved like the first time when they are the same user's or no data was left, and otherwise nobody owns the data and nobody is signed in.
 
 ## Proof
 

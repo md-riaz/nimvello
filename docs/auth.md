@@ -139,7 +139,7 @@ The credential is deleted and the app is signed out whatever the hooks do. `logo
 
 A logout cancels a sign-in that still runs or waits for an answer, see [Cancel a sign-in](#cancel-a-sign-in).
 
-A logout waits for a write of the session that is under way. A login that starts while a logout runs waits for it, so the new session is not cleared. `logout()` while one runs, from a logout hook for example, gets the running future. Don't sign in from a logout hook: the login would wait for the logout that runs the hook.
+A logout waits for a write of the session that is under way. A login that starts while a logout runs waits for it, so the new session is not cleared. `logout()` while one runs gets the running future. So does `logout()` from a logout hook, also while the hooks run for a sign-in or at start; it then cancels nothing. Don't await it in a hook, and don't sign in from one: both would wait for the run that waits for the hook.
 
 **Never** call `Nimvello.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
 
@@ -178,11 +178,21 @@ A session is restored at start when its record and secret are stored, see [What 
 | What | Where |
 |---|---|
 | One session record: phase, session id, user, expiry, whose data is on the device and which hooks have not cleared it | The preferences of the storage. With `StorageService` on Linux and Windows it is the file `nimvello_session.json` in the application support directory, replaced by renaming a complete temporary file over it |
-| The secret, such as the token | Secure storage, under `nimvello.auth.secret.<session id>.<revision>` |
+| The secret, such as the token | Secure storage, under `nimvello.auth.secret.<session id>.<revision>.<random>` |
 
-A secret is never overwritten. A new one gets a new key, the record is pointed at it, and then the old one is deleted, so a write that fails or hangs leaves the stored session as it was. A logout records that it runs before it ends anything. When the app is killed during it, the next start deletes the secret and runs the [logout hooks](#lifecycle-hooks) again, without navigation, and records the ones that don't finish.
+A secret is never overwritten. A new one gets a new key, the record is pointed at it, and then the old one is deleted, so a write that fails or hangs leaves the stored session as it was. A logout records that it runs, and why, before it ends anything. When the app is killed during it, the next start deletes the secret and runs the [logout hooks](#lifecycle-hooks) again, without navigation, and records the ones that don't finish. `sessionExpired` and `endReason` are as they were, so the hooks can tell an expired session from a logout.
 
-The first start after an update moves the session that an earlier version stored, and deletes the old `velora.auth.*` keys. An app rolled back to an earlier version has to sign in again.
+A background isolate can use the same stores. The record is read again before it is written, so an isolate doesn't write over what another one stored since:
+
+- a token that both refresh is stored under two keys, and the record points to the later one
+- a token that the driver refreshes for a session that has ended is not stored
+- ending a session that somebody else's sign-in replaced signs out in memory only: no hooks run, and the record stays
+
+This is a check and then a write, not a lock: two isolates that change the session within the same moment can still overwrite each other.
+
+While the record can't be read, nothing is written over it. A `logout()` then signs out, runs the hooks and throws a `StorageException`, and a later start can restore the session.
+
+The first start after an update moves the session that an earlier version stored, and deletes the old `velora.auth.*` keys. An app rolled back to an earlier version has to sign in again. When it did, the next start of this version takes the session of the earlier one if it is the same user's or no data was left. If it is somebody else's, the app starts signed out and the [logout hooks](#lifecycle-hooks) run before anybody signs in.
 
 Code without `Nimvello.boot()`, such as a background isolate, reads the token with `AuthService.storedSecret(storage)`. It answers `null` when no session is stored and changes nothing:
 

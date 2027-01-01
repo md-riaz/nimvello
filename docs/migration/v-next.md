@@ -337,16 +337,16 @@ Pages generated earlier call the old members: change them as above. A new `make:
 
 | Before | Now |
 |---|---|
-| The token in `storage.getToken()`, the user in the preference `velora.auth.user` | One record under `nimvello.auth.session` and a secret per session revision under `nimvello.auth.secret.<id>.<revision>`. Moved at the first start; see [What is stored](../auth.md#what-is-stored) |
+| The token in `storage.getToken()`, the user in the preference `velora.auth.user` | One record under `nimvello.auth.session` and a secret per session revision under `nimvello.auth.secret.<id>.<revision>.<random>`. Moved at the first start; see [What is stored](../auth.md#what-is-stored) |
 | `storage.getToken()` to read the session's token | `Nimvello.auth.token()`; `AuthService.storedSecret(storage)` without a booted app |
 | Your own client with `readToken: storage.getToken`, or a `NimvelloApiService` without `readToken` | `session: () => Nimvello.auth.requestSession()`, see [Request sessions](#request-sessions). The old slot stays empty |
 | `AuthService(tokenStore: store)` and `auth.tokenStore` | `AuthService(secretStore: store)`. `store` implements `SessionSecretStore`; when it is a `TokenStore` too, its token is moved. Without that, users sign in again |
 | `actingAs(user)` sent the token that was in the storage | Pass it: `Nimvello.actingAs(user, token: 'test-token')` |
 | A stored user whose session the driver refused was dropped | Their id stays as the owner of the data: `hasStoredUser` is `true`, and the logout hooks run before somebody else signs in |
-| `hasStoredUser` and `storedUserId` read the storage | They are known once `init()` has run |
+| `hasStoredUser` and `storedUserId` read the storage | They are known once `init()` has run, and deprecated: they are removed with the outbox of `nimvello_offline` |
 | `storage.clear()` removed the stored user | On Linux and Windows the record is a file of its own and stays. Call `logout()` to end a session |
 
-Rolling an app back to an earlier version signs the user out there: it finds nothing of the session.
+Rolling an app back to an earlier version signs the user out there: it finds nothing of the session. If somebody else signs in there and the app is updated again, it starts signed out, and the logout hooks run before anybody signs in.
 
 Tests that seeded `velora.auth.user` and `setToken` still work, as the data is moved. Assertions on those keys read nothing anymore.
 

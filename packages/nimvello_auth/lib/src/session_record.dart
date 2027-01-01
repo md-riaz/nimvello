@@ -3,18 +3,23 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'auth_driver.dart';
+
 /// [ending] until the cleanup of a session that ends has returned.
 enum SessionPhase { none, active, ending }
 
 /// The one stored record of the session. Its secret is stored apart, under
-/// [secretKey], which is new for every revision, so that no write replaces a
-/// secret.
+/// [secretKey], which is new for every write, also for two writers of one
+/// revision, so that no write replaces a secret.
 @immutable
 class SessionRecord {
   const SessionRecord({
     this.phase = SessionPhase.none,
     this.sessionId,
     this.rev = 0,
+    this.secretKey,
+    this.endReason,
+    this.hasLegacy = false,
     this.user,
     this.expiresAt,
     this.dataOwner,
@@ -31,6 +36,9 @@ class SessionRecord {
         phase: SessionPhase.values.byName(json['phase'] as String),
         sessionId: json['sessionId'] as String?,
         rev: json['rev'] as int? ?? 0,
+        secretKey: json['secretKey'] as String?,
+        endReason: AuthEnd.values.asNameMap()[json['endReason']],
+        hasLegacy: json['hasLegacy'] as bool? ?? false,
         user: json['user'] as Map<String, dynamic>?,
         expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? ''),
         dataOwner: json['dataOwner'] as String?,
@@ -49,6 +57,19 @@ class SessionRecord {
   final SessionPhase phase;
   final String? sessionId;
   final int rev;
+
+  /// Where the secret is, or `null` without a session or once it is to be
+  /// deleted.
+  final String? secretKey;
+
+  /// Why the server ended a session that is [SessionPhase.ending], or `null`
+  /// when the user did.
+  final AuthEnd? endReason;
+
+  /// Whether the keys of an earlier version are still to be deleted. Without
+  /// it, keys that are there were written since by an app rolled back to it.
+  final bool hasLegacy;
+
   final Map<String, dynamic>? user;
   final DateTime? expiresAt;
 
@@ -64,21 +85,19 @@ class SessionRecord {
   /// Secrets that are still to be deleted.
   final List<String> staleSecrets;
 
-  static String secretKeyOf(String sessionId, int rev) =>
-      'nimvello.auth.secret.$sessionId.$rev';
+  /// A key that nothing was written under yet.
+  static String newSecretKey(String sessionId, int rev) =>
+      'nimvello.auth.secret.$sessionId.$rev.${_random(4)}';
 
-  static String newSessionId() {
+  static String newSessionId() => _random(16);
+
+  static String _random(int bytes) {
     final random = Random.secure();
     return [
-      for (var i = 0; i < 16; i++)
+      for (var i = 0; i < bytes; i++)
         random.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ].join();
   }
-
-  String? get secretKey => switch (sessionId) {
-    null => null,
-    final id => secretKeyOf(id, rev),
-  };
 
   /// Read from the keys of an earlier version and not yet stored as a record:
   /// its secret is still in their token slot.
@@ -88,6 +107,9 @@ class SessionRecord {
     'phase': phase.name,
     'sessionId': sessionId,
     'rev': rev,
+    'secretKey': secretKey,
+    'endReason': endReason?.name,
+    'hasLegacy': hasLegacy,
     'user': user,
     'expiresAt': expiresAt?.toIso8601String(),
     'dataOwner': dataOwner,
@@ -100,6 +122,7 @@ class SessionRecord {
   SessionRecord opened({
     required String sessionId,
     required int rev,
+    required String secretKey,
     required Map<String, dynamic> user,
     required DateTime? expiresAt,
     required String? dataOwner,
@@ -107,6 +130,8 @@ class SessionRecord {
     phase: SessionPhase.active,
     sessionId: sessionId,
     rev: rev,
+    secretKey: secretKey,
+    hasLegacy: hasLegacy,
     user: user,
     expiresAt: expiresAt,
     dataOwner: dataOwner,
@@ -114,8 +139,7 @@ class SessionRecord {
     pendingCleanup: pendingCleanup,
     staleSecrets: [
       ...staleSecrets,
-      if (secretKey case final key? when key != secretKeyOf(sessionId, rev))
-        key,
+      if (this.secretKey case final key? when key != secretKey) key,
     ],
   );
 
@@ -125,28 +149,55 @@ class SessionRecord {
   SessionRecord withStale(List<String> staleSecrets) =>
       _copy(staleSecrets: staleSecrets);
 
-  SessionRecord ending() => _copy(phase: SessionPhase.ending);
+  /// With the keys of an earlier version still to be deleted.
+  SessionRecord withLegacy() => _copy(hasLegacy: true);
 
-  SessionRecord _copy({
-    SessionPhase? phase,
-    Map<String, dynamic>? user,
-    String? dataOwner,
-    List<String>? staleSecrets,
-  }) => SessionRecord(
-    phase: phase ?? this.phase,
+  /// After the keys of an earlier version were deleted.
+  SessionRecord withoutLegacy() => _copy(hasLegacy: false);
+
+  SessionRecord ending(AuthEnd? reason) => SessionRecord(
+    phase: SessionPhase.ending,
     sessionId: sessionId,
     rev: rev,
+    secretKey: secretKey,
+    endReason: reason,
+    hasLegacy: hasLegacy,
+    user: user,
+    expiresAt: expiresAt,
+    dataOwner: dataOwner,
+    hasData: hasData,
+    pendingCleanup: pendingCleanup,
+    staleSecrets: staleSecrets,
+  );
+
+  SessionRecord _copy({
+    Map<String, dynamic>? user,
+    String? dataOwner,
+    bool? hasLegacy,
+    List<String>? pendingCleanup,
+    List<String>? staleSecrets,
+  }) => SessionRecord(
+    phase: phase,
+    sessionId: sessionId,
+    rev: rev,
+    secretKey: secretKey,
+    endReason: endReason,
+    hasLegacy: hasLegacy ?? this.hasLegacy,
     user: user ?? this.user,
     expiresAt: expiresAt,
     dataOwner: dataOwner ?? this.dataOwner,
     hasData: hasData,
-    pendingCleanup: pendingCleanup,
+    pendingCleanup: pendingCleanup ?? this.pendingCleanup,
     staleSecrets: staleSecrets ?? this.staleSecrets,
   );
 
   /// Without a secret of its own: it is to be deleted.
   SessionRecord retired() => SessionRecord(
     phase: phase,
+    sessionId: sessionId,
+    rev: rev,
+    endReason: endReason,
+    hasLegacy: hasLegacy,
     user: user,
     expiresAt: expiresAt,
     dataOwner: dataOwner,
@@ -160,12 +211,22 @@ class SessionRecord {
   SessionRecord ended({required bool unclean, List<String>? pending}) {
     final keep = unclean && hasData;
     return SessionRecord(
+      hasLegacy: hasLegacy,
       dataOwner: keep ? dataOwner : null,
       hasData: keep,
       pendingCleanup: keep ? pending ?? pendingCleanup : const [],
       staleSecrets: retired().staleSecrets,
     );
   }
+
+  /// Without a session, on a device that may hold the data of two users: nobody
+  /// is its owner, so that whoever signs in next has it cleared.
+  SessionRecord unowned() => SessionRecord(
+    hasLegacy: hasLegacy,
+    hasData: true,
+    pendingCleanup: pendingCleanup,
+    staleSecrets: retired().staleSecrets,
+  );
 
   /// After [hook] finished clearing late.
   SessionRecord recovered(String hook) {
@@ -178,16 +239,17 @@ class SessionRecord {
     if (left.isEmpty && phase == SessionPhase.none) {
       return ended(unclean: false);
     }
-    return SessionRecord(
-      phase: phase,
-      sessionId: sessionId,
-      rev: rev,
-      user: user,
-      expiresAt: expiresAt,
-      dataOwner: dataOwner,
-      hasData: hasData,
-      pendingCleanup: left,
-      staleSecrets: staleSecrets,
-    );
+    return _copy(pendingCleanup: left);
   }
+
+  /// [next], which another writer stored, with what is still to be deleted of
+  /// this record, whose secret it replaced.
+  SessionRecord followedBy(SessionRecord next) => next._copy(
+    hasLegacy: next.hasLegacy || hasLegacy,
+    staleSecrets: {
+      ...next.staleSecrets,
+      ...staleSecrets,
+      if (secretKey case final key? when key != next.secretKey) key,
+    }.toList(),
+  );
 }

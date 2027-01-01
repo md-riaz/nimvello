@@ -136,10 +136,12 @@ class AuthService extends GetxService {
   }
 
   /// Whether a user's session or data is stored. Known once [init] has run.
+  @Deprecated('Will be removed with the outbox of nimvello_offline (WP 4.2).')
   bool get hasStoredUser => _vault.record.hasData;
 
   /// The id of that user, or `null` when there is none or it can't be told. See
   /// [userId].
+  @Deprecated('Will be removed with the outbox of nimvello_offline (WP 4.2).')
   String? get storedUserId => _vault.record.dataOwner;
 
   String? _ownerOf(Map<String, dynamic> json) {

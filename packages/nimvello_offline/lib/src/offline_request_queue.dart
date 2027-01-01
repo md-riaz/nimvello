@@ -117,6 +117,8 @@ class OfflineRequestQueue extends GetxService {
     var assigned = false;
     // Without a session a stored user is still the one who made the writes.
     final auth = this.auth;
+    // Deprecated until WP 4.2 moves the queue's owner into the outbox.
+    // ignore_for_file: deprecated_member_use
     final stored =
         auth != null && auth.currentUser.value == null && auth.hasStoredUser;
     final owner = stored ? auth.storedUserId : currentOwner;
