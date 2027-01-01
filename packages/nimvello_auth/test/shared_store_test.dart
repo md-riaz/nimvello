@@ -25,6 +25,9 @@ class _Device {
   final expired = <bool>[];
   Future<void> Function(AuthService auth)? hook;
 
+  /// The logout handler of the latest boot.
+  late HookLogoutHandler handler;
+
   Future<(AuthService, _Driver)> boot() async {
     final driver = _Driver();
     final lifecycle = LifecycleRegistry()..onHookError = (_, _) {};
@@ -45,7 +48,7 @@ class _Device {
         },
       ),
     );
-    auth.attachLogoutCoordinator(HookLogoutHandler(lifecycle));
+    auth.attachLogoutCoordinator(handler = HookLogoutHandler(lifecycle));
     auth.start();
     await pumpEventQueue();
     return (auth, driver);
@@ -145,6 +148,123 @@ void main() {
     expect(device.records.stored, stored);
     expect(device.secrets.values.values, ['b-1']);
   });
+
+  test('a replaced session is left when its token is refused', () async {
+    final app = await device.boot();
+    final handler = device.handler;
+    await _signIn(app, _ada, 'a-1');
+    final background = await device.boot();
+    await background.$1.logout();
+    await _signIn(background, _bob, 'b-1');
+    final stored = device.records.stored;
+    device.expired.clear();
+
+    expect(await app.$1.requestSession()!.reject('a-1'), isTrue);
+    await pumpEventQueue();
+
+    expect(handler.left, 1, reason: 'the app leaves the pages of Ada');
+    expect(app.$1.session, isA<SignedOut>());
+    expect(app.$1.endReason, AuthEnd.expired);
+    expect(app.$1.currentUser.value, isNull);
+    expect(device.expired, isEmpty, reason: "the hooks clear Bob's data");
+    expect(device.records.stored, stored);
+    expect(device.secrets.values.values, ['b-1']);
+  });
+
+  test('a logout of a replaced session leaves its pages', () async {
+    final app = await device.boot();
+    final handler = device.handler;
+    await _signIn(app, _ada, 'a-1');
+    final background = await device.boot();
+    await background.$1.logout();
+    await _signIn(background, _bob, 'b-1');
+
+    expect(await app.$1.logout(), isA<Clean>());
+
+    expect(handler.left, 1);
+    expect(app.$1.session, isA<SignedOut>());
+  });
+
+  test('a logout records its cleanup after another instance rewrote the '
+      'record', () async {
+    final app = await device.boot();
+    await _signIn(app, _ada, 'a-1');
+    // It starts while the record is ending, and finishes that.
+    device.hook = (_) async {
+      device.hook = null;
+      await device.boot();
+    };
+
+    expect(await app.$1.logout(), isA<Clean>());
+
+    expect(app.$1.session, isA<SignedOut>());
+    expect(app.$1.hasStoredUser, isFalse);
+    expect(device.secrets.values, isEmpty);
+  });
+
+  test('a logout leaves a session that another instance stored during a '
+      'hook', () async {
+    final app = await device.boot();
+    await _signIn(app, _ada, 'a-1');
+    String? stored;
+    device.hook = (_) async {
+      device.hook = null;
+      await _signIn(await device.boot(), _bob, 'b-1');
+      stored = device.records.stored;
+    };
+
+    expect(await app.$1.logout(), isA<Clean>());
+
+    expect(app.$1.session, isA<SignedOut>());
+    expect(device.records.stored, stored);
+    expect(device.secrets.values.values, ['b-1']);
+  });
+
+  /// Ada has logged out, and the hook did not finish.
+  Future<(AuthService, _Driver)> leftPending() async {
+    final app = await device.boot();
+    await _signIn(app, _ada, 'a-1');
+    device.hook = (_) async => throw StateError('busy');
+    await app.$1.logout();
+    device.hook = null;
+    return app;
+  }
+
+  test('a sign-in goes on after another instance rewrote the record during '
+      'its cleanup', () async {
+    final app = await leftPending();
+    device.hook = (_) async {
+      device.hook = null;
+      await device.boot();
+    };
+
+    await _signIn(app, _bob, 'b-1');
+
+    expect(app.$1.userId, '2');
+    expect(device.secrets.values.values, ['b-1']);
+  });
+
+  test(
+    'a sign-in does not write over a session stored during its cleanup',
+    () async {
+      final app = await leftPending();
+      String? stored;
+      device.hook = (_) async {
+        device.hook = null;
+        await _signIn(await device.boot(), _ada, 'a-2');
+        stored = device.records.stored;
+      };
+
+      await expectLater(
+        _signIn(app, _bob, 'b-1'),
+        throwsA(isA<AlreadySignedInException>()),
+      );
+
+      expect(app.$1.session, isA<SignedOut>());
+      expect(device.records.stored, stored);
+      expect(device.secrets.values.values, ['a-2']);
+    },
+  );
 
   test('a sign-in sees what another writer stored since', () async {
     final background = await device.boot();
@@ -262,21 +382,51 @@ void main() {
     expect(next.$1.endReason, AuthEnd.expired);
   });
 
-  test('a logout from a hook of a sign-in cleanup gets that run', () async {
+  /// A hook that awaits a logout, which is answered before the hook returns.
+  Future<void> Function(AuthService) logsOut(List<CleanupResult> answers) =>
+      (auth) async => answers.add(await auth.logout());
+
+  /// Much less than the time a hook gets.
+  const soon = Duration(seconds: 2);
+
+  test('a logout awaited by a hook of a logout does not wait for it', () async {
     final app = await device.boot();
     await _signIn(app, _ada, 'a-1');
-    device.hook = (_) async => throw StateError('busy');
-    await app.$1.logout();
-    CleanupResult? nested;
-    device.hook = (auth) async {
-      unawaited(auth.logout().then((result) => nested = result));
-    };
+    final answers = <CleanupResult>[];
+    device.hook = logsOut(answers);
 
-    await _signIn(app, _bob, 'b-1');
-    await pumpEventQueue();
+    expect(await app.$1.logout().timeout(soon), isA<Clean>());
+
+    expect(answers.single, isA<Pending>());
+  });
+
+  test('a logout awaited by a hook of a sign-in cleanup does not wait for '
+      'it', () async {
+    final app = await leftPending();
+    final answers = <CleanupResult>[];
+    device.hook = logsOut(answers);
+
+    await _signIn(app, _bob, 'b-1').timeout(soon);
 
     expect(app.$1.userId, '2');
-    expect(nested, isA<Clean>());
+    expect(answers.single, isA<Pending>());
+  });
+
+  test('a logout awaited by a hook of a boot retry does not wait for '
+      'it', () async {
+    final app = await device.boot();
+    await _signIn(app, _ada, 'a-1');
+    // The process dies during the hook.
+    device.hook = (_) => Completer<void>().future;
+    unawaited(app.$1.logout());
+    await pumpEventQueue();
+    final answers = <CleanupResult>[];
+    device.hook = logsOut(answers);
+
+    final (next, _) = await device.boot();
+
+    expect(answers.single, isA<Pending>());
+    expect(next.hasStoredUser, isFalse, reason: 'the cleanup is recorded');
   });
 
   /// What an earlier version stores at a sign-in.

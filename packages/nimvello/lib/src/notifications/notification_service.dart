@@ -132,6 +132,13 @@ abstract interface class NotificationService {
   /// still heard.
   Future<void> disposeForUser();
 
+  /// Forgets the signed-in user in memory: drops their listeners and clears the
+  /// state, as [disposeForUser] does, but keeps the device token, here and on
+  /// the server. Nimvello calls this when another writer over the same stores
+  /// replaced the session, whose token that is now. A later [initForUser]
+  /// starts again.
+  void forgetUser();
+
   /// Drops the listeners and whatever still runs, and tells the server
   /// nothing. `Nimvello.reset()` calls this, and a `boot` that replaces this
   /// service. It is not used again afterwards.

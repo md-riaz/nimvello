@@ -70,6 +70,7 @@ class FakeNotificationService implements NotificationService {
   int fetches = 0;
   int disposals = 0;
   int abandons = 0;
+  int forgets = 0;
 
   /// The local notifications that are shown, as [showLocal] got them.
   final shown = <LocalNotificationRecord>[];
@@ -271,6 +272,16 @@ class FakeNotificationService implements NotificationService {
   @override
   Future<void> disposeForUser() async {
     disposals++;
+    _clear();
+  }
+
+  @override
+  void forgetUser() {
+    forgets++;
+    _clear();
+  }
+
+  void _clear() {
     lastFailure.value = null;
     _actions.clear();
     notifications.clear();

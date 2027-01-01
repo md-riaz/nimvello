@@ -13,8 +13,8 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   get: ^4.7.2
   shared_preferences: ^2.5.3
+  shared_preferences_platform_interface: ^2.4.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  shared_preferences_platform_interface: ^2.4.2

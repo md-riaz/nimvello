@@ -8,12 +8,10 @@ import 'session_stores.dart';
 /// The active session that the stores hold and its secret, or `null` when none
 /// is stored. Another isolate can have written them. It changes nothing.
 Future<(SessionRecord, String?)?> readStoredSession({
-  required Future<void> Function() reload,
   required SessionRecordStore records,
   required SessionSecretStore secrets,
 }) async {
   Future<SessionRecord?> active() async {
-    await reload();
     final stored = await records.read();
     if (stored == null) return null;
     final record = SessionRecord.decode(stored);
@@ -44,7 +42,6 @@ class SessionVault {
     required this.secrets,
     required this.legacy,
     required this.ownerOf,
-    required this.reload,
   });
 
   final SessionRecordStore records;
@@ -53,9 +50,6 @@ class SessionVault {
 
   /// The id of a stored user, or `null` when it can't be told.
   final String? Function(Map<String, dynamic> user) ownerOf;
-
-  /// Drops what is cached of the store, see `NimvelloStorage.reload`.
-  final Future<void> Function() reload;
 
   /// What should be stored. It is ahead of the store after a failed [save].
   SessionRecord record = const SessionRecord();
@@ -105,7 +99,6 @@ class SessionVault {
   /// Takes over what another writer over the same stores, such as a background
   /// isolate, saved since. Throws when the record can't be read.
   Future<void> sync() async {
-    await reload();
     if (_unread) return load();
     final stored = await records.read();
     if (stored == null || stored == _seen) return;
@@ -165,7 +158,7 @@ class SessionVault {
 
   /// See [readStoredSession].
   Future<(SessionRecord, String?)?> readStored() =>
-      readStoredSession(reload: reload, records: records, secrets: secrets);
+      readStoredSession(records: records, secrets: secrets);
 
   /// A session without a secret has nothing under its key.
   Future<void> writeSecret(String key, String? secret) async {
@@ -181,7 +174,6 @@ class SessionVault {
   }
 
   Future<void> _write() async {
-    await reload();
     final stored = _unread ? null : await records.read();
     if (_unread || (stored != null && stored != _seen)) {
       throw const StorageException(

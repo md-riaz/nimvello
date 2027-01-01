@@ -12,6 +12,17 @@ abstract interface class LogoutHandler {
     required void Function(String hook) onRecovered,
   });
 
+  /// Another writer over the same stores replaced the session. Signs it out
+  /// with [remoteLogout], leaves the user's pages, cancels their requests and
+  /// forgets what is held of them in memory, then [clearSession].
+  ///
+  /// It runs no logout hook and deletes nothing stored: the data on the device
+  /// belongs to the other session.
+  Future<void> leave({
+    required Future<void> Function() remoteLogout,
+    required Future<void> Function() clearSession,
+  });
+
   /// The cleanup alone, without navigation. [pending] are the hooks that an
   /// earlier one left. [onRecovered] gets a hook of the result that finishes
   /// after all.

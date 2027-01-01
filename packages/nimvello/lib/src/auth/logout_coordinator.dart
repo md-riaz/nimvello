@@ -15,11 +15,18 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
   final String logoutRedirectRoute;
   Future<CleanupResult>? _running;
 
+  /// What [leave] calls to cancel the user's requests, and to forget what the
+  /// framework holds of them in memory.
+  final Future<void> Function()? cancelUserRequests;
+  final void Function()? forgetUser;
+
   LogoutCoordinator({
     required this.lifecycle,
     required this.auth,
     required this.nav,
     required this.logoutRedirectRoute,
+    this.cancelUserRequests,
+    this.forgetUser,
   });
 
   final RxBool isRunning = false.obs;
@@ -43,6 +50,29 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
     return logout.whenComplete(() {
       _running = null;
     });
+  }
+
+  @override
+  Future<void> leave({
+    required Future<void> Function() remoteLogout,
+    required Future<void> Function() clearSession,
+  }) async {
+    isRunning.value = true;
+
+    try {
+      await cancelUserRequests?.call();
+      try {
+        await remoteLogout();
+      } catch (_) {
+        // As in a logout.
+      }
+      _navigateToGuestRoute();
+      await _nextFrame();
+      forgetUser?.call();
+      await clearSession();
+    } finally {
+      isRunning.value = false;
+    }
   }
 
   @override

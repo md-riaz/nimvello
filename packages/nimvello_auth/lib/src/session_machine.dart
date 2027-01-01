@@ -202,9 +202,12 @@ class SessionMachine {
     if (vault.record.phase != SessionPhase.ending) return;
     try {
       await vault.sync();
-      if (vault.record.phase != SessionPhase.ending) return;
-      final result = await _clean(vault.record.pendingCleanup);
-      await vault.save(_recorded(vault.record, result));
+      final ending = vault.record;
+      if (ending.phase != SessionPhase.ending) return;
+      final result = await _clean(ending.pendingCleanup);
+      if (await _syncAfterCleanup(ending) case final stored?) {
+        await vault.save(_recorded(stored, result));
+      }
     } catch (error) {
       // It stays ending, so that the cleanup runs again.
       debugPrint('The interrupted logout was not finished: $error');
@@ -227,22 +230,40 @@ class SessionMachine {
     }
   }
 
+  /// What is stored once the hooks of a cleanup for [ending] are done, which
+  /// takes long enough for another writer to have changed it. `null` when it is
+  /// about another session by now, which nothing is recorded over.
+  Future<SessionRecord?> _syncAfterCleanup(SessionRecord ending) async {
+    await vault.sync();
+    final stored = vault.record;
+    // A record without a session still says whose data is there.
+    final another = stored.sessionId == null
+        ? stored.hasData && stored.dataOwner != ending.dataOwner
+        : stored.sessionId != ending.sessionId;
+    return another ? null : stored;
+  }
+
   /// Runs [cleanup] in a zone of its own, which tells a [logout] that one of its
   /// hooks makes from one that the app makes meanwhile.
-  Future<CleanupResult> _asCleanup(Future<CleanupResult> Function() cleanup) {
-    final done = Completer<CleanupResult>();
-    runZoned(
-      () => Future.sync(cleanup),
-      zoneValues: {this: done},
-    ).then(done.complete, onError: done.completeError);
-    return done.future;
+  Future<T> _asCleanup<T>(Future<T> Function() cleanup) async {
+    final run = _CleanupRun();
+    try {
+      return await runZoned(
+        () => Future.sync(cleanup),
+        zoneValues: {this: run},
+      );
+    } finally {
+      run.isOver = true;
+    }
   }
 
   /// What a logout gets that is made by a hook of the cleanup that runs, or
-  /// `null`. It would otherwise wait behind the task that waits for the hook.
+  /// `null`. The run waits for the hook, so the answer must not wait for the
+  /// run: it says that the cleanup is not done.
   Future<CleanupResult>? get _fromHook => switch (Zone.current[this]) {
-    final Completer<CleanupResult> cleanup when !cleanup.isCompleted =>
-      _ending ?? cleanup.future,
+    _CleanupRun(isOver: false) => Future.value(
+      Pending(vault.record.pendingCleanup),
+    ),
     _ => null,
   };
 
@@ -405,9 +426,17 @@ class SessionMachine {
             _isForeign(before, saved.principal)) {
           // A cleanup that is interrupted runs again.
           await vault.save(before.ending(before.endReason));
-          before = vault.record;
-          final result = await _clean(before.pendingCleanup);
-          before = _recorded(before, result);
+          final ending = before = vault.record;
+          final result = await _clean(ending.pendingCleanup);
+          if (await _syncAfterCleanup(ending) case final stored?) {
+            before = _recorded(stored, result);
+          } else {
+            before = vault.record;
+            // Somebody else's session was stored while the hooks ran.
+            if (before.sessionId != null) {
+              throw const AlreadySignedInException();
+            }
+          }
           // Only their own data may be left for the one who signs in.
           if (_isForeign(before, saved.principal)) {
             await vault.save(before);
@@ -506,8 +535,8 @@ class SessionMachine {
     return end(null);
   }
 
-  /// Ends the session. A call while that runs, from a logout hook for example,
-  /// gets the running future.
+  /// Ends the session. A call while that runs gets the running future, except
+  /// one that a hook of it makes, see [_fromHook].
   Future<CleanupResult> end(AuthEnd? reason) {
     if (_fromHook case final running?) return running;
     if (reason == null) {
@@ -539,16 +568,17 @@ class SessionMachine {
     if (reason == null) handle?.loggedOut = true;
     link.value = null;
     _publish(Ending(handle, reason));
+    var replaced = false;
     try {
       await vault.sync();
-      if (handle != null && _isReplaced(handle)) {
-        return await _leave(handle, reason);
-      }
-      await vault.save(vault.record.ending(reason));
+      replaced = handle != null && _isReplaced(handle);
+      if (!replaced) await vault.save(vault.record.ending(reason));
     } catch (error) {
       // The logout goes on: what it can't record, it can still delete.
       debugPrint('The logout was not recorded: $error');
     }
+    if (replaced) return _leave(handle!, reason);
+    final ending = vault.record;
     // A session that the server ended can't be revoked.
     Future<void> signOut() => _signOut(handle, revoke: reason == null);
     var cleared = false;
@@ -568,7 +598,7 @@ class SessionMachine {
     try {
       if (logoutHandler case final handler?) {
         final run = ++_cleanups;
-        result = await _asCleanup(
+        result = await _asCleanup<CleanupResult>(
           () => handler.run(
             remoteLogout: signOut,
             clearSession: clear,
@@ -592,11 +622,7 @@ class SessionMachine {
       try {
         // A handler that failed early leaves the credential to delete.
         if (!cleared) await _clear();
-        await vault.save(
-          result == null
-              ? vault.record.ended(unclean: true)
-              : _recorded(vault.record, result),
-        );
+        await _recordLogout(ending, result);
         await vault.deleteStale();
       } finally {
         _publish(SignedOut(reason));
@@ -608,6 +634,18 @@ class SessionMachine {
     return result;
   }
 
+  /// Stores what the cleanup of [ending] came to, or that it failed.
+  Future<void> _recordLogout(
+    SessionRecord ending,
+    CleanupResult? result,
+  ) async {
+    final stored = await _syncAfterCleanup(ending);
+    if (stored == null) return;
+    await vault.save(
+      result == null ? stored.ended(unclean: true) : _recorded(stored, result),
+    );
+  }
+
   /// Whether another writer signed somebody in over [handle]'s stored session.
   bool _isReplaced(_Handle handle) =>
       handle.persisted &&
@@ -615,15 +653,29 @@ class SessionMachine {
       vault.record.sessionId != handle.id;
 
   /// Ends a session that was replaced. The stored record and the data on the
-  /// device are the other session's, so no hook runs and nothing is recorded.
+  /// device are the other session's, so no logout hook runs and nothing is
+  /// recorded. The app leaves the user's pages and forgets what it holds in
+  /// memory all the same.
   Future<CleanupResult> _leave(_Handle handle, AuthEnd? reason) async {
+    Future<void> signOut() => _signOut(handle, revoke: reason == null);
+    Future<void> forget() async {
+      handle.cleared = true;
+      link.value = null;
+      currentUser.value = null;
+    }
+
     try {
-      await _signOut(handle, revoke: reason == null);
+      if (logoutHandler case final handler?) {
+        await _asCleanup(
+          () => handler.leave(remoteLogout: signOut, clearSession: forget),
+        );
+      } else {
+        await signOut();
+      }
     } catch (error) {
       debugPrint('The replaced session was not signed out: $error');
     }
-    handle.cleared = true;
-    currentUser.value = null;
+    await forget();
     _report(await vault.deleteStale());
     _publish(SignedOut(reason));
     return const Clean();
@@ -881,6 +933,11 @@ class SessionMachine {
     }
     if (_openFor(sink) != null) end(reason).ignore();
   }
+}
+
+/// Marks the zone of the hooks of one cleanup.
+class _CleanupRun {
+  bool isOver = false;
 }
 
 class _Queue {

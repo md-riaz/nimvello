@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:shared_preferences_platform_interface/types.dart';
 
 import 'json_object.dart';
 import 'secure_storage_exception.dart';
@@ -35,6 +37,7 @@ import 'storage_exception.dart';
 class StorageService extends GetxService implements NimvelloStorage {
   static const _defaultTokenKey = 'velora.auth.token';
   static const _fallbackPrefix = '__velora_secure_fallback__.';
+  static const _defaultPreferencesPrefix = 'flutter.';
 
   final String _tokenKey;
   late final SharedPreferences _prefs;
@@ -47,10 +50,16 @@ class StorageService extends GetxService implements NimvelloStorage {
   /// [SharedPreferences] if the secure enclave throws. Off by default.
   final bool allowInsecureFallback;
 
+  /// What [SharedPreferences] puts before every key on the platform. An app
+  /// that calls `SharedPreferences.setPrefix` passes the same here, so that
+  /// [fetchString] finds its keys.
+  final String preferencesPrefix;
+
   StorageService({
     FlutterSecureStorage? secureStorage,
     this._tokenKey = _defaultTokenKey,
     this.allowInsecureFallback = false,
+    this.preferencesPrefix = _defaultPreferencesPrefix,
   }) : _secureStorage = secureStorage ?? _defaultSecureStorage;
 
   /// Hardened platform defaults: keys are AES-GCM encrypted on Android
@@ -74,10 +83,12 @@ class StorageService extends GetxService implements NimvelloStorage {
     FlutterSecureStorage? secureStorage,
     String tokenKey = _defaultTokenKey,
     bool allowInsecureFallback = false,
+    String preferencesPrefix = _defaultPreferencesPrefix,
   }) => StorageService(
     secureStorage: secureStorage,
     tokenKey: tokenKey,
     allowInsecureFallback: allowInsecureFallback,
+    preferencesPrefix: preferencesPrefix,
   ).init();
 
   Future<StorageService> init() async {
@@ -91,6 +102,34 @@ class StorageService extends GetxService implements NimvelloStorage {
   /// [get] and [getJson] calls read the refreshed snapshot.
   @override
   Future<void> reload() => _preferences(null, _prefs.reload);
+
+  /// Asks the platform, past the cache, which stays as it is. Reloading the
+  /// cache instead would take back, for [get], every write of the app that the
+  /// platform has not applied yet.
+  @override
+  Future<String?> fetchString(String key) => _preferences(key, () async {
+    final full = '$preferencesPrefix$key';
+    final stored = await _platformValues(preferencesPrefix);
+    final value = stored[full];
+    // A wrong prefix must not pass for a value that was never stored.
+    if (value == null &&
+        _prefs.containsKey(key) &&
+        (await _platformValues('')).keys
+            .any((other) => other != full && other.endsWith(key))) {
+      throw StateError('Pass StorageService the prefix of SharedPreferences');
+    }
+    return value as String?;
+  });
+
+  Future<Map<String, Object>> _platformValues(String prefix) {
+    final platform = SharedPreferencesStorePlatform.instance;
+    // getAll() is the default prefix, and every implementation has it.
+    return prefix == _defaultPreferencesPrefix
+        ? platform.getAll()
+        : platform.getAllWithParameters(
+            GetAllParameters(filter: PreferencesFilter(prefix: prefix)),
+          );
+  }
 
   @override
   Future<void> set(String key, Object value) => switch (value) {
@@ -232,7 +271,9 @@ class StorageService extends GetxService implements NimvelloStorage {
         rethrow;
       }
     }
-    return allowInsecureFallback ? _prefs.getString(key) : null;
+    if (!allowInsecureFallback) return null;
+    // Another isolate can have written it since the cache was filled.
+    return _prefs.getString(key) ?? await fetchString(key);
   }
 
   /// Runs [body] on the platform's secure storage. Whatever it throws there,

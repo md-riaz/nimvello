@@ -57,7 +57,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `nimvello_notifications` | — | — |
 | `nimvello_offline` | `nimvello_auth`, `nimvello_core`, `nimvello_db`, `nimvello_http`, `nimvello_storage` | `connectivity_plus`, `dio`, `get` |
 | `nimvello_realtime` | — | `resilient_ws` |
-| `nimvello_storage` | `nimvello_core` | `flutter_secure_storage`, `get`, `shared_preferences` |
+| `nimvello_storage` | `nimvello_core` | `flutter_secure_storage`, `get`, `shared_preferences`, `shared_preferences_platform_interface` |
 <!-- /generated:package-graph -->
 
 ### What downstream packages use from `nimvello`

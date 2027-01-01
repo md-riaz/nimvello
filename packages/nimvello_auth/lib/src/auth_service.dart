@@ -68,7 +68,6 @@ class AuthService extends GetxService {
         },
       ),
       ownerOf: _ownerOf,
-      reload: storage.reload,
     );
     _machine = SessionMachine(
       driver: this.driver,
@@ -315,7 +314,6 @@ class AuthService extends GetxService {
     SessionRecordStore? recordStore,
   }) async {
     final stored = await readStoredSession(
-      reload: storage.reload,
       records: recordStore ?? platformRecordStore(storage),
       secrets: secretStore ?? StorageSecretStore(storage),
     );

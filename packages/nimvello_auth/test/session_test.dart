@@ -82,22 +82,26 @@ void main() {
     expect(auth.attempt, isA<NoAttempt>());
   });
 
-  test('a logout from a logout hook gets the running one', () async {
-    final auth = await _service();
-    Future<CleanupResult>? inner;
-    auth.attachLogoutCoordinator(
-      _Handler(() async {
-        inner = auth.logout();
-      }),
-    );
-    await auth.login('ada');
+  test(
+    'a logout from a logout hook is answered while the run goes on',
+    () async {
+      final auth = await _service();
+      Future<CleanupResult>? inner;
+      auth.attachLogoutCoordinator(
+        _Handler(() async {
+          inner = auth.logout();
+        }),
+      );
+      await auth.login('ada');
 
-    final outer = auth.logout();
-    await outer;
+      final outer = auth.logout();
+      await outer;
 
-    expect(inner, same(outer));
-    expect(auth.session, isA<SignedOut>());
-  });
+      expect(inner, isNot(same(outer)));
+      expect(await inner, isA<Pending>());
+      expect(auth.session, isA<SignedOut>());
+    },
+  );
 
   test('a logout waits for a commit and closes the session', () async {
     final auth = await _service();

@@ -566,16 +566,35 @@ class NimvelloNotify implements NotificationService {
       _openedSubscription = null;
       // The local adapter is the device's, not the user's: its subscription
       // stays. What arrived while the session ended goes.
-      _actions.clear();
-      _heldTap = null;
-
-      notifications.clear();
-      unreadCount.value = 0;
-      permissionGranted.value = false;
-      initialized.value = false;
-      pushToken.value = null;
-      lastEvent.value = null;
+      _clearUserState();
     }
+  }
+
+  @override
+  void forgetUser() {
+    _disposals++;
+    _pendingOpen = null;
+    _starting = null;
+    _startingAdapters = null;
+    _tokenSubscription?.cancel().ignore();
+    _foregroundSubscription?.cancel().ignore();
+    _openedSubscription?.cancel().ignore();
+    _tokenSubscription = null;
+    _foregroundSubscription = null;
+    _openedSubscription = null;
+    lastFailure.value = null;
+    _clearUserState();
+  }
+
+  void _clearUserState() {
+    _actions.clear();
+    _heldTap = null;
+    notifications.clear();
+    unreadCount.value = 0;
+    permissionGranted.value = false;
+    initialized.value = false;
+    pushToken.value = null;
+    lastEvent.value = null;
   }
 
   void _listen({bool report = false}) {

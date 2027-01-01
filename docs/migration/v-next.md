@@ -382,6 +382,17 @@ A hook must be safe to run twice.
 
 `CleanupResult`, `Clean`, `Pending` and `LogoutCleanup` are new exports. Where one clashes with a name of your own, add `hide` to the import.
 
+## Replaced sessions and shared stores
+
+| Before | Now |
+|---|---|
+| A class of your own that implements `LogoutHandler` | Implement `leave`: leave the user's pages and forget what is in memory, without logout hooks, see [A replaced session](../auth.md#a-replaced-session) |
+| A class of your own that implements `NimvelloStorage` | Implement `fetchString`: the stored string now, also from another isolate, without changing what `get` answers |
+| A class of your own that implements `NotificationService` | Implement `forgetUser`: clear the user's state in memory and keep the device token |
+| A `SessionRecordStore` of your own that answers from a cache | `read` answers what is stored now |
+| `SharedPreferences.setPrefix('x.')` | Also pass `StorageService(preferencesPrefix: 'x.')` to `boot(storage:)` |
+| `await auth.logout()` in a logout hook gave the result of the run | It is answered at once with `Pending`; the caller of the run gets its result |
+
 ## Request sessions
 
 | Before | Now |

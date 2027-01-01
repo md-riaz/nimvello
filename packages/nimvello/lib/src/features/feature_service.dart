@@ -105,11 +105,17 @@ class FeatureService extends GetxService with LogoutAwareDefaults {
         .toList(growable: false);
   }
 
-  Future<void> flushUserScope() async {
-    final enabledScope = Set<String>.from(_enabled);
+  /// Ends the user's features in memory, like a logout, but runs no disposer:
+  /// those may delete stored data.
+  void forgetUser() {
     _byUser.clear();
     _byApp.removeWhere((_, keepOnLogout) => !keepOnLogout);
     _enabled.assignAll(_byApp.keys);
+  }
+
+  Future<void> flushUserScope() async {
+    final enabledScope = Set<String>.from(_enabled);
+    forgetUser();
 
     await _dispose(_userScopeDisposers);
     _userScopeDisposers.clear();

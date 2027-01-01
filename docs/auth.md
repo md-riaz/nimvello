@@ -139,7 +139,7 @@ The credential is deleted and the app is signed out whatever the hooks do. `logo
 
 A logout cancels a sign-in that still runs or waits for an answer, see [Cancel a sign-in](#cancel-a-sign-in).
 
-A logout waits for a write of the session that is under way. A login that starts while a logout runs waits for it, so the new session is not cleared. `logout()` while one runs gets the running future. So does `logout()` from a logout hook, also while the hooks run for a sign-in or at start; it then cancels nothing. Don't await it in a hook, and don't sign in from one: both would wait for the run that waits for the hook.
+A logout waits for a write of the session that is under way. A login that starts while a logout runs waits for it, so the new session is not cleared. `logout()` while one runs gets the running future. A `logout()` that a logout hook makes, also while the hooks run for a sign-in or at start, is answered at once and cancels nothing: the run waits for the hook, so the answer can't wait for the run. It is `Pending` with the hooks recorded earlier, which can be none, and says only that the cleanup is not done. Don't sign in from a hook: that would wait for the run that waits for the hook.
 
 **Never** call `Nimvello.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
 
@@ -186,9 +186,31 @@ A background isolate can use the same stores. The record is read again before it
 
 - a token that both refresh is stored under two keys, and the record points to the later one
 - a token that the driver refreshes for a session that has ended is not stored
-- ending a session that somebody else's sign-in replaced signs out in memory only: no hooks run, and the record stays
+- ending a session that somebody else's sign-in replaced, by `logout()`, the driver or a 401, leaves it without touching what is stored, see [A replaced session](#a-replaced-session)
+
+- a cleanup records nothing over a session that another one stored while the hooks ran; a sign-in then throws `AlreadySignedInException`
 
 This is a check and then a write, not a lock: two isolates that change the session within the same moment can still overwrite each other.
+
+The record is read with `NimvelloStorage.fetchString`, which leaves the cache of the other preferences as it is. An app that calls `SharedPreferences.setPrefix` passes the same `preferencesPrefix` to `StorageService`.
+
+### A replaced session
+
+An instance learns that its session was replaced when it ends it: on `logout()`, when the driver ends it, or on a 401. Until then it goes on as it was. It then
+
+- cancels the requests of the user and signs the session out with the driver
+- opens the logout redirect route, with `SessionExpired` arguments after a 401
+- forgets what Nimvello holds of the user in memory: the user, permissions, the [feature flags](permissions.md#feature-flags) except those kept on logout, and the state of the notifications
+
+No [logout hook](#lifecycle-hooks) and no feature disposer runs, and the device token is kept: the stored data belongs to the other session. What your app caches in memory for the whole app has to react to the session itself:
+
+```dart
+ever(Nimvello.auth.state, (_) {
+  if (Nimvello.auth.session is SignedOut) cart.items.clear();
+});
+```
+
+Clear only memory there. Stored data is what the logout hooks clear.
 
 While the record can't be read, nothing is written over it. A `logout()` then signs out, runs the hooks and throws a `StorageException`, and a later start can restore the session.
 

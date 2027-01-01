@@ -95,7 +95,7 @@ await Nimvello.notify.markAllAsRead();
 
 A class that uses notifications takes a `NotificationService` in its constructor, and its module factory passes `Nimvello.notify`.
 
-`boot(notify: ...)` replaces the service with one of your own. It brings its own adapters, server calls and tap routing, so `pushAdapter`, `localAdapter`, `onNotificationTap` and adapter plugins don't reach it. The login, logout, `Nimvello.boot()` and `Nimvello.reset()` call its `initForUser`, `disposeForUser` and `abandon`; `boot()` calls `initLocal` instead while nobody is signed in.
+`boot(notify: ...)` replaces the service with one of your own. It brings its own adapters, server calls and tap routing, so `pushAdapter`, `localAdapter`, `onNotificationTap` and adapter plugins don't reach it. The login, logout, `Nimvello.boot()` and `Nimvello.reset()` call its `initForUser`, `disposeForUser` and `abandon`; a [replaced session](auth.md#a-replaced-session) calls `forgetUser`; `boot()` calls `initLocal` instead while nobody is signed in.
 
 ## Testing
 

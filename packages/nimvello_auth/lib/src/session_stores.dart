@@ -18,7 +18,8 @@ abstract interface class SessionSecretStore {
 ///
 /// Both methods throw a `StorageException` when the store can't be used.
 abstract interface class SessionRecordStore {
-  /// The stored record, or `null` when none was ever written.
+  /// The stored record, or `null` when none was ever written. It is what is
+  /// stored now, also when another isolate wrote it.
   Future<String?> read();
 
   Future<void> write(String record);
@@ -49,7 +50,7 @@ class PreferenceSessionRecordStore implements SessionRecordStore {
   final NimvelloStorage storage;
 
   @override
-  Future<String?> read() async => storage.get<String>(key);
+  Future<String?> read() => storage.fetchString(key);
 
   @override
   Future<void> write(String record) => storage.set(key, record);

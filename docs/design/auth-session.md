@@ -39,7 +39,7 @@ abstract interface class SessionHandle {
 
 One `SessionMachine` owns `Session` and `SignInAttempt` and is the only writer of credentials and the session record. Apps read them.
 
-**Transitions are serialized** through one queue: open, update, end, `commit`. Driver network calls and token reads for requests stay outside it. A `logout()` made from a logout hook returns the running future instead of queuing behind itself, also for the hooks of a sign-in or a boot retry. The hooks run in a zone of their own, which tells such a call from one of the app.
+**Transitions are serialized** through one queue: open, update, end, `commit`. Driver network calls and token reads for requests stay outside it. A `logout()` made from a logout hook is answered at once with `Pending`, also for the hooks of a sign-in or a boot retry: the run waits for the hook, so the call waits neither for the run nor behind it. The hooks run in a zone of their own, which tells such a call from one of the app.
 
 | From | Event | To |
 |---|---|---|
@@ -75,7 +75,11 @@ Verified: `shared_preferences` on Linux and Windows (2.4.1) rewrites its JSON fi
 
 A clean cleanup clears `dataOwner` and `hasData`.
 
-**Other writers.** A background isolate has its own machine over the same stores. The record is read again before it is written; one that changed since is taken over, never written over. An update of a session that has ended is dropped, and a session that another one replaced ends in memory only, without hooks. An unread record is never written. This is a check and then a write without a lock, so writes at the same moment can still collide.
+**Other writers.** A background isolate has its own machine over the same stores. The record is read again before it is written; one that changed since is taken over, never written over. An update of a session that has ended is dropped. An unread record is never written. Hooks take long enough for the record to change, so it is read again before what a cleanup came to is recorded; when it is about another session by then, nothing is recorded, and a sign-in throws `AlreadySignedInException`.
+
+A session that another one replaced is found out when it is ended (`logout()`, driver `end`, 401). `LogoutHandler.leave` then cancels the user's requests, signs out with the driver, opens the logout route and resets what the framework holds in memory. No hook that may delete stored data runs, neither logout hooks nor feature disposers, and the device token is kept: all of that is the other session's. An app's own app-wide caches react to `auth.session` becoming `SignedOut`.
+
+Another writer is read with `SessionRecordStore.read`, which answers what is stored now. The preference store uses `NimvelloStorage.fetchString`, not `reload()`, which would take back writes of other preferences that are still under way. This is a check and then a write without a lock, so writes at the same moment can still collide.
 
 ### Opening a session
 

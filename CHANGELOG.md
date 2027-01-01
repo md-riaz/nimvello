@@ -2,7 +2,17 @@
 
 ## Unreleased
 
+### Fixed
+
+- A session that another instance over the same stores replaced is left when it ends: the app opens the logout route, cancels the user's requests and resets feature flags and notification state, without running logout hooks or deleting stored data.
+- A logout and a sign-in no longer throw `StorageException` when another instance rewrites the session record during a logout hook, and don't record over a session stored meanwhile.
+- Reading the session record no longer reloads the preference cache, which could revert another preference that was being written.
+- Writes of the Linux and Windows record file at the same moment, also by isolates of one process, no longer share a temporary file.
+- A logout hook that awaits `logout()` no longer waits on its own run until the hook times out.
+
 ### Changed
+
+- Breaking: a `logout()` made by a logout hook is answered at once with `Pending` instead of getting the running future. `LogoutHandler` implements `leave`, `NimvelloStorage` implements `fetchString`, `NotificationService` implements `forgetUser`, and `SessionRecordStore.read` answers what is stored now. `StorageService` takes `preferencesPrefix` for apps that call `SharedPreferences.setPrefix`. See [migration](docs/migration/v-next.md#replaced-sessions-and-shared-stores).
 
 - Breaking: a request belongs to the session that is open when it is made. `ApiHttpClient(readToken:)` is replaced by `session:`, a `RequestSession? Function()`, and `ApiClient.onUnauthorized` is removed: a 401 goes to the request's `RequestSession.reject`. `NimvelloApiService` takes `session:` instead of `storage:`, `sendToken:` and `readToken:`, and without it sends no token. A request whose session has ended is not sent. The token is kept in memory, so the storage is not read for each request; a newer one that another isolate stored is taken over after one failed request. `RequestSession` is a new export. See [migration](docs/migration/v-next.md#request-sessions).
 - Breaking: a logout cleanup has a result. `logout()` returns `Future<CleanupResult>` (`Clean` or `Pending`), hooks that throw or time out are recorded and retried, and somebody else's sign-in throws `CleanupPendingException` while one stays pending. `LogoutAware` needs a stable `id`, `LogoutHook` takes `id:`, `NimvelloContext.onBeforeLogout` takes an id first, and a second participant with a taken id throws. `LifecycleRegistry.beforeLogout`, `afterLogoutNavigation` and `onLogoutDispose` are replaced by `cleanup()`, `AuthService(onUserReplaced:)` is removed, and a `LogoutHandler` returns the result and implements `clean`. `CleanupResult`, `Clean`, `Pending` and `LogoutCleanup` are new exports. See [migration](docs/migration/v-next.md#logout-cleanup-results).

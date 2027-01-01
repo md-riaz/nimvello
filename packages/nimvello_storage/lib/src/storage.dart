@@ -5,7 +5,7 @@ import 'token_store.dart';
 /// stands in for it in tests.
 ///
 /// Preferences are plain text on the device. [set], [setJson], [remove],
-/// [clear] and [reload] throw a `StorageException` when the platform can't do
+/// [clear], [reload] and [fetchString] throw a `StorageException` when the platform can't do
 /// it. After a failed write, call [reload] before trusting what [get] says.
 ///
 /// Secure values and the token are in the platform's secure storage. Their
@@ -30,8 +30,14 @@ abstract interface class NimvelloStorage implements TokenStore {
   /// `StorageException` when what is stored is not a JSON object.
   Map<String, dynamic>? getJson(String key);
 
-  /// Reads anew what another isolate may have written.
+  /// Reads anew what another isolate may have written. It replaces what is
+  /// cached of every key, so a write that is still on its way can be lost to
+  /// [get]. To read one string that another isolate shares, use [fetchString].
   Future<void> reload();
+
+  /// The string that is stored under [key] now, also when another isolate
+  /// wrote it. Unlike [reload] it changes nothing of what [get] answers.
+  Future<String?> fetchString(String key);
 
   Future<void> setSecure(String key, String value);
 

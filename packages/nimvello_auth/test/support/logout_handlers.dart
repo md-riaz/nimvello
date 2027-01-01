@@ -16,6 +16,15 @@ class TestLogoutHandler implements LogoutHandler {
   }
 
   @override
+  Future<void> leave({
+    required Future<void> Function() remoteLogout,
+    required Future<void> Function() clearSession,
+  }) async {
+    await remoteLogout();
+    await clearSession();
+  }
+
+  @override
   Future<CleanupResult> clean({
     required List<String> pending,
     required void Function(String hook) onRecovered,
@@ -28,6 +37,19 @@ class HookLogoutHandler implements LogoutHandler {
   HookLogoutHandler(this.lifecycle);
 
   final LifecycleRegistry lifecycle;
+
+  /// How often the app was told to leave a replaced session.
+  int left = 0;
+
+  @override
+  Future<void> leave({
+    required Future<void> Function() remoteLogout,
+    required Future<void> Function() clearSession,
+  }) async {
+    left++;
+    await remoteLogout();
+    await clearSession();
+  }
 
   @override
   Future<CleanupResult> run({

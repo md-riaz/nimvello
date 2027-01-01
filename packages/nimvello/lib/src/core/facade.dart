@@ -587,6 +587,8 @@ class Nimvello {
       auth: auth,
       nav: navigation,
       logoutRedirectRoute: config.auth.logoutRedirectRoute,
+      cancelUserRequests: _cancelUserScopedRequestsForLogout,
+      forgetUser: _forgetUser,
     );
     put<LogoutCoordinator>(logoutCoordinator);
     auth.attachLogoutCoordinator(logoutCoordinator);
@@ -731,6 +733,16 @@ void _reportNotificationError(Object error, StackTrace stack, String context) {
       context: ErrorDescription(context),
     ),
   );
+}
+
+/// What the framework holds of the user in memory. Nothing stored is touched.
+void _forgetUser() {
+  if (Get.isRegistered<FeatureService>()) {
+    Get.find<FeatureService>().forgetUser();
+  }
+  if (Get.isRegistered<NotificationService>()) {
+    Get.find<NotificationService>().forgetUser();
+  }
 }
 
 Future<void> _cancelUserScopedRequestsForLogout() async {
