@@ -580,7 +580,11 @@ class SessionMachine {
     if (replaced) return _leave(handle!, reason);
     final ending = vault.record;
     // A session that the server ended can't be revoked.
-    Future<void> signOut() => _signOut(handle, revoke: reason == null);
+    Future<void> signOut() async => _signOut(
+      handle,
+      revoke: reason == null,
+      secret: await _latestSecret(handle),
+    );
     var cleared = false;
     // Thrown after the cleanup, so that what it came to is recorded.
     (Object, StackTrace)? undeleted;
@@ -681,14 +685,36 @@ class SessionMachine {
     return const Clean();
   }
 
-  Future<void> _signOut(_Handle? handle, {required bool revoke}) async {
+  /// The secret to revoke of [handle], whose record is the stored one: another
+  /// isolate can have stored a newer one. The handle's own when the store can't
+  /// say.
+  Future<String?> _latestSecret(_Handle? handle) async {
+    if (handle == null) return null;
+    final own = handle.session.secret;
+    // The record was just read again, so its key is the newest secret's.
+    final key = vault.record.secretKey;
+    if (vault.record.sessionId != handle.id || key == null) return own;
+    try {
+      final stored = await vault.readSecret(key).timeout(_signOutTimeout);
+      if (stored != null) return stored;
+    } catch (error) {
+      debugPrint('The stored token could not be read to revoke it: $error');
+    }
+    return own;
+  }
+
+  Future<void> _signOut(
+    _Handle? handle, {
+    required bool revoke,
+    String? secret,
+  }) async {
     final user = currentUser.value ?? handle?.user;
     if (user == null) return;
     await driver
         .signOut(
           AuthSession(
             principal: user,
-            secret: handle?.session.secret,
+            secret: secret ?? handle?.session.secret,
             expiresAt: handle?.session.expiresAt,
           ),
           revoke: revoke,
