@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_media/nimvello_media.dart';
 
 import '../home/conversation_model.dart';
 import '../home/conversations_datasource.dart';
@@ -51,20 +52,22 @@ class ChatController extends NimvelloController with AttachmentsMixin {
   ) async {
     if (source == 'photos') {
       return config.allowMultiple
-          ? Nimvello.media.pickMultiImage(imageQuality: config.imageQuality)
+          ? NimvelloMedia.picker.pickMultiImage(
+              imageQuality: config.imageQuality,
+            )
           : [
-              ?await Nimvello.media.pickImage(
+              ?await NimvelloMedia.picker.pickImage(
                 imageQuality: config.imageQuality,
               ),
             ];
     }
     if (source == 'files') {
       return config.allowMultiple
-          ? Nimvello.media.pickFiles(
+          ? NimvelloMedia.picker.pickFiles(
               allowedExtensions: config.allowedFileExtensions,
             )
           : [
-              ?await Nimvello.media.pickFile(
+              ?await NimvelloMedia.picker.pickFile(
                 allowedExtensions: config.allowedFileExtensions,
               ),
             ];

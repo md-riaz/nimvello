@@ -12,7 +12,7 @@
 ## Shipped
 
 - Package split into `nimvello`, `nimvello_cli`, `nimvello_lints`, `nimvello_offline`, `nimvello_db`, `nimvello_env`, `nimvello_fcm`, `nimvello_local_notifications`, and `nimvello_flutter_ui`.
-- Shared runtime contracts, auth, HTTP, media, notification contracts, and storage extracted into focused packages. The `nimvello` umbrella re-exports them — see the [package graph ADR](adr/0001-package-graph.md).
+- Shared runtime contracts, auth, HTTP, media, notification contracts, and storage extracted into focused packages. The `nimvello` umbrella re-exports them, except the optional `nimvello_media` — see the [package graph ADR](adr/0001-package-graph.md).
 - Optional Material theme foundation (`nimvello_flutter_ui`): presets, tokens, and composite components — see [nimvello_flutter_ui](packages/ui.md) for the component list.
 - Push and on-device notifications through the optional `nimvello_fcm` and `nimvello_local_notifications` adapters.
 - `.env` config and flavors (`nimvello_env`).
@@ -40,6 +40,6 @@
   3. Typed failures and results instead of error strings.
   4. One auth session state machine. Signing in over a live session is refused.
   5. One database outbox for queued writes. A plain `api.post` is never queued.
-  6. One runtime object behind the facade; notifications and media as plugins.
+  6. One runtime object behind the facade; notifications as a plugin.
   7. Split the CLI and the desktop coordinator.
 - **No new features** in `nimvello_realtime`, `nimvello_app_updates` or desktop input automation during the redesign.

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello/testing.dart';
+import 'package:nimvello_media/nimvello_media.dart';
+import 'package:nimvello_media/testing.dart';
 
 void main() {
   tearDown(Nimvello.reset);
@@ -11,9 +13,9 @@ void main() {
     final feedback = FakeFeedback();
     await Nimvello.testBoot(
       feedback: feedback,
-      media: FakeMediaPicker(
-        failure: const MediaPickerException('access denied'),
-      ),
+      plugins: [
+        FakeMediaPicker(failure: const MediaPickerException('access denied')),
+      ],
     );
     await tester.pumpWidget(
       MaterialApp(navigatorKey: Get.key, home: const Scaffold()),

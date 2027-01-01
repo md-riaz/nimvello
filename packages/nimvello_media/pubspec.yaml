@@ -10,6 +10,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  nimvello_core:
+    path: ../nimvello_core
+  nimvello_http:
+    path: ../nimvello_http
+  dio: ^5.9.0
   file_picker: ^13.3.3
   get: ^4.7.2
   image_picker: ^1.0.7
@@ -19,4 +24,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   image_picker_platform_interface: ^2.11.0
+  nimvello:
+    path: ../nimvello
   flutter_lints: ^6.0.0

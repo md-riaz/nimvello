@@ -3,7 +3,6 @@ library;
 
 export 'package:nimvello_auth/testing.dart';
 export 'package:nimvello_http/testing.dart';
-export 'package:nimvello_media/testing.dart';
 export 'package:nimvello_notifications/testing.dart';
 export 'package:nimvello_storage/testing.dart';
 

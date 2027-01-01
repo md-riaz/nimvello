@@ -3,6 +3,7 @@ import 'app/shared/app_theme_mode.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/material.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_media/nimvello_media.dart';
 
 import 'app/modules/settings/settings_controller.dart';
 import 'app/routes/app_pages.dart';
@@ -14,6 +15,7 @@ Future<void> main() async {
 
   await Nimvello.boot(
     feedback: const MaterialFeedbackPresenter(),
+    plugins: [NimvelloMediaPlugin()],
     config: const NimvelloConfig(
       appName: 'Claude Demo',
       // No real API needed — all data is mocked in controllers.

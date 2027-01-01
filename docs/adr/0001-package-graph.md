@@ -18,13 +18,12 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 |---|---|---|---|---|
 | `auth` | 2 | 2 | flutter, get, nimvello_auth | core, routing |
 | `config` | 1 | 1 | nimvello_auth, nimvello_core, nimvello_http, nimvello_notifications | — |
-| `core` | 3 | 3 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_media, nimvello_notifications, nimvello_storage | auth, config, features, feedback, http, localization, notifications, permissions, routing, validation |
+| `core` | 3 | 3 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_notifications, nimvello_storage | auth, config, features, feedback, http, localization, notifications, permissions, routing, validation |
 | `data` | 3 | 3 | get, nimvello_core, nimvello_http | core, support, validation |
 | `features` | 1 | 1 | flutter, get | core |
 | `feedback` | 3 | 1 | get, material_ui | — |
 | `http` | 1 | 1 | nimvello_http, nimvello_storage | config |
 | `localization` | 1 | 1 | flutter, get | — |
-| `media` | 1 | 1 | dio, nimvello_http, nimvello_media | core |
 | `notifications` | 7 | 4 | flutter, get, nimvello_auth, nimvello_http, nimvello_notifications | features, permissions, routing |
 | `permissions` | 2 | 1 | get, nimvello_auth | — |
 | `routing` | 3 | 2 | flutter, get, nimvello_auth | config |
@@ -41,7 +40,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 <!-- generated:package-graph source=packages/*/pubspec.yaml — do not edit; run tool/check_docs.sh --write -->
 | Package | Depends on (local) | Depends on (pub) |
 |---|---|---|
-| `nimvello` | `nimvello_auth`, `nimvello_core`, `nimvello_http`, `nimvello_media`, `nimvello_notifications`, `nimvello_storage` | `dio`, `get`, `material_ui` |
+| `nimvello` | `nimvello_auth`, `nimvello_core`, `nimvello_http`, `nimvello_notifications`, `nimvello_storage` | `get`, `material_ui` |
 | `nimvello_app_updates` | — | `in_app_update_flutter`, `material_ui`, `url_launcher` |
 | `nimvello_auth` | `nimvello_http`, `nimvello_storage` | `get` |
 | `nimvello_cli` | — | `path`, `pub_semver`, `yaml` |
@@ -54,7 +53,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `nimvello_http` | — | `dio`, `get`, `logger` |
 | `nimvello_lints` | — | `analysis_server_plugin`, `analyzer` |
 | `nimvello_local_notifications` | `nimvello_core`, `nimvello_notifications` | `flutter_local_notifications`, `flutter_timezone`, `timezone` |
-| `nimvello_media` | — | `file_picker`, `get`, `image_picker` |
+| `nimvello_media` | `nimvello_core`, `nimvello_http` | `dio`, `file_picker`, `get`, `image_picker` |
 | `nimvello_notifications` | — | — |
 | `nimvello_offline` | `nimvello_auth`, `nimvello_core`, `nimvello_db`, `nimvello_http`, `nimvello_storage` | `connectivity_plus`, `dio`, `get` |
 | `nimvello_realtime` | — | `resilient_ws` |
@@ -87,7 +86,6 @@ Read from each package's imports and usages:
 | `http → storage` | The umbrella's `NimvelloApiService` passes a token reader to `ApiHttpClient` | The standalone client uses a callback and has no storage dependency |
 | `auth → storage`, `auth → http` | `auth_service.dart` | `TokenStore`; `nimvello_auth` depends on `nimvello_http` (one direction) |
 | `auth ↔ routing` | `logout_coordinator.dart` calls `NimvelloNav`; `route_guard.dart` calls `Get.find<AuthService>()` | a session-state reader in core; logout redirect as a callback or navigator interface |
-| `media → http` | `laravel_media_adapter.dart` in the umbrella | Move the adapter once `nimvello_http` can provide its upload service |
 | `notifications → auth, http, features, permissions, routing` | `notification_service.dart`, `notification_remote_datasource.dart` | split contracts from the service (below) |
 
 **4. GetX is everywhere.** 13 of 16 folders import `get`; only `config`, `support`, and `responsive` do not.
@@ -103,7 +101,7 @@ nimvello_core            plugin contract, lifecycle/logout registry, base config
   ← nimvello_http        Dio API service, interceptors, mock HTTP   (needs a token-store contract from core)
   ← nimvello_auth        auth service, session state, logout coordinator   (→ nimvello_http)
   ← nimvello_notifications   provider-neutral models, adapters, config
-  ← nimvello_media       pickers, attachment models and state, upload contracts
+  ← nimvello_media       optional plugin: pickers, attachments, uploads   (→ nimvello_core, nimvello_http)
   ← nimvello_db, nimvello_offline, nimvello_fcm, nimvello_local_notifications
 
 nimvello                 umbrella: the `Nimvello` facade, `NimvelloConfig` composition,
@@ -132,15 +130,15 @@ Extracting GetX is not part of this plan. Controllers, routing, guards, and serv
 
 1. **`nimvello_notifications` contracts.** `push_adapter.dart`, `local_notification_adapter.dart`, `noop_push_adapter.dart`, `notification_payload.dart`, `notification_config.dart`, and `notification_event.dart` import nothing outside `notifications/`. They can move first with no new contract. `notification_service.dart`, the repository, the remote data source, and `notify.dart` depend on auth, HTTP, features, permissions, and routing; they stay in the umbrella until those are extracted. `nimvello_fcm` and `nimvello_local_notifications` are then repointed and stop depending on `nimvello`.
 2. **`nimvello_storage`.** `storage/` imports no other folder. Extracting it removes `flutter_secure_storage` and `shared_preferences` from core. Requires the `TokenStore` contract first, so HTTP and auth stop importing the concrete service.
-3. **`nimvello_media`.** The picker contract and service, attachment model and mixin, and upload contract live in `nimvello_media`, with the picker and upload fakes in its `testing.dart`. It owns the `file_picker` and `image_picker` dependencies. The umbrella re-exports the package and keeps `Nimvello.media` and the HTTP-backed `LaravelMediaAdapter`. Attachment widgets remain app-owned.
+3. **`nimvello_media`.** The picker contract and service, attachment model and mixin, upload contract and `LaravelMediaAdapter` live in `nimvello_media`, with the picker and upload fakes in its `testing.dart`. It owns the `file_picker` and `image_picker` dependencies. It is an optional plugin (`NimvelloMediaPlugin`, `NimvelloMedia.picker`): the umbrella neither depends on it nor re-exports it. Attachment widgets remain app-owned.
 4. **`nimvello_http`, then `nimvello_auth`.** The HTTP client, response configuration, types, interceptors, and mock API live in `nimvello_http`. The umbrella's `NimvelloApiService` connects the standalone client to `NimvelloConfig` and `TokenStore`. `nimvello_auth` now owns auth settings, user/session types, and `AuthService`, depending on `nimvello_http` and `nimvello_storage`; the umbrella-owned `LogoutCoordinator` implements its logout-handler contract because routing and lifecycle teardown still compose there.
 5. **Extract `nimvello_core` and repoint `nimvello_db` and `nimvello_offline`.** The umbrella re-exports plugin, lifecycle, and repository contracts.
 
-Each step keeps a compatibility re-export in `nimvello`, so app imports do not change.
+Each step keeps a compatibility re-export in `nimvello`, so app imports do not change. `nimvello_media` is the exception since it became optional, see [v-next migration](../migration/v-next.md#media).
 
 ### Compatibility exports and deprecation timeline
 
-- **`0.x` series (current):** `package:nimvello/nimvello.dart` re-exports `nimvello_core`, `nimvello_storage`, `nimvello_http`, `nimvello_auth`, `nimvello_media`, and `nimvello_notifications` for full backward compatibility. No existing app import breaks.
+- **`0.x` series (current):** `package:nimvello/nimvello.dart` re-exports `nimvello_core`, `nimvello_storage`, `nimvello_http`, `nimvello_auth`, and `nimvello_notifications`. `nimvello_media` was re-exported until it became an optional plugin.
 - **`0.x` → `1.0.0`:** Capability packages depend on `nimvello_core` and sibling focused packages where needed. `nimvello_realtime` and `nimvello_flutter_ui` remain independent of the Nimvello runtime.
 - **`1.0.0` (planned):** Standalone consumers import the focused packages directly; umbrella convenience re-exports remain documented in [v-next migration](../migration/v-next.md) before any removal.
 

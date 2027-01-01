@@ -11,7 +11,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  dio: ^5.9.0
   get: ^4.7.2
   material_ui: ^1.11.1
   nimvello_core:
@@ -20,8 +19,6 @@ dependencies:
     path: ../nimvello_http
   nimvello_auth:
     path: ../nimvello_auth
-  nimvello_media:
-    path: ../nimvello_media
   nimvello_notifications:
     path: ../nimvello_notifications
   nimvello_storage:
@@ -30,6 +27,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  dio: ^5.9.0
   flutter_secure_storage: ^11.2.0
   shared_preferences: ^2.5.3
   flutter_lints: ^6.0.0

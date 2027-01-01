@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart'
     show Locale, WidgetsBinding, WidgetsFlutterBinding, debugPrint;
 import 'package:get/get.dart';
 import 'package:nimvello_http/nimvello_http.dart';
-import 'package:nimvello_media/nimvello_media.dart';
 
 import 'package:nimvello_auth/nimvello_auth.dart';
 
@@ -87,7 +86,6 @@ class Nimvello {
       : const NoopFeedbackPresenter();
   static PermissionService get permission => Get.find<PermissionService>();
   static FeatureService get feature => Get.find<FeatureService>();
-  static MediaPicker get media => Get.find<MediaPicker>();
   static const NimvelloValidator validator = NimvelloValidator();
 
   /// The currently authenticated user, or null when no session is active.
@@ -175,7 +173,6 @@ class Nimvello {
     NimvelloStorage? storage,
     FeedbackPresenter? feedback,
     NimvelloNav? nav,
-    MediaPicker? media,
     PermissionService? permission,
     NotificationService? notify,
     List<NimvelloPlugin> plugins = const [],
@@ -200,7 +197,6 @@ class Nimvello {
       notify: notify,
       plugins: plugins,
       storage: storage ?? FakeStorage(),
-      media: media,
       timer: timer,
       authDriver: authDriver,
       api: api,
@@ -264,9 +260,6 @@ class Nimvello {
     /// [config] are for the built-in client. A plugin that needs an
     /// [ApiHttpClient], such as offline sync, doesn't boot with one that isn't.
     ApiClient? api,
-
-    /// What [Nimvello.media] returns. Defaults to a [MediaService].
-    MediaPicker? media,
 
     /// Replaces what [Nimvello.permission] answers, also after an earlier boot.
     /// Defaults to an [AuthPermissionService], which reads the signed-in user.
@@ -333,7 +326,6 @@ class Nimvello {
         storage: storage,
         feedback: feedback,
         nav: nav,
-        media: media,
         permission: permission,
         notify: notify,
         interceptors: interceptors,
@@ -466,7 +458,6 @@ class Nimvello {
     required NimvelloStorage? storage,
     required FeedbackPresenter? feedback,
     required NimvelloNav? nav,
-    required MediaPicker? media,
     required PermissionService? permission,
     required NotificationService? notify,
     required List<ApiInterceptor> interceptors,
@@ -662,12 +653,6 @@ class Nimvello {
       ..register(
         LogoutHook(onBeforeLogout: _cancelUserScopedRequestsForLogout),
       );
-
-    // Get.put keeps an earlier instance, so a later boot could not replace it.
-    if (Get.isRegistered<MediaPicker>()) {
-      await Get.delete<MediaPicker>(force: true);
-    }
-    put<MediaPicker>(media ?? MediaService());
 
     for (final p in plugins) {
       if (_plugins.any((existing) => existing.name == p.name)) {

@@ -96,7 +96,7 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 | 2.5 (done) ∥ | Same for permissions; rename the desktop OS-permission API so the two are not confused | As above |
 | 2.6 (done) | Remove duplicate routes, one PR each | One local-notification API, one FCM adapter, one env entry (`NimvelloEnv`), `NimvelloNotify` registered once as the notification entry |
 | 2.7 (done) | Move fakes to `testing.dart` in every package | No fake in a main export |
-| 2.8 | Make `media` an optional plugin: `nimvello` no longer depends on `nimvello_media`. No packages are merged (owner decision) | `nimvello install nimvello_media` adds it. Install catalog, generators, docs and lockfiles updated; smoke script passes |
+| 2.8 (done) | Make `media` an optional plugin: `nimvello` no longer depends on `nimvello_media`. No packages are merged (owner decision) | `nimvello install nimvello_media` adds it. Install catalog, generators, docs and lockfiles updated; smoke script passes |
 
 ### Phase 3: typed failures
 
@@ -115,7 +115,7 @@ Each needs its design approved by the owner before code.
 |---|---|---|
 | 4.1 Auth session | [Design](design/auth-session.md) (approved). One machine: `SignedOut`, `SignedIn(session)`, `Ending(session)`; sign-in attempt tracked separately. It alone writes state and credentials; apps read | A closed session cannot write (`session.commit`). Every request carries its own session's credential. Sign-in over a live session is refused. No path leaves one user's data with another's session, including a failed logout hook, a stored user that fails to restore, and process death mid-switch. Token writes are serialized and owned by the session, so a slow or failed write cannot lose or bring back a token (Darwin deletes before it re-adds). Cleanup reports success or failure as a type, and a timed-out cleanup is still pending. See the [known gaps in PR #192](https://github.com/md-riaz/nimvello/pull/192) |
 | 4.2 Outbox | One database table owns queued writes and retries. `outbox.commit(local:, op:)`; HTTP retries safe reads only | Local change and queued operation share a transaction. One immutable ID per operation. FIFO per owner. A rejected write stays visible as `failed`. No flags passed between packages in `options.extra` |
-| 4.3 Runtime | One typed object behind the facade; notifications and media become plugins | No `late` statics or manual undo list; `boot` failure leaves nothing registered |
+| 4.3 Runtime | One typed object behind the facade; notifications becomes a plugin (media is one since 2.8) | No `late` statics or manual undo list; `boot` failure leaves nothing registered |
 
 Keep from today: `AuthDriver`, `AuthSink`, link health, offline restore, time-limited logout hooks, and the behaviour in `docs/auth.md` for unavailable secure storage.
 

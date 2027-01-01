@@ -15,7 +15,6 @@ import 'package:nimvello/nimvello.dart'
         NotificationPayload,
         PushProvider;
 import 'package:nimvello_notifications/nimvello_notifications.dart';
-import 'package:nimvello_media/nimvello_media.dart' as media;
 import 'package:nimvello/testing.dart';
 
 void main() {
@@ -35,13 +34,6 @@ void main() {
     expect(Nimvello.validator.required('ok'), isNull);
     expect(Nimvello.validator.email('bad'), isNotNull);
     expect(Nimvello.validator.email('admin@example.com'), isNull);
-  });
-
-  test('umbrella and standalone media share the same upload contract', () {
-    final media.UploadAdapter adapter = LaravelMediaAdapter();
-    expect(adapter, isA<UploadAdapter>());
-    expect(MediaService, media.MediaService);
-    expect(MediaAttachment, media.MediaAttachment);
   });
 
   test('api response maps Laravel validation errors', () {

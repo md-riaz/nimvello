@@ -43,6 +43,7 @@ cli_step make:theme --preset meadow --force
 cli_step make:auth
 cli_step make:repository audit
 cli_step install nimvello_db
+cli_step install nimvello_media
 cli_step make:migration create_audit_logs
 
 # The small layout.

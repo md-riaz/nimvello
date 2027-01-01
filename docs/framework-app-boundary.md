@@ -34,7 +34,7 @@ These categories live in `packages/nimvello/lib/src/` and are re-exported throug
 | **Feature flags** | `FeatureService`, `NimvelloFeature` | Infrastructure for toggling capabilities; apps register and read flags, framework does not know their names |
 | **Permissions** | `PermissionService` | Evaluates app-defined permission and role strings (not operating-system permissions). See [Permissions](permissions.md). |
 | **Notifications** | `NotificationService`, `NimvelloNotify`, `PushAdapter`, `NotificationEvent` | Infrastructure for delivery channels; payload content is app-defined |
-| **Media / uploads** | `MediaPicker`, `MediaAttachment`, `AttachmentsMixin`, `UploadAdapter` | File-picking and upload normalization; apps plug in their own backend adapter |
+| **Media / uploads** | `MediaPicker`, `MediaAttachment`, `AttachmentsMixin`, `UploadAdapter` | File-picking and upload normalization; apps plug in their own backend adapter. An optional plugin, `nimvello_media` |
 | **Controller bases** | `NimvelloController`, `NimvelloFormController` | Standardize `loading`/`error`/`run()` and form validation; no domain methods |
 
 **Framework rule:** If adding a method or field to a framework class requires knowing the name of any route, model, or endpoint specific to one app, the code does not belong in the framework.

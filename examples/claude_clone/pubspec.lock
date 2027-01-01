@@ -569,7 +569,7 @@ packages:
     source: path
     version: "0.1.0"
   nimvello_media:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../packages/nimvello_media"
       relative: true

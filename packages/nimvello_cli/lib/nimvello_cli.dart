@@ -263,7 +263,6 @@ const nimvelloSharedPackages = {
   'nimvello_core',
   'nimvello_http',
   'nimvello_auth',
-  'nimvello_media',
   'nimvello_db',
 };
 
@@ -408,14 +407,16 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     name: 'nimvello_media',
     summary:
         'File and image picking, reactive attachments, and upload contracts.',
-    wiring: 'Manual — construct `MediaService` and provide an upload adapter',
+    wiring: '`plugins: [NimvelloMediaPlugin()]` (automatic)',
     docs: 'docs/packages/media.md',
-    importLine: null,
-    pluginExpr: null,
+    importLine: "import 'package:nimvello_media/nimvello_media.dart';",
+    pluginExpr: 'NimvelloMediaPlugin()',
     notes: [
-      'Use the media package directly for file and image picking.',
-      'Apps importing package:nimvello/nimvello.dart already have these exports.',
-      'See docs/packages/media.md for standalone integration.',
+      'Pick with NimvelloMedia.picker, such as `await NimvelloMedia.picker.pickImage()`.',
+      "A file that uses these types imports 'package:nimvello_media/nimvello_media.dart'.",
+      'iOS: add the NSPhotoLibraryUsageDescription and NSCameraUsageDescription keys your picks need to Info.plist.',
+      'macOS: add com.apple.security.files.user-selected.read-only to both entitlements files.',
+      'To upload, give AttachmentsMixin an UploadAdapter, such as LaravelMediaAdapter(). See docs/packages/media.md.',
     ],
   ),
   'nimvello_app_updates': NimvelloPackageInstall(
@@ -662,6 +663,7 @@ List<String> doctorPackageWarnings(
         !_constructsPlugin(body, package.pluginExpr!) &&
         !constructed(package.pluginExpr!.split('(').first) &&
         !(package.name == 'nimvello_db' && constructed('AppDatabase')) &&
+        !(package.name == 'nimvello_media' && constructed('MediaService')) &&
         !(package.name == 'nimvello_offline' &&
             (constructed('OfflineFirstRepository') ||
                 constructed('ToggleConnectivitySource') ||
