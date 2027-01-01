@@ -376,8 +376,6 @@ class Outbox extends GetxService {
             ? receiveTimeout
             : null,
         headers: {?header: entry.id},
-        // The outbox does the retrying.
-        extra: {RetryInterceptor.autoKeyExtra: true},
       ),
       request,
     );

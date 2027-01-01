@@ -407,6 +407,18 @@ A hook must be safe to run twice.
 | A locked keyring failed the requests of the session | They are sent with the token in memory |
 | A late 401 of an earlier session had `sessionEnded` false | It is `true` |
 
+## Retries
+
+`RetryInterceptor` repeats reads only.
+
+| Before | Now |
+|---|---|
+| A write with an `Idempotency-Key` header was retried | It fails at the first error. Send a write that has to arrive through the [outbox](../packages/offline.md), or repeat it in your code |
+| `extra[RetryInterceptor.retryKey]`, `RetryInterceptor(retryNonIdempotent: true)` | Removed, as above |
+| `extra[RetryInterceptor.autoKeyExtra]` | Removed: no header allows a retry |
+| `TRACE` was retried | It is not |
+| A request with a `FormData` body could be sent again | It is not retried |
+
 ## Offline outbox
 
 The queue of `nimvello_offline`, one value in storage, is replaced by a table in the app's database, see [nimvello_offline](../packages/offline.md).

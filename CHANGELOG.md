@@ -10,8 +10,17 @@
 - Writes of the Linux and Windows record file at the same moment, also by isolates of one process, no longer share a temporary file.
 - A logout hook that awaits `logout()` no longer waits on its own run until the hook times out.
 
+### Known limitations
+
+These need two instances over one store, such as two web tabs or an app and a background isolate.
+
+- A replaced session is noticed only when this instance ends its session: by `logout()`, by the sign-in driver, or by a 401.
+- `logout()` on an instance that is already signed out ends the session that another instance stored.
+- Writes to the session record check and then write, without a lock across processes.
+
 ### Changed
 
+- Breaking: `RetryInterceptor` retries only `GET`, `HEAD` and `OPTIONS`. `retryKey`, `autoKeyExtra` and `retryNonIdempotent` are removed, an `Idempotency-Key` header no longer makes a write repeat, and `TRACE` or a request with a multipart body is not retried. See [migration](docs/migration/v-next.md#retries).
 - Breaking: `nimvello_offline` keeps offline writes in an outbox table of `nimvello_db`, which it now requires, on the web too. A write is stored in one transaction with its local change (`outbox.commit`, `OfflineFirstRepository`), and a refused one is kept as failed instead of dropped. A plain `api.post` made offline is no longer queued. `OfflineRequestQueue`, `OfflineRequest`, `OfflineQueueInterceptor`, `onRejected`, `excludedPaths`, `shouldQueue` and `unscopedPathsToQueue` are removed, and `NimvelloOffline.queue` is `NimvelloOffline.outbox`. `nimvello install nimvello_offline` installs `nimvello_db` too. Writes of the earlier queue move into the outbox at the first start. See [migration](docs/migration/v-next.md#offline-outbox).
 - Breaking: a `logout()` made by a logout hook is answered at once with `Pending` instead of getting the running future. `LogoutHandler` implements `leave`, `NimvelloStorage` implements `fetchString`, `NotificationService` implements `forgetUser`, and `SessionRecordStore.read` answers what is stored now. `StorageService` takes `preferencesPrefix` for apps that call `SharedPreferences.setPrefix`. See [migration](docs/migration/v-next.md#replaced-sessions-and-shared-stores).
 

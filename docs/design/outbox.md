@@ -1,6 +1,6 @@
 # Design: outbox (WP 4.2)
 
-Status: approved by the owner on 2027-01-01, including the two recommendations at the end. Implemented, except the section HTTP.
+Status: implemented. Approved by the owner on 2027-01-01, including the two recommendations at the end.
 
 ## Problem
 
@@ -68,7 +68,7 @@ One flush at a time, oldest `seq` first, only rows of the signed-in owner (or gu
 
 ## HTTP
 
-`RetryInterceptor` retries `GET`, `HEAD` and `OPTIONS` only. `retryKey`, `autoKeyExtra`, `retryNonIdempotent`, `OfflineQueueInterceptor`, `ReplayStamp` and the replay extras are removed. Until then the outbox sets `autoKeyExtra`, so that its header does not make a write repeat.
+`RetryInterceptor` retries `GET`, `HEAD` and `OPTIONS` only. `retryKey`, `autoKeyExtra`, `retryNonIdempotent`, `OfflineQueueInterceptor`, `ReplayStamp` and the replay extras are removed. `TRACE` is no longer retried, and a request with a `FormData` or stream body never is, so the multipart copying is gone.
 
 ## Logout
 
@@ -86,7 +86,7 @@ When the outbox is first used, the items of `velora.offline.queue` are inserted 
 
 - `nimvello_offline` requires `nimvello_db`, on web too (SQLite WASM assets).
 - A plain `api.post` made offline is no longer queued. It fails with `NetworkFailure`; queued writes go through `outbox.commit` or `OfflineFirstRepository`.
-- Writes are no longer retried inside one request.
+- Writes are no longer retried inside one request, and neither is `TRACE` or a request with a multipart body.
 - `OfflineRequestQueue`, `OfflineRequest`, `onRejected`, `excludedPaths`, `shouldQueue`, `unscopedPathsToQueue` are removed.
 - `commit` while signed in as a user without an id throws.
 - `HttpAuth.endpoints` is removed; only the queue's interceptor read it. The deprecated `AuthService.hasStoredUser` and `storedUserId` are replaced by `storedData`.
