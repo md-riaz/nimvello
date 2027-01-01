@@ -136,8 +136,10 @@ class Outbox extends GetxService {
   /// With a session, the transaction runs in `SessionHandle.commit`. Throws an
   /// [OutboxClosedException] when the session is ending or ended meanwhile.
   /// After the server ended a session, a write that carries a token is still
-  /// that user's, for a page that saves while it closes. After a `logout` it
-  /// is a guest's, as nothing tells the two apart. Throws a [StateError] for a signed-in user without an id, whose writes couldn't be
+  /// that user's, for a page that saves while it closes, and throws an
+  /// [OutboxClosedException] when that user isn't known, as after a restart.
+  /// After a `logout` it is a guest's, as nothing tells the two apart. Throws a
+  /// [StateError] for a signed-in user without an id, whose writes couldn't be
   /// told from another user's.
   ///
   /// [local] must write to the same database. It must not call [commit],
@@ -150,7 +152,6 @@ class Outbox extends GetxService {
     // The write belongs to who is signed in now, not after an await.
     final session = auth?.session;
     final lastUser = _userId;
-    final hadSession = _sessionId != null;
     // Throws before anything changes.
     final body = op.body == null ? null : jsonEncode(op.body);
     final table = await _open();
@@ -179,7 +180,7 @@ class Outbox extends GetxService {
         }
       case Ending():
         throw const OutboxClosedException();
-      case SignedOut(reason: _?) when op.userScoped && hadSession:
+      case SignedOut(reason: _?) when op.userScoped:
         await write(lastUser ?? (throw const OutboxClosedException()));
       case SignedOut() || null:
         await write(null);

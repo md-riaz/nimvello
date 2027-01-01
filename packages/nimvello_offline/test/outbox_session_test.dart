@@ -147,6 +147,32 @@ void main() {
     expect(await rows(), 0);
   });
 
+  test('a restart during the cleanup of an expiry makes no guest write', () async {
+    // The process dies while a logout hook still runs.
+    Get.find<LifecycleRegistry>().register(
+      LogoutHook(id: 'hangs', onBeforeLogout: () => Completer<void>().future),
+    );
+    await writeOffline();
+    await expire();
+    await setOnline(false);
+    await start();
+    expect(Nimvello.auth.sessionExpired, isTrue);
+    server
+      ..sent.clear()
+      ..expired.clear();
+
+    await expectLater(write('/late'), throwsA(isA<OutboxClosedException>()));
+    await outbox().commit(
+      local: () async {},
+      op: const OutboxOp.post('/feedback', userScoped: false),
+    );
+    await setOnline(true);
+    await signIn(2);
+
+    expect(server.lines, ['POST /feedback']);
+    expect(await rows(), 0);
+  });
+
   test('a write refused with 401 right after a sign-in fails', () async {
     await writeOffline();
     await expire();
