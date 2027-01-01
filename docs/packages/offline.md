@@ -14,7 +14,7 @@ keeps its writes in the database of [`nimvello_db`](db.md).
 - **`ConnectivityService`** — a reactive `isOnline` flag backed by `connectivity_plus`, plus an `onOnline` hook that fires exactly once per offline → online transition.
 - **`Outbox`** — writes (`POST`/`PUT`/`PATCH`/`DELETE`) that are stored in the app's database together with the local change they belong to, and sent when there is a connection.
 
-A write goes through the outbox only when you put it there, with `outbox.commit` or an [`OfflineFirstRepository`](#offline-first-reactive-local-store--write-sync). A plain `api.post` made offline throws an `ApiException` with `isConnectionError`, like without the plugin; `run()` turns it into a `NetworkFailure`.
+A write goes through the outbox only when you put it there, with `outbox.commit` or an [`OfflineFirstRepository`](#offline-first-reactive-local-store--write-sync). A plain `api.post` made offline throws an `ApiException` with `isConnectionError`, like without the plugin; `run()` turns it into a `NetworkFailure`, or a `TimeoutFailure` on a timeout.
 
 ## Install
 

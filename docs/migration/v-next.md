@@ -426,7 +426,7 @@ The queue of `nimvello_offline`, one value in storage, is replaced by a table in
 | Before | Now |
 |---|---|
 | `nimvello_offline` alone | It needs `nimvello_db`: add it and `NimvelloDbPlugin()`, or run `nimvello install nimvello_offline` again. On the web, `nimvello_db` needs [`sqlite3.wasm` and `drift_worker.dart.js`](../packages/db.md#cross-platform) |
-| A plain `api.post` made offline was queued and sent later | It throws an `ApiException` with `isConnectionError`, which `run()` turns into a `NetworkFailure`. Use `NimvelloOffline.outbox.commit(local: ..., op: OutboxOp.post(...))` or an `OfflineFirstRepository` |
+| A plain `api.post` made offline was queued and sent later | It throws an `ApiException` with `isConnectionError`, which `run()` turns into a `NetworkFailure`, or a `TimeoutFailure` on a timeout. Use `NimvelloOffline.outbox.commit(local: ..., op: OutboxOp.post(...))` or an `OfflineFirstRepository` |
 | `NimvelloOffline.queue`, `OfflineRequestQueue` | `NimvelloOffline.outbox`, `Outbox` |
 | `queue.pending`, a list of `OfflineRequest` | `await outbox.entries()`, or `outbox.watch()`, of `OutboxEntry`: `request.path` is `entry.op.path` |
 | `NimvelloOfflinePlugin(onRejected: ...)` | A refused write stays as `OutboxState.failed`. Watch it, see [Tell the user](../packages/offline.md#tell-the-user-about-a-refused-write). An offline module made earlier has no such listener; add one, and let the user retry or discard instead of discarding in the listener |

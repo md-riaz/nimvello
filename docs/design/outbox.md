@@ -97,7 +97,7 @@ When the outbox is first used, the items of `velora.offline.queue` are inserted 
 ## Breaking changes
 
 - `nimvello_offline` requires `nimvello_db`, on web too (SQLite WASM assets).
-- A plain `api.post` made offline is no longer queued. It throws an `ApiException` with `isConnectionError` (a `NetworkFailure` as a failure); queued writes go through `outbox.commit` or `OfflineFirstRepository`.
+- A plain `api.post` made offline is no longer queued. It throws an `ApiException` with `isConnectionError` (a `NetworkFailure` or, on a timeout, a `TimeoutFailure` as a failure); queued writes go through `outbox.commit` or `OfflineFirstRepository`.
 - Writes are no longer retried inside one request, and neither is `TRACE` or a request with a multipart body.
 - `OfflineRequestQueue`, `OfflineRequest`, `onRejected`, `excludedPaths`, `shouldQueue`, `unscopedPathsToQueue` are removed.
 - `commit` while signed in as a user without an id throws.
