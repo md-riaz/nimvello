@@ -9,6 +9,7 @@ import 'api_exception.dart';
 import 'api_response.dart';
 import 'api_interceptor.dart';
 import 'decoding.dart';
+import 'request_session.dart';
 import 'response_config.dart';
 
 /// Dio-backed HTTP requests, response decoding, and user-scoped cancellation.
@@ -17,15 +18,7 @@ class ApiHttpClient extends GetxService implements ApiClient {
   late final Dio dio;
   CancelToken _userCancelToken = CancelToken();
 
-  /// Called with the token of a user-scoped request that the server answered
-  /// with a 401, after every interceptor had a chance to recover from it.
-  /// Requests without a token, outside the user scope, or to another server
-  /// say nothing about the session and don't call it.
-  ///
-  /// Completes with whether the session is over, which becomes
-  /// [ApiException.sessionEnded]. The failed request waits for the answer.
-  @override
-  Future<bool> Function(String token)? onUnauthorized;
+  final RequestSession? Function()? _session;
 
   /// Origins besides the base URL's that may receive the bearer token, such as
   /// `Uri.parse('https://files.example.com')`. Scheme, host, and port must all
@@ -34,6 +27,7 @@ class ApiHttpClient extends GetxService implements ApiClient {
 
   static const _tokenKey = '_nimvello_token';
   static const _bearerKey = '_nimvello_bearer';
+  static const _sessionKey = '_nimvello_session';
 
   /// `false` in `RequestOptions.extra` of a request that is sent with
   /// `userScoped: false`, such as a login or a password reset. It belongs to no
@@ -60,19 +54,26 @@ class ApiHttpClient extends GetxService implements ApiClient {
     }
   }
 
-  Options? _options(bool userScoped) {
+  /// The options of a request that is being made. A user-scoped one belongs to
+  /// the session that is open now, not when its interceptors run.
+  Options _options(bool userScoped) {
     final next = _nextOptions;
     _nextOptions = null;
-    if (userScoped) return next;
     return (next ?? Options()).copyWith(
-      extra: {...?next?.extra, userScopedExtra: false},
+      extra: {
+        ...?next?.extra,
+        if (userScoped)
+          _sessionKey: _session?.call()
+        else
+          userScopedExtra: false,
+      },
     );
   }
 
   ApiHttpClient({
     required String baseUrl,
     this.responseConfig = const ResponseConfig(),
-    Future<String?> Function()? readToken,
+    this._session,
     List<ApiInterceptor> interceptors = const [],
     Iterable<Uri> trustedOrigins = const [],
     Duration? connectTimeout = const Duration(seconds: 15),
@@ -94,14 +95,29 @@ class ApiHttpClient extends GetxService implements ApiClient {
         onRequest: (options, handler) async {
           options.extra.putIfAbsent(requestPathExtra, () => options.path);
           _spareTransfers(options);
-          final String? token;
+          String? token;
           try {
-            token = !_trusts(options.uri)
-                ? null
-                : options.extra[_bearerKey] as String? ??
-                      (options.extra[userScopedExtra] == false
-                          ? null
-                          : await readToken?.call());
+            if (_trusts(options.uri)) {
+              token = options.extra[_bearerKey] as String?;
+              if (token == null && options.extra[userScopedExtra] != false) {
+                // A request sent with [dio] directly is captured only here.
+                final captured = options.extra.putIfAbsent(
+                  _sessionKey,
+                  () => _session?.call(),
+                ) as RequestSession?;
+                token = await captured?.credential();
+                if (captured?.hasEnded ?? false) {
+                  // It must not go out as a guest's or the next user's.
+                  return handler.reject(
+                    DioException(
+                      requestOptions: options,
+                      type: DioExceptionType.cancel,
+                      message: 'The session of the request has ended.',
+                    ),
+                  );
+                }
+              }
+            }
           } catch (error, stackTrace) {
             // Dio waits for the handler: an error that only escapes this
             // callback would leave the request hanging.
@@ -233,8 +249,8 @@ class ApiHttpClient extends GetxService implements ApiClient {
 
   /// Sends a POST outside the user scope and cancels it after [limit]. A plain
   /// `Future.timeout` would leave the request running, and an interceptor that
-  /// retries it later would send whichever token is stored by then. With a
-  /// [token], that one is sent instead of the stored one.
+  /// retries it later would do so after the caller gave up. It is sent with
+  /// [token], or without one.
   @override
   Future<void> postWithin(Duration limit, String path, {String? token}) async {
     final cancelToken = CancelToken();
@@ -386,14 +402,16 @@ class ApiHttpClient extends GetxService implements ApiClient {
 
   /// Whether the request that failed with [error] belonged to a session that is
   /// over. [scope] is the user scope it was sent in, or `null` outside of one.
-  /// Reports a rejected token to [onUnauthorized].
+  /// Reports a rejected token to the session that the request was made in.
   Future<bool> _sessionEnded(DioException error, CancelToken? scope) async {
     if (scope == null) return false;
     if (scope.isCancelled) return true;
-    final report = onUnauthorized;
     final options = error.requestOptions;
+    final session = options.extra[_sessionKey];
+    if (session is! RequestSession) return false;
+    if (session.hasEnded) return true;
     final token = options.extra[_tokenKey];
-    if (report == null || token is! String) return false;
+    if (token is! String) return false;
     if (error.response?.statusCode != 401) return false;
     final api = Uri.parse(options.baseUrl);
     // A redirect can lead to another server, which refuses its own way.
@@ -401,7 +419,7 @@ class ApiHttpClient extends GetxService implements ApiClient {
     for (final uri in [options.uri, target]) {
       if (uri.host != api.host || uri.port != api.port) return false;
     }
-    return report(token);
+    return session.reject(token);
   }
 
   ApiException _normalize(

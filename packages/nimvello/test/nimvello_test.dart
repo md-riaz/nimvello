@@ -1278,19 +1278,30 @@ Future<NimvelloApiService> _apiService(
   FutureOr<ResponseBody> Function(RequestOptions options) handler, {
   String? token,
 }) async {
-  final storage = await _storage();
-  if (token != null) {
-    await storage.setToken(token);
-  }
   final api = NimvelloApiService(
     config: const NimvelloConfig(
       appName: 'Test',
       apiBaseUrl: 'https://example.test',
     ),
-    storage: storage,
+    session: token == null ? null : () => _TokenSession(token),
   );
   api.dio.httpClientAdapter = _FakeAdapter(handler);
   return api;
+}
+
+class _TokenSession implements RequestSession {
+  _TokenSession(this.token);
+
+  final String token;
+
+  @override
+  bool get hasEnded => false;
+
+  @override
+  Future<String?> credential() async => token;
+
+  @override
+  Future<bool> reject(String credential) async => false;
 }
 
 Future<StorageService> _storage() async {

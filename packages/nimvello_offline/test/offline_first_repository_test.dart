@@ -48,7 +48,6 @@ void main() {
           appName: 'Test',
           apiBaseUrl: 'https://example.test',
         ),
-        storage: storage,
       );
       queue = _RecordingQueue(storage: storage, api: api);
       await queue.load();

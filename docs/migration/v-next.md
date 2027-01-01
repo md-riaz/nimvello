@@ -339,7 +339,7 @@ Pages generated earlier call the old members: change them as above. A new `make:
 |---|---|
 | The token in `storage.getToken()`, the user in the preference `velora.auth.user` | One record under `nimvello.auth.session` and a secret per session revision under `nimvello.auth.secret.<id>.<revision>`. Moved at the first start; see [What is stored](../auth.md#what-is-stored) |
 | `storage.getToken()` to read the session's token | `Nimvello.auth.token()`; `AuthService.storedSecret(storage)` without a booted app |
-| Your own client with `readToken: storage.getToken`, or a `NimvelloApiService` without `readToken` | `readToken: () => Nimvello.auth.token()`. The old slot stays empty |
+| Your own client with `readToken: storage.getToken`, or a `NimvelloApiService` without `readToken` | `session: () => Nimvello.auth.requestSession()`, see [Request sessions](#request-sessions). The old slot stays empty |
 | `AuthService(tokenStore: store)` and `auth.tokenStore` | `AuthService(secretStore: store)`. `store` implements `SessionSecretStore`; when it is a `TokenStore` too, its token is moved. Without that, users sign in again |
 | `actingAs(user)` sent the token that was in the storage | Pass it: `Nimvello.actingAs(user, token: 'test-token')` |
 | A stored user whose session the driver refused was dropped | Their id stays as the owner of the data: `hasStoredUser` is `true`, and the logout hooks run before somebody else signs in |
@@ -381,3 +381,17 @@ Treat `currentUser` and `state` as read only: `session` does not follow a value 
 A hook must be safe to run twice.
 
 `CleanupResult`, `Clean`, `Pending` and `LogoutCleanup` are new exports. Where one clashes with a name of your own, add `hide` to the import.
+
+## Request sessions
+
+| Before | Now |
+|---|---|
+| `ApiHttpClient(readToken: read)` | `ApiHttpClient(session: () => session)`, where `session` implements `RequestSession`; see [Session](../packages/http.md#session) |
+| `NimvelloApiService(config: c, storage: s)` | `NimvelloApiService(config: c, session: () => Nimvello.auth.requestSession())` |
+| `api.onUnauthorized = ...` | `RequestSession.reject`. A `FakeApiClient` has no such member either |
+| A class of your own that implements `ApiClient` | Remove `onUnauthorized` |
+| A request made before a logout and sent after it went out without a token | It fails with `sessionEnded` |
+| The token was read from storage for each request | It is kept in memory. A token written to storage from outside is not seen; an interceptor that refreshes hands it to the driver's `AuthSink.update` |
+| A token that another isolate stored was sent at once | One request fails with a 401, and the next one carries it |
+| A locked keyring failed the requests of the session | They are sent with the token in memory |
+| A late 401 of an earlier session had `sessionEnded` false | It is `true` |

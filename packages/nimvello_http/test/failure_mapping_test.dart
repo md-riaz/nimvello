@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 
+import 'support/test_session.dart';
+
 /// Fails every request with [type], or answers it with [status].
 class _Adapter implements HttpClientAdapter {
   _Adapter({this.type, this.status = 200});
@@ -37,11 +39,11 @@ class _Adapter implements HttpClientAdapter {
 
 Future<NimvelloFailure> _failureOf(
   HttpClientAdapter adapter, {
-  Future<String?> Function()? readToken,
+  Future<String?> Function()? read,
 }) async {
   final client = ApiHttpClient(
     baseUrl: 'https://api.example.com',
-    readToken: readToken,
+    session: read == null ? null : () => TestSession.reading(read),
   );
   client.dio.httpClientAdapter = adapter;
   try {
@@ -150,7 +152,7 @@ void main() {
   test('a token that the storage cannot read', () async {
     final failure = await _failureOf(
       _Adapter(),
-      readToken: () async => throw _Unavailable(),
+      read: () async => throw _Unavailable(),
     );
 
     expect(failure, isA<StorageUnavailableFailure>());

@@ -528,11 +528,8 @@ class Nimvello {
         api ??
         NimvelloApiService(
           config: config,
-          storage: storage,
-          readToken: () => authService.token(),
+          session: () => authService.requestSession(),
           interceptors: interceptors,
-          // A driver without HTTP keeps its secret away from requests.
-          sendToken: authDriver == null || authDriver.http != null,
         );
     // A supplied client is found by the same types as the built-in one.
     if (client is NimvelloApiService) put<NimvelloApiService>(client);
@@ -542,11 +539,16 @@ class Nimvello {
     final lifecycle = LifecycleRegistry();
     put<LifecycleRegistry>(lifecycle);
 
+    // A 401 during boot can't end the session: the logout hooks below are
+    // missing and there is no page to leave. The next request ends it.
+    var hooksInPlace = false;
+
     authService = AuthService(
       api: client,
       storage: storage,
       config: config.auth,
       driver: authDriver,
+      canEndSession: () => hooksInPlace,
       onUserRefreshed: (user) {
         if (Get.isRegistered<FeatureService>()) {
           Get.find<FeatureService>().syncFromUserFeatures(user.features);
@@ -577,11 +579,6 @@ class Nimvello {
     await Future.wait<void>([locales, restore]);
     final auth = await restore;
     put<AuthService>(auth);
-    // A 401 during boot can't end the session yet: the logout hooks below are
-    // missing and there is no page to leave. The next request ends it.
-    final onUnauthorized = client.onUnauthorized;
-    client.onUnauthorized = null;
-
     final navigation = nav ?? NimvelloNav();
     put<NimvelloNav>(navigation);
 
@@ -675,7 +672,7 @@ class Nimvello {
       await measure(BootPhase.plugin, p.name, () => p.register(context));
       _plugins.add(p);
     }
-    client.onUnauthorized ??= onUnauthorized;
+    hooksInPlace = true;
     // Only now: a boot that fails puts the earlier service back.
     replacedNotify?.abandon();
   }

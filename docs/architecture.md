@@ -37,7 +37,7 @@ Apps add it with `nimvello install nimvello_media`, which passes
 `NimvelloMediaPlugin()` to `Nimvello.boot()`.
 
 [nimvello_http](packages/http.md) owns the HTTP client, response types, and
-interceptors. The umbrella supplies its API configuration and token reader
+interceptors. The umbrella supplies its API configuration and request session
 when it creates `Nimvello.api`.
 
 [nimvello_auth](packages/auth.md) owns the auth service, settings, user/session

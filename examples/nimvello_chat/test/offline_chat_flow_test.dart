@@ -44,7 +44,6 @@ void main() {
         appName: 'Nimvello Chat Test',
         apiBaseUrl: 'https://example.invalid',
       ),
-      storage: storage,
     );
     // The exact interceptor the real app registers via
     // `Nimvello.api.addInterceptor(...)` after boot.

@@ -203,7 +203,6 @@ void main() {
     sink.link(AuthLink.degraded);
     await _settle();
 
-    expect(auth.api.onUnauthorized, isNull);
     expect(auth.link.value, isNull);
     expect(storedUser(storage), isNotNull);
     expect(await auth.token(), 'fake-secret');
@@ -229,10 +228,8 @@ void main() {
 
   test('the token API revokes an unused token with that token', () async {
     final sent = <(String, Object?)>[];
-    final api = ApiHttpClient(
-      baseUrl: 'https://example.test',
-      readToken: () async => 'current',
-    )..dio.httpClientAdapter = _Server(sent);
+    final api = ApiHttpClient(baseUrl: 'https://example.test')
+      ..dio.httpClientAdapter = _Server(sent);
 
     await TokenApiAuthDriver(api: api).signOut(
       const AuthSession(principal: _ada, secret: 'unused'),

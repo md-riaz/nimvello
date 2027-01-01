@@ -9,7 +9,7 @@ import 'package:nimvello_http/nimvello_http.dart';
 
 final client = ApiHttpClient(
   baseUrl: 'https://api.example.com',
-  readToken: tokenStore.getToken,
+  session: () => session, // see "Session" below
   responseConfig: const ResponseConfig(dataKey: 'payload'),
 );
 
@@ -22,8 +22,8 @@ final response = await client.get<Map<String, dynamic>>(
 ## Contract and fake
 
 `ApiClient` is what `Nimvello.api` returns: `get`, `post`, `put`, `patch`,
-`delete`, `upload`, `postWithin`, `cancelUserScope`, `addInterceptor` and
-`onUnauthorized`. `ApiHttpClient` is the implementation that talks to a server.
+`delete`, `upload`, `postWithin`, `cancelUserScope` and `addInterceptor`.
+`ApiHttpClient` is the implementation that talks to a server.
 Testable classes take an `ApiClient` in their constructor. What belongs to Dio,
 such as `dio`, `trustedOrigins` and `withRequestOptions`, is on
 `ApiHttpClient` only.
@@ -44,8 +44,8 @@ expect(api.requests, isEmpty);
 
 It decodes an answer as the client does, with its own `responseConfig`, and
 records each request in `requests`. A request without an answer throws a
-`StateError`. It reads no file, runs no interceptor, sends no token and never
-calls `onUnauthorized`. `cancelUserScope` fails its user-scoped requests that are
+`StateError`. It reads no file, runs no interceptor, sends no token and asks no
+session. `cancelUserScope` fails its user-scoped requests that are
 not answered yet with `sessionEnded`, as the client's. `nimvello_offline` needs an `ApiHttpClient`, so
 `testBoot` with it and a fake fails; give the client of a plain `testBoot` a
 Dio `HttpClientAdapter` instead.
@@ -64,22 +64,52 @@ final response = await Nimvello.api.upload<int>(
 );
 ```
 
-## Token
+## Session
 
-`readToken` is optional. The client reads it for each request to the base URL's
-origin (same scheme, host, and port) and adds an Authorization header when it
-returns a non-empty token. Requests to any other origin get no token unless that
-origin is listed:
+A client without `session` sends no token. `session` answers the
+`RequestSession` that is open, or `null`:
 
 ```dart
+class TokenSession implements RequestSession {
+  TokenSession(this.token);
+
+  final String token;
+
+  @override
+  bool hasEnded = false;
+
+  @override
+  Future<String?> credential() async => hasEnded ? null : token;
+
+  @override
+  Future<bool> reject(String credential) async => hasEnded = true;
+}
+
+TokenSession? session; // set on sign-in, null after sign-out
+
 final client = ApiHttpClient(
   baseUrl: 'https://api.example.com',
-  readToken: tokenStore.getToken,
+  session: () => session,
   trustedOrigins: [Uri.parse('https://files.example.com')],
 );
 ```
 
-In a Nimvello app, pass `trustedOrigins` and the [timeouts](#timeouts) to `NimvelloConfig`:
+The client asks for the session when a user-scoped request is made, and keeps it
+for that request and its retries, so a request never carries the token of a later
+session. It reads the `credential()` when it sends and adds an Authorization
+header when that is not empty. Only requests to the base URL's origin (same
+scheme, host, and port) get it, unless another origin is listed in
+`trustedOrigins`. A request whose session `hasEnded` is not sent and fails with
+`sessionEnded`. A request sent with `client.dio` takes the session when it
+reaches the client's interceptor.
+
+When the server answers a user-scoped request with a 401 that no interceptor
+recovers from, the client calls `reject` on that session. The answer becomes
+`ApiException.sessionEnded`.
+
+In a Nimvello app, `AuthService` provides the session:
+`session: () => Nimvello.auth.requestSession()`. The built-in client does that.
+Pass `trustedOrigins` and the [timeouts](#timeouts) to `NimvelloConfig`:
 
 ```dart
 NimvelloConfig(
@@ -91,11 +121,8 @@ NimvelloConfig(
 ```
 
 On a client that already exists, such as `Nimvello.api`, add to
-`client.trustedOrigins`. Your app decides where
-tokens are stored. `cancelUserScope()` cancels outstanding user-scoped requests
-and starts a fresh scope for the next session. Set `onUnauthorized` to learn when
-the server rejects the token of a user-scoped request. `AuthService` uses it to
-end the session.
+`client.trustedOrigins`. `cancelUserScope()` cancels outstanding user-scoped
+requests and starts a fresh scope for the next session.
 
 ## Timeouts
 
@@ -145,7 +172,7 @@ exception that the client would have thrown.
 
 Apps using the umbrella can keep importing `package:nimvello/nimvello.dart`.
 `Nimvello.boot()` registers a `NimvelloApiService` that wires the HTTP client to the
-umbrella configuration and token store, and returns it from `Nimvello.api` as an
+umbrella configuration and session, and returns it from `Nimvello.api` as an
 `ApiClient`. `Nimvello.boot(api: ...)` replaces it; the replacement brings its
 own base URL, token, timeouts and response shape. See the
 [API client guide](../api-client.md) for examples.

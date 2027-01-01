@@ -110,7 +110,7 @@ Stop Flutter with `q`, then run it again with your base URL:
 flutter run -d chrome --web-port=8080 --dart-define=API_BASE_URL=http://localhost:8000/api
 ```
 
-Replace the URL with your API base URL. Nimvello automatically sends the stored token as `Authorization: Bearer <token>` for `GET /users`.
+Replace the URL with your API base URL. Nimvello automatically sends the token of the session as `Authorization: Bearer <token>` for `GET /users`.
 
 When the token expires, the next request ends the session: the app asks the user to sign in again and returns to the same page.
 

@@ -1,6 +1,6 @@
 # Design: auth session (WP 4.1)
 
-Status: approved by the owner on 2026-12-27, including the three recommendations at the end. Delivery PR 1 to 3 are implemented; request sessions are not.
+Status: implemented. Approved by the owner on 2026-12-27, including the three recommendations at the end.
 
 ## Problem
 
@@ -112,7 +112,12 @@ final class Pending extends CleanupResult { final List<String> hooks; }
 
 ## Requests
 
-`ApiHttpClient` takes a `RequestSession? Function()` instead of `readToken`. A request captures the session (credential, cancel scope) when it is made, not when the interceptor runs. A 401 is reported to that handle; a closed handle ignores it. This replaces `onUnauthorized(token)` and its token comparison.
+`ApiHttpClient` takes a `RequestSession? Function()` instead of `readToken`. A request captures the session when it is made, not when the interceptor runs; the client's cancel scope was captured then already and stays the client's. A 401 is reported to that handle; a closed handle ignores it. This replaces `onUnauthorized(token)`.
+
+- A request whose session has ended is not sent. Sending it without a credential would make a write of that user a guest's.
+- The handle gives its credential while the session ends, until the credential is cleared, so that logout hooks can still call the server.
+- The handle answers a 401 with "not over" for a credential that was replaced since. Otherwise it reads the store once and takes over a newer secret that another isolate stored for this session. It does not take it over while another change runs, which may be a `commit` that holds the request; the next 401 does.
+- Until the logout hooks are registered, `Nimvello.boot()` lets no 401 end the session (`AuthService(canEndSession:)`).
 
 ## Compatibility
 

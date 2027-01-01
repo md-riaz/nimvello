@@ -5,6 +5,38 @@ import 'legacy_session.dart';
 import 'session_record.dart';
 import 'session_stores.dart';
 
+/// The active session that the stores hold and its secret, or `null` when none
+/// is stored. Another isolate can have written them. It changes nothing.
+Future<(SessionRecord, String?)?> readStoredSession({
+  required Future<void> Function() reload,
+  required SessionRecordStore records,
+  required SessionSecretStore secrets,
+}) async {
+  Future<SessionRecord?> active() async {
+    await reload();
+    final stored = await records.read();
+    if (stored == null) return null;
+    final record = SessionRecord.decode(stored);
+    return record.phase == SessionPhase.active && record.secretKey != null
+        ? record
+        : null;
+  }
+
+  var record = await active();
+  if (record == null) return null;
+  var secret = await secrets.read(record.secretKey!);
+  if (secret == null) {
+    // The app may have replaced it meanwhile.
+    final next = await active();
+    if (next == null) return null;
+    if (next.secretKey != record.secretKey) {
+      record = next;
+      secret = await secrets.read(next.secretKey!);
+    }
+  }
+  return (record, secret);
+}
+
 /// Holds the [record] and is the only writer of it and of the secrets.
 class SessionVault {
   SessionVault({
@@ -12,6 +44,7 @@ class SessionVault {
     required this.secrets,
     required this.legacy,
     required this.ownerOf,
+    required this.reload,
   });
 
   final SessionRecordStore records;
@@ -20,6 +53,9 @@ class SessionVault {
 
   /// The id of a stored user, or `null` when it can't be told.
   final String? Function(Map<String, dynamic> user) ownerOf;
+
+  /// Drops what is cached of the store, see `NimvelloStorage.reload`.
+  final Future<void> Function() reload;
 
   /// What should be stored. It is ahead of the store after a failed [save].
   SessionRecord record = const SessionRecord();
@@ -86,6 +122,10 @@ class SessionVault {
   }
 
   Future<String?> readSecret(String key) => secrets.read(key);
+
+  /// See [readStoredSession].
+  Future<(SessionRecord, String?)?> readStored() =>
+      readStoredSession(reload: reload, records: records, secrets: secrets);
 
   /// A session without a secret has nothing under its key.
   Future<void> writeSecret(String key, String? secret) async {

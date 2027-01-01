@@ -22,7 +22,7 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 | `data` | 3 | 3 | get, nimvello_core, nimvello_http | core, support, validation |
 | `features` | 1 | 1 | flutter, get | core |
 | `feedback` | 3 | 1 | get, material_ui | — |
-| `http` | 1 | 1 | nimvello_http, nimvello_storage | config |
+| `http` | 1 | 1 | nimvello_http | config |
 | `localization` | 1 | 1 | flutter, get | — |
 | `notifications` | 8 | 5 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_notifications | features, permissions, routing |
 | `permissions` | 2 | 1 | get, nimvello_auth | — |
@@ -83,7 +83,6 @@ Read from each package's imports and usages:
 
 | Edge | Where | Contract that would break it |
 |---|---|---|
-| `http → storage` | The umbrella's `NimvelloApiService` passes a token reader to `ApiHttpClient` | The standalone client uses a callback and has no storage dependency |
 | `auth → storage`, `auth → http` | `auth_service.dart` | `TokenStore`; `nimvello_auth` depends on `nimvello_http` (one direction) |
 | `auth ↔ routing` | `logout_coordinator.dart` calls `NimvelloNav`; `route_guard.dart` calls `Get.find<AuthService>()` | a session-state reader in core; logout redirect as a callback or navigator interface |
 | `notifications → auth, http, features, permissions, routing` | `notification_service.dart`, `notification_remote_datasource.dart` | split contracts from the service (below) |
@@ -146,7 +145,7 @@ Each step keeps a compatibility re-export in `nimvello`, so app imports do not c
 
 Only where a verified import edge needs breaking:
 
-- `TokenStore` — read/write/clear the bearer token. Breaks `http → storage` and `auth → storage`.
+- `TokenStore` — read/write/clear the bearer token. Breaks `auth → storage`.
 - A session reader (is the user authenticated, where to redirect) — breaks `routing → auth`.
 - A logout redirect hook — breaks `auth → routing`.
 - Per-capability config classes — break `config ↔ auth` and `config → notifications`.

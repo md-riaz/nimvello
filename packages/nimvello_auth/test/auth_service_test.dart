@@ -71,9 +71,10 @@ void main() {
   });
 
   test('requests with an expired token end the session once', () async {
-    final (api, auth, logout) = await _signedIn();
+    final (_, auth, logout) = await _signedIn();
+    final session = auth.requestSession()!;
     final ended = await Future.wait([
-      for (var i = 0; i < 3; i++) api.onUnauthorized!('token-1'),
+      for (var i = 0; i < 3; i++) session.reject('token-1'),
     ]);
     await Future<void>.delayed(Duration.zero);
     expect(ended, everyElement(isTrue));
@@ -86,18 +87,18 @@ void main() {
     expect(auth.sessionExpired, isFalse);
 
     // An answer that was still on its way belongs to the old session.
-    expect(await api.onUnauthorized!('token-1'), isFalse);
+    expect(await session.reject('token-1'), isTrue);
     await Future<void>.delayed(Duration.zero);
     expect(logout.runs, 1);
     expect(await auth.token(), 'token-2');
   });
 
   test('a rejected token does not start a second logout', () async {
-    final (api, auth, _) = await _signedIn();
+    final (_, auth, _) = await _signedIn();
     final slow = _SlowLogout();
     auth.attachLogoutCoordinator(slow);
     final logout = auth.logout();
-    expect(await api.onUnauthorized!('token-1'), isTrue);
+    expect(await auth.requestSession()!.reject('token-1'), isTrue);
     expect(auth.logout(), same(logout));
     expect(auth.sessionExpired, isFalse);
     slow.server.complete();
@@ -105,37 +106,42 @@ void main() {
   });
 
   test('a rejected token without a session ends nothing', () async {
-    final (api, auth, logout) = await _signedIn();
+    final (_, auth, logout) = await _signedIn();
+    final session = auth.requestSession()!;
     await auth.logout();
-    await auth.storage.setToken('token-3');
-    expect(await api.onUnauthorized!('token-3'), isFalse);
+    expect(session.hasEnded, isTrue);
+    expect(await session.credential(), isNull);
+    expect(await session.reject('token-1'), isTrue);
     expect(logout.runs, 1);
-    expect(await auth.storage.getToken(), 'token-3');
+    expect(auth.requestSession(), isNull);
     expect(await auth.token(), isNull);
   });
 
-  test('a slow token store cannot end the next session', () async {
+  test('a slow re-read cannot end the next session', () async {
     final secrets = MemorySecrets();
-    final (api, auth, _) = await _signedIn(secretStore: secrets);
+    final (_, auth, _) = await _signedIn(secretStore: secrets);
     final slow = secrets.slowRead = Completer<String?>();
-    final ended = api.onUnauthorized!('token-1');
+    final ended = auth.requestSession()!.reject('token-1');
+    await Future<void>.delayed(Duration.zero);
     secrets.slowRead = null;
     await auth.logout();
     await auth.login({'email': 'second'});
 
     slow.complete('token-1');
-    expect(await ended, isFalse);
+    expect(await ended, isTrue);
+    await Future<void>.delayed(Duration.zero);
     expect(auth.check, isTrue);
   });
 
   test('a login fails when the server refuses its token at once', () async {
     final api = _LoginApi();
-    final auth = await AuthService(
+    late final AuthService auth;
+    auth = await AuthService(
       api: api,
       storage: FakeStorage(),
       config: const AuthConfig(),
       onLoginSuccess: (_) async {
-        await api.onUnauthorized!('token-1');
+        await auth.requestSession()!.reject('token-1');
       },
     ).init();
     auth.attachLogoutCoordinator(_CountingLogout());
@@ -174,10 +180,12 @@ void main() {
   });
 
   test('an app can keep the session on a 401', () async {
-    final (api, _, _) = await _signedIn(
+    final (_, auth, logout) = await _signedIn(
       config: const AuthConfig(endSessionOnUnauthorized: false),
     );
-    expect(api.onUnauthorized, isNull);
+    expect(await auth.requestSession()!.reject('token-1'), isFalse);
+    expect(auth.check, isTrue);
+    expect(logout.runs, 0);
   });
 
   test('a late answer of me() cannot bring a signed out user back', () async {
@@ -275,7 +283,7 @@ void main() {
   });
 }
 
-/// A client that only passes on what the server rejected.
+/// Signed in as the first user.
 Future<(ApiHttpClient, AuthService, _CountingLogout)> _signedIn({
   AuthConfig config = const AuthConfig(),
   SessionSecretStore? secretStore,

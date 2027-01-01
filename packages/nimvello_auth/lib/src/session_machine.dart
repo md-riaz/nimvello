@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:nimvello_core/nimvello_core.dart';
+import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 
 import 'auth_driver.dart';
@@ -17,20 +18,24 @@ import 'session_vault.dart';
 /// is stored of them.
 ///
 /// Changes run one after another: restore, open, update, end and
-/// [SessionHandle.commit]. Calls of the driver for a sign-in and reads of the
-/// token for a request don't wait for them.
+/// [SessionHandle.commit]. Calls of the driver for a sign-in and requests don't
+/// wait for them. The token of a session is kept in memory.
 class SessionMachine {
   SessionMachine({
     required this.driver,
     required this.vault,
     required this.idOf,
     required this.onRefreshed,
+    required this.endsOnRejection,
   });
 
   final AuthDriver driver;
   final SessionVault vault;
   final String? Function(Authenticatable user) idOf;
   final void Function(Authenticatable user) onRefreshed;
+
+  /// Whether a rejected token ends the session.
+  final bool Function() endsOnRejection;
   LogoutHandler? logoutHandler;
 
   /// How long a logout waits for [AuthDriver.signOut] before it ends the local
@@ -75,24 +80,16 @@ class SessionMachine {
   /// The open session, or `null` without one and while it ends.
   SessionHandle? get openHandle => (_live?.isOpen ?? false) ? _live : null;
 
-  /// Where the secret of the current session is, also while it ends.
-  String? get secretKey => switch (_session.value) {
-    SignedIn(:final handle) => _secretKeyOf(handle),
-    Ending(:final handle?) => _secretKeyOf(handle),
+  /// The session whose token is current, also while it ends and until that is
+  /// cleared.
+  RequestSession? get requestSession => _current;
+  String? get secret => _current?.session.secret;
+
+  _Handle? get _current => switch (_session.value) {
+    SignedIn(:final _Handle handle) => handle,
+    Ending(handle: final _Handle handle) when !handle.cleared => handle,
     _ => null,
   };
-
-  /// The secret of a session that [actAs] opened, which nothing stores.
-  String? get heldSecret => switch (_session.value) {
-    SignedIn(handle: final _Handle handle) when handle.unstored =>
-      handle.session.secret,
-    Ending(handle: final _Handle handle) when handle.unstored =>
-      handle.session.secret,
-    _ => null,
-  };
-
-  String? _secretKeyOf(SessionHandle handle) =>
-      vault.record.sessionId == handle.id ? vault.record.secretKey : null;
 
   AuthEnd? get endReason => switch (_session.value) {
     SignedOut(:final reason) || Ending(:final reason) => reason,
@@ -578,23 +575,11 @@ class SessionMachine {
   Future<void> _signOut(_Handle? handle, {required bool revoke}) async {
     final user = currentUser.value ?? handle?.user;
     if (user == null) return;
-    String? secret;
-    try {
-      final key = handle == null ? null : _secretKeyOf(handle);
-      secret = key == null
-          ? handle?.session.secret
-          : await vault.readSecret(key);
-    } catch (error) {
-      // The driver still has to close its connection, and can revoke what the
-      // session holds in memory.
-      secret = handle?.session.secret;
-      debugPrint('The session secret could not be read: $error');
-    }
     await driver
         .signOut(
           AuthSession(
             principal: user,
-            secret: secret,
+            secret: handle?.session.secret,
             expiresAt: handle?.session.expiresAt,
           ),
           revoke: revoke,
@@ -607,21 +592,63 @@ class SessionMachine {
     // secure-token delete surfaces a keychain/keystore error (which we let
     // propagate rather than swallow).
     link.value = null;
+    _current?.cleared = true;
     currentUser.value = null;
     final failure = await vault.deleteSecrets();
     secureStorageError.value = failure;
     if (failure != null) throw failure;
   }
 
-  /// Ends the session that was [open] when a request's token was rejected, if
-  /// that token is still the current one. Answers whether the session is over.
-  bool reject(SessionHandle? open, {required bool current}) {
+  /// The server refused [secret] for a request of [handle]. Completes with
+  /// whether that session is over, before its teardown is done.
+  Future<bool> _reject(_Handle handle, String secret) async {
+    if (_abandoned) return false;
     // Several requests can fail at once, and a logout may already run.
-    if (_ending != null) return true;
-    final live = _live;
-    if (live == null) return endReason != null;
-    if (!identical(open, live) || !current) return false;
+    if (handle.hasEnded || _ending != null) return true;
+    // The request was sent with a secret that was replaced since.
+    if (secret != handle.session.secret) return false;
+    try {
+      if (await _takeOverStored(handle)) return false;
+    } catch (error) {
+      // Whether another isolate replaced it can't be told.
+      if (error is SecureStorageException) secureStorageError.value = error;
+      return false;
+    }
+    if (_abandoned) return false;
+    if (handle.hasEnded || _ending != null) return true;
+    if (secret != handle.session.secret || !endsOnRejection()) return false;
     end(AuthEnd.expired).ignore();
+    return true;
+  }
+
+  /// Reads the stored session once more: another isolate can have stored a newer
+  /// secret for [handle]. Answers whether it has.
+  Future<bool> _takeOverStored(_Handle handle) async {
+    // Nothing is stored of a session that actAs() opened.
+    if (vault.record.sessionId != handle.id) return false;
+    final stored = await vault.readStored();
+    if (secureStorageError.value?.operation == SecureStorageOperation.read) {
+      secureStorageError.value = null;
+    }
+    if (stored == null) return false;
+    final (record, secret) = stored;
+    if (secret == null ||
+        record.sessionId != handle.id ||
+        record.rev <= vault.record.rev) {
+      return false;
+    }
+    // A change that runs owns the record, and this one may be inside it. The
+    // next 401 takes the secret over.
+    if (handle.isOpen && !_queue.isBusy) {
+      vault.record = record;
+      handle
+        ..rev = record.rev
+        ..session = AuthSession(
+          principal: handle.session.principal,
+          secret: secret,
+          expiresAt: record.expiresAt,
+        );
+    }
     return true;
   }
 
@@ -675,7 +702,7 @@ class SessionMachine {
       this,
       AuthSession(principal: user, secret: secret),
       id: SessionRecord.newSessionId(),
-    )..unstored = true;
+    );
     _publish(SignedIn(handle));
   }
 
@@ -722,7 +749,12 @@ class SessionMachine {
     if (handle == null) return;
     final saved = await _queue.add(() async {
       if (!handle.isOpen) return false;
-      handle.session = session;
+      // Requests carry the stored secret until the new one is written.
+      handle.session = AuthSession(
+        principal: session.principal,
+        secret: handle.session.secret,
+        expiresAt: session.expiresAt,
+      );
       currentUser.value = session.principal;
       try {
         handle.rev++;
@@ -730,6 +762,7 @@ class SessionMachine {
           SessionRecord.secretKeyOf(handle.id, handle.rev),
           session.secret,
         );
+        handle.session = session;
         secureStorageError.value = null;
       } catch (error) {
         if (error is SecureStorageException) secureStorageError.value = error;
@@ -788,7 +821,7 @@ class _Queue {
   }
 }
 
-class _Handle implements SessionHandle {
+class _Handle implements SessionHandle, RequestSession {
   _Handle(this._machine, this.session, {required this.id});
 
   final SessionMachine _machine;
@@ -808,8 +841,17 @@ class _Handle implements SessionHandle {
   /// The revision of the stored secret.
   int rev = 0;
 
-  /// Nothing of this session is stored.
-  bool unstored = false;
+  /// Its logout has deleted the token.
+  bool cleared = false;
+
+  @override
+  bool get hasEnded => !identical(_machine._current, this);
+
+  @override
+  Future<String?> credential() async => hasEnded ? null : session.secret;
+
+  @override
+  Future<bool> reject(String credential) => _machine._reject(this, credential);
 
   @override
   Authenticatable get user => session.principal;

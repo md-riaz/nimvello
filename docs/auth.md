@@ -145,7 +145,9 @@ A logout waits for a write of the session that is under way. A login that starts
 
 ### When the token expires
 
-A 401 answer to a request that carried the current token ends the session: the same teardown runs without a call to the logout endpoint, and the app opens the login route. The route's arguments are a `SessionExpired` with the page that was open, so the login page can say what happened and continue there. The login page from `nimvello make:auth` does both.
+A request belongs to the session that is open when you make it. It is sent with that session's token, also when it is retried, and once that session has ended it isn't sent at all: it fails with `sessionEnded`.
+
+The token is kept in memory. A 401 answer to a request that carried the current token reads the storage once more, in case a background isolate stored a newer one. That request still fails, and the next one carries the new token. Without a newer one the 401 ends the session: the same teardown runs without a call to the logout endpoint, and the app opens the login route. The route's arguments are a `SessionExpired` with the page that was open, so the login page can say what happened and continue there. The login page from `nimvello make:auth` does both.
 
 `SessionExpired.from` is `null` for a page that was opened with arguments. They can hold data of the last user, and somebody else may sign in next. Put what a page needs in its path, for example `/posts/7`.
 
@@ -154,7 +156,8 @@ These don't end a session:
 - a wrong password, because a guest's request carries no token
 - a request with `userScoped: false`, or to another server
 - a late answer to a request from an earlier session
-- a 401 that an interceptor recovers from, for example by refreshing the token
+- a 401 that an interceptor recovers from, for example by refreshing the token. Hand the new token to the session with the driver's `AuthSink.update`, which requests then carry
+- a 401 while the token was replaced, by the driver or by another isolate
 - an answer during `Nimvello.boot()`; the next request ends the session
 - a request sent with `ApiHttpClient.dio` directly
 
@@ -188,7 +191,7 @@ final storage = await StorageService.initialize();
 final token = await AuthService.storedSecret(storage);
 ```
 
-A client of your own that you pass to `boot(api: ...)` reads it with `readToken: () => Nimvello.auth.token()`.
+A client of your own that you pass to `boot(api: ...)` takes `session: () => Nimvello.auth.requestSession()`, so that its requests carry the session's token and a 401 reaches the session.
 
 ### Session states
 
@@ -269,8 +272,8 @@ The secret of the session is kept in the Keychain, the Keystore or, on Linux, a 
 | Signing in | `login()` throws the exception, and the new session is signed out on the server. What was stored before stays |
 | Logging out | The app is signed out and `logout()` throws, because the secret could not be deleted. It is not sent anymore, and a later start deletes it |
 | Somebody else signs in while a user is still stored | The [logout hooks](#lifecycle-hooks) run first, without navigation, so that the app's data of the stored user is cleared. While a hook fails or times out, the sign-in throws a `CleanupPendingException` |
-| The driver updates the session, for example with a new token | The change is not saved. The app keeps reading the secret that is stored, so once the server refuses the old token the user has to sign in again |
-| A request of the session can't read the token | It fails with an `ApiException` whose `cause` is the exception. It is not sent without the token |
+| The driver updates the session, for example with a new token | The change is not saved. Requests keep the token of before, so once the server refuses it the user has to sign in again |
+| The store is locked while somebody is signed in | Requests are sent with the token in memory. After a 401 the store is read once more; while that fails, the session stays and `secureStorageError` says why |
 | A request with `userScoped: false`, or without a session | It is sent without a token, and secure storage is not read |
 
 `Nimvello.auth.secureStorageError` holds the last such failure, so a page can say why the user is signed out:

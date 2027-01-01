@@ -70,7 +70,7 @@ void main() {
     expect(keyring.reads, reads);
   });
 
-  test('a keyring locked mid-run fails only the session requests', () async {
+  test('a keyring locked mid-run leaves the session its token', () async {
     await boot();
     await Nimvello.login({'email': 'ada@test'});
     keyring.locked = true;
@@ -78,39 +78,11 @@ void main() {
     server.sent.clear();
 
     await Nimvello.api.post<Object?>('/password/reset', userScoped: false);
-    expect(server.sent, [('/password/reset', null)]);
+    await Nimvello.api.get<Object?>('/posts');
+
+    expect(server.sent, [('/password/reset', null), ('/posts', 'Bearer ada')]);
     expect(keyring.reads, reads);
     expect(Nimvello.auth.secureStorageError.value, isNull);
-
-    await expectLater(
-      Nimvello.api.get<Object?>('/posts'),
-      throwsA(
-        isA<ApiException>().having(
-          (e) => e.cause,
-          'cause',
-          isA<SecureStorageException>(),
-        ),
-      ),
-    );
-    expect(
-      Nimvello.auth.secureStorageError.value?.operation,
-      SecureStorageOperation.read,
-    );
-
-    // The session stays: nobody can sign in over it.
-    await expectLater(
-      Nimvello.login({'email': 'ada@test'}),
-      throwsA(isA<AlreadySignedInException>()),
-    );
-    expect(
-      server.sent.map((request) => request.$1),
-      isNot(contains('/auth/login')),
-    );
-    expect(Nimvello.auth.check, isTrue);
-
-    keyring.locked = false;
-    await Nimvello.api.get<Object?>('/posts');
-    expect(server.sent.last, ('/posts', 'Bearer ada'));
   });
 
   test('somebody else signing in ends what the stored user left', () async {

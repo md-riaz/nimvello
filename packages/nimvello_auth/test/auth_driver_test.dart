@@ -36,7 +36,7 @@ void main() {
 
     expect((user as SipAccount).address, 'sip:ada@pbx.test');
     expect(auth.userId, 'sip:ada@pbx.test');
-    expect(auth.api.onUnauthorized, isNull);
+    expect(auth.requestSession(), isNull);
     expect(
       auth.status.value,
       const AuthStatus(SessionState.authenticated, AuthLink.connected),
