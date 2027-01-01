@@ -129,6 +129,9 @@ imports `package:nimvello_media/nimvello_media.dart` in the files that use it.
 | `package:nimvello/testing.dart` exports `FakeMediaPicker`, `FakeUploadAdapter`, `MediaPickRequest` | Import `package:nimvello_media/testing.dart` |
 | A failed pick returns `null` or `[]` | It throws a `MediaPickerException`; catch it where the pick starts, such as around `showAttachmentPicker`. A cancelled pick is still `null` or `[]` |
 | `MediaService(rethrowErrors: true)`, then `on PlatformException` | `MediaService()`, then `on MediaPickerException`; the platform's error is its `cause` |
+| A denied permission looks like any other failed pick | It throws `MediaPermissionDeniedException`, a subclass of `MediaPickerException`; catch it first |
+| `MediaAttachment.errorMessage`, the text of what was thrown | `MediaAttachment.failure`, a `NimvelloFailure`: show `failure.message`, log `failure.cause` |
+| `copyWith(errorMessage: ...)` | `copyWith(failure: ...)` |
 | `uploadAll` throws `StateError` | It throws `MediaUploadException` |
 | `LaravelMediaAdapter` throws a plain `Exception` for an answer without a URL | It throws a `MediaUploadException` |
 | `AttachmentsMixin` without an `uploadAdapter` uploads to `MockUploadAdapter` | Implement `uploadAdapter`. In tests, use `FakeUploadAdapter` from `testing.dart` |

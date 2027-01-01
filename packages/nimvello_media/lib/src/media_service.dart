@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -92,9 +93,24 @@ class MediaService extends GetxService implements MediaPicker {
     try {
       return await pick();
     } catch (error, stackTrace) {
-      Error.throwWithStackTrace(MediaPickerException(error), stackTrace);
+      final denied =
+          error is PlatformException && _deniedCodes.contains(error.code);
+      Error.throwWithStackTrace(
+        denied
+            ? MediaPermissionDeniedException(error)
+            : MediaPickerException(error),
+        stackTrace,
+      );
     }
   }
+
+  // The codes of image_picker. The file pickers ask for no permission.
+  static const _deniedCodes = {
+    'camera_access_denied',
+    'camera_access_restricted',
+    'photo_access_denied',
+    'photo_access_restricted',
+  };
 
   // A web "path" is a blob URL that cannot be read as a file.
   Future<MediaAttachment> _image(XFile file) async => kIsWeb

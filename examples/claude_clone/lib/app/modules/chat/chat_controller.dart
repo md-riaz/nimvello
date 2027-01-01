@@ -40,6 +40,9 @@ class ChatController extends NimvelloController with AttachmentsMixin {
     );
     try {
       return await _pick(source, config);
+    } on MediaPermissionDeniedException {
+      Nimvello.feedback.error('Allow access to your photos in the settings');
+      return null;
     } on MediaPickerException {
       Nimvello.feedback.error('Could not open the picker');
       return null;

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:nimvello_core/nimvello_core.dart';
+
 /// Upload lifecycle of a single [MediaAttachment].
 enum AttachmentStatus { pending, uploading, done, error }
 
@@ -56,7 +58,11 @@ class MediaAttachment {
 
   final AttachmentStatus status;
   final double progress;
-  final String? errorMessage;
+
+  /// Why the upload failed, in the [AttachmentStatus.error] state.
+  ///
+  /// `failure.message` of `nimvello` is its text for the user.
+  final NimvelloFailure? failure;
 
   const MediaAttachment._({
     required this.id,
@@ -70,7 +76,7 @@ class MediaAttachment {
     this.mediaUuid,
     required this.status,
     required this.progress,
-    this.errorMessage,
+    this.failure,
   });
 
   factory MediaAttachment.local({
@@ -142,9 +148,8 @@ class MediaAttachment {
 
   /// Returns a copy with the specified fields replaced.
   ///
-  /// Passing `errorMessage: null` explicitly clears any previous error —
-  /// this is intentional so transitions to [AttachmentStatus.uploading]
-  /// automatically reset the error state.
+  /// The [failure] is not carried over: a copy has only the one passed here, so
+  /// a transition to [AttachmentStatus.uploading] clears it.
   MediaAttachment copyWith({
     String? name,
     String? localPath,
@@ -156,7 +161,7 @@ class MediaAttachment {
     String? mediaUuid,
     AttachmentStatus? status,
     double? progress,
-    String? errorMessage,
+    NimvelloFailure? failure,
   }) => MediaAttachment._(
     id: id,
     name: name ?? this.name,
@@ -169,7 +174,7 @@ class MediaAttachment {
     mediaUuid: mediaUuid ?? this.mediaUuid,
     status: status ?? this.status,
     progress: progress ?? this.progress,
-    errorMessage: errorMessage,
+    failure: failure,
   );
 
   /// Returns the same attachment under a new [id], as another pick of one file
@@ -186,7 +191,7 @@ class MediaAttachment {
     mediaUuid: mediaUuid,
     status: status,
     progress: progress,
-    errorMessage: errorMessage,
+    failure: failure,
   );
 
   static final _rng = math.Random();

@@ -9,26 +9,37 @@ import 'package:nimvello_media/testing.dart';
 void main() {
   tearDown(Nimvello.reset);
 
-  testWidgets('a failed pick is reported and attaches nothing', (tester) async {
-    final feedback = FakeFeedback();
-    await Nimvello.testBoot(
-      feedback: feedback,
-      plugins: [
-        FakeMediaPicker(failure: const MediaPickerException('access denied')),
-      ],
-    );
-    await tester.pumpWidget(
-      MaterialApp(navigatorKey: Get.key, home: const Scaffold()),
-    );
-    final controller = ChatController(uploadAdapter: FakeUploadAdapter());
+  for (final (name, failure, message) in [
+    (
+      'a failed pick',
+      const MediaPickerException('no camera'),
+      'Could not open the picker',
+    ),
+    (
+      'a denied permission',
+      const MediaPermissionDeniedException('denied'),
+      'Allow access to your photos in the settings',
+    ),
+  ]) {
+    testWidgets('$name is reported and attaches nothing', (tester) async {
+      final feedback = FakeFeedback();
+      await Nimvello.testBoot(
+        feedback: feedback,
+        plugins: [FakeMediaPicker(failure: failure)],
+      );
+      await tester.pumpWidget(
+        MaterialApp(navigatorKey: Get.key, home: const Scaffold()),
+      );
+      final controller = ChatController(uploadAdapter: FakeUploadAdapter());
 
-    final done = controller.showAttachmentPicker();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Files'));
-    await tester.pumpAndSettle();
-    await done;
+      final done = controller.showAttachmentPicker();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Files'));
+      await tester.pumpAndSettle();
+      await done;
 
-    expect(feedback.errors, ['Could not open the picker']);
-    expect(controller.attachments, isEmpty);
-  });
+      expect(feedback.errors, [message]);
+      expect(controller.attachments, isEmpty);
+    });
+  }
 }

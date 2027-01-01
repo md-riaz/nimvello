@@ -6,7 +6,8 @@ import 'attachment.dart';
 /// Picks images and files from the device.
 ///
 /// A cancelled pick returns `null`, or an empty list for the methods that pick
-/// several. A failed one throws a `MediaPickerException`.
+/// several. A failed one throws a `MediaPickerException`, which is a
+/// `MediaPermissionDeniedException` when access was denied.
 abstract interface class MediaPicker {
   /// Picks a single image from [source].
   Future<MediaAttachment?> pickImage({

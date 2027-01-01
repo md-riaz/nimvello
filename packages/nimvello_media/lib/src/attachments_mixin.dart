@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 
 import 'attachment.dart';
 import 'media_exceptions.dart';
@@ -67,7 +68,8 @@ mixin AttachmentsMixin {
   /// Upload a single [AttachmentStatus.pending] attachment.
   ///
   /// Transitions through [AttachmentStatus.uploading] → [AttachmentStatus.done]
-  /// (or [AttachmentStatus.error] on failure).  Safe to call concurrently: a
+  /// (or [AttachmentStatus.error] on failure, which sets
+  /// [MediaAttachment.failure]).  Safe to call concurrently: a
   /// call for a running upload completes when that upload does.
   Future<void> uploadAttachment(String id) {
     final running = _uploadsInFlight[id];
@@ -108,12 +110,12 @@ mixin AttachmentsMixin {
           progress: 1,
         );
       }
-    } catch (e) {
+    } catch (error, stackTrace) {
       final i = attachments.indexWhere((a) => a.id == id);
       if (i >= 0) {
         attachments[i] = attachments[i].copyWith(
           status: AttachmentStatus.error,
-          errorMessage: e.toString(),
+          failure: NimvelloFailure.from(error, stackTrace),
         );
       }
     } finally {

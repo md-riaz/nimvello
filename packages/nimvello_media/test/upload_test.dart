@@ -86,17 +86,17 @@ void main() {
     expect(await picker.pickFiles(), isEmpty);
 
     FilePickerPlatform.instance = _WebPicker(
-      error: PlatformException(code: 'read_external_storage_denied'),
+      error: PlatformException(code: 'unknown_activity'),
     );
-    final denied = throwsA(
+    final failed = throwsA(
       isA<MediaPickerException>().having(
         (e) => e.cause,
         'cause',
         isA<PlatformException>(),
       ),
     );
-    await expectLater(picker.pickFile(), denied);
-    await expectLater(picker.pickFiles(), denied);
+    await expectLater(picker.pickFile(), failed);
+    await expectLater(picker.pickFiles(), failed);
   });
 
   test('a failed image pick throws and a cancelled one does not', () async {
@@ -109,17 +109,46 @@ void main() {
     expect(await picker.pickMultiImage(), isEmpty);
 
     ImagePickerPlatform.instance = _NoImages(
-      error: PlatformException(code: 'camera_access_denied'),
+      error: PlatformException(code: 'no_available_camera'),
     );
-    final denied = throwsA(
-      isA<MediaPickerException>().having(
-        (e) => e.cause,
-        'cause',
-        isA<PlatformException>(),
+    final failed = throwsA(
+      allOf(
+        isA<MediaPickerException>().having(
+          (e) => e.cause,
+          'cause',
+          isA<PlatformException>(),
+        ),
+        isNot(isA<MediaPermissionDeniedException>()),
       ),
     );
-    await expectLater(picker.pickImage(source: ImageSource.camera), denied);
-    await expectLater(picker.pickMultiImage(), denied);
+    await expectLater(picker.pickImage(source: ImageSource.camera), failed);
+    await expectLater(picker.pickMultiImage(), failed);
+  });
+
+  test('denied access to the camera or the photos has its own case', () async {
+    final previous = ImagePickerPlatform.instance;
+    addTearDown(() => ImagePickerPlatform.instance = previous);
+    final MediaPicker picker = MediaService();
+
+    for (final code in [
+      'camera_access_denied',
+      'camera_access_restricted',
+      'photo_access_denied',
+      'photo_access_restricted',
+    ]) {
+      ImagePickerPlatform.instance = _NoImages(
+        error: PlatformException(code: code),
+      );
+      final denied = throwsA(
+        isA<MediaPermissionDeniedException>().having(
+          (e) => (e.cause as PlatformException).code,
+          'code',
+          code,
+        ),
+      );
+      await expectLater(picker.pickImage(), denied);
+      await expectLater(picker.pickMultiImage(), denied);
+    }
   });
 }
 
