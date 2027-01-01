@@ -75,6 +75,15 @@ class _Records implements SessionRecordStore {
 base class _Driver extends FakeAuthDriver {
   _Driver() : super(http: const HttpAuth());
 
+  /// The secret of each [signOut].
+  final revoked = <String?>[];
+
+  @override
+  Future<void> signOut(AuthSession session, {required bool revoke}) {
+    revoked.add(session.secret);
+    return super.signOut(session, revoke: revoke);
+  }
+
   @override
   Authenticatable parsePrincipal(Map<String, dynamic> json) =>
       AuthUser.fromJson(json);
@@ -117,6 +126,18 @@ void main() {
     expect(device.secrets.values.values, ['b-1']);
     final (next, _) = await device.boot();
     expect(next.userId, '2');
+  });
+
+  test('a logout revokes the token another isolate stored', () async {
+    final app = await device.boot();
+    await _signIn(app, _ada, 'a-1');
+    final background = await device.boot();
+    await background.$2.sink!.update(_session('a-2'));
+
+    await app.$1.logout();
+
+    expect(app.$2.revoked, ['a-2']);
+    expect(device.secrets.values, isEmpty);
   });
 
   test('an update after a logout does not revive the session', () async {
