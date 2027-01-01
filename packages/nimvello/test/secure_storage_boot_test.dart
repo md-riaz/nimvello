@@ -33,6 +33,7 @@ void main() {
     (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = server;
     Get.find<LifecycleRegistry>().register(
       LogoutHook(
+        id: 'test',
         onBeforeLogout: () async => hooks.add('before'),
         onLogoutDisposeHook: () async => hooks.add('dispose'),
       ),

@@ -6,6 +6,8 @@ import 'package:nimvello_auth/testing.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/testing.dart';
 
+import 'support/logout_handlers.dart';
+
 Future<AuthService> _service([
   AuthDriver? driver,
   FakeStorage? storage,
@@ -82,7 +84,7 @@ void main() {
 
   test('a logout from a logout hook gets the running one', () async {
     final auth = await _service();
-    Future<void>? inner;
+    Future<CleanupResult>? inner;
     auth.attachLogoutCoordinator(
       _Handler(() async {
         inner = auth.logout();
@@ -155,20 +157,26 @@ void main() {
   });
 }
 
-/// Ends the session like the coordinator of `nimvello`, after [before].
-class _Handler implements LogoutHandler {
+/// Ends the session, after [before].
+class _Handler extends TestLogoutHandler {
   _Handler(this.before);
 
   final Future<void> Function() before;
 
   @override
-  Future<void> run({
+  Future<CleanupResult> run({
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
+    required List<String> pending,
+    required void Function(String hook) onRecovered,
   }) async {
     await before();
-    await remoteLogout();
-    await clearSession();
+    return super.run(
+      remoteLogout: remoteLogout,
+      clearSession: clearSession,
+      pending: pending,
+      onRecovered: onRecovered,
+    );
   }
 }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 
@@ -34,12 +35,6 @@ class AuthService extends GetxService {
   /// fail login itself — see the try/catch around its invocation below.
   final Future<void> Function(Authenticatable user)? onLoginSuccess;
 
-  /// Ends what the app keeps of a stored user whose session was not restored,
-  /// when somebody else signs in: the same teardown as a logout, without the
-  /// navigation. Runs before the new session is stored. `Nimvello.boot()`
-  /// passes the logout hooks.
-  final Future<void> Function()? onUserReplaced;
-
   /// Optional hook invoked when [me] or the [driver] brought a new version of
   /// the user. Like [onLoginSuccess] it cannot fail its caller.
   final void Function(Authenticatable user)? onUserRefreshed;
@@ -55,7 +50,6 @@ class AuthService extends GetxService {
     required this.config,
     this.onLoginSuccess,
     this.onUserRefreshed,
-    this.onUserReplaced,
     AuthDriver? driver,
   }) : driver = driver ?? TokenApiAuthDriver(api: api, config: config) {
     _vault = SessionVault(
@@ -76,7 +70,6 @@ class AuthService extends GetxService {
       vault: _vault,
       idOf: _idOf,
       onRefreshed: _refreshed,
-      onUserReplaced: onUserReplaced,
     );
     ever<SessionState>(state, (value) {
       isAuthenticated.value = value == SessionState.authenticated;
@@ -133,8 +126,7 @@ class AuthService extends GetxService {
   }
 
   /// Whether a user's session or data is stored. Known once [init] has run.
-  bool get hasStoredUser =>
-      _vault.record.user != null || _vault.record.dataOwner != null;
+  bool get hasStoredUser => _vault.record.hasData;
 
   /// The id of that user, or `null` when there is none or it can't be told. See
   /// [userId].
@@ -205,9 +197,10 @@ class AuthService extends GetxService {
   /// place of a sign-in that still runs and of an unanswered challenge. While a
   /// logout runs it waits for it.
   ///
-  /// Throws an [AlreadySignedInException] while somebody is signed in, and an
+  /// Throws an [AlreadySignedInException] while somebody is signed in, an
   /// [AuthCancelledException] when a [logout] or another sign-in takes its
-  /// place.
+  /// place, and a [CleanupPendingException] when another user's data could not
+  /// be cleared.
   Future<AuthResult> signIn(Object credentials) async => _finishSignIn(
     await _machine.signIn((sink) => driver.signIn(credentials, sink)),
   );
@@ -262,7 +255,12 @@ class AuthService extends GetxService {
   }
 
   /// Ends the session, and cancels a sign-in that runs or waits for an answer.
-  Future<void> logout() => _machine.logout();
+  ///
+  /// The credential is deleted and the app is signed out whatever the cleanup
+  /// comes to. The result says whether the logout hooks cleared the user's data;
+  /// what is [Pending] is recorded, and has to finish before somebody else can
+  /// sign in.
+  Future<CleanupResult> logout() => _machine.logout();
 
   /// Leaves this service behind: cancels its sign-ins and ignores what the
   /// [driver] still reports. Nothing stored changes. `Nimvello.reset()` calls

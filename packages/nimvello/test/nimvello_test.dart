@@ -543,6 +543,7 @@ void main() {
       // the Phase-1 logout-hook lifecycle, not AuthService itself.
       lifecycle.register(
         LogoutHook(
+          id: 'nimvello.notifications',
           onBeforeLogout: () async {
             if (!Get.isRegistered<NotificationService>()) return;
             await Get.find<NotificationService>().disposeForUser();
@@ -1188,7 +1189,7 @@ class _FakePlugin extends NimvelloPlugin {
   @override
   Future<void> register(NimvelloContext context) async {
     context.put<_FakeService>(_FakeService());
-    context.onBeforeLogout(() async {
+    context.onBeforeLogout(name, () async {
       loggedOut = true;
     });
     registered = true;
@@ -1209,7 +1210,7 @@ class _RequestPlugin extends NimvelloPlugin {
     api.dio.httpClientAdapter = _FakeAdapter(
       (_) => _jsonResponse(401, {'message': 'Unauthenticated.'}),
     );
-    context.onBeforeLogout(() async {
+    context.onBeforeLogout(name, () async {
       loggedOut = true;
     });
     try {

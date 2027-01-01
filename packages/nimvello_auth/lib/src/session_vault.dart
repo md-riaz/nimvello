@@ -55,6 +55,7 @@ class SessionVault {
             user: user,
             expiresAt: expiresAt,
             dataOwner: ownerOf(user),
+            hasData: true,
           );
     final token = await legacy.tokens.getToken();
     if (user == null) {

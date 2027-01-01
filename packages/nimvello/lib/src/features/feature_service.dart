@@ -45,6 +45,9 @@ class FeatureService extends GetxService with LogoutAwareDefaults {
 
   FeatureService({required this.permissionCheck});
 
+  @override
+  String get id => 'nimvello.features';
+
   void register(NimvelloFeature feature) {
     _registered[feature.id] = feature;
   }

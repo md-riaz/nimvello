@@ -103,7 +103,8 @@ class Nimvello {
   static Future<Authenticatable> login(Object credentials) =>
       auth.login(credentials);
 
-  static Future<void> logout() => auth.logout();
+  /// Ends the session, see [AuthService.logout].
+  static Future<CleanupResult> logout() => auth.logout();
 
   static const _localeKey = 'nimvello.locale';
   static final _locale = Rxn<Locale>();
@@ -546,11 +547,6 @@ class Nimvello {
       storage: storage,
       config: config.auth,
       driver: authDriver,
-      onUserReplaced: () async {
-        await lifecycle.beforeLogout();
-        await lifecycle.afterLogoutNavigation();
-        await lifecycle.onLogoutDispose();
-      },
       onUserRefreshed: (user) {
         if (Get.isRegistered<FeatureService>()) {
           Get.find<FeatureService>().syncFromUserFeatures(user.features);
@@ -651,9 +647,17 @@ class Nimvello {
     }
     // Two hooks, so that a hanging first one cannot skip the second.
     lifecycle
-      ..register(LogoutHook(onBeforeLogout: _disposeNotificationsForLogout))
       ..register(
-        LogoutHook(onBeforeLogout: _cancelUserScopedRequestsForLogout),
+        const LogoutHook(
+          id: 'nimvello.notifications',
+          onBeforeLogout: _disposeNotificationsForLogout,
+        ),
+      )
+      ..register(
+        const LogoutHook(
+          id: 'nimvello.requests',
+          onBeforeLogout: _cancelUserScopedRequestsForLogout,
+        ),
       );
 
     for (final p in plugins) {

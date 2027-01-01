@@ -155,6 +155,9 @@ class CurrentOrgService extends GetxService with LogoutAwareDefaults {
   void clear() => _current.value = null;
 
   @override
+  String get id => 'current_org';
+
+  @override
   Future<void> onLogoutDispose() async => clear();  // cleared at logout
 }
 ```

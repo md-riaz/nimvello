@@ -103,7 +103,7 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
 
     connectivity.onOnline(() => queue.flush());
 
-    context.onBeforeLogout(() async {
+    context.onBeforeLogout(name, () async {
       // Nobody chose to leave when the session expired.
       await (session?.sessionExpired ?? false
           ? queue.keepForNextLogin()

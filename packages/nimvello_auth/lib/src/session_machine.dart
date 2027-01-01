@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 
 import 'auth_driver.dart';
@@ -24,14 +25,12 @@ class SessionMachine {
     required this.vault,
     required this.idOf,
     required this.onRefreshed,
-    this.onUserReplaced,
   });
 
   final AuthDriver driver;
   final SessionVault vault;
   final String? Function(Authenticatable user) idOf;
   final void Function(Authenticatable user) onRefreshed;
-  final Future<void> Function()? onUserReplaced;
   LogoutHandler? logoutHandler;
 
   /// How long a logout waits for [AuthDriver.signOut] before it ends the local
@@ -58,7 +57,11 @@ class SessionMachine {
   _Handle? _opening;
 
   /// The logout that was asked for and isn't done yet.
-  Future<void>? _ending;
+  Future<CleanupResult>? _ending;
+
+  /// Counts the cleanups, so that a late success only changes what the latest
+  /// one recorded.
+  int _cleanups = 0;
 
   /// Nothing reported or asked for changes the session anymore.
   bool get isAbandoned => _abandoned;
@@ -176,7 +179,7 @@ class SessionMachine {
     }
     // It is no session anymore, but its user's data is still there.
     try {
-      await vault.save(record.ended(keepOwner: true));
+      await vault.save(record.ended(unclean: true));
     } on StorageException catch (error) {
       debugPrint('The refused session was not removed: $error');
     }
@@ -203,13 +206,50 @@ class SessionMachine {
   Future<void> _finishEnding() => _queue.add(() async {
     if (vault.record.phase != SessionPhase.ending) return;
     try {
-      await onUserReplaced?.call();
-      await vault.save(vault.record.ended(keepOwner: false));
+      final result = await _clean(vault.record.pendingCleanup);
+      await vault.save(_recorded(vault.record, result));
     } catch (error) {
       // It stays ending, so that the cleanup runs again.
       debugPrint('The interrupted logout was not finished: $error');
     }
   });
+
+  /// Runs the cleanup without navigation.
+  Future<CleanupResult> _clean(List<String> pending) async {
+    final handler = logoutHandler;
+    if (handler == null) return _unrun(pending);
+    final run = ++_cleanups;
+    try {
+      return await handler.clean(pending: pending, onRecovered: _recovery(run));
+    } catch (_) {
+      // Nothing of this run gets recorded.
+      _cleanups++;
+      rethrow;
+    }
+  }
+
+  /// Without a handler there is no hook that could finish a pending cleanup.
+  static CleanupResult _unrun(List<String> pending) =>
+      pending.isEmpty ? const Clean() : Pending(pending);
+
+  static SessionRecord _recorded(SessionRecord record, CleanupResult result) =>
+      switch (result) {
+        Clean() => record.ended(unclean: false),
+        Pending(:final hooks) => record.ended(unclean: true, pending: hooks),
+      };
+
+  void Function(String hook) _recovery(int run) => (hook) {
+    unawaited(
+      _queue.add(() async {
+        if (run != _cleanups || _abandoned) return;
+        try {
+          await vault.save(vault.record.recovered(hook));
+        } on StorageException catch (error) {
+          debugPrint('The finished cleanup was not recorded: $error');
+        }
+      }),
+    );
+  };
 
   Future<void> _resume(AuthSession session, _Sink sink) async {
     try {
@@ -341,12 +381,18 @@ class SessionMachine {
         }
         // Before anything of the previous user is touched.
         await writeSecret();
-        if (_owesCleanup(saved.principal)) {
+        if (before.phase == SessionPhase.ending ||
+            _isForeign(before, saved.principal)) {
           // A cleanup that is interrupted runs again.
           await vault.save(before.ending());
           before = vault.record;
-          await onUserReplaced?.call();
-          before = before.ended(keepOwner: false);
+          final result = await _clean(before.pendingCleanup);
+          before = _recorded(before, result);
+          // Only their own data may be left for the one who signs in.
+          if (_isForeign(before, saved.principal)) {
+            await vault.save(before);
+            throw CleanupPendingException(before.pendingCleanup);
+          }
         }
         await vault.save(_recordOf(before, handle, saved));
         persisted = true;
@@ -391,14 +437,11 @@ class SessionMachine {
     dataOwner: idOf(session.principal),
   );
 
-  /// Whether [next] must not see what is on the device: it is or may be another
-  /// user's, or the cleanup of a logout was interrupted.
-  bool _owesCleanup(Authenticatable next) {
-    final record = vault.record;
-    if (record.phase == SessionPhase.ending) return true;
-    if (record.user == null && record.dataOwner == null) return false;
-    return record.dataOwner == null || record.dataOwner != idOf(next);
-  }
+  /// Whether data is on the device that is or may be another user's than
+  /// [next].
+  bool _isForeign(SessionRecord record, Authenticatable next) =>
+      record.hasData &&
+      (record.dataOwner == null || record.dataOwner != idOf(next));
 
   /// Ends a session that the driver made but that isn't kept.
   Future<void> _discard(AuthSession session) async {
@@ -433,7 +476,7 @@ class SessionMachine {
   }
 
   /// Cancels the sign-in and ends the session, see `AuthService.logout`.
-  Future<void> logout() {
+  Future<CleanupResult> logout() {
     _cancelAttempt();
     _opening?.loggedOut = true;
     return end(null);
@@ -441,21 +484,21 @@ class SessionMachine {
 
   /// Ends the session. A call while that runs, from a logout hook for example,
   /// gets the running future.
-  Future<void> end(AuthEnd? reason) {
+  Future<CleanupResult> end(AuthEnd? reason) {
     if (reason == null) {
       _live?.loggedOut = true;
     } else {
       _live?.endedBy ??= reason;
     }
     if (_ending case final running?) return running;
-    final done = Completer<void>();
+    final done = Completer<CleanupResult>();
     final ending = _ending = done.future;
     _queue
         .add(() => _end(reason))
         .then(
-          (_) {
+          (result) {
             _ending = null;
-            done.complete();
+            done.complete(result);
           },
           onError: (Object error, StackTrace stackTrace) {
             _ending = null;
@@ -465,7 +508,7 @@ class SessionMachine {
     return ending;
   }
 
-  Future<void> _end(AuthEnd? reason) async {
+  Future<CleanupResult> _end(AuthEnd? reason) async {
     // The session may have been opened while this waited for its turn.
     final handle = _live;
     if (reason == null) handle?.loggedOut = true;
@@ -480,15 +523,27 @@ class SessionMachine {
     // A session that the server ended can't be revoked.
     Future<void> signOut() => _signOut(handle, revoke: reason == null);
     var cleared = false;
-    Future<void> clear() {
+    // Thrown after the cleanup, so that what it came to is recorded.
+    (Object, StackTrace)? undeleted;
+    Future<void> clear() async {
       cleared = true;
-      return _clear();
+      try {
+        await _clear();
+      } catch (error, stackTrace) {
+        undeleted = (error, stackTrace);
+      }
     }
 
-    var cleanedUp = false;
+    final pending = vault.record.pendingCleanup;
+    CleanupResult? result;
     try {
       if (logoutHandler case final handler?) {
-        await handler.run(remoteLogout: signOut, clearSession: clear);
+        result = await handler.run(
+          remoteLogout: signOut,
+          clearSession: clear,
+          pending: pending,
+          onRecovered: _recovery(++_cleanups),
+        );
       } else {
         try {
           await signOut();
@@ -497,17 +552,27 @@ class SessionMachine {
           // expired.
         }
         await clear();
+        result = _unrun(pending);
       }
-      cleanedUp = true;
     } finally {
+      // Nothing of a run that failed gets recorded.
+      if (result == null) _cleanups++;
       try {
         // A handler that failed early leaves the credential to delete.
         if (!cleared) await _clear();
-        await vault.save(vault.record.ended(keepOwner: !cleanedUp));
+        await vault.save(
+          result == null
+              ? vault.record.ended(unclean: true)
+              : _recorded(vault.record, result),
+        );
       } finally {
         _publish(SignedOut(reason));
       }
     }
+    if (undeleted case (final error, final stackTrace)) {
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+    return result;
   }
 
   Future<void> _signOut(_Handle? handle, {required bool revoke}) async {

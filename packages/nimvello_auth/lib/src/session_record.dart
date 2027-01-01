@@ -18,6 +18,8 @@ class SessionRecord {
     this.user,
     this.expiresAt,
     this.dataOwner,
+    this.hasData = false,
+    this.pendingCleanup = const [],
     this.staleSecrets = const [],
   });
 
@@ -32,6 +34,10 @@ class SessionRecord {
         user: json['user'] as Map<String, dynamic>?,
         expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? ''),
         dataOwner: json['dataOwner'] as String?,
+        hasData:
+            json['hasData'] as bool? ??
+            (json['dataOwner'] != null || json['user'] != null),
+        pendingCleanup: [...?(json['pendingCleanup'] as List?)?.cast<String>()],
         staleSecrets: [...?(json['staleSecrets'] as List?)?.cast<String>()],
       );
     } catch (error) {
@@ -46,8 +52,14 @@ class SessionRecord {
   final Map<String, dynamic>? user;
   final DateTime? expiresAt;
 
-  /// Whose data is on this device. It can outlive the session.
+  /// Whether a user's data may be on this device. It can outlive the session.
+  final bool hasData;
+
+  /// Whose, or `null` when that can't be told.
   final String? dataOwner;
+
+  /// The logout hooks that did not finish clearing it.
+  final List<String> pendingCleanup;
 
   /// Secrets that are still to be deleted.
   final List<String> staleSecrets;
@@ -79,6 +91,8 @@ class SessionRecord {
     'user': user,
     'expiresAt': expiresAt?.toIso8601String(),
     'dataOwner': dataOwner,
+    'hasData': hasData,
+    'pendingCleanup': pendingCleanup,
     'staleSecrets': staleSecrets,
   });
 
@@ -96,6 +110,8 @@ class SessionRecord {
     user: user,
     expiresAt: expiresAt,
     dataOwner: dataOwner,
+    hasData: true,
+    pendingCleanup: pendingCleanup,
     staleSecrets: [
       ...staleSecrets,
       if (secretKey case final key? when key != secretKeyOf(sessionId, rev))
@@ -104,34 +120,28 @@ class SessionRecord {
   );
 
   SessionRecord withUser(Map<String, dynamic> user, String? dataOwner) =>
-      SessionRecord(
-        phase: phase,
-        sessionId: sessionId,
-        rev: rev,
-        user: user,
-        expiresAt: expiresAt,
-        dataOwner: dataOwner,
-        staleSecrets: staleSecrets,
-      );
+      _copy(user: user, dataOwner: dataOwner);
 
-  SessionRecord withStale(List<String> staleSecrets) => SessionRecord(
-    phase: phase,
+  SessionRecord withStale(List<String> staleSecrets) =>
+      _copy(staleSecrets: staleSecrets);
+
+  SessionRecord ending() => _copy(phase: SessionPhase.ending);
+
+  SessionRecord _copy({
+    SessionPhase? phase,
+    Map<String, dynamic>? user,
+    String? dataOwner,
+    List<String>? staleSecrets,
+  }) => SessionRecord(
+    phase: phase ?? this.phase,
     sessionId: sessionId,
     rev: rev,
-    user: user,
+    user: user ?? this.user,
     expiresAt: expiresAt,
-    dataOwner: dataOwner,
-    staleSecrets: staleSecrets,
-  );
-
-  SessionRecord ending() => SessionRecord(
-    phase: SessionPhase.ending,
-    sessionId: sessionId,
-    rev: rev,
-    user: user,
-    expiresAt: expiresAt,
-    dataOwner: dataOwner,
-    staleSecrets: staleSecrets,
+    dataOwner: dataOwner ?? this.dataOwner,
+    hasData: hasData,
+    pendingCleanup: pendingCleanup,
+    staleSecrets: staleSecrets ?? this.staleSecrets,
   );
 
   /// Without a secret of its own: it is to be deleted.
@@ -140,13 +150,44 @@ class SessionRecord {
     user: user,
     expiresAt: expiresAt,
     dataOwner: dataOwner,
+    hasData: hasData,
+    pendingCleanup: pendingCleanup,
     staleSecrets: [...staleSecrets, ?secretKey],
   );
 
-  /// Without a session. [keepOwner] says that the owner's data may still be
-  /// there.
-  SessionRecord ended({required bool keepOwner}) => SessionRecord(
-    dataOwner: keepOwner ? dataOwner : null,
-    staleSecrets: retired().staleSecrets,
-  );
+  /// Without a session. [unclean] says that the owner's data may still be there,
+  /// and [pending] which hooks are left to clear it.
+  SessionRecord ended({required bool unclean, List<String>? pending}) {
+    final keep = unclean && hasData;
+    return SessionRecord(
+      dataOwner: keep ? dataOwner : null,
+      hasData: keep,
+      pendingCleanup: keep ? pending ?? pendingCleanup : const [],
+      staleSecrets: retired().staleSecrets,
+    );
+  }
+
+  /// After [hook] finished clearing late.
+  SessionRecord recovered(String hook) {
+    final left = [
+      for (final pending in pendingCleanup)
+        if (pending != hook) pending,
+    ];
+    if (left.length == pendingCleanup.length) return this;
+    // With nothing left and no session, nobody's data is there anymore.
+    if (left.isEmpty && phase == SessionPhase.none) {
+      return ended(unclean: false);
+    }
+    return SessionRecord(
+      phase: phase,
+      sessionId: sessionId,
+      rev: rev,
+      user: user,
+      expiresAt: expiresAt,
+      dataOwner: dataOwner,
+      hasData: hasData,
+      pendingCleanup: left,
+      staleSecrets: staleSecrets,
+    );
+  }
 }

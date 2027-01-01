@@ -363,3 +363,21 @@ Tests that seeded `velora.auth.user` and `setToken` still work, as the data is m
 Treat `currentUser` and `state` as read only: `session` does not follow a value that you set.
 
 `Session`, `SignedIn`, `SignedOut`, `Ending`, `SignInAttempt`, `NoAttempt`, `Attempting`, `Challenged` and `SessionHandle` are new exports. Where one clashes with a name of your own, add `hide` to the import.
+
+## Logout cleanup results
+
+| Before | Now |
+|---|---|
+| `class Cache extends GetxService with LogoutAwareDefaults` | Add `@override String get id => 'cache';`. Keep the id in later versions |
+| `LogoutHook(onBeforeLogout: ...)` | `LogoutHook(id: 'drafts', onBeforeLogout: ...)` |
+| `context.onBeforeLogout(hook)` | `context.onBeforeLogout(name, hook)` |
+| Registering two participants that do the same | Give each its own id: a taken id throws an `ArgumentError` |
+| `lifecycle.beforeLogout()` and the other phases | `final run = lifecycle.cleanup(); await run.beforeLogout(); ...; run.finish()` |
+| `Future<void> logout()` | `Future<CleanupResult> logout()`. `await logout()` still compiles; a subclass or fake that overrides it returns a result |
+| A hook that failed did not stop the next user's sign-in | It throws `CleanupPendingException` until the hook returns, see [When a cleanup does not finish](../auth.md#when-a-cleanup-does-not-finish) |
+| `AuthService(onUserReplaced: ...)` | Attach a `LogoutHandler`; its `clean` runs instead |
+| `LogoutHandler.run(remoteLogout:, clearSession:)` | It also gets `pending` and `onRecovered`, returns a `CleanupResult`, and `clean` is new. `clearSession` no longer throws: `logout()` does, afterwards |
+
+A hook must be safe to run twice.
+
+`CleanupResult`, `Clean`, `Pending` and `LogoutCleanup` are new exports. Where one clashes with a name of your own, add `hide` to the import.

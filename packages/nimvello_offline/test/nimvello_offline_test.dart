@@ -827,7 +827,7 @@ void main() {
         );
         expect(NimvelloOffline.queue.pending, isNotEmpty);
 
-        await lifecycle.beforeLogout();
+        await lifecycle.cleanup().beforeLogout();
         expect(NimvelloOffline.queue.pending, isEmpty);
       },
     );

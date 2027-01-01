@@ -1,3 +1,6 @@
+export 'package:nimvello_core/nimvello_core.dart'
+    show CleanupResult, Clean, Pending;
+
 export 'src/auth_service.dart';
 export 'src/auth_driver.dart';
 export 'src/auth_status.dart';

@@ -96,9 +96,10 @@ class NimvelloContext {
   void onLogout(LogoutAware participant) =>
       find<LifecycleRegistry>().register(participant);
 
-  /// Convenience: run [hook] during the beforeLogout phase.
-  void onBeforeLogout(Future<void> Function() hook) =>
-      onLogout(LogoutHook(onBeforeLogout: hook));
+  /// Convenience: run [hook] during the beforeLogout phase. [id] names it, see
+  /// [LogoutAware.id].
+  void onBeforeLogout(String id, Future<void> Function() hook) =>
+      onLogout(LogoutHook(id: id, onBeforeLogout: hook));
 
   /// Retrieve a typed config extension the app registered on [NimvelloConfig].
   T? configExtension<T extends NimvelloConfigExtension>() =>

@@ -135,6 +135,8 @@ The coordinator runs in order:
 8. Clears token, user, permissions, and private user cache.
 9. Disposes user-scope and feature-scope dependencies.
 
+The credential is deleted and the app is signed out whatever the hooks do. `logout()` answers a [`CleanupResult`](#when-a-cleanup-does-not-finish) that says whether they cleared the user's data.
+
 A logout cancels a sign-in that still runs or waits for an answer, see [Cancel a sign-in](#cancel-a-sign-in).
 
 A logout waits for a write of the session that is under way. A login that starts while a logout runs waits for it, so the new session is not cleared. `logout()` while one runs, from a logout hook for example, gets the running future. Don't sign in from a logout hook: the login would wait for the logout that runs the hook.
@@ -172,10 +174,10 @@ A session is restored at start when its record and secret are stored, see [What 
 
 | What | Where |
 |---|---|
-| One session record: phase, session id, user, expiry and whose data is on the device | The preferences of the storage. With `StorageService` on Linux and Windows it is the file `nimvello_session.json` in the application support directory, replaced by renaming a complete temporary file over it |
+| One session record: phase, session id, user, expiry, whose data is on the device and which hooks have not cleared it | The preferences of the storage. With `StorageService` on Linux and Windows it is the file `nimvello_session.json` in the application support directory, replaced by renaming a complete temporary file over it |
 | The secret, such as the token | Secure storage, under `nimvello.auth.secret.<session id>.<revision>` |
 
-A secret is never overwritten. A new one gets a new key, the record is pointed at it, and then the old one is deleted, so a write that fails or hangs leaves the stored session as it was. A logout records that it runs before it ends anything. When the app is killed during it, the next start deletes the secret and runs the [logout hooks](#lifecycle-hooks) again, without navigation.
+A secret is never overwritten. A new one gets a new key, the record is pointed at it, and then the old one is deleted, so a write that fails or hangs leaves the stored session as it was. A logout records that it runs before it ends anything. When the app is killed during it, the next start deletes the secret and runs the [logout hooks](#lifecycle-hooks) again, without navigation, and records the ones that don't finish.
 
 The first start after an update moves the session that an earlier version stored, and deletes the old `velora.auth.*` keys. An app rolled back to an earlier version has to sign in again.
 
@@ -211,6 +213,14 @@ Services that need to clean up user data implement logout-aware hooks:
 // onLogoutDispose — clear private user data before DI disposal
 ```
 
+Each participant has an `id`, which must be the same in every run and version of the app, and its methods must be safe to run again. Registering a second participant with an id that is taken throws an `ArgumentError`.
+
+```dart
+Get.find<LifecycleRegistry>().register(
+  LogoutHook(id: 'drafts', onBeforeLogout: drafts.clear),
+);
+```
+
 A logout waits 20 seconds for each hook, then goes on without it. What a hook throws, or a `TimeoutException`, goes to `LifecycleRegistry.onHookError`, which prints by default:
 
 ```dart
@@ -218,6 +228,30 @@ Get.find<LifecycleRegistry>().onHookError = (error, stack) {
   // send it to your crash reporter
 };
 ```
+
+### When a cleanup does not finish
+
+A hook that throws or times out is pending. Its id is recorded with the [session](#what-is-stored), and `logout()` answers `Pending`:
+
+```dart
+switch (await Nimvello.logout()) {
+  case Clean():
+    break;
+  case Pending(:final hooks):
+    // What these hooks clear may still be on the device.
+    report(hooks);
+}
+```
+
+- A hook that timed out and succeeds later is removed from the record.
+- The same user can sign in again.
+- Somebody else's sign-in runs the logout hooks first, without navigation. While one stays pending, it throws a `CleanupPendingException` with the ids, and the new session is signed out on the server.
+- `logout()` while signed out runs the hooks again too.
+- A recorded id without a registered hook stays pending. When you rename or remove a hook, keep one registered under the old id until every install has run it.
+
+A hook that always fails blocks switching accounts until the app fixes it or its data is wiped. A user without an id (see `AuthConfig.userIdExtractor`) can't be told from somebody else, so they are refused too.
+
+The same rules apply when somebody else signs in while a user's data is still there without a logout, for example after a session that could not be restored.
 
 ### Dependency scopes
 
@@ -234,7 +268,7 @@ The secret of the session is kept in the Keychain, the Keystore or, on Linux, a 
 | The app starts | It boots signed out. The stored record and secret are left as they are, so a later start restores the session. No token is sent with requests meanwhile |
 | Signing in | `login()` throws the exception, and the new session is signed out on the server. What was stored before stays |
 | Logging out | The app is signed out and `logout()` throws, because the secret could not be deleted. It is not sent anymore, and a later start deletes it |
-| Somebody else signs in while a user is still stored | The [logout hooks](#lifecycle-hooks) run first, without navigation, so that the app's data of the stored user is cleared. A hook that fails or times out does not stop the sign-in, so the new user can then see what it left |
+| Somebody else signs in while a user is still stored | The [logout hooks](#lifecycle-hooks) run first, without navigation, so that the app's data of the stored user is cleared. While a hook fails or times out, the sign-in throws a `CleanupPendingException` |
 | The driver updates the session, for example with a new token | The change is not saved. The app keeps reading the secret that is stored, so once the server refuses the old token the user has to sign in again |
 | A request of the session can't read the token | It fails with an `ApiException` whose `cause` is the exception. It is not sent without the token |
 | A request with `userScoped: false`, or without a session | It is sent without a token, and secure storage is not read |

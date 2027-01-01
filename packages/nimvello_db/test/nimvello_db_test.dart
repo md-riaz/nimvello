@@ -694,7 +694,7 @@ void main() {
         'keep me',
       ]);
 
-      await lifecycle.beforeLogout();
+      await lifecycle.cleanup().beforeLogout();
 
       final todos = await _select(db.db, 'SELECT * FROM todos');
       expect(todos, isEmpty);
@@ -741,7 +741,7 @@ void main() {
           'public',
         ]);
 
-        await lifecycle.beforeLogout();
+        await lifecycle.cleanup().beforeLogout();
 
         expect(onLogoutCalled, isTrue);
         final remaining = await _select(db.db, 'SELECT * FROM notes');
@@ -779,7 +779,7 @@ void main() {
 
         // Should not throw and should not touch the data -- there is simply
         // no participant registered for this plugin.
-        await lifecycle.beforeLogout();
+        await lifecycle.cleanup().beforeLogout();
 
         expect(await _select(db.db, 'SELECT * FROM todos'), hasLength(1));
         await db.close();

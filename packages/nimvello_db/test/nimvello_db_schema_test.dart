@@ -128,7 +128,7 @@ void main() {
         hasLength(1),
       );
 
-      await lifecycle.beforeLogout();
+      await lifecycle.cleanup().beforeLogout();
 
       expect(onLogoutCalled, isTrue);
       expect(await db.db.customSelect('SELECT * FROM todos').get(), isEmpty);

@@ -85,3 +85,18 @@ final class AlreadySignedInException implements Exception {
   @override
   String toString() => 'Somebody is signed in. Log out first.';
 }
+
+/// Thrown by `AuthService.signIn`, `login` and `answer` when somebody else's
+/// data is still on the device because the [hooks] did not finish clearing it.
+/// The new session is signed out again. Signing in once more retries them, and so
+/// does `logout`.
+final class CleanupPendingException implements Exception {
+  const CleanupPendingException(this.hooks);
+
+  /// The ids of the hooks, see `LogoutAware.id`.
+  final List<String> hooks;
+
+  @override
+  String toString() =>
+      'The data of the previous user is not cleared yet: ${hooks.join(', ')}.';
+}

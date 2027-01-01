@@ -1,6 +1,6 @@
 # Design: auth session (WP 4.1)
 
-Status: approved by the owner on 2026-12-27, including the three recommendations at the end. Delivery PR 1 and 2 are implemented; cleanup results and request sessions are not.
+Status: approved by the owner on 2026-12-27, including the three recommendations at the end. Delivery PR 1 to 3 are implemented; request sessions are not.
 
 ## Problem
 
@@ -60,6 +60,7 @@ nimvello.auth.session = {
   phase: active | ending | none,
   sessionId, rev, user, expiresAt,
   dataOwner,            // whose data is on this device; outlives the session
+  hasData,              // tells data of a user without an id from none
   pendingCleanup: [hook ids],
   staleSecrets: [keys]  // still to be deleted
 }
@@ -70,13 +71,13 @@ A secret is **never overwritten**. Open or refresh: write the new key, point the
 
 Verified: `shared_preferences` on Linux and Windows (2.4.1) rewrites its JSON file in place, so a write there is not all-or-nothing. With `StorageService` on those two platforms the record is its own file, written as a temporary file and renamed over it. Elsewhere, and with another `NimvelloStorage`, it stays in the preferences.
 
-Until PR 3: a completed logout clears `dataOwner`, and `pendingCleanup` is not in the record.
+A clean cleanup clears `dataOwner` and `hasData`.
 
 ### Opening a session
 
 1. Driver returns a session. Nothing local has changed yet, so a failed sign-in discards nothing.
 2. Write its secret under a new key.
-3. If `dataOwner` is another user, run cleanup. It must report clean.
+3. If the data on the device is another user's, or a logout was interrupted, run cleanup. For another user it must report clean.
 4. Write the record: `active`, `dataOwner` = new user.
 
 A failure at 2 or 3 revokes the new session and throws. A failure at 2 leaves the previous user's data intact.
@@ -103,6 +104,10 @@ final class Pending extends CleanupResult { final List<String> hooks; }
 - A hook that throws or times out is pending. A timed-out hook that later succeeds is removed.
 - Logout always deletes the credential and signs out, whatever cleanup reports.
 - With pending cleanup, the same user can sign in. A different user triggers a retry; if it is still pending, sign-in throws `CleanupPendingException`.
+- A retry runs every registered hook, not only the pending ones: the owner may have used the app since, and hooks are safe to run twice. A pending id without a registered hook stays pending. A `logout()` while signed out is a retry too.
+- A pending cleanup is retried at boot only for a record left in `ending`.
+- Two participants can't share an id; `register` throws.
+- `clearSession` doesn't throw into the handler: a secret that can't be deleted does not make the hooks pending.
 - `logout()` returns `Future<CleanupResult>`; existing `await logout()` calls keep compiling.
 
 ## Requests

@@ -7,6 +7,7 @@ import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/testing.dart';
 
+import 'support/logout_handlers.dart';
 import 'support/session_stores.dart';
 
 void main() {
@@ -26,7 +27,7 @@ void main() {
         secretStore: secrets,
         config: const AuthConfig(),
       ).init();
-      auth.attachLogoutCoordinator(_ClearSessionHandler());
+      auth.attachLogoutCoordinator(_CountingLogout());
 
       expect(auth.check, isTrue);
       expect(auth.user?.id, 7);
@@ -306,17 +307,20 @@ class _PhoneUser implements Authenticatable {
   Map<String, dynamic> toJson() => {'id': 0, 'uuid': 'u-1', 'phone': '+100'};
 }
 
-/// Ends the session like the coordinator of `nimvello`, without pages.
-class _CountingLogout implements LogoutHandler {
+/// Counts the logouts.
+class _CountingLogout extends TestLogoutHandler {
   int runs = 0;
 
   @override
-  Future<void> run({
+  Future<CleanupResult> run({
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
+    required List<String> pending,
+    required void Function(String hook) onRecovered,
   }) async {
     runs++;
     await clearSession();
+    return const Clean();
   }
 }
 
@@ -372,25 +376,20 @@ class _SilentServer implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-class _SlowLogout implements LogoutHandler {
+class _SlowLogout extends TestLogoutHandler {
   final server = Completer<void>();
 
   @override
-  Future<void> run({
+  Future<CleanupResult> run({
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
+    required List<String> pending,
+    required void Function(String hook) onRecovered,
   }) async {
     await server.future;
     await clearSession();
+    return const Clean();
   }
-}
-
-class _ClearSessionHandler implements LogoutHandler {
-  @override
-  Future<void> run({
-    required Future<void> Function() remoteLogout,
-    required Future<void> Function() clearSession,
-  }) => clearSession();
 }
 
 class _SlowUserStorage extends FakeStorage {

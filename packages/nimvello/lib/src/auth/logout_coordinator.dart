@@ -13,7 +13,7 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
   final AuthService auth;
   final NimvelloNav nav;
   final String logoutRedirectRoute;
-  Future<void>? _running;
+  Future<CleanupResult>? _running;
 
   LogoutCoordinator({
     required this.lifecycle,
@@ -25,28 +25,50 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
   final RxBool isRunning = false.obs;
 
   @override
-  Future<void> run({
+  Future<CleanupResult> run({
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
+    required List<String> pending,
+    required void Function(String hook) onRecovered,
   }) {
     final inFlight = _running;
     if (inFlight != null) return inFlight;
 
-    final logout = _run(remoteLogout: remoteLogout, clearSession: clearSession);
+    final logout = _run(
+      lifecycle.cleanup(pending: pending, onRecovered: onRecovered),
+      remoteLogout: remoteLogout,
+      clearSession: clearSession,
+    );
     _running = logout;
     return logout.whenComplete(() {
       _running = null;
     });
   }
 
-  Future<void> _run({
+  @override
+  Future<CleanupResult> clean({
+    required List<String> pending,
+    required void Function(String hook) onRecovered,
+  }) async {
+    final cleanup = lifecycle.cleanup(
+      pending: pending,
+      onRecovered: onRecovered,
+    );
+    await cleanup.beforeLogout();
+    await cleanup.afterLogoutNavigation();
+    await cleanup.onLogoutDispose();
+    return cleanup.finish();
+  }
+
+  Future<CleanupResult> _run(
+    LogoutCleanup cleanup, {
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
   }) async {
     isRunning.value = true;
 
     try {
-      await lifecycle.beforeLogout();
+      await cleanup.beforeLogout();
 
       try {
         await remoteLogout();
@@ -56,12 +78,13 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
 
       _navigateToGuestRoute();
       await _nextFrame();
-      await lifecycle.afterLogoutNavigation();
+      await cleanup.afterLogoutNavigation();
       try {
         await clearSession();
       } finally {
-        await lifecycle.onLogoutDispose();
+        await cleanup.onLogoutDispose();
       }
+      return cleanup.finish();
     } finally {
       isRunning.value = false;
     }

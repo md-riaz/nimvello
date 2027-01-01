@@ -12,6 +12,7 @@ import 'package:nimvello_http/nimvello_http.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 import 'package:nimvello_storage/testing.dart';
 
+import 'support/logout_handlers.dart';
 import 'support/session_stores.dart';
 
 const _ada = AuthUser(id: 1, name: 'Ada');
@@ -34,11 +35,8 @@ class _Device {
       recordStore: records,
       config: const AuthConfig(),
       driver: driver,
-      onUserReplaced: () async {
-        cleanups.add(records.record?['dataOwner']);
-        await cleanup?.call();
-      },
     ).init();
+    auth.attachLogoutCoordinator(_Recording(this));
     auth.start();
     await _settle();
     return auth;
@@ -527,18 +525,42 @@ class _SlowSecrets extends MemorySecrets {
   }
 }
 
-class _Handler implements LogoutHandler {
+/// Ends the session after [cleanup].
+class _Handler extends TestLogoutHandler {
   _Handler(this.cleanup);
 
   final Future<void> Function() cleanup;
 
   @override
-  Future<void> run({
+  Future<CleanupResult> run({
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
+    required List<String> pending,
+    required void Function(String hook) onRecovered,
   }) async {
     await cleanup();
-    await remoteLogout();
-    await clearSession();
+    return super.run(
+      remoteLogout: remoteLogout,
+      clearSession: clearSession,
+      pending: pending,
+      onRecovered: onRecovered,
+    );
+  }
+}
+
+/// Notes whose data each cleanup without a logout was about.
+class _Recording extends TestLogoutHandler {
+  _Recording(this.device);
+
+  final _Device device;
+
+  @override
+  Future<CleanupResult> clean({
+    required List<String> pending,
+    required void Function(String hook) onRecovered,
+  }) async {
+    device.cleanups.add(device.records.record?['dataOwner']);
+    await device.cleanup?.call();
+    return const Clean();
   }
 }
