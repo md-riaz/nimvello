@@ -411,7 +411,7 @@ No code changes are needed between platforms — only these two files an app has
 
 ## Testing without a device
 
-`Nimvello.reset()` and a boot that fails close the database the plugin opened, after `nimvello_offline` has stored the answer of the write it is sending. `reset()` therefore waits for that request, at most until its receive timeout. An `executor` that you pass in stays open, so that you can boot with it again.
+`Nimvello.reset()` and a boot that fails close the database the plugin opened, after `nimvello_offline` has stored the answer of the write it is sending. `reset()` therefore waits for that request, as long as its connect, send and receive timeouts allow. A client without timeouts, such as a fake, can hold `reset()` forever, so a test that holds a request must answer it before it resets. An `executor` that you pass in stays open, so that you can boot with it again.
 
 Pass `NimvelloDbPlugin.inMemory(appSchema)` to `testBoot` for an app's own tests:
 

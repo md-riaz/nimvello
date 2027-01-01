@@ -337,6 +337,8 @@ class Outbox extends GetxService {
       // were read.
       if (!identical(session, auth?.session) || owner != _owner) continue;
       if (entry == null) return true;
+      // [stop] may have been called while the row was read.
+      if (_stopped) return false;
       final sessionId = session is SignedIn ? session.handle.id : null;
 
       final ApiResponse<Object?> response;

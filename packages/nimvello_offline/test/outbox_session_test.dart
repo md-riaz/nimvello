@@ -103,6 +103,24 @@ void main() {
     for (final options in server.writes) options.headers['Authorization'],
   ];
 
+  test('no write starts once the outbox is stopped', () async {
+    await writeOffline();
+    server.sent.clear();
+
+    // Holds the database, so that the stop comes while the row is read.
+    final gate = Completer<void>();
+    final held = NimvelloDb.db.transaction(() => gate.future);
+    connection.setOnline(true);
+    await pumpEventQueue();
+    final stopped = outbox().stop();
+    await pumpEventQueue();
+    gate.complete();
+    await held;
+    await stopped;
+
+    expect(server.writes, isEmpty);
+  });
+
   test('a write carries the token of its owner', () async {
     await writeOffline();
     await setOnline(true);
