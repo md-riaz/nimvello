@@ -128,7 +128,8 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
         else if (record == null && path == endpoint && body is Map)
           '${body[table.primaryKey]}'
         else if (record == null && path.startsWith('$endpoint/'))
-          path.substring(endpoint.length + 1),
+          // The id comes first: `{endpoint}/{id}/complete` names it too.
+          path.substring(endpoint.length + 1).split(RegExp('[/?]')).first,
     };
   }
 

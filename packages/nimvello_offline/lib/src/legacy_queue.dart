@@ -31,6 +31,9 @@ Future<void> moveLegacyQueue(
   if (items is! List) return;
 
   await table.db.transaction(() async {
+    // The earlier queue kept writes apart that shared a key, for example one
+    // that the app set itself. The suffix is the same in every run.
+    final ids = <String>{};
     for (final item in items.whereType<Map>()) {
       final path = item['path']?.toString() ?? '';
       if (path.isEmpty) continue;
@@ -48,8 +51,14 @@ Future<void> moveLegacyQueue(
       }
       var method = item['method']?.toString().toUpperCase();
       if (!const {'PUT', 'PATCH', 'DELETE'}.contains(method)) method = 'POST';
+      final wanted =
+          (item['idempotencyKey'] ?? item['id'])?.toString() ?? uuid();
+      var id = wanted;
+      for (var n = 2; !ids.add(id); n++) {
+        id = '$wanted-$n';
+      }
       await table.insert(
-        id: (item['idempotencyKey'] ?? item['id'])?.toString() ?? uuid(),
+        id: id,
         owner: owner,
         op: OutboxOp(method!, path, userScoped: item['userScoped'] != false),
         body: item['data'] == null ? null : jsonEncode(item['data']),

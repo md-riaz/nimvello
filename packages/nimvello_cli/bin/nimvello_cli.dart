@@ -3439,7 +3439,7 @@ String _smallController(
   String className, {
   bool offline = false,
 }) => _withIds(offline, '''import 'package:nimvello/nimvello.dart';
-
+${offline ? "import 'package:nimvello_offline/nimvello_offline.dart';\n" : ''}
 import '${name}_model.dart';
 import '${name}_repository.dart';
 
@@ -3454,6 +3454,20 @@ ${offline ? '''
 
   /// Sends the changes that wait, and brings the server's records.
   Future<Result<void>> pull() => run(repository.pull);
+
+  /// Says that the server refused a change, now or earlier, and gives the change
+  /// up, so that the next pull brings the server's version back.
+  void reportRefused() {
+    final reported = <String>{};
+    listenStream(repository.outbox.watch(state: OutboxState.failed), (failed) {
+      for (final entry in failed) {
+        final ours = entry.op.record?.startsWith('$name/') ?? false;
+        if (!ours || !reported.add(entry.id)) continue;
+        Nimvello.feedback.error(entry.failure!.message);
+        repository.outbox.discard(entry.id);
+      }
+    });
+  }
 ''' : '''
 
   Future<Result<List<${className}Model>>> load() => run(repository.index);

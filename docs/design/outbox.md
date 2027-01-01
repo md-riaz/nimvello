@@ -64,6 +64,9 @@ One flush at a time, oldest `seq` first, only rows of the signed-in owner (or gu
 - A write waits at least 2 minutes for its answer, so that a slow server is not sent it again and again.
 - The `Idempotency-Key` header is added only when the client is an `ApiHttpClient`, because `ApiClient` takes no headers.
 - `pull()` also leaves alone the records of writes without a `record` whose path names them, which is what migrated writes are.
+- The owner of a write is fixed when `commit` is called. After the server ended a session (expired or rejected), and until the next login, a write with `userScoped: true` belongs to that user, so that a page that saves while it closes does not make a guest's row. After `logout()` it is a guest's: the outbox cannot tell a late save from a write of the signed-out app, so pages must stop saving before they log out.
+- A `flush` asked for while one runs is served by another pass when the run halted and the session is another one by now.
+- `pull()` takes the id from the first segment below the endpoint, so `POST {endpoint}/{id}/complete` without a `record` holds `{id}`.
 - Delivery is at least once. A server that ignores `Idempotency-Key` can apply a write twice.
 
 ## HTTP
@@ -80,7 +83,7 @@ One flush at a time, oldest `seq` first, only rows of the signed-in owner (or gu
 
 ## Migration
 
-When the outbox is first used, the items of `velora.offline.queue` are inserted in one transaction, then the key is deleted. Running it again inserts nothing new (the id is the old idempotency key). An item with no recorded owner goes to the data owner of the session record, and without stored data it is a guest's. With stored data of an unknown user it is dropped, as it must not become a guest's.
+When the outbox is first used, the items of `velora.offline.queue` are inserted in one transaction, then the key is deleted. Running it again inserts nothing new (the id is the old idempotency key). Items that share a key were separate writes and stay so: the later ones get the key with `-2`, `-3`, and so on. An item with no recorded owner goes to the data owner of the session record, and without stored data it is a guest's. With stored data of an unknown user it is dropped, as it must not become a guest's.
 
 ## Breaking changes
 

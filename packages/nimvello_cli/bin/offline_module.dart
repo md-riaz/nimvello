@@ -18,7 +18,7 @@ Server contract (paths are relative to API_BASE_URL):
   the first one still runs, answer 429.
 - After a 408, 429, or 5xx the app tries again. A 401 follows your auth setup.
   Another 4xx, or "success": false, refuses the write: the app keeps it as
-  failed and doesn't send it again. See NimvelloOffline.outbox.watch.
+  failed and doesn't send it again. The list page shows why and discards it.
 - For a web app on another origin (CORS), allow GET, POST, PUT, DELETE and the
   headers Authorization, Content-Type, and Idempotency-Key.\nDetails: `nimvello docs offline`.''';
 
@@ -93,6 +93,7 @@ class _${className}IndexPageState extends State<${className}IndexPage> {
   void initState() {
     super.initState();
     _items = widget.controller.watch();
+    widget.controller.reportRefused();
     widget.controller.pull();
   }
 

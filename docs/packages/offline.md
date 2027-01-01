@@ -93,7 +93,7 @@ listenStream(NimvelloOffline.outbox.watch(state: OutboxState.failed), (failed) {
 });
 ```
 
-`entry.failure` has the `status`, the `message` and the field `errors`. `discard` deletes the write only: the local change stays until the next `pull()` brings the server's version back. Without such a listener, a refused write stays in the database and nothing is shown.
+`entry.failure` has the `status`, the `message` and the field `errors`. `discard` deletes the write only: the local change stays until the next `pull()` brings the server's version back. Without such a listener, a refused write stays in the database and nothing is shown. The list page of [`make:module --offline`](../scaffolding.md) does this for its own records, see `reportRefused()` in its controller.
 
 ### Your server must apply a write only once
 
@@ -120,7 +120,7 @@ A write belongs to the user who made it, `AuthService.userId`, and is only sent 
 | the [token expires](../auth.md#when-the-token-expires) | kept, and sent when the same user signs in again |
 | another user signs in | deleted, never sent |
 
-A guest's writes stay. While a session is ending, `commit` writes nothing and throws an `OutboxClosedException`. For a signed-in user without an id it throws a `StateError`: set `AuthConfig(userIdExtractor: ...)` if your user model has neither `id` nor `uuid`.
+A guest's writes stay. After the server ended a session, a write made before the next sign-in still counts as that user's, unless it is `userScoped: false`: a page can save while it closes. After `logout()` it is a guest's, and is sent by whoever signs in next, so stop autosaves before you log out. While a session is ending, `commit` writes nothing and throws an `OutboxClosedException`. For a signed-in user without an id it throws a `StateError`: set `AuthConfig(userIdExtractor: ...)` if your user model has neither `id` nor `uuid`.
 
 A `401` that ends the session stops the sending. The first write after a sign-in that gets one is marked as failed, so that it doesn't end every new session. With an [auth driver](../auth.md#custom-drivers) whose `http` is `null`, the app signs these requests itself: a `401` leaves the write pending, and `flush()` sends it once you have a new credential.
 

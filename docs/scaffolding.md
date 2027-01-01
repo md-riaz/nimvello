@@ -182,7 +182,7 @@ nimvello make:module notes --offline title body:text:nullable
 This writes the same seven files as `--crud`, for records that live in the [local database](packages/db.md) first. The list opens without a connection, and what the user creates, edits, or deletes meanwhile is sent when the connection is back.
 
 - With `--offline`, it prints what your server has to do: take the app's ids, apply a write only once by its `Idempotency-Key`, allow the headers in CORS, and list all records without pages. See [Offline-first](packages/offline.md#your-server-must-apply-a-write-only-once).
-- It installs `nimvello_db` and `nimvello_offline` if the app lacks them, and the outbox keeps a change that the server refuses; [tell the user about it](packages/offline.md#tell-the-user-about-a-refused-write).
+- It installs `nimvello_db` and `nimvello_offline` if the app lacks them, and the list page [tells the user about a change that the server refuses](packages/offline.md#tell-the-user-about-a-refused-write), then discards it.
 - `lib/database/migrations/create_notes_migration.dart` makes the table, and `lib/database/schema.dart` lists it. A logout empties the table.
 - The repository extends [`OfflineFirstRepository`](packages/offline.md#offline-first-reactive-local-store--write-sync). The index page listens to the table, and `pull()` syncs with the server when the page opens and on a refresh.
 - Ids are UUIDs that the app makes, so your API has to accept the `id` it receives in `POST /notes`.

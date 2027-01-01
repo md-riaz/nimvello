@@ -77,6 +77,25 @@ void main() {
     await watching.cancel();
   });
 
+  test('keeps a record whose id a write without a record names', () async {
+    await setOnline(false);
+    await todos.table.insert({'id': '5', 'title': 'local'});
+    await todos.outbox.commit(
+      local: () async {},
+      op: const OutboxOp.post('/todos/5/complete'),
+    );
+    server.answer = (options) => options.method == 'POST'
+        ? 500
+        : [
+            {'id': '5', 'title': 'server'},
+          ];
+    await setOnline(true);
+
+    await todos.pull();
+
+    expect(await titles(), ['local']);
+  });
+
   test('does nothing while offline', () async {
     await setOnline(false);
     await todos.pull();

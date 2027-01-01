@@ -23,7 +23,7 @@ Server contract (paths are relative to API_BASE_URL):
   the first one still runs, answer 429.
 - After a 408, 429, or 5xx the app tries again. A 401 follows your auth setup.
   Another 4xx, or "success": false, refuses the write: the app keeps it as
-  failed and doesn't send it again. See NimvelloOffline.outbox.watch.
+  failed and doesn't send it again. The list page shows why and discards it.
 - For a web app on another origin (CORS), allow GET, POST, PUT, DELETE and the
   headers Authorization, Content-Type, and Idempotency-Key.
 Details: `nimvello docs offline`.
@@ -75,6 +75,7 @@ flutter pub get
 }
 --- added lib/app/modules/notes/notes_controller.dart
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
 
 import 'notes_model.dart';
 import 'notes_repository.dart';
@@ -89,6 +90,20 @@ class NotesController extends NimvelloFormController {
 
   /// Sends the changes that wait, and brings the server's records.
   Future<Result<void>> pull() => run(repository.pull);
+
+  /// Says that the server refused a change, now or earlier, and gives the change
+  /// up, so that the next pull brings the server's version back.
+  void reportRefused() {
+    final reported = <String>{};
+    listenStream(repository.outbox.watch(state: OutboxState.failed), (failed) {
+      for (final entry in failed) {
+        final ours = entry.op.record?.startsWith('notes/') ?? false;
+        if (!ours || !reported.add(entry.id)) continue;
+        Nimvello.feedback.error(entry.failure!.message);
+        repository.outbox.discard(entry.id);
+      }
+    });
+  }
 
   Future<Result<NotesModel>> show(String id) {
     return run(() => repository.show(id));
@@ -295,6 +310,7 @@ class _NotesIndexPageState extends State<NotesIndexPage> {
   void initState() {
     super.initState();
     _items = widget.controller.watch();
+    widget.controller.reportRefused();
     widget.controller.pull();
   }
 
@@ -779,7 +795,7 @@ Server contract (paths are relative to API_BASE_URL):
   the first one still runs, answer 429.
 - After a 408, 429, or 5xx the app tries again. A 401 follows your auth setup.
   Another 4xx, or "success": false, refuses the write: the app keeps it as
-  failed and doesn't send it again. See NimvelloOffline.outbox.watch.
+  failed and doesn't send it again. The list page shows why and discards it.
 - For a web app on another origin (CORS), allow GET, POST, PUT, DELETE and the
   headers Authorization, Content-Type, and Idempotency-Key.
 Details: `nimvello docs offline`.
@@ -800,12 +816,12 @@ fc264d6505ac1ab7  .ai/api-contract.md
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
-2cac530f5ad151cc  lib/app/modules/notes/notes_controller.dart
+b263db84ba557bca  lib/app/modules/notes/notes_controller.dart
 d58b6f5652b990f5  lib/app/modules/notes/notes_model.dart
 e4f4aa9922bea457  lib/app/modules/notes/notes_module.dart
 6770eff4957a2ef3  lib/app/modules/notes/notes_repository.dart
 70af00fe0cfd0bb6  lib/app/modules/notes/pages/notes_form_page.dart
-61857516db921338  lib/app/modules/notes/pages/notes_index_page.dart
+65613f59c1f164bc  lib/app/modules/notes/pages/notes_index_page.dart
 8a6b515776a3c50f  lib/app/modules/notes/pages/notes_show_page.dart
 0bd92f9fcaaa4c16  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart

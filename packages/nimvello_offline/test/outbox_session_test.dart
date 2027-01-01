@@ -166,6 +166,73 @@ void main() {
     expect((await outbox().entries()).single.state, OutboxState.failed);
   });
 
+  test('a write made after an expiry is the expired user\'s', () async {
+    await writeOffline();
+    await expire();
+    await setOnline(false);
+    await write('/late');
+    server
+      ..sent.clear()
+      ..expired.clear();
+    await setOnline(true);
+    expect(server.writes, isEmpty);
+
+    await signIn(2);
+
+    expect(server.writes, isEmpty);
+    expect(await rows(), 0);
+  });
+
+  test('a write made after an expiry is sent at their next login', () async {
+    await writeOffline();
+    await expire();
+    await setOnline(false);
+    await write('/late');
+    server
+      ..sent.clear()
+      ..expired.clear();
+
+    await setOnline(true);
+    await signIn(1);
+
+    expect(server.lines, ['POST /notes', 'POST /late']);
+    expect(senders(), ['Bearer token-1', 'Bearer token-1']);
+  });
+
+  test('a public write made after an expiry is a guest\'s', () async {
+    await writeOffline();
+    await expire();
+    await setOnline(false);
+    await outbox().commit(
+      local: () async {},
+      op: const OutboxOp.post('/feedback', userScoped: false),
+    );
+    await pumpEventQueue();
+    expect(
+      [for (final e in await outbox().entries()) e.op.path],
+      ['/feedback'],
+    );
+  });
+
+  test('a sign-in while a guest write is sent sends what waits', () async {
+    final answer = Completer<Object?>();
+    var held = false;
+    server.answer = (options) {
+      if (options.path != '/guest' || held) return <String, Object?>{};
+      held = true;
+      return answer.future;
+    };
+    await write('/guest');
+    await signIn(1);
+    await write('/mine');
+
+    answer.complete(401);
+    await pumpEventQueue();
+
+    expect(server.lines, ['POST /guest', 'POST /guest', 'POST /mine']);
+    expect(await rows(), 0);
+  });
+
   test('commit in a session that ends writes nothing', () async {
     await signIn(1);
     final ending = Completer<void>();

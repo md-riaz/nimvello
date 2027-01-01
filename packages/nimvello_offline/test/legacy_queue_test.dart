@@ -84,6 +84,25 @@ void main() {
     expect(await stored(), hasLength(3));
   });
 
+  test('writes that share an idempotency key are all moved, once', () async {
+    const shared =
+        '{"items":['
+        '{"id":"1","method":"POST","path":"/orders","idempotencyKey":"k"},'
+        '{"id":"2","method":"POST","path":"/orders/pay","idempotencyKey":"k"}]}';
+    await start(preferences: {_key: shared});
+    expect(
+      [for (final r in await stored()) r['path']],
+      ['/orders', '/orders/pay'],
+    );
+    expect((await stored()).first['id'], 'k');
+
+    await Nimvello.storage.set(_key, shared);
+    await Nimvello.reset();
+    await _boot(database, server, connection);
+    await NimvelloOffline.outbox.open();
+    expect(await stored(), hasLength(2));
+  });
+
   test('a write without an owner is a guest\'s without a user', () async {
     await start(preferences: {_key: items});
     expect((await stored()).first['owner'], isNull);
