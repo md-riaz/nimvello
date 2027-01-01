@@ -228,6 +228,7 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   /// although the caller changes its map before the row is written.
   static Map<String, dynamic> _snapshot(Map<String, dynamic> data) {
     Object? copy(Object? value) => switch (value) {
+      Uint8List() => Uint8List.fromList(value),
       TypedData() => value,
       Map() => <String, dynamic>{
         for (final MapEntry(:key, :value) in value.entries)

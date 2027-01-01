@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_http/testing.dart';
@@ -75,6 +77,17 @@ void main() {
     final updated = todos.update('1', update);
     update['title'] = 'Changed';
     expect((await updated)['title'], 'Oat milk');
+  });
+
+  test('store and update keep the bytes the caller passed', () async {
+    final bytes = Uint8List.fromList([1]);
+    final stored = todos.store({'id': '1', 'title': bytes});
+    bytes[0] = 2;
+    expect((await stored)['title'], [1]);
+
+    final updated = todos.update('1', {'title': bytes});
+    bytes[0] = 3;
+    expect((await updated)['title'], [2]);
   });
 
   test('watchAll emits the new row after store', () async {
