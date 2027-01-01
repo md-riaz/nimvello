@@ -11,6 +11,7 @@ import 'package:get/get.dart';
 final class NimvelloScope {
   final Map<Type, _Registration<Object?>> _staged = {};
   final List<FutureOr<void> Function()> _disposers = [];
+  final List<FutureOr<void> Function()> _stops = [];
   bool _published = false;
   Future<void>? _disposing;
 
@@ -46,6 +47,18 @@ final class NimvelloScope {
     _disposers.add(disposer);
   }
 
+  /// Runs [stop] as soon as [dispose] is called, before it returns, to end
+  /// work that must not go on or that uses what a disposer closes. No disposer
+  /// runs until the future that [stop] returns completes. In a disposed scope
+  /// it runs at once, and this throws.
+  void onStop(FutureOr<void> Function() stop) {
+    if (isDisposed) {
+      unawaited(_run(stop));
+      throw _disposedError();
+    }
+    _stops.add(stop);
+  }
+
   /// Puts the registrations in GetX, in the order they were made. They replace
   /// what GetX already holds of the same types. Later registrations go to GetX
   /// at once.
@@ -57,10 +70,18 @@ final class NimvelloScope {
     }
   }
 
-  /// Runs the disposers and removes the registrations, in the reverse order of
-  /// their creation. An error is reported to `FlutterError.onError` and does not
+  /// Calls every [onStop] function and waits for them, then runs the disposers
+  /// and removes the registrations, in the reverse order of their creation. An
+  /// error is reported to `FlutterError.onError` and does not
   /// stop the rest. Calling it again returns the same future.
-  Future<void> dispose() => _disposing ??= _dispose();
+  Future<void> dispose() {
+    if (_disposing case final disposing?) return disposing;
+    final stopped = Completer<Object?>();
+    final disposing = _disposing = _dispose(stopped.future);
+    stopped.complete(Future.wait([for (final stop in _stops) _run(stop)]));
+    _stops.clear();
+    return disposing;
+  }
 
   void _add<T>(_Registration<T> registration) {
     if (isDisposed) throw _disposedError();
@@ -74,9 +95,8 @@ final class NimvelloScope {
     _disposers.add(() => registration.remove(published: _published));
   }
 
-  Future<void> _dispose() async {
-    // Let `_disposing` be set before a disposer can ask for it.
-    await null;
+  Future<void> _dispose(Future<Object?> stopped) async {
+    await stopped;
     for (final disposer in _disposers.reversed.toList()) {
       await _run(disposer);
     }

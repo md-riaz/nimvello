@@ -150,6 +150,58 @@ void main() {
     await expectBootSucceeds();
   });
 
+  test('reset ends sign-ins at once, before a slow disposer ends', () async {
+    final storage = FakeStorage();
+    final driver = FakeAuthDriver();
+    final slow = _SlowDisposal();
+    // Also when an expectation fails, or the tearDown's reset never ends.
+    addTearDown(() {
+      if (!slow.gate.isCompleted) slow.gate.complete();
+    });
+    await Nimvello.testBoot(
+      storage: storage,
+      authDriver: driver,
+      plugins: [slow],
+    );
+    final auth = Nimvello.auth;
+
+    final reset = Nimvello.reset();
+    await expectLater(auth.login('me'), throwsA(isA<AuthCancelledException>()));
+    expect(auth.check, isFalse);
+    expect(await AuthService.storedSecret(storage), isNull);
+
+    slow.gate.complete();
+    await reset;
+  });
+
+  test('a boot that reset ended does not replace the later report', () async {
+    final slow = _Slow();
+    final first = expectLater(
+      Nimvello.boot(
+        config: _config,
+        storage: FakeStorage(),
+        plugins: [slow],
+        timer: BootTimer(),
+      ),
+      throwsStateError,
+    );
+    await slow.started.future;
+    await Nimvello.reset();
+
+    await Nimvello.boot(
+      config: _config,
+      storage: FakeStorage(),
+      timer: BootTimer(),
+      deferStartup: false,
+    );
+    final report = Nimvello.bootReport;
+    slow.gate.complete();
+    await first;
+
+    expect(report, isNotNull);
+    expect(Nimvello.bootReport, same(report));
+  });
+
   test('dispose runs in the reverse order of creation', () async {
     final log = <String>[];
     await Nimvello.testBoot(
@@ -247,6 +299,17 @@ class _Slow extends NimvelloPlugin {
     started.complete();
     await gate.future;
   }
+}
+
+class _SlowDisposal extends NimvelloPlugin {
+  final gate = Completer<void>();
+
+  @override
+  String get name => 'slow_disposal';
+
+  @override
+  Future<void> register(NimvelloContext context) async =>
+      context.onDispose(() => gate.future);
 }
 
 class _BrokenStorage extends FakeStorage {

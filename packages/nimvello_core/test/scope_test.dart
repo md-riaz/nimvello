@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -59,6 +61,30 @@ void main() {
     expect(errors, [isA<StateError>()]);
     expect(() => scope.put<_Thing>(_Thing('late')), throwsStateError);
     expect(scope.publish, throwsStateError);
+  });
+
+  test('stops run at once, and disposers wait for them', () async {
+    final gate = Completer<void>();
+    final log = <String>[];
+    final scope = NimvelloScope()
+      ..onDispose(() => log.add('close'))
+      ..onStop(() async {
+        log.add('stopping');
+        await gate.future;
+        log.add('stopped');
+      });
+
+    final disposed = scope.dispose();
+    expect(log, ['stopping']);
+
+    await pumpEventQueue();
+    expect(log, ['stopping']);
+    gate.complete();
+    await disposed;
+
+    expect(log, ['stopping', 'stopped', 'close']);
+    expect(() => scope.onStop(() => log.add('late')), throwsStateError);
+    expect(log.last, 'late');
   });
 }
 

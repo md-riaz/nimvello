@@ -56,6 +56,7 @@ class UploadsPlugin extends NimvelloPlugin {
 | `context.find<T>()` / `context.isRegistered<T>()` | Resolve or probe for a dependency (yours, an earlier plugin's or core's). |
 | `context.lazyPut<T>(builder)` | Register a singleton that is created when it is first resolved. |
 | `context.onDispose(dispose)` | Close what the plugin opened, when a boot fails or on `Nimvello.reset()`. A `GetxService` that was `put` gets its `onClose` without it. |
+| `context.onStop(stop)` | Runs as soon as `Nimvello.reset()` or a failed boot begins, and before any `onDispose` function, whatever the order of the plugins. End work here that uses what another plugin closes, such as a request whose answer goes into the database. |
 | `context.addInterceptor(interceptor)` | Add a `ApiInterceptor` to the shared API client, after the built-in auth injector and any interceptors passed to `boot()`. |
 | `context.onLogout(participant)` | Register a `LogoutAware` participant with the logout lifecycle registry. |
 | `context.onBeforeLogout(id, hook)` | Shorthand for a `beforeLogout`-only hook — the common case (clear caches, cancel timers). `id` is [stable across versions](auth.md#lifecycle-hooks); the plugin's `name` works for one hook. |
@@ -128,7 +129,7 @@ This lets shared UI (e.g. a settings screen) conditionally show plugin-specific 
 
 ## The official packages
 
-Six official packages are installable with `nimvello install <package>`:
+Seven official packages are installable with `nimvello install <package>`:
 
 - [`nimvello_offline`](packages/offline.md) — the reference implementation: connectivity awareness plus a write outbox, installed with `nimvello_db` as `plugins: [NimvelloDbPlugin(), NimvelloOfflinePlugin()]`.
 - [`nimvello_db`](packages/db.md) — a cross-platform local database with an Eloquent-style query API, installed as `plugins: [NimvelloDbPlugin(location: DbLocation.applicationSupport)]`.
@@ -140,7 +141,7 @@ Six official packages are installable with `nimvello install <package>`:
 
 `nimvello install <package>` adds the dependency and, for a plugin, puts it into `plugins: [...]` in `lib/main.dart`. Steps that need you, such as Firebase's own setup, are printed.
 
-Read any of the four plugin pages alongside this one as a worked example of everything above.
+Read any of the plugin pages alongside this one as a worked example of everything above.
 
 ---
 

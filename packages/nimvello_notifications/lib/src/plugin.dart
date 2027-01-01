@@ -96,7 +96,7 @@ class NimvelloNotificationsPlugin extends NimvelloPlugin {
           nav: context.find<NimvelloNav>(),
           config: config,
         );
-    context.onDispose(service.abandon);
+    context.onStop(service.abandon);
     context.put<NotificationService>(service);
 
     context.onSession(

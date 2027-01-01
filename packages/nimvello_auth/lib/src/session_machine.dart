@@ -311,6 +311,7 @@ class SessionMachine {
   Future<(AuthResult, SessionHandle?)> signIn(
     Future<AuthResult> Function(AuthSink sink) call,
   ) async {
+    if (_abandoned) throw const AuthCancelledException();
     _refuseLive();
     _cancelAttempt();
     return _run(_Attempt(_Sink(this)), call);

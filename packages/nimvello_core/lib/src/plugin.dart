@@ -107,6 +107,12 @@ class NimvelloContext {
   void onDispose(FutureOr<void> Function() dispose) =>
       _scope?.onDispose(dispose);
 
+  /// Runs [stop] as soon as a boot is taken down, by a failure or by
+  /// `Nimvello.reset()`, and before any [onDispose] function, whatever the order
+  /// of the plugins. Use it to end work that uses what another plugin closes.
+  /// See [NimvelloScope.onStop]. Does nothing in a context without a scope.
+  void onStop(FutureOr<void> Function() stop) => _scope?.onStop(stop);
+
   /// Register a logout lifecycle participant.
   void onLogout(LogoutAware participant) =>
       find<LifecycleRegistry>().register(participant);

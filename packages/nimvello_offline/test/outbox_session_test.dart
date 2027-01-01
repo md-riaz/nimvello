@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
@@ -196,6 +197,52 @@ void main() {
       expect(await rows(), 0);
     },
   );
+
+  // In both orders: the plugins register in any order.
+  for (final outboxFirst in [false, true]) {
+    test('reset stores the answer of the write that is being sent '
+        '(outbox first: $outboxFirst)', () async {
+      final folder = Directory.systemTemp.createTempSync('outbox');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      NimvelloDbPlugin file() => NimvelloDbPlugin.fromSchema(
+        schema,
+        directoryResolver: (_) async => folder.path,
+      );
+      Future<void> boot() async {
+        final plugins = <NimvelloPlugin>[
+          file(),
+          NimvelloOfflinePlugin(source: connection),
+        ];
+        await Nimvello.testBoot(
+          storage: storage,
+          plugins: outboxFirst ? plugins.reversed.toList() : plugins,
+        );
+        (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = server;
+        await pumpEventQueue();
+      }
+
+      await NimvelloDb.instance.close();
+      await boot();
+      final response = Completer<Object?>();
+      server.answer = (_) => response.future;
+      await write('/first');
+      await write('/second');
+
+      final reset = Nimvello.reset();
+      await pumpEventQueue();
+      response.complete(<String, Object?>{});
+      await reset;
+
+      expect(server.lines, ['POST /first']);
+      server.answer = (_) => <String, Object?>{};
+      server.reachable = false;
+      await boot();
+      expect(
+        [for (final e in await outbox().entries()) e.op.path],
+        ['/second'],
+      );
+    });
+  }
 
   test('a write refused with 401 right after a sign-in fails', () async {
     await writeOffline();

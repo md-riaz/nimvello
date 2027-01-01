@@ -44,7 +44,7 @@ The [native widget table](../packages/ui.md#deleted-wrappers) lists the deleted 
 | A registration of the app's own, made before boot, of a type that boot registers stayed | Boot replaces it |
 | `NimvelloContext(config, onRegister: ...)` | `NimvelloContext(config, scope: NimvelloScope())` |
 
-A plugin closes what it opens with `context.onDispose`. `Nimvello.reset()` now calls `onClose` on the services that boot registered, and closes the database of `NimvelloDbPlugin` unless you passed the `executor`.
+A plugin closes what it opens with `context.onDispose`, and ends work that uses what another plugin closes with `context.onStop`. `Nimvello.reset()` now calls `onClose` on the services that boot registered, and closes the database of `NimvelloDbPlugin` unless you passed the `executor`.
 
 ## Notifications plugin
 
@@ -254,10 +254,10 @@ The members that an app uses on `Nimvello.notify` are unchanged: the observable 
 |---|---|
 | `NotificationService(repository: ..., ...)` | `NimvelloNotify(repository: ..., ...)` |
 | `extends NotificationService` | `extends NimvelloNotify`, or `implements NotificationService` for one of your own |
-| `Get.find<NimvelloNotify>()` | `Nimvello.notify` |
-| `Nimvello.notify.repository`, `pushAdapter`, `localAdapter`, `auth`, `feature`, `permission`, `nav`, `config`, `onNotificationTap` | Keep your own reference to what you passed to `boot`, or use the facade (`Nimvello.auth`, `Nimvello.feature`, ...) |
+| `Get.find<NimvelloNotify>()` | `NimvelloNotifications.notify` |
+| `Nimvello.notify.repository`, `pushAdapter`, `localAdapter`, `auth`, `feature`, `permission`, `nav`, `config`, `onNotificationTap` | Keep your own reference to what you passed to `NimvelloNotificationsPlugin`, or use the facade (`Nimvello.auth`, `Nimvello.feature`, ...) |
 
-`Nimvello.boot(notify:)` replaces the service. Tests can pass a `FakeNotificationService`, see [Testing notifications](../notifications.md#testing).
+`NimvelloNotificationsPlugin(service:)` replaces the service. Tests can pass a `FakeNotificationService`, see [Testing notifications](../notifications.md#testing).
 
 ## Notification failures
 
@@ -265,7 +265,7 @@ Failures of notifications were only printed. See [Failures](../notifications.md#
 
 | Before | After |
 |---|---|
-| `await Nimvello.notify.fetch()` completes when the load fails | It throws a `NimvelloFailure`. Call it in `run()`, or catch it. The same goes for `markAsRead`, `markAllAsRead` and `registerDeviceToken` |
+| `await Nimvello.notify.fetch()` completes when the load fails | It throws a `NimvelloFailure`. Call `NimvelloNotifications.notify.fetch()` in `run()`, or catch it. The same goes for `markAsRead`, `markAllAsRead` and `registerDeviceToken` |
 | `requestPermission`, `showLocal`, `scheduleLocal`, `cancelLocal` and `cancelAllLocal` throw the plugin's error | They throw a `NimvelloFailure` with it as the `cause`. An `Error` is thrown as it is |
 | `disposeForUser` of a `NimvelloNotify` throws when the server or the adapter fails | It completes; the failure is in `lastFailure` |
 | `implements NotificationService` | Add `Rxn<NotificationFailure> get lastFailure` |
@@ -280,11 +280,11 @@ Failures of notifications were only printed. See [Failures](../notifications.md#
 |---|---|
 | `FlutterLocalNotificationsNativeAdapter()` | `plugins: [LocalNotificationsAdapter()]`, used through `NimvelloNotifications.notify` |
 | `initialize()` | `boot()` and the login call `init()`, also with nobody signed in, when `NotificationConfig.enabled` is true. It never prompts: ask with `requestPermission()` |
-| `show(NimvelloNativeNotification(...))` | `Nimvello.notify.showLocal(id:, title:, body:, payload:, actions:, silent:)`. `body` is required; pass `''` for none |
+| `show(NimvelloNativeNotification(...))` | `NimvelloNotifications.notify.showLocal(id:, title:, body:, payload:, actions:, silent:)`. `body` is required; pass `''` for none |
 | `NimvelloNativeAction` | `LocalNotificationAction` |
 | `NimvelloNotificationActivation` | `LocalNotificationActivation` |
-| `activations.listen`, `actionId != null` | `Nimvello.notify.localActions.listen` |
-| `activations.listen`, `actionId == null` | `onNotificationTap` of `boot()`; `notification.data` is the payload (or its `data` map, when it has one) with the id as `local_notification_id` and any platform data as `local_notification_data` |
+| `activations.listen`, `actionId != null` | `NimvelloNotifications.notify.localActions.listen` |
+| `activations.listen`, `actionId == null` | `onTap` of `NimvelloNotificationsPlugin`; `notification.data` is the payload (or its `data` map, when it has one) with the id as `local_notification_id` and any platform data as `local_notification_data` |
 | `cancel`, `cancelAll` | `cancelLocal`, `cancelAllLocal` |
 | `dispose()` | Delete it |
 | `FakeNativeNotifications` | `FakeNotificationService`, or `FakeLocalNotificationAdapter` ([Test doubles](#test-doubles)) |
@@ -329,7 +329,7 @@ Fakes are exported only by the `testing.dart` library of their package. Add the 
 | `InMemoryLocalNotificationAdapter` in a test | `FakeLocalNotificationAdapter` | `package:nimvello_notifications/testing.dart` or `package:nimvello/testing.dart` |
 | `InMemoryLocalNotificationAdapter` in app code, to show nothing | `const NoopLocalNotificationAdapter()` | `package:nimvello_notifications/nimvello_notifications.dart` or `package:nimvello/nimvello.dart` |
 
-`Nimvello.boot` without a local notification adapter now uses `NoopLocalNotificationAdapter`. It records nothing, so a test that reads `shown` or `scheduled` passes `localAdapter: FakeLocalNotificationAdapter()`. It also accepts a payload that cannot be stored as JSON, which the old default rejected; a device adapter and the fake reject it.
+`NimvelloNotificationsPlugin` without a local notification adapter uses `NoopLocalNotificationAdapter`. It records nothing, so a test that reads `shown` or `scheduled` passes `localAdapter: FakeLocalNotificationAdapter()` to the plugin. It also accepts a payload that cannot be stored as JSON, which the old default rejected; a device adapter and the fake reject it.
 
 ## Typed failures
 

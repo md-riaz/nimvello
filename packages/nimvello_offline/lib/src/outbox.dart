@@ -86,6 +86,7 @@ class Outbox extends GetxService {
   Timer? _retryTimer;
   int _retries = 0;
   bool _disposed = false;
+  bool _stopped = false;
 
   Worker? _worker;
   String? _sessionId;
@@ -292,6 +293,7 @@ class Outbox extends GetxService {
   /// write after a sign-in that gets one which ends the session is refused, so
   /// that it doesn't end every new session.
   Future<void> flush() {
+    if (_stopped) return Future.value();
     _again = true;
     return _flushing ??= _flush();
   }
@@ -325,6 +327,7 @@ class Outbox extends GetxService {
   Future<bool> _drain(OutboxTable table) async {
     String? retried;
     while (true) {
+      if (_stopped) return false;
       final session = auth?.session;
       // Its logout hooks decide what happens to the writes.
       if (session is Ending) return false;
@@ -490,6 +493,15 @@ class Outbox extends GetxService {
   void _stopRetrying() {
     _retryTimer?.cancel();
     _retries = 0;
+  }
+
+  /// Ends the sending for good, before the database closes. The write that is
+  /// being sent is finished and its answer stored, so that the server doesn't
+  /// get it again; no other is started. Calls [dispose].
+  Future<void> stop() async {
+    _stopped = true;
+    dispose();
+    await _flushing;
   }
 
   /// Stops retrying and watching the session. [flush] still sends when called.

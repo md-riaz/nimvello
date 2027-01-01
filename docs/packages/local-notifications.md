@@ -111,7 +111,7 @@ A `LocalNotificationActivation` has the notification's string `id`, the `actionI
 
 The user is the one signed in when the tap or press is delivered, also when it waited for a listener. A tap on a user's notification while nobody is signed in waits for the next login, and routes only if it is theirs.
 
-The notifications plugin calls `init()` also while nobody is signed in, when `NotificationConfig.enabled` is true, so guests and apps without a sign-in get taps and presses. Without a user, `handleTap` routes to `unauthenticatedRoute`: pass `onNotificationTap` to `boot()` to route elsewhere.
+The notifications plugin calls `init()` also while nobody is signed in, when `NotificationConfig.enabled` is true, so guests and apps without a sign-in get taps and presses. Without a user, `handleTap` routes to `unauthenticatedRoute`: pass `onTap` to `NimvelloNotificationsPlugin` to route elsewhere.
 
 A logout forgets presses that nobody has heard. A user whose model has no id (see `AuthConfig.userIdExtractor`) gets no action presses. A logout does not remove shown or scheduled notifications, so their text stays visible: call `cancelAllLocal()` when it is private.
 

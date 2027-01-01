@@ -45,6 +45,7 @@ class AppDatabase extends GetxService {
 
   final DbMigrationRunner _runner;
   SqlDatabase? _db;
+  Future<AppDatabase>? _opening;
 
   AppDatabase({
     required this.databaseName,
@@ -105,7 +106,10 @@ class AppDatabase extends GetxService {
   /// runner to drift's `onCreate` / `onUpgrade` (see [SqlDatabase]).
   /// Returns `this` for fluent chaining, mirroring
   /// `StorageService.init()` / `Outbox.open()`.
-  Future<AppDatabase> open() async {
+  Future<AppDatabase> open() =>
+      _opening = _open().whenComplete(() => _opening = null);
+
+  Future<AppDatabase> _open() async {
     final database = _createDatabase();
     // Force the connection open (and any pending migrations to run) now,
     // rather than lazily on the first query -- so open() truly doesn't
@@ -126,8 +130,11 @@ class AppDatabase extends GetxService {
 
   /// Closes the underlying database handle. The connection is app-lifetime
   /// by convention (see `NimvelloDbPlugin`) — this exists for tests and
-  /// explicit app-shutdown paths, not for per-user teardown.
+  /// explicit app-shutdown paths, not for per-user teardown. Waits for an
+  /// [open] that still runs, and closes what it opened.
   Future<void> close() async {
+    // A failed open closed its own connection.
+    await _opening?.then<void>((_) {}, onError: (_) {});
     await _db?.close();
     _db = null;
   }

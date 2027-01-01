@@ -161,7 +161,7 @@ Future<BuiltRuntime> buildRuntime({
       await lifecycle.signedIn();
     },
   );
-  scope.onDispose(auth.abandon);
+  scope.onStop(auth.abandon);
   final restore = measure(BootPhase.auth, 'auth', auth.init);
   await Future.wait<void>([locales, restore]);
   scope.put<AuthService>(auth);

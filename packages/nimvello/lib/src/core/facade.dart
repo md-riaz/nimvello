@@ -319,7 +319,9 @@ class Nimvello {
       _runtime = built.runtime;
       _bootReport = timer?.complete();
     } on Object catch (error) {
-      _bootReport = timer?.complete(error: error);
+      final report = timer?.complete(error: error);
+      // After a reset, the report belongs to a later boot, or to none.
+      if (identical(_booting, scope)) _bootReport = report;
       await scope.dispose();
       rethrow;
     } finally {
