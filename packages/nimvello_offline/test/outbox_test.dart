@@ -188,6 +188,22 @@ void main() {
     expect(sentPaths(), ['/1', '/2']);
   });
 
+  test('discardWhere sends the write that the refused one held back', () async {
+    final outbox = outboxOver();
+    api
+      ..reply('POST', '/1', {}, statusCode: 422)
+      ..reply('POST', '/2', {});
+    await add(outbox, '/1', record: 'todos/a');
+    await add(outbox, '/2', record: 'todos/a');
+    await outbox.flush();
+
+    online = true;
+    await outbox.discardWhere((op) => op.path == '/1');
+    await pumpEventQueue();
+
+    expect(sentPaths(), ['/1', '/2']);
+  });
+
   test('success: false is a refusal', () async {
     final outbox = outboxOver();
     api.reply('POST', '/1', {'success': false, 'message': 'No.'});

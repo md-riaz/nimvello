@@ -267,7 +267,7 @@ class Outbox extends GetxService {
   ) async {
     final table = await _open();
     final owner = _owner;
-    return table.db.transaction(() async {
+    final removed = await table.db.transaction(() async {
       final removed = [
         for (final entry in await table.entries(owner))
           if (test(entry.op)) entry,
@@ -277,6 +277,8 @@ class Outbox extends GetxService {
       }
       return removed;
     });
+    if (_online) unawaited(flush());
+    return removed;
   }
 
   /// Sends the pending writes, oldest first, one at a time. A call while that
