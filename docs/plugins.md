@@ -23,23 +23,23 @@ Implement `NimvelloPlugin`:
 ```dart
 import 'package:nimvello/nimvello.dart';
 
-class OfflinePlugin extends NimvelloPlugin {
-  const OfflinePlugin();
+class UploadsPlugin extends NimvelloPlugin {
+  const UploadsPlugin();
 
   @override
-  String get name => 'nimvello_offline';
+  String get name => 'uploads';
 
   @override
   Future<void> register(NimvelloContext context) async {
-    final queue = OfflineQueueService();
-    context.put<OfflineQueueService>(queue);
+    final uploads = UploadService();
+    context.put<UploadService>(uploads);
 
-    // Intercept requests to enqueue them when offline.
-    context.addInterceptor(OfflineQueueInterceptor(queue));
+    // See every request of the shared API client.
+    context.addInterceptor(UploadInterceptor(uploads));
 
     // Flush any pending user-scoped state on logout.
     context.onBeforeLogout(name, () async {
-      await queue.clearUserScope();
+      await uploads.clear();
     });
   }
 }
@@ -68,7 +68,7 @@ Pass instances to `Nimvello.boot`:
 await Nimvello.boot(
   config: myConfig,
   plugins: [
-    const OfflinePlugin(),
+    const UploadsPlugin(),
     const AnalyticsPlugin(apiKey: 'xyz'),
   ],
 );
@@ -83,7 +83,7 @@ The app waits for `register` before its first frame, so it should only do what t
 ```dart
 @override
 Future<void> afterFirstFrame(NimvelloContext context) async {
-  await context.find<OfflineQueueService>().connect();
+  await context.find<UploadService>().connect();
 }
 ```
 
@@ -126,7 +126,7 @@ This lets shared UI (e.g. a settings screen) conditionally show plugin-specific 
 
 Six official packages are installable with `nimvello install <package>`:
 
-- [`nimvello_offline`](packages/offline.md) — the reference implementation: connectivity awareness plus an offline write queue, installed as `plugins: [NimvelloOfflinePlugin()]`.
+- [`nimvello_offline`](packages/offline.md) — the reference implementation: connectivity awareness plus a write outbox, installed with `nimvello_db` as `plugins: [NimvelloDbPlugin(), NimvelloOfflinePlugin()]`.
 - [`nimvello_db`](packages/db.md) — a cross-platform local database with an Eloquent-style query API, installed as `plugins: [NimvelloDbPlugin(location: DbLocation.applicationSupport)]`.
 - [`nimvello_env`](packages/env.md) — Laravel-style `.env` config and dev/staging/prod flavors. Not a plugin: you call `NimvelloEnv.load()` before `Nimvello.boot()`.
 - [`nimvello_fcm`](packages/fcm.md) — a Firebase Cloud Messaging `PushAdapter`, installed as `plugins: [FcmAdapter()]`. Firebase itself is yours to set up.

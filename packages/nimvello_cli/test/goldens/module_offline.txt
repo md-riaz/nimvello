@@ -22,7 +22,8 @@ Server contract (paths are relative to API_BASE_URL):
   answer, and answer a repeat with it without applying the write again. While
   the first one still runs, answer 429.
 - After a 408, 429, or 5xx the app tries again. A 401 follows your auth setup.
-  Another 4xx, or "success": false, drops the write.
+  Another 4xx, or "success": false, refuses the write: the app keeps it as
+  failed and doesn't send it again. See NimvelloOffline.outbox.watch.
 - For a web app on another origin (CORS), allow GET, POST, PUT, DELETE and the
   headers Authorization, Content-Type, and Idempotency-Key.
 Details: `nimvello docs offline`.
@@ -657,7 +658,7 @@ Future<void> main() async {
       // `nimvello make:notifications` and the push packages turn this on.
       notifications: NotificationConfig(enabled: false),
     ),
-   plugins: [NimvelloOfflinePlugin(onRejected: (request, error) => Nimvello.feedback.error(error.toFailure().message)), NimvelloDbPlugin.fromSchema(appSchema)]);
+   plugins: [NimvelloOfflinePlugin(), NimvelloDbPlugin.fromSchema(appSchema)]);
   runApp(const AppApp());
   if (timer != null) {
     WidgetsBinding.instance.addPostFrameCallback(
@@ -755,7 +756,8 @@ void main() {
     await controller.create({'name': 'First'});
 
     expect((await controller.watch().first).single.name, 'First');
-    expect(NimvelloOffline.queue.pending.single.path, '/notes');
+    final waiting = await NimvelloOffline.outbox.entries();
+    expect(waiting.single.op.path, '/notes');
     controller.onClose();
   });
 }
@@ -776,7 +778,8 @@ Server contract (paths are relative to API_BASE_URL):
   answer, and answer a repeat with it without applying the write again. While
   the first one still runs, answer 429.
 - After a 408, 429, or 5xx the app tries again. A 401 follows your auth setup.
-  Another 4xx, or "success": false, drops the write.
+  Another 4xx, or "success": false, refuses the write: the app keeps it as
+  failed and doesn't send it again. See NimvelloOffline.outbox.watch.
 - For a web app on another origin (CORS), allow GET, POST, PUT, DELETE and the
   headers Authorization, Content-Type, and Idempotency-Key.
 Details: `nimvello docs offline`.
@@ -808,8 +811,8 @@ e4f4aa9922bea457  lib/app/modules/notes/notes_module.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
 e6fa57b9c66c2a1c  lib/database/migrations/create_notes_migration.dart
 2c42fd25f25529af  lib/database/schema.dart
-beec9f200606fda1  lib/main.dart
+80d9ca7ba1889d5c  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 3ead9a88567c90be  pubspec.yaml
-c6b7ed8c52655f6b  test/modules/notes/notes_controller_test.dart
+ba09eef623fd1978  test/modules/notes/notes_controller_test.dart
 f4c9b572e952b078  test/widget_test.dart

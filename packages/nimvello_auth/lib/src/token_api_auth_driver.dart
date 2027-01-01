@@ -16,10 +16,8 @@ base class TokenApiAuthDriver extends AuthDriver {
   static const _signOutTimeout = Duration(seconds: 10);
 
   @override
-  HttpAuth get http => HttpAuth(
-    endSessionOnUnauthorized: config.endSessionOnUnauthorized,
-    endpoints: {config.loginEndpoint, config.logoutEndpoint, config.meEndpoint},
-  );
+  HttpAuth get http =>
+      HttpAuth(endSessionOnUnauthorized: config.endSessionOnUnauthorized);
 
   @override
   Authenticatable parsePrincipal(Map<String, dynamic> json) =>

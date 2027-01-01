@@ -102,7 +102,7 @@ class RetryInterceptor extends ApiInterceptor {
 
   /// Set to `true` in `RequestOptions.extra` by code that adds an
   /// `Idempotency-Key` header to requests on its own, such as the offline
-  /// queue. That header then doesn't allow a retry.
+  /// outbox. That header then doesn't allow a retry.
   static const autoKeyExtra = 'nimvello.auto_idempotency_key';
 
   static const _attemptKey = '_nimvello_retry';

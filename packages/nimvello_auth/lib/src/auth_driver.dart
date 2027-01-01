@@ -58,17 +58,10 @@ abstract base class AuthDriver {
 
 /// Says that the session's [AuthSession.secret] is a bearer token for the API.
 class HttpAuth {
-  const HttpAuth({
-    this.endSessionOnUnauthorized = true,
-    this.endpoints = const {},
-  });
+  const HttpAuth({this.endSessionOnUnauthorized = true});
 
   /// Whether a 401 answer to a user-scoped request ends the session.
   final bool endSessionOnUnauthorized;
-
-  /// The paths that sign in and out. Their requests are never kept to be sent
-  /// later. Nor is a request that is made while a sign-in runs.
-  final Set<String> endpoints;
 }
 
 /// What a signed-in user consists of.

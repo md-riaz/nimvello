@@ -17,7 +17,8 @@ void main() {
       await controller.create({'name': 'Tea', 'amount': 30});
 
       expect((await controller.watch().first).single.name, 'Tea');
-      expect(NimvelloOffline.queue.pending.single.path, '/expenses');
+      final waiting = await NimvelloOffline.outbox.entries();
+      expect(waiting.single.op.path, '/expenses');
       controller.onClose();
     },
   );

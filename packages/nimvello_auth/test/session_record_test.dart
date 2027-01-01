@@ -202,7 +202,7 @@ void main() {
         if (next.userId == '2') expect(device.cleanups, contains('1'));
         // Otherwise it is still recorded as Ada's, unless her cleanup ran.
         if (next.userId == null && !device.cleanups.contains('1')) {
-          expect(next.storedUserId, '1');
+          expect(next.storedData?.userId, '1');
         }
       },
     );
@@ -336,7 +336,7 @@ void main() {
     final auth = await device.boot();
 
     expect(auth.check, isFalse);
-    expect(auth.storedUserId, '1');
+    expect(auth.storedData?.userId, '1');
     expect(device.records.record?['user'], isNull);
     expect(device.secrets.values, isEmpty);
     await auth.login('ada');
@@ -353,7 +353,7 @@ void main() {
     await auth.login('bob');
 
     expect(device.cleanups, ['1']);
-    expect(auth.storedUserId, '2');
+    expect(auth.storedData?.userId, '2');
   });
 
   test('a completed logout leaves no owner', () async {
@@ -361,7 +361,7 @@ void main() {
     final auth = await device.signedIn();
     await auth.logout();
 
-    expect(auth.hasStoredUser, isFalse);
+    expect(auth.storedData, isNull);
     device.driver.principal = _bob;
     await auth.login('bob');
     expect(device.cleanups, isEmpty);
@@ -375,7 +375,7 @@ void main() {
     await expectLater(auth.logout(), throwsStateError);
 
     expect(auth.check, isFalse);
-    expect(auth.storedUserId, '1');
+    expect(auth.storedData?.userId, '1');
     expect(device.secrets.values, isEmpty);
     expect(device.records.record?['phase'], 'none');
   });
@@ -443,7 +443,7 @@ void main() {
       final auth = await old.boot();
 
       expect(auth.check, isFalse);
-      expect(auth.storedUserId, '1');
+      expect(auth.storedData?.userId, '1');
       expect(old.secrets.values, isEmpty);
       old.records.failing = false;
       expect((await old.boot()).userId, '1');

@@ -23,13 +23,7 @@ Future<void> main() async {
       // `nimvello make:notifications` and the push packages turn this on.
       notifications: NotificationConfig(enabled: false),
     ),
-    plugins: [
-      NimvelloOfflinePlugin(
-        onRejected: (request, error) =>
-            Nimvello.feedback.error(error.toFailure().message),
-      ),
-      NimvelloDbPlugin.fromSchema(appSchema),
-    ],
+    plugins: [NimvelloDbPlugin.fromSchema(appSchema), NimvelloOfflinePlugin()],
   );
   runApp(const ExpenseBookApp());
 }

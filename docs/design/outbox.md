@@ -1,6 +1,6 @@
 # Design: outbox (WP 4.2)
 
-Status: approved by the owner on 2027-01-01, including the two recommendations at the end. Not implemented.
+Status: approved by the owner on 2027-01-01, including the two recommendations at the end. Implemented, except the section HTTP.
 
 ## Problem
 
@@ -58,12 +58,17 @@ One flush at a time, oldest `seq` first, only rows of the signed-in owner (or gu
 
 - A `failed` row holds back later rows with the same `record`. Other records continue.
 - `pull()` does not overwrite a record that has any row, pending or failed. `discard` deletes the row only; the next `pull()` restores the server's version.
-- A 401 answering the first write after a sign-in marks it `failed`, so it cannot end every new session.
+- A 401 that ends the session, answering the first write of the sending that follows an online sign-in, marks it `failed`, so it cannot end every new session.
+- A 401 that did not end the session because its token was replaced meanwhile is tried once more at once.
+- A 401 for a `userScoped: false` write marks it `failed`: no session token can change the answer.
+- A write waits at least 2 minutes for its answer, so that a slow server is not sent it again and again.
+- The `Idempotency-Key` header is added only when the client is an `ApiHttpClient`, because `ApiClient` takes no headers.
+- `pull()` also leaves alone the records of writes without a `record` whose path names them, which is what migrated writes are.
 - Delivery is at least once. A server that ignores `Idempotency-Key` can apply a write twice.
 
 ## HTTP
 
-`RetryInterceptor` retries `GET`, `HEAD` and `OPTIONS` only. `retryKey`, `autoKeyExtra`, `retryNonIdempotent`, `OfflineQueueInterceptor`, `ReplayStamp` and the replay extras are removed.
+`RetryInterceptor` retries `GET`, `HEAD` and `OPTIONS` only. `retryKey`, `autoKeyExtra`, `retryNonIdempotent`, `OfflineQueueInterceptor`, `ReplayStamp` and the replay extras are removed. Until then the outbox sets `autoKeyExtra`, so that its header does not make a write repeat.
 
 ## Logout
 
@@ -71,11 +76,11 @@ One flush at a time, oldest `seq` first, only rows of the signed-in owner (or gu
 |---|---|
 | `logout()` or server end that is not an expiry | deleted by the cleanup hook (safe to run twice) |
 | session expired | kept for that owner's next login |
-| another user signs in | deleted before their session opens |
+| another user signs in | deleted when their session opens; rows are read by owner, so none is shown or sent before |
 
 ## Migration
 
-On first start, each item of `velora.offline.queue` is inserted in one transaction, then the key is deleted. Running it again inserts nothing new (the id is the old idempotency key). An item with no recorded owner goes to the data owner of the session record, else it is a guest's.
+When the outbox is first used, the items of `velora.offline.queue` are inserted in one transaction, then the key is deleted. Running it again inserts nothing new (the id is the old idempotency key). An item with no recorded owner goes to the data owner of the session record, and without stored data it is a guest's. With stored data of an unknown user it is dropped, as it must not become a guest's.
 
 ## Breaking changes
 
@@ -84,6 +89,7 @@ On first start, each item of `velora.offline.queue` is inserted in one transacti
 - Writes are no longer retried inside one request.
 - `OfflineRequestQueue`, `OfflineRequest`, `onRejected`, `excludedPaths`, `shouldQueue`, `unscopedPathsToQueue` are removed.
 - `commit` while signed in as a user without an id throws.
+- `HttpAuth.endpoints` is removed; only the queue's interceptor read it. The deprecated `AuthService.hasStoredUser` and `storedUserId` are replaced by `storedData`.
 
 ## Proof
 

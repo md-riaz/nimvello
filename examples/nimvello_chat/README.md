@@ -11,8 +11,8 @@ survives being offline.
   both the conversations list and each message thread straight from
   `nimvello_db`, so the UI updates the instant a row changes, online or off.
 - **Outbox-backed writes** — sending a message writes it to `nimvello_db`
-  immediately (visible right away with `status: 'pending'`) and enqueues it
-  onto `nimvello_offline`'s write outbox. If the app is online, the outbox
+  immediately (visible right away with `status: 'pending'`) and, in the same
+  transaction, adds it to `nimvello_offline`'s write outbox. If the app is online, the outbox
   flushes right away; if not, the message just waits until connectivity
   returns.
 - **Simulated server round-trip** — there's no real backend. A

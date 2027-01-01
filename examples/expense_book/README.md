@@ -16,7 +16,7 @@ By hand after that:
 - in the form, today as the first value of `spent_on`, and no negative `amount`
 - the dashboard with the total and the number of changes that wait
 - the Bangla texts in `lang/bn.json`, and some better English ones
-- `onRejected` in `lib/main.dart`, which tells the user about a change that the server refused
+- in the dashboard controller, a message about a change that the server refused
 
 ## Run it
 

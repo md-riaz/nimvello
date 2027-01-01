@@ -1320,10 +1320,6 @@ void _installForOffline() {
       if (package != missing.last) '--no-pub-get',
     ], notes: false);
   }
-  final mainFile = File(p.join('lib', 'main.dart'));
-  final main = _readIfExists(mainFile);
-  final updated = reportRejectedWrites(main);
-  if (updated != main) mainFile.writeAsStringSync(updated);
 }
 
 /// Writes the migration that creates the table of the offline module [name].
@@ -2155,6 +2151,19 @@ void _install(List<String> args, {bool notes = true}) {
   final pubspecFile = File(p.join(Directory.current.path, 'pubspec.yaml'));
   if (!pubspecFile.existsSync()) {
     _fail('Run this inside a Nimvello app (no pubspec.yaml found).');
+  }
+
+  // The outbox of nimvello_offline is in the database of nimvello_db.
+  if (name == 'nimvello_offline' &&
+      !pubspecDeclaresDependency(
+        pubspecFile.readAsStringSync(),
+        'nimvello_db',
+      )) {
+    _install([
+      'nimvello_db',
+      '--no-pub-get',
+      if (noWire) '--no-wire',
+    ], notes: false);
   }
 
   final pubspec = pubspecFile.readAsStringSync();

@@ -150,7 +150,7 @@ long poll that stays silent for longer than `receiveTimeout` needs its own
 `RetryInterceptor` retries connection errors and timeouts for GET, HEAD,
 OPTIONS, and TRACE. A write may have reached the server before it failed, so it
 is retried only when it carries an `Idempotency-Key` header that you set
-(one added with `extra[RetryInterceptor.autoKeyExtra]`, as by the offline queue,
+(one added with `extra[RetryInterceptor.autoKeyExtra]`, as by the offline outbox,
 doesn't count), has
 `extra[RetryInterceptor.retryKey] == true`, or the interceptor was built with
 `retryNonIdempotent: true`. `FormData` is cloned for each attempt, and a raw

@@ -50,7 +50,8 @@ exit: 0
 Added nimvello_offline to pubspec.yaml.
 Could not find lib/main.dart. Wire it manually: add import 'package:nimvello_offline/nimvello_offline.dart'; and pass plugins: [NimvelloOfflinePlugin()] to Nimvello.boot(...).
 Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.
-For a list that works without a connection, run `nimvello make:module notes --offline`. It also installs nimvello_db.
+Its outbox is in the app's database, so nimvello_db is installed with it. On the web that needs the two files that nimvello_db copies into web/.
+For a list that works without a connection, run `nimvello make:module notes --offline`.
 Installed nimvello_offline.
 --- changed pubspec.yaml
 name: app

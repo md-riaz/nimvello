@@ -53,7 +53,7 @@ void main() {
     expect(keyring.token, 'stored');
     expect(storage.getJson('velora.auth.user'), _ada);
     expect(storedRecord(storage), isNull);
-    expect(auth.storedUserId, '7');
+    expect(auth.storedData?.userId, '7');
 
     keyring.locked = false;
     // The token belongs to nobody in this run of the app.
@@ -140,8 +140,8 @@ void main() {
     final auth = await boot();
 
     expect(auth.check, isFalse);
-    expect(auth.hasStoredUser, isFalse);
-    expect(auth.storedUserId, isNull);
+    expect(auth.storedData, isNull);
+    expect(auth.storedData?.userId, isNull);
     // A token without a user is deleted.
     expect(keyring.token, isNull);
   });

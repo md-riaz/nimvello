@@ -132,7 +132,7 @@ final class Pending extends CleanupResult { final List<String> hooks; }
 | Kept | `login`, `signIn`, `answer`, `cancelChallenge`, `logout`, `check`, `user`, `userAs`, `state`, `isAuthenticated`, `status`, `link`, `sessionExpired`, `secureStorageError`, `AuthDriver`, `AuthSink`, offline restore, time-limited hooks, documented secure-storage behaviour |
 |---|---|
 | Breaks | Sign-in over a live session throws. `LogoutAware` needs an `id`. A custom `TokenStore` must implement `SessionSecretStore` (`read`, `write`, `delete` by key). `onUserReplaced` is removed |
-| Deprecated | `hasStoredUser`, `storedUserId` (read from `dataOwner` until WP 4.2) |
+| Removed with WP 4.2 | `hasStoredUser`, `storedUserId`, replaced by `storedData` |
 
 **Data migration:** on first boot, copy `velora.auth.*` into the record and a per-session secret, then delete the old keys. An app rolled back to an older version has to sign in again. Old keys next to a record without `hasLegacy` mean that it did: on the next upgrade they are moved like the first time when they are the same user's or no data was left, and otherwise nobody owns the data and nobody is signed in.
 

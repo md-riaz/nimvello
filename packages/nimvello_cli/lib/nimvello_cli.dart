@@ -311,7 +311,8 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     pluginExpr: 'NimvelloOfflinePlugin()',
     notes: [
       'Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.',
-      'For a list that works without a connection, run `nimvello make:module notes --offline`. It also installs nimvello_db.',
+      'Its outbox is in the app\'s database, so nimvello_db is installed with it. On the web that needs the two files that nimvello_db copies into web/.',
+      'For a list that works without a connection, run `nimvello make:module notes --offline`.',
     ],
   ),
   'nimvello_db': NimvelloPackageInstall(
@@ -607,7 +608,7 @@ List<String> doctorPackageWarnings(
   }
   if (installed('nimvello_offline') && !installed('nimvello_db')) {
     warnings.add(
-      'nimvello_offline includes nimvello_db transitively; declare nimvello_db directly and wire NimvelloDbPlugin() for offline-first database access.',
+      'nimvello_offline keeps its outbox in the database of nimvello_db. Run `nimvello install nimvello_db`.',
     );
   }
 

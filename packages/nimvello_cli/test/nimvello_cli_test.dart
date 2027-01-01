@@ -12,26 +12,6 @@ const _appFilesOnly = ['--no-platforms', '--no-pub-get'];
 const _appPubspec = 'name: sample\ndependencies:\n  nimvello: any\n';
 
 void main() {
-  test('the onRejected wiring imports the extension it uses', () {
-    const package = "'package:nimvello/nimvello.dart'";
-    const body = 'final plugin = NimvelloOfflinePlugin();\n';
-    const shown = 'show Nimvello, NimvelloConfig';
-    expect(
-      reportRejectedWrites('import $package $shown;\n$body'),
-      startsWith('import $package $shown, NimvelloFailureMessage;\n'),
-    );
-    for (final imports in [
-      'import $package;\n',
-      'import $package hide Obx;\n',
-      'import $package show NimvelloFailureMessage;\n',
-      'import $package show Nimvello;\nimport $package;\n',
-    ]) {
-      expect(reportRejectedWrites('$imports$body'), startsWith(imports));
-    }
-    const unwired = 'import $package $shown;\n';
-    expect(reportRejectedWrites(unwired), unwired);
-  });
-
   group('the CLI tells the truth:', () {
     late Directory app;
     Future<ProcessResult> run(List<String> args) => Process.run(
@@ -613,8 +593,9 @@ void main() {
             'path': 'packages/nimvello_offline',
           },
         });
-        // Only a package that others depend on needs an override.
-        expect(content, isNot(contains('dependency_overrides')));
+        // Only a package that others depend on needs an override: nimvello_db,
+        // which came with nimvello_offline.
+        expect(loadYaml(content)['dependency_overrides'].keys, ['nimvello_db']);
         for (var i = 0; i < 2; i++) {
           final db = await run([
             'install',
@@ -1628,7 +1609,6 @@ void main() {
         allOf(
           contains("import 'database/schema.dart';"),
           contains('NimvelloDbPlugin.fromSchema(appSchema)'),
-          contains('onRejected: (request, error) => Nimvello.feedback.error('),
           isNot(contains('DbLocation')),
         ),
       );
@@ -3045,7 +3025,7 @@ dependencies:
         expect(
           doctorPackageWarnings('dependencies:\n  nimvello_offline: ^0.1.0\n')
               .join('\n'),
-          contains('transitively'),
+          contains('nimvello install nimvello_db'),
         );
       },
     );

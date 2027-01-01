@@ -1,0 +1,213 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello/testing.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+
+import 'support/server.dart';
+
+void main() {
+  late Server server;
+  late ToggleConnectivitySource connection;
+  late FakeStorage storage;
+  late NimvelloDbPlugin database;
+
+  Outbox outbox() => NimvelloOffline.outbox;
+
+  Future<void> start() async {
+    await Nimvello.testBoot(
+      storage: storage,
+      plugins: [
+        database,
+        NimvelloOfflinePlugin(source: connection),
+      ],
+    );
+    (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = server;
+    await pumpEventQueue();
+  }
+
+  setUp(() async {
+    server = Server();
+    connection = ToggleConnectivitySource();
+    storage = FakeStorage();
+    database = NimvelloDbPlugin.inMemory(schema);
+    await start();
+  });
+
+  tearDown(() async {
+    await NimvelloDb.instance.close();
+    await Nimvello.reset();
+  });
+
+  Future<void> setOnline(bool online) async {
+    connection.setOnline(online);
+    await pumpEventQueue();
+  }
+
+  Future<void> signIn(int? id) async {
+    await Nimvello.login({'id': id});
+    await pumpEventQueue();
+  }
+
+  Future<void> write([String path = '/notes']) async {
+    await outbox().commit(
+      local: () async {},
+      op: OutboxOp.post(path, body: {'title': 'Milk'}),
+    );
+    await pumpEventQueue();
+  }
+
+  /// Signs user 1 in, who writes while the server is out of reach.
+  Future<void> writeOffline() async {
+    await signIn(1);
+    await setOnline(false);
+    await write();
+  }
+
+  Future<int> rows() async =>
+      (await NimvelloDb.db.customSelect('SELECT * FROM nimvello_outbox').get())
+          .length;
+
+  Future<void> expire() async {
+    server.expired.add('token-1');
+    await setOnline(true);
+    expect(Nimvello.auth.sessionExpired, isTrue);
+    expect(Nimvello.auth.check, isFalse);
+  }
+
+  List<Object?> senders() => [
+    for (final options in server.writes) options.headers['Authorization'],
+  ];
+
+  test('a write carries the token of its owner', () async {
+    await writeOffline();
+    await setOnline(true);
+    expect(senders(), ['Bearer token-1']);
+    expect(await rows(), 0);
+  });
+
+  test('a logout deletes the writes of the user, not of guests', () async {
+    await setOnline(false);
+    await write('/guest');
+    await signIn(1);
+    await write('/mine');
+    await Nimvello.logout();
+    expect([for (final e in await outbox().entries()) e.op.path], ['/guest']);
+    expect(await rows(), 1);
+  });
+
+  test('a logout while signed out deletes what an expiry kept', () async {
+    await writeOffline();
+    await expire();
+    await Nimvello.logout();
+    expect(await rows(), 0);
+  });
+
+  test('an expired session keeps the writes for the next login', () async {
+    await writeOffline();
+    await expire();
+    server
+      ..sent.clear()
+      ..expired.clear();
+
+    // A guest neither sees nor sends them.
+    expect(await outbox().entries(), isEmpty);
+    await outbox().flush();
+    expect(server.writes, isEmpty);
+
+    await signIn(1);
+    expect(senders(), ['Bearer token-1']);
+    expect(await rows(), 0);
+  });
+
+  test('another user never sends or sees them, and they are dropped', () async {
+    await writeOffline();
+    await expire();
+    server
+      ..sent.clear()
+      ..expired.clear();
+
+    await signIn(2);
+
+    expect(await rows(), 0);
+    expect(server.writes, isEmpty);
+  });
+
+  test('they survive a restart and go only to their owner', () async {
+    await writeOffline();
+    await expire();
+    await start();
+    expect(Nimvello.auth.check, isFalse);
+    expect(await rows(), 1);
+
+    server.expired.clear();
+    await signIn(1);
+    expect(await rows(), 0);
+  });
+
+  test('a write refused with 401 right after a sign-in fails', () async {
+    await writeOffline();
+    await expire();
+
+    // The server refuses the new token for this write too.
+    await signIn(1);
+
+    expect(Nimvello.auth.check, isFalse);
+    final states = await NimvelloDb.db
+        .customSelect('SELECT state FROM nimvello_outbox')
+        .get();
+    expect(states.single.data['state'], 'failed');
+
+    server.expired.clear();
+    await signIn(1);
+    expect(Nimvello.auth.check, isTrue);
+    expect((await outbox().entries()).single.state, OutboxState.failed);
+  });
+
+  test('commit in a session that ends writes nothing', () async {
+    await signIn(1);
+    final ending = Completer<void>();
+    Get.find<LifecycleRegistry>().register(
+      LogoutHook(id: 'slow', onBeforeLogout: () => ending.future),
+    );
+    final logout = Nimvello.logout();
+    await pumpEventQueue();
+
+    var ran = false;
+    await expectLater(
+      outbox().commit(
+        local: () async => ran = true,
+        op: const OutboxOp.post('/late'),
+      ),
+      throwsA(isA<OutboxClosedException>()),
+    );
+
+    ending.complete();
+    await logout;
+    expect(ran, isFalse);
+    expect(await rows(), 0);
+  });
+
+  test('commit needs the id of a signed-in user', () async {
+    await signIn(null);
+    await expectLater(write(), throwsStateError);
+    expect(await rows(), 0);
+  });
+
+  test('watch follows the signed-in user', () async {
+    final seen = <int>[];
+    final watching = outbox().watch().listen((e) => seen.add(e.length));
+    await writeOffline();
+    await expire();
+    await pumpEventQueue();
+    expect(seen.last, 0);
+    server.expired.clear();
+    await setOnline(false);
+    await signIn(1);
+    await pumpEventQueue();
+    expect(seen.last, 1);
+    await watching.cancel();
+  });
+}

@@ -104,7 +104,7 @@ class AppDatabase extends GetxService {
   /// ([defaultNimvelloDbExecutor]) when none was supplied, wiring the migration
   /// runner to drift's `onCreate` / `onUpgrade` (see [SqlDatabase]).
   /// Returns `this` for fluent chaining, mirroring
-  /// `StorageService.init()` / `OfflineRequestQueue.load()`.
+  /// `StorageService.init()` / `Outbox.open()`.
   Future<AppDatabase> open() async {
     final database = _createDatabase();
     // Force the connection open (and any pending migrations to run) now,

@@ -3,7 +3,7 @@
 library;
 
 /// What the server of `make:module <name> --offline` has to do. It restates
-/// `OfflineFirstRepository` and `OfflineRequestQueue` of `nimvello_offline`.
+/// `OfflineFirstRepository` and `Outbox` of `nimvello_offline`.
 String offlineServerContract(String name) =>
     '''
 
@@ -17,7 +17,8 @@ Server contract (paths are relative to API_BASE_URL):
   answer, and answer a repeat with it without applying the write again. While
   the first one still runs, answer 429.
 - After a 408, 429, or 5xx the app tries again. A 401 follows your auth setup.
-  Another 4xx, or "success": false, drops the write.
+  Another 4xx, or "success": false, refuses the write: the app keeps it as
+  failed and doesn't send it again. See NimvelloOffline.outbox.watch.
 - For a web app on another origin (CORS), allow GET, POST, PUT, DELETE and the
   headers Authorization, Content-Type, and Idempotency-Key.\nDetails: `nimvello docs offline`.''';
 
@@ -204,7 +205,8 @@ void main() {
     await controller.create({'name': 'First'});
 
     expect((await controller.watch().first).single.name, 'First');
-    expect(NimvelloOffline.queue.pending.single.path, '/$name');
+    final waiting = await NimvelloOffline.outbox.entries();
+    expect(waiting.single.op.path, '/$name');
     controller.onClose();
   });
 }

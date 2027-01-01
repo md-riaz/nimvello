@@ -198,7 +198,7 @@ void main() {
     expect(await app.$1.logout(), isA<Clean>());
 
     expect(app.$1.session, isA<SignedOut>());
-    expect(app.$1.hasStoredUser, isFalse);
+    expect(app.$1.storedData, isNull);
     expect(device.secrets.values, isEmpty);
   });
 
@@ -330,7 +330,7 @@ void main() {
 
     expect(await next.$1.logout(), isA<Pending>());
 
-    expect(next.$1.storedUserId, '1');
+    expect(next.$1.storedData?.userId, '1');
     await expectLater(
       _signIn(next, _bob, 'b-1'),
       throwsA(isA<CleanupPendingException>()),
@@ -426,7 +426,7 @@ void main() {
     final (next, _) = await device.boot();
 
     expect(answers.single, isA<Pending>());
-    expect(next.hasStoredUser, isFalse, reason: 'the cleanup is recorded');
+    expect(next.storedData, isNull, reason: 'the cleanup is recorded');
   });
 
   /// What an earlier version stores at a sign-in.
@@ -456,8 +456,8 @@ void main() {
     final next = await device.boot();
 
     expect(next.$1.check, isFalse);
-    expect(next.$1.hasStoredUser, isTrue);
-    expect(next.$1.storedUserId, isNull);
+    expect(next.$1.storedData, isNotNull);
+    expect(next.$1.storedData?.userId, isNull);
     expect(device.secrets.values, isEmpty);
     expect(device.secrets.token, isNull);
     expect(device.storage.getJson('velora.auth.user'), isNull);
