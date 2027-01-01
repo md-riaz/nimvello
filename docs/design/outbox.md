@@ -1,6 +1,6 @@
 # Design: outbox (WP 4.2)
 
-Status: proposed. Not approved, not implemented.
+Status: approved by the owner on 2027-01-01, including the two recommendations at the end. Not implemented.
 
 ## Problem
 
