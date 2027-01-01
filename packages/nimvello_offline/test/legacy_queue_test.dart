@@ -136,7 +136,6 @@ Future<void> _boot(
     config: const NimvelloConfig(
       appName: 'Legacy',
       apiBaseUrl: 'https://api.test',
-      notifications: NotificationConfig(enabled: false),
     ),
     plugins: [
       database,

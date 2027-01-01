@@ -16,21 +16,20 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 <!-- generated:core-inventory source=packages/nimvello/lib — do not edit; run tool/check_docs.sh --write -->
 | Folder | Files | Exported files | Pub packages | Imports from other folders |
 |---|---|---|---|---|
-| `auth` | 2 | 2 | flutter, get, nimvello_auth | core, routing |
-| `config` | 1 | 1 | nimvello_auth, nimvello_core, nimvello_http, nimvello_notifications | — |
-| `core` | 4 | 4 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_notifications, nimvello_storage | auth, config, features, feedback, http, localization, notifications, permissions, routing, validation |
+| `auth` | 2 | 2 | flutter, get, nimvello_auth, nimvello_core | — |
+| `config` | 1 | 1 | nimvello_auth, nimvello_core, nimvello_http | — |
+| `core` | 4 | 4 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_storage | auth, config, features, feedback, http, localization, permissions, routing, validation |
 | `data` | 3 | 3 | get, nimvello_core, nimvello_http | core, support, validation |
-| `features` | 1 | 1 | flutter, get | core |
+| `features` | 1 | 1 | flutter, get, nimvello_core | — |
 | `feedback` | 3 | 1 | get, material_ui | — |
 | `http` | 1 | 1 | nimvello_http | config |
 | `localization` | 1 | 1 | flutter, get | — |
-| `notifications` | 8 | 5 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_notifications | features, permissions, routing |
-| `permissions` | 2 | 1 | get, nimvello_auth | — |
-| `routing` | 3 | 2 | flutter, get, nimvello_auth | config |
+| `permissions` | 2 | 1 | get, nimvello_auth, nimvello_core | — |
+| `routing` | 2 | 1 | flutter, get, nimvello_auth, nimvello_core | config |
 | `support` | 1 | 1 | — | — |
 | `validation` | 4 | 4 | flutter, get, nimvello_auth, nimvello_core, nimvello_http | core, localization |
 
-Bold pub packages ship native code. Folder pairs that import each other (3): auth ↔ core; core ↔ features; core ↔ validation.
+Bold pub packages ship native code. Folder pairs that import each other (1): core ↔ validation.
 <!-- /generated:core-inventory -->
 
 `nimvello.dart` also re-exports `package:get/get.dart`, so every app that imports Nimvello gets the whole GetX API.
@@ -40,7 +39,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 <!-- generated:package-graph source=packages/*/pubspec.yaml — do not edit; run tool/check_docs.sh --write -->
 | Package | Depends on (local) | Depends on (pub) |
 |---|---|---|
-| `nimvello` | `nimvello_auth`, `nimvello_core`, `nimvello_http`, `nimvello_notifications`, `nimvello_storage` | `get`, `material_ui` |
+| `nimvello` | `nimvello_auth`, `nimvello_core`, `nimvello_http`, `nimvello_storage` | `get`, `material_ui` |
 | `nimvello_app_updates` | — | `in_app_update_flutter`, `material_ui`, `url_launcher` |
 | `nimvello_auth` | `nimvello_core`, `nimvello_http`, `nimvello_storage` | `get`, `path_provider` |
 | `nimvello_cli` | — | `path`, `pub_semver`, `yaml` |
@@ -54,7 +53,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `nimvello_lints` | — | `analysis_server_plugin`, `analyzer` |
 | `nimvello_local_notifications` | `nimvello_core`, `nimvello_notifications` | `flutter_local_notifications`, `flutter_timezone`, `timezone` |
 | `nimvello_media` | `nimvello_core`, `nimvello_http` | `dio`, `file_picker`, `get`, `image_picker` |
-| `nimvello_notifications` | — | — |
+| `nimvello_notifications` | `nimvello_auth`, `nimvello_core`, `nimvello_http` | `get` |
 | `nimvello_offline` | `nimvello_auth`, `nimvello_core`, `nimvello_db`, `nimvello_http`, `nimvello_storage` | `connectivity_plus`, `dio`, `drift`, `get` |
 | `nimvello_realtime` | — | `resilient_ws` |
 | `nimvello_storage` | `nimvello_core` | `flutter_secure_storage`, `get`, `shared_preferences`, `shared_preferences_platform_interface` |

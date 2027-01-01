@@ -20,15 +20,8 @@ export 'src/http/api_service.dart';
 export 'src/localization/localization.dart' show NimvelloTrans;
 
 export 'package:nimvello_http/nimvello_http.dart';
-export 'package:nimvello_notifications/nimvello_notifications.dart';
 
-export 'src/notifications/notification_failure.dart';
-export 'src/notifications/notification_remote_datasource.dart';
-export 'src/notifications/notification_repository.dart';
-export 'src/notifications/notification_service.dart';
-export 'src/notifications/notify.dart';
 export 'src/permissions/permission_service.dart';
-export 'src/routing/nav.dart';
 export 'src/routing/route_guard.dart';
 
 export 'package:nimvello_storage/nimvello_storage.dart';

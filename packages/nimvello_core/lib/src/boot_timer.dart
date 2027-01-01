@@ -11,9 +11,6 @@ enum BootPhase {
   /// Restoring the persisted session.
   auth,
 
-  /// Preparing notifications for a restored session.
-  notifications,
-
   /// A plugin's `register`, or a step inside it when
   /// [BootMeasurement.parent] is set.
   plugin,

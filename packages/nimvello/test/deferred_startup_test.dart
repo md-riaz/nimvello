@@ -24,14 +24,12 @@ void main() {
   testWidgets('boot returns while the network and a permission never answer', (
     tester,
   ) async {
-    final push = _Push(permission: Completer<bool>().future);
     final plugin = _Plugin(after: Completer<void>().future);
     var taskRan = false;
 
     await Nimvello.boot(
       config: config,
       storage: await signedInStorage(),
-      pushAdapter: push,
       plugins: [plugin],
       interceptors: [_NeverAnswers()],
       afterFirstFrame: [() async => taskRan = true],
@@ -39,8 +37,6 @@ void main() {
 
     expect(Nimvello.auth.check, isTrue);
     expect(plugin.registered, isTrue);
-    expect(push.inits, 0, reason: 'nothing starts before the first frame');
-    expect(push.prompts, 0);
     expect(plugin.afterCalls, 0);
     expect(taskRan, isFalse);
 
@@ -49,10 +45,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
 
-    expect(push.prompts, 1);
     expect(plugin.afterCalls, 1);
     expect(taskRan, isTrue);
-    expect(ready, isFalse, reason: 'the permission prompt is still open');
+    expect(ready, isFalse, reason: 'the plugin is still starting');
   });
 
   testWidgets('a failed deferred step is reported and stops nothing else', (
@@ -84,78 +79,12 @@ void main() {
     expect(Nimvello.bootReport!.outcome, BootOutcome.success);
   });
 
-  testWidgets('a logout stops a start of notifications that is in flight', (
-    tester,
-  ) async {
-    final permission = Completer<bool>();
-    final push = _Push(permission: permission.future);
-
-    await Nimvello.boot(
-      config: config,
-      storage: await signedInStorage(),
-      pushAdapter: push,
-      interceptors: [_Answers()],
-    );
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-    expect(push.prompts, 1);
-
-    var loggedOut = false;
-    unawaited(Nimvello.logout().then((_) => loggedOut = true));
-    for (var i = 0; i < 4; i++) {
-      await tester.pump(const Duration(seconds: 6));
-    }
-    expect(loggedOut, isTrue);
-
-    permission.complete(true);
-    await tester.pump();
-    await Nimvello.ready;
-
-    expect(Nimvello.notify.initialized.value, isFalse);
-    expect(Nimvello.notify.permissionGranted.value, isFalse);
-    expect(Nimvello.notify.pushToken.value, isNull);
-    expect(push.tokenReads, 0);
-  });
-
-  testWidgets('a login during the start does not start notifications twice', (
-    tester,
-  ) async {
-    final permission = Completer<bool>();
-    final push = _Push(permission: permission.future);
-
-    await Nimvello.boot(
-      config: config,
-      storage: await signedInStorage(),
-      pushAdapter: push,
-      interceptors: [_Answers()],
-    );
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-
-    var joined = false;
-    unawaited(Nimvello.notify.initForUser().then((_) => joined = true));
-    await tester.pump();
-    expect(joined, isFalse);
-
-    permission.complete(true);
-    await tester.pumpAndSettle();
-    await Nimvello.ready;
-
-    expect(joined, isTrue);
-    expect(push.inits, 1);
-    expect(push.prompts, 1);
-    expect(push.tokenReads, 1);
-  });
-
   testWidgets('reset during the start is safe', (tester) async {
-    final permission = Completer<bool>();
-    final push = _Push(permission: permission.future);
     final after = Completer<void>();
 
     await Nimvello.boot(
       config: config,
       storage: await signedInStorage(),
-      pushAdapter: push,
       plugins: [_Plugin(after: after.future)],
       interceptors: [_Answers()],
     );
@@ -165,12 +94,10 @@ void main() {
 
     await Nimvello.reset();
     await ready;
-    permission.complete(true);
     after.completeError(StateError('late'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(push.tokenReads, 0);
   });
 
   testWidgets('reset before the first frame cancels the start', (tester) async {
@@ -217,30 +144,6 @@ void main() {
       Uri.parse('https://files.test'),
     });
   });
-}
-
-class _Push extends NoopPushAdapter {
-  _Push({required this.permission});
-
-  final Future<bool> permission;
-  int inits = 0;
-  int prompts = 0;
-  int tokenReads = 0;
-
-  @override
-  Future<void> init() async => inits++;
-
-  @override
-  Future<bool> requestPermission() {
-    prompts++;
-    return permission;
-  }
-
-  @override
-  Future<String?> getToken() async {
-    tokenReads++;
-    return 'push-token';
-  }
 }
 
 class _Plugin extends NimvelloPlugin {

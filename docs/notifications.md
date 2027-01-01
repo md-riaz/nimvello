@@ -4,6 +4,14 @@
 
 ---
 
+## Install
+
+Notifications are a plugin in their own package, [`nimvello_notifications`](packages/notifications.md). An app without it carries no notification code.
+
+```sh
+nimvello install nimvello_notifications
+```
+
 ## Scaffold the module
 
 Run this from your app root to generate the complete notifications module:
@@ -12,21 +20,21 @@ Run this from your app root to generate the complete notifications module:
 nimvello make:notifications
 ```
 
-An app from `nimvello new` starts with notifications off. This command, `install:push`, and installing `nimvello_fcm` or `nimvello_local_notifications` turn them on in `lib/main.dart`. If you add an adapter by hand, remove `notifications: NotificationConfig(enabled: false)` yourself.
+This command, `install:push`, and installing `nimvello_fcm` or `nimvello_local_notifications` install `nimvello_notifications` first when the app lacks it.
 
 This writes `lib/app/modules/notifications/` with:
 
 - `pages/notifications_page.dart`, a list with pull to refresh, "Mark all read", and tap handling
 - `widgets/notification_badge.dart`, a badge with the unread count
 
-Add a route for `NotificationsPage.route` to your app router. Neither widget keeps state of its own: the service, repository, and model ship with Nimvello. A file that you changed is kept on the next run; pass `--force` to overwrite it.
+Add a route for `NotificationsPage.route` to your app router. Neither widget keeps state of its own: the service, repository, and model ship with `nimvello_notifications`. A file that you changed is kept on the next run; pass `--force` to overwrite it.
 
 ## The notification stack
 
 ```text
 NotificationsPage / NotificationBadge
   ↓
-Nimvello.notify (NimvelloNotify, owns the list and unread count)
+NimvelloNotifications.notify (NimvelloNotify, owns the list and unread count)
   ↓
 NotificationRepository
   ↓
@@ -82,24 +90,48 @@ nimvello install:push --local
 
     Payload fields: `type`, `title`, `body`, `route`, `data`, `read_at`, timestamps.
 
-## Using `Nimvello.notify`
-
-`Nimvello.notify` returns a `NotificationService`. The one `Nimvello.boot` registers is a `NimvelloNotify`. Use it through the facade:
+## The plugin
 
 ```dart
-Nimvello.notify.unreadCount;           // Rx<int> — reactive badge count
-Nimvello.notify.notifications;         // RxList<NotificationPayload>
-await Nimvello.notify.markAsRead(id);
-await Nimvello.notify.markAllAsRead();
+await Nimvello.boot(
+  config: config,
+  plugins: [
+    NimvelloNotificationsPlugin(
+      config: const NotificationConfig(),
+      onTap: openNotification,
+    ),
+    FcmAdapter(),
+  ],
+);
 ```
 
-A class that uses notifications takes a `NotificationService` in its constructor, and its module factory passes `Nimvello.notify`.
+| Parameter | What it does |
+|---|---|
+| `config` | `NotificationConfig`: endpoints, routes, whether the service starts, whether a login asks for permission |
+| `onTap` | Handles a tapped notification, so that the app owns navigation |
+| `pushAdapter`, `localAdapter` | An adapter that isn't a plugin. Without one, the first plugin that is a `PushAdapter` or a `LocalNotificationAdapter` is used, wherever it is in the list |
+| `service` | Replaces the built-in `NimvelloNotify` |
 
-`boot(notify: ...)` replaces the service with one of your own. It brings its own adapters, server calls and tap routing, so `pushAdapter`, `localAdapter`, `onNotificationTap` and adapter plugins don't reach it. The login, logout, `Nimvello.boot()` and `Nimvello.reset()` call its `initForUser`, `disposeForUser` and `abandon` (a boot that fails calls `abandon` too); a [replaced session](auth.md#a-replaced-session) calls `forgetUser`; `boot()` calls `initLocal` instead while nobody is signed in.
+The plugin starts the service after the first frame, starts it for the user at each sign-in (the sign-in waits for that) and stops it in the logout hook `nimvello.notifications`. A [replaced session](auth.md#a-replaced-session) only makes the service forget the user. While nobody is signed in the startup calls `initLocal`.
+
+## Using `NimvelloNotifications.notify`
+
+`NimvelloNotifications.notify` returns a `NotificationService`:
+
+```dart
+NimvelloNotifications.notify.unreadCount;           // Rx<int> — reactive badge count
+NimvelloNotifications.notify.notifications;         // RxList<NotificationPayload>
+await NimvelloNotifications.notify.markAsRead(id);
+await NimvelloNotifications.notify.markAllAsRead();
+```
+
+A class that uses notifications takes a `NotificationService` in its constructor, and its module factory passes `NimvelloNotifications.notify`.
+
+`NimvelloNotificationsPlugin(service: ...)` replaces the service with one of your own. It brings its own adapters, server calls and tap routing, so `onTap`, `pushAdapter`, `localAdapter` and adapter plugins don't reach it. The plugin calls its `initForUser`, `initLocal`, `disposeForUser`, `forgetUser` and `abandon` (`Nimvello.reset()` and a failed boot call `abandon`).
 
 ## Testing
 
-`FakeNotificationService` from `package:nimvello/testing.dart` keeps the notifications in memory and records what the app asked for; `pressAction` presses a button of a local notification. It needs no adapter, server or widget:
+`FakeNotificationService` from `package:nimvello_notifications/testing.dart` keeps the notifications in memory and records what the app asked for; `pressAction` presses a button of a local notification. It needs no adapter, server or widget:
 
 ```dart
 final notify = FakeNotificationService(
@@ -113,24 +145,26 @@ final notify = FakeNotificationService(
     ),
   ],
 );
-await Nimvello.testBoot(notify: notify);
+await Nimvello.testBoot(
+  plugins: [NimvelloNotificationsPlugin(service: notify)],
+);
 
-await Nimvello.notify.markAllAsRead();
+await NimvelloNotifications.notify.markAllAsRead();
 
 expect(notify.unreadCount.value, 0);
 ```
 
 Set `notify.failure` to a `NimvelloFailure` to test how a screen handles one: the actions then throw it.
 
-`boot` and the login start the service only when `NotificationConfig.enabled` is true. The config of `testBoot` turns it off, so pass a `config:` to test that start.
+The plugin starts the service at startup and at a login only when `NotificationConfig.enabled` is true, which it is by default. Pass `config: NotificationConfig(enabled: false)` to keep a test from starting it.
 
 ## Permission, taps and tokens
 
-When a user is signed in, the login, and `Nimvello.boot()` after the first frame, start the adapters, listen for messages and load the notifications. `Nimvello.ready` completes when boot's start is done. With `NotificationConfig(requestPermissionAfterLogin: false)` this happens without a permission prompt and without registering a device token. Call `Nimvello.notify.requestPermission()` at the moment you want to ask, and again on later starts for a user who agreed: the system does not ask twice, and the token is registered.
+When a user is signed in, the login, and the plugin after the first frame, start the adapters, listen for messages and load the notifications. `Nimvello.ready` completes when that start is done. With `NotificationConfig(requestPermissionAfterLogin: false)` this happens without a permission prompt and without registering a device token. Call `NimvelloNotifications.notify.requestPermission()` at the moment you want to ask, and again on later starts for a user who agreed: the system does not ask twice, and the token is registered.
 
-A tap on a push or local notification goes to `onNotificationTap` when you pass one to `boot()`, else to the notification's `route`. A tap that arrives before there is a screen, such as the one that launched the app, waits for it.
+A tap on a push or local notification goes to `onTap` when you pass one to the plugin, else to the notification's `route`. A tap that arrives before there is a screen, such as the one that launched the app, waits for it.
 
-`showLocal` also takes an `id` that replaces a shown notification, `actions` and `silent`. Presses of actions arrive in `Nimvello.notify.localActions`. A local notification belongs to the user who showed it: see [Which user gets it](packages/local-notifications.md#which-user-gets-it).
+`showLocal` also takes an `id` that replaces a shown notification, `actions` and `silent`. Presses of actions arrive in `NimvelloNotifications.notify.localActions`. A local notification belongs to the user who showed it: see [Which user gets it](packages/local-notifications.md#which-user-gets-it).
 
 A notification is marked as read at once, and as unread again when the server does not confirm it.
 
@@ -139,23 +173,23 @@ A notification is marked as read at once, and as unread again when the server do
 An action that the app calls (`fetch`, `markAsRead`, `markAllAsRead`, `registerDeviceToken`, `requestPermission`, `showLocal`, `scheduleLocal`, `cancelLocal`, `cancelAllLocal`) throws a [`NimvelloFailure`](packages/core.md#failures-and-results) when it fails, so run it like any other work:
 
 ```dart
-await run(Nimvello.notify.markAllAsRead);
+await run(NimvelloNotifications.notify.markAllAsRead);
 ```
 
 `requestPermission` answering `false` is not a failure: the permission was refused. A `payload` that cannot be stored as JSON is a bug and throws the `Error` as it is.
 
-`initForUser`, `initLocal` and `disposeForUser` go on instead of throwing. What fails there, and in the work that messages, taps and new device tokens start, is in `Nimvello.notify.lastFailure`, a `NotificationFailure` with the `NotificationOperation` and the `NimvelloFailure`:
+`initForUser`, `initLocal` and `disposeForUser` go on instead of throwing. What fails there, and in the work that messages, taps and new device tokens start, is in `NimvelloNotifications.notify.lastFailure`, a `NotificationFailure` with the `NotificationOperation` and the `NimvelloFailure`:
 
 ```dart
-ever(Nimvello.notify.lastFailure, (NotificationFailure? problem) {
+ever(NimvelloNotifications.notify.lastFailure, (NotificationFailure? problem) {
   if (problem == null) return;
   log('${problem.operation.name}: ${problem.failure.cause}');
 });
 ```
 
-Boot starts the notifications after the first frame, so read `lastFailure.value` too when you subscribe late. It is cleared at logout.
+The plugin starts the notifications after the first frame, so read `lastFailure.value` too when you subscribe late. It is cleared at logout.
 
-A `boot(notify:)` replacement that throws from `initForUser` or `disposeForUser` does not stop the login or logout; the error goes to `FlutterError.onError`.
+A `service:` replacement that throws from `initForUser` or `disposeForUser` does not stop the login or logout; the error goes to `FlutterError.onError`.
 
 Adapters of your own can add optional interfaces: `PushTokenRefreshSource` (a replaced device token is registered), `LocalNotificationActivationSource` (taps are routed and actions reach `localActions`) and `LocalNotificationPermissionRequester` (asks apart from `init()`). Make `onMessage` and `onMessageOpenedApp` readable before `init()`, so that nothing `init()` delivers is lost.
 

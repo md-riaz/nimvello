@@ -87,30 +87,4 @@ void main() {
     expect(Nimvello.nav.arguments, 'draft');
     expect(Nimvello.nav.parameters['id'], '7');
   });
-
-  test('logout and notification taps navigate through the fake', () async {
-    final nav = FakeNav();
-    await Nimvello.testBoot(
-      nav: nav,
-      config: const NimvelloConfig(
-        appName: 'Test',
-        apiBaseUrl: 'http://localhost',
-      ),
-    );
-    Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
-
-    await Nimvello.notify.handleTap(
-      AppNotification(
-        id: '',
-        type: 'test',
-        title: 'Title',
-        body: 'Body',
-        route: '/orders',
-        createdAt: DateTime(2026),
-      ),
-    );
-    await Nimvello.logout();
-
-    expect(nav.calls, const [NavCall.to('/orders'), NavCall.offAll('/login')]);
-  });
 }

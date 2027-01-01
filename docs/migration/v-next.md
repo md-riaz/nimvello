@@ -46,6 +46,24 @@ The [native widget table](../packages/ui.md#deleted-wrappers) lists the deleted 
 
 A plugin closes what it opens with `context.onDispose`. `Nimvello.reset()` now calls `onClose` on the services that boot registered, and closes the database of `NimvelloDbPlugin` unless you passed the `executor`.
 
+## Notifications plugin
+
+Notifications are no longer part of the umbrella. Add them with `nimvello install nimvello_notifications`, which adds the package and passes `NimvelloNotificationsPlugin()` to `boot()`, then change what the app uses:
+
+| Before | Replacement |
+|---|---|
+| `package:nimvello/nimvello.dart` for `NotificationService`, `NotificationConfig`, `AppNotification` and the adapter contracts | `package:nimvello_notifications/nimvello_notifications.dart` |
+| `package:nimvello/testing.dart` for `FakeNotificationService`, `FakeNotificationRepository`, `FakeLocalNotificationAdapter` | `package:nimvello_notifications/testing.dart` |
+| `Nimvello.notify` | `NimvelloNotifications.notify` |
+| `NimvelloConfig(notifications: NotificationConfig(...))` | `NimvelloNotificationsPlugin(config: NotificationConfig(...))`. An app that had `enabled: false` only to skip notifications leaves the plugin out |
+| `boot(pushAdapter: x, localAdapter: y)` | `NimvelloNotificationsPlugin(pushAdapter: x, localAdapter: y)`. Adapter plugins stay in `plugins:` |
+| `boot(onNotificationTap: x)` | `NimvelloNotificationsPlugin(onTap: x)` |
+| `boot(notify: x)`, `testBoot(notify: x)` | `plugins: [NimvelloNotificationsPlugin(service: x)]` |
+| `BootPhase.notifications` | The plugin's `after_first_frame` measurement, with parent `nimvello_notifications` |
+| `testBoot()` gave a disabled notification service | It gives none unless you pass the plugin |
+
+A plugin of your own that reacts to sign-in or to a replaced session uses `context.onSession(SessionHook(...))`.
+
 ## Navigation
 
 `NimvelloNav`, the type of `Nimvello.nav`, is now an `abstract interface class`. `NimvelloNav()` still builds the default one.
@@ -93,7 +111,7 @@ plugins: [FcmAdapter(client: WebPushClient())],
 
 ### Another provider, or your own closures
 
-Implement `PushAdapter` and pass it as `pushAdapter:`. Add `PushTokenRefreshSource` if the token can change, so that the new one is registered with your server.
+Implement `PushAdapter` and pass it as `pushAdapter:` of `NimvelloNotificationsPlugin`. Add `PushTokenRefreshSource` if the token can change, so that the new one is registered with your server.
 
 - `provider` is sent to your server with the token. `FcmPushAdapter` always answered `'fcm'`.
 - Return the same `onMessage`, `onMessageOpenedApp` and `onTokenRefresh` streams for the life of the adapter. They are read before `init()`.
@@ -260,7 +278,7 @@ Failures of notifications were only printed. See [Failures](../notifications.md#
 
 | Before | After |
 |---|---|
-| `FlutterLocalNotificationsNativeAdapter()` | `plugins: [LocalNotificationsAdapter()]`, used through `Nimvello.notify` |
+| `FlutterLocalNotificationsNativeAdapter()` | `plugins: [LocalNotificationsAdapter()]`, used through `NimvelloNotifications.notify` |
 | `initialize()` | `boot()` and the login call `init()`, also with nobody signed in, when `NotificationConfig.enabled` is true. It never prompts: ask with `requestPermission()` |
 | `show(NimvelloNativeNotification(...))` | `Nimvello.notify.showLocal(id:, title:, body:, payload:, actions:, silent:)`. `body` is required; pass `''` for none |
 | `NimvelloNativeAction` | `LocalNotificationAction` |

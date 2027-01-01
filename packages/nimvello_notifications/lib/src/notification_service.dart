@@ -1,7 +1,9 @@
 import 'package:get/get.dart';
-import 'package:nimvello_notifications/nimvello_notifications.dart';
 
+import 'local_notification_activation.dart';
+import 'notification_event.dart';
 import 'notification_failure.dart';
+import 'notification_payload.dart';
 
 /// Called when a notification is tapped so the presentation layer can decide
 /// where to navigate. Return without navigating to suppress the built-in
@@ -10,10 +12,11 @@ typedef NotificationTapHandler = Future<void> Function(
   NotificationPayload notification,
 );
 
-/// The notifications of the signed-in user: what `Nimvello.notify` returns.
+/// The notifications of the signed-in user: what `NimvelloNotifications.notify`
+/// returns.
 ///
-/// The one `boot` registers is a `NimvelloNotify`. `boot(notify:)` replaces it,
-/// which tests do with a `FakeNotificationService`.
+/// The one `NimvelloNotificationsPlugin` registers is a `NimvelloNotify`. Its
+/// `service` replaces it, which tests do with a `FakeNotificationService`.
 ///
 /// The state is observable, so an `Obx` that reads it rebuilds.
 ///
@@ -46,7 +49,7 @@ abstract interface class NotificationService {
 
   /// Gets the local notifications of the device ready and listens to their taps
   /// and presses, which needs no user. It never asks for a permission.
-  /// `Nimvello.boot()` calls this while nobody is signed in; [initForUser] does
+  /// The plugin calls this while nobody is signed in; [initForUser] does
   /// the same for a user. Does not throw: see [lastFailure].
   Future<void> initLocal();
 
@@ -54,9 +57,9 @@ abstract interface class NotificationService {
   /// the signed-in user. A call while one runs joins it.
   ///
   /// With [prompt] `false` nothing asks for a permission, and no device token
-  /// is registered until [requestPermission] is called. `Nimvello.boot()` and
-  /// the login pass `NotificationConfig.requestPermissionAfterLogin`, and call
-  /// this only when `NotificationConfig.enabled` is true.
+  /// is registered until [requestPermission] is called. The plugin passes
+  /// `NotificationConfig.requestPermissionAfterLogin` at startup and at a
+  /// login, and calls this only when `NotificationConfig.enabled` is true.
   ///
   /// Does not throw: it goes on without what fails, see [lastFailure].
   Future<void> initForUser({bool prompt = true});
@@ -134,13 +137,13 @@ abstract interface class NotificationService {
 
   /// Forgets the signed-in user in memory: drops their listeners and clears the
   /// state, as [disposeForUser] does, but keeps the device token, here and on
-  /// the server. Nimvello calls this when another writer over the same stores
+  /// the server. The plugin calls this when another writer over the same stores
   /// replaced the session, whose token that is now. A later [initForUser]
   /// starts again.
   void forgetUser();
 
   /// Drops the listeners and whatever still runs, and tells the server
-  /// nothing. `Nimvello.reset()` calls this, and a `boot` that replaces this
-  /// service. It is not used again afterwards.
+  /// nothing. `Nimvello.reset()` and a failed boot call this. It is not used
+  /// again afterwards.
   void abandon();
 }

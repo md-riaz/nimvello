@@ -55,19 +55,7 @@ void main() {
     Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
 
     expect(Nimvello.permission, same(permission));
-    expect(
-      Nimvello.notify.canHandleNotification(
-        AppNotification(
-          id: '1',
-          type: 't',
-          createdAt: DateTime(2026),
-          title: 't',
-          body: 'b',
-          permission: 'view',
-        ),
-      ),
-      isTrue,
-    );
+    expect(Nimvello.permission.can('view'), isTrue);
   });
 
   testWidgets('an Obx follows the fake', (tester) async {
@@ -91,7 +79,6 @@ Future<void> _boot(PermissionService permission) => Nimvello.boot(
   config: const NimvelloConfig(
     appName: 'Again',
     apiBaseUrl: 'http://localhost',
-    notifications: NotificationConfig(enabled: false),
   ),
   storage: FakeStorage(),
   permission: permission,

@@ -1,19 +1,21 @@
 $ nimvello install nimvello_fcm --no-pub-get
 exit: 0
 --- stdout
+Added nimvello_notifications to pubspec.yaml.
+Wired NimvelloNotificationsPlugin() into Nimvello.boot().
+Installed nimvello_notifications.
 Added nimvello_fcm to pubspec.yaml.
-Turned notifications on in lib/main.dart.
 Wired FcmAdapter() into Nimvello.boot().
 The app runs as it is, but gets no push messages until Firebase is set up:
 1. Run `flutter pub add firebase_core`, then `flutterfire configure` to generate platform config (google-services.json for Android, GoogleService-Info.plist for iOS) and firebase_options.dart.
 2. In main(), call `await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` BEFORE `Nimvello.boot(...)`.
-Set `notifications: NotificationConfig(provider: PushProvider.fcm)` on NimvelloConfig (PushProvider.fcm is already the default).
 Installed nimvello_fcm.
 --- changed lib/main.dart
 import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/material.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
 import 'package:nimvello_fcm/nimvello_fcm.dart';
 
 import 'app/routes/app_router.dart';
@@ -38,7 +40,7 @@ Future<void> main() async {
       ),
       locales: ['en'],
     ),
-   plugins: [FcmAdapter()]);
+   plugins: [FcmAdapter(), NimvelloNotificationsPlugin()]);
   runApp(const AppApp());
   if (timer != null) {
     WidgetsBinding.instance.addPostFrameCallback(
@@ -95,6 +97,8 @@ environment:
 dependencies:
   nimvello_fcm:
     path: ../packages/nimvello_fcm
+  nimvello_notifications:
+    path: ../packages/nimvello_notifications
   flutter:
     sdk: flutter
   nimvello:
@@ -121,7 +125,6 @@ lib/main.dart already creates FcmAdapter, so it was left as it is.
 The app runs as it is, but gets no push messages until Firebase is set up:
 1. Run `flutter pub add firebase_core`, then `flutterfire configure` to generate platform config (google-services.json for Android, GoogleService-Info.plist for iOS) and firebase_options.dart.
 2. In main(), call `await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` BEFORE `Nimvello.boot(...)`.
-Set `notifications: NotificationConfig(provider: PushProvider.fcm)` on NimvelloConfig (PushProvider.fcm is already the default).
 Installed nimvello_fcm.
 
 === tree
@@ -130,7 +133,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 97dc466d7c70a316  .ai/architecture.md
 22e0d0bf7a390c3c  .ai/conventions.md
 03d5a4caae0f5479  .ai/module-map.json
-372a05537690d46e  .ai/notifications.md
+3172de1783b455fe  .ai/notifications.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
@@ -142,7 +145,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-140ba79e97ab2bcf  lib/main.dart
+42f267020ffd3101  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
-6d504cda3f96fdeb  pubspec.yaml
+2344259e63fdcecf  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart

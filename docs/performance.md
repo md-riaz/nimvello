@@ -10,7 +10,7 @@
 
 | Before `runApp` | After the first frame |
 |---|---|
-| Flutter binding, config, preferences | Notifications: adapters, listeners, permission prompt, device token, inbox |
+| Flutter binding, config, preferences | [`nimvello_notifications`](packages/notifications.md): adapters, listeners, permission prompt, device token, inbox |
 | The current and the fallback language | The other languages |
 | The stored session (`AuthDriver.restore`) | `AuthDriver.resume` |
 | Every plugin's `register` | Every plugin's `afterFirstFrame` |

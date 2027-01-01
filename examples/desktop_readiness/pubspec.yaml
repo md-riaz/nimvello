@@ -23,6 +23,8 @@ dependencies:
     path: ../../packages/nimvello_desktop
   nimvello_local_notifications:
     path: ../../packages/nimvello_local_notifications
+  nimvello_notifications:
+    path: ../../packages/nimvello_notifications
   nimvello_offline:
     path: ../../packages/nimvello_offline
   nimvello_realtime:

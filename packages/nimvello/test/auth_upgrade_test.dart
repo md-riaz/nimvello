@@ -22,7 +22,6 @@ void main() {
       config: const NimvelloConfig(
         appName: 'Upgrade',
         apiBaseUrl: 'https://api.test',
-        notifications: NotificationConfig(enabled: false),
       ),
     );
 

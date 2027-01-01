@@ -1,6 +1,6 @@
 # nimvello_local_notifications
 
-**What you'll do:** Install `nimvello_local_notifications`, show, schedule and cancel on-device notifications through `Nimvello.notify`, receive taps and action presses, and test all of it without a device.
+**What you'll do:** Install `nimvello_local_notifications`, show, schedule and cancel on-device notifications through `NimvelloNotifications.notify`, receive taps and action presses, and test all of it without a device.
 
 ---
 
@@ -11,18 +11,18 @@
 ```dart
 await Nimvello.boot(
   config: myConfig,
-  plugins: [LocalNotificationsAdapter()],
+  plugins: [NimvelloNotificationsPlugin(), LocalNotificationsAdapter()],
 );
 ```
 
-`Nimvello.boot()` hands it to `NimvelloNotify`. An app that passes `localAdapter: LocalNotificationsAdapter()` works as before. Without an adapter, `Nimvello.boot()` falls back to `NoopLocalNotificationAdapter`, which shows nothing and reports no tap.
+[`NimvelloNotificationsPlugin`](notifications.md) uses it as its local adapter; installing this package installs `nimvello_notifications` first. Without an adapter, the plugin falls back to `NoopLocalNotificationAdapter`, which shows nothing and reports no tap.
 
 The package is intentionally small:
 
 - **`LocalNotificationsAdapter`** — implements `LocalNotificationAdapter`, `LocalNotificationActivationSource` and `LocalNotificationPermissionRequester`. `flutter_local_notifications` needs integer ids, so the adapter derives one from your string id with a stable 32-bit hash: the same id replaces the notification, and `cancel` works after an app restart. The string id travels in the payload under the key `nimvello_id`.
 - **`LocalNotificationsClient`** (and its real implementation `FlutterLocalNotificationsClient`) — the injectable seam between the adapter and the plugin, with everything plugin-specific (Android notification channel, Darwin settings, Windows toasts, timezone conversion). A client that can tell the tap that launched the app also implements `LocalNotificationsStartupClient`.
 
-The models (`LocalNotificationAction`, `LocalNotificationActivation`, `LocalNotificationRecord`) are in `nimvello_notifications`, which `nimvello.dart` exports.
+The models (`LocalNotificationAction`, `LocalNotificationActivation`, `LocalNotificationRecord`) are in `nimvello_notifications`.
 
 ## Install
 
@@ -38,21 +38,21 @@ No manual channel setup is needed — `FlutterLocalNotificationsClient.initializ
 
 ### Permission
 
-`initialize()` never prompts. `LocalNotificationsAdapter.requestPermission()` does, on Android 13+, iOS and macOS. `Nimvello.notify` calls it after login when `NotificationConfig.requestPermissionAfterLogin` is true, and from `Nimvello.notify.requestPermission()`. An app that uses `FlutterLocalNotificationsClient` directly calls `requestPermission()` on it.
+`initialize()` never prompts. `LocalNotificationsAdapter.requestPermission()` does, on Android 13+, iOS and macOS. `NimvelloNotifications.notify` calls it after login when `NotificationConfig.requestPermissionAfterLogin` is true, and from `NimvelloNotifications.notify.requestPermission()`. An app that uses `FlutterLocalNotificationsClient` directly calls `requestPermission()` on it.
 
 ## Usage
 
-Drive local notifications through `Nimvello.notify` — never call `FlutterLocalNotificationsPlugin` directly from app code:
+Drive local notifications through `NimvelloNotifications.notify` — never call `FlutterLocalNotificationsPlugin` directly from app code:
 
 ```dart
 // Immediate notification.
-await Nimvello.notify.showLocal(
+await NimvelloNotifications.notify.showLocal(
   title: 'Upload complete',
   body: 'Your file finished processing.',
 );
 
 // With your own id (the same id replaces it), buttons and no sound.
-await Nimvello.notify.showLocal(
+await NimvelloNotifications.notify.showLocal(
   id: 'msg-42',
   title: 'New message',
   body: 'Hello there',
@@ -69,7 +69,7 @@ await Nimvello.notify.showLocal(
 );
 
 // Scheduled notification, keyed by your own string id.
-await Nimvello.notify.scheduleLocal(
+await NimvelloNotifications.notify.scheduleLocal(
   id: 'daily_reminder',
   title: 'Reminder',
   body: 'Submit your timesheet',
@@ -77,8 +77,8 @@ await Nimvello.notify.scheduleLocal(
 );
 
 // Cancel one notification, shown or scheduled, or everything.
-await Nimvello.notify.cancelLocal('daily_reminder');
-await Nimvello.notify.cancelAllLocal();
+await NimvelloNotifications.notify.cancelLocal('daily_reminder');
+await NimvelloNotifications.notify.cancelAllLocal();
 ```
 
 ## Taps and actions
@@ -87,10 +87,10 @@ A **tap on the notification**, also one that launched the app, routes through `N
 
 `notification.data` is the payload, or its `data` map when it has one, as for a push. The notification's string id is added as `local_notification_id`, and what the platform reports on top, if anything, as `local_notification_data`.
 
-A **press of an action** arrives in `Nimvello.notify.localActions`:
+A **press of an action** arrives in `NimvelloNotifications.notify.localActions`:
 
 ```dart
-_subscription = Nimvello.notify.localActions.listen((activation) {
+_subscription = NimvelloNotifications.notify.localActions.listen((activation) {
   if (activation.actionId == 'reply') {
     send(activation.payload['route'], activation.input);
   }
@@ -111,7 +111,7 @@ A `LocalNotificationActivation` has the notification's string `id`, the `actionI
 
 The user is the one signed in when the tap or press is delivered, also when it waited for a listener. A tap on a user's notification while nobody is signed in waits for the next login, and routes only if it is theirs.
 
-`Nimvello.boot()` calls `init()` also while nobody is signed in, when `NotificationConfig.enabled` is true, so guests and apps without a sign-in get taps and presses. Without a user, `handleTap` routes to `unauthenticatedRoute`: pass `onNotificationTap` to `boot()` to route elsewhere.
+The notifications plugin calls `init()` also while nobody is signed in, when `NotificationConfig.enabled` is true, so guests and apps without a sign-in get taps and presses. Without a user, `handleTap` routes to `unauthenticatedRoute`: pass `onNotificationTap` to `boot()` to route elsewhere.
 
 A logout forgets presses that nobody has heard. A user whose model has no id (see `AuthConfig.userIdExtractor`) gets no action presses. A logout does not remove shown or scheduled notifications, so their text stays visible: call `cancelAllLocal()` when it is private.
 
@@ -143,7 +143,9 @@ An app test uses `FakeNotificationService` (see [Testing notifications](../notif
 
 ```dart
 final notify = FakeNotificationService();
-await Nimvello.testBoot(notify: notify);
+await Nimvello.testBoot(
+  plugins: [NimvelloNotificationsPlugin(service: notify)],
+);
 await notify.initForUser();
 
 await notify.showLocal(id: 'msg-42', title: 'New message', body: 'Hello');
@@ -160,4 +162,4 @@ To test the real service, or a class that takes the adapter, use `FakeLocalNotif
 
 ---
 
-**See also:** [Notifications →](../notifications.md) for `NotificationService`/`Nimvello.notify`, [Plugins →](../plugins.md) for writing your own adapter, [nimvello_fcm →](fcm.md) for the matching remote-push adapter, and [nimvello_desktop →](desktop.md) for forwarding activations to the desktop coordinator.
+**See also:** [Notifications →](../notifications.md) for `NotificationService`/`NimvelloNotifications.notify`, [Plugins →](../plugins.md) for writing your own adapter, [nimvello_fcm →](fcm.md) for the matching remote-push adapter, and [nimvello_desktop →](desktop.md) for forwarding activations to the desktop coordinator.

@@ -77,20 +77,22 @@ Do not import transitive packages directly from app code unless they are declare
 --- added app/.ai/notifications.md
 # Notification Architecture
 
-`Nimvello.notify` (a `NotificationService`, registered by `Nimvello.boot`) is the
-single source of truth: the notification list, the unread count, the push token,
-and what a tap opens. Your API is reached through its `NotificationRepository`,
-with the endpoints of `NotificationConfig`.
+`NimvelloNotifications.notify` (a `NotificationService`, registered by
+`NimvelloNotificationsPlugin` of `nimvello_notifications`) is the single source
+of truth: the notification list, the unread count, the push token, and what a
+tap opens. Your API is reached through its `NotificationRepository`, with the
+endpoints of the `NotificationConfig` of the plugin.
 
 Adapters come from packages: `nimvello_fcm` for push and
 `nimvello_local_notifications` for local display. Without them both do nothing.
 
 A class that uses notifications takes a `NotificationService` in its
 constructor. Its tests pass a `FakeNotificationService` from
-`package:nimvello/testing.dart`.
+`package:nimvello_notifications/testing.dart`.
 
 Actions such as `fetch` and `markAllAsRead` throw a `NimvelloFailure`: call them
-in `run()`. What fails with no caller is in `Nimvello.notify.lastFailure`.
+in `run()`. What fails with no caller is in
+`NimvelloNotifications.notify.lastFailure`.
 
 Rules:
 
@@ -411,8 +413,6 @@ Future<void> main() async {
         defaultValue: 'https://api.example.com/api',
       ),
       locales: ['en'],
-      // `nimvello make:notifications` and the push packages turn this on.
-      notifications: NotificationConfig(enabled: false),
     ),
   );
   runApp(const AppApp());
@@ -521,7 +521,7 @@ fc264d6505ac1ab7  app/.ai/api-contract.md
 97dc466d7c70a316  app/.ai/architecture.md
 22e0d0bf7a390c3c  app/.ai/conventions.md
 03d5a4caae0f5479  app/.ai/module-map.json
-372a05537690d46e  app/.ai/notifications.md
+3172de1783b455fe  app/.ai/notifications.md
 293f36699074458e  app/.ai/project-context.md
 11d1fc2c065399fa  app/.ai/tasks.md
 2517e498644ea385  app/AGENTS.md
@@ -533,7 +533,7 @@ fc264d6505ac1ab7  app/.ai/api-contract.md
 15f462ac433f5068  app/lib/app/modules/dashboard/pages/dashboard_page.dart
 6ec0b11d4e3b3c42  app/lib/app/routes/app_router.dart
 b648333196d0d272  app/lib/app/routes/app_routes.dart
-3dad4bc80f3629d4  app/lib/main.dart
+bb7f7ef4af489cbd  app/lib/main.dart
 d27d9ebcf9f8c8bd  app/lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  app/pubspec.yaml
 f4c9b572e952b078  app/test/widget_test.dart

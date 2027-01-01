@@ -330,7 +330,6 @@ An app that doesn't sign in to a token API passes its own `AuthDriver`. A softph
 await Nimvello.boot(
   config: const NimvelloConfig(
     appName: 'Phone',
-    notifications: NotificationConfig(enabled: false), // they load over HTTP
   ),
   authDriver: SipAuthDriver(stack),
 );

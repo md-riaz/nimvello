@@ -1,6 +1,6 @@
 import 'dart:collection';
 
-import 'nav.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 
 /// Which method of [NimvelloNav] a [NavCall] records.
 enum NavAction { to, off, offAll, back }

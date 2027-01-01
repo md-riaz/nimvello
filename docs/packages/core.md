@@ -57,7 +57,6 @@ Future<void> main() async {
 | `auth` | `auth` | Restoring the saved session |
 | `plugin` | The plugin's name | Each plugin's `register` |
 | `auth` | `resume` | Asking the auth driver to reconnect, after the first frame |
-| `notifications` | `notifications` | Notification setup, after the first frame, when notifications are enabled |
 | `plugin` | `after_first_frame`, with the plugin as `parent` | Each plugin's `afterFirstFrame` |
 | `app` | `translations`, `app_task` | The other languages, and each of boot's `afterFirstFrame` tasks |
 | `app` | Your own name | Steps you pass to `timer.measure` and milestones you pass to `timer.mark` |

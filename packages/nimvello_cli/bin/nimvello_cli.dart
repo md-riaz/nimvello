@@ -1820,7 +1820,7 @@ String _readIfExists(File file) =>
 void _makeNotifications(List<String> args) {
   final parsed = _Args(args)..parse(flags: {'force'}, maxPositional: 0);
   final force = parsed.flag('force');
-  _enableNotifications();
+  _requirePackage('nimvello_notifications');
 
   final base = p.join('lib', 'app', 'modules', 'notifications');
   _writeKept(
@@ -2098,7 +2098,7 @@ void _installPush(List<String> args) {
   if (fcm == local) {
     _fail('Use exactly one push installer: install:push --fcm or --local.');
   }
-  _enableNotifications();
+  _requirePackage('nimvello_notifications');
 
   _writeNotificationsAi(force: force);
   _writePushReminderDocs(includeFcm: fcm, includeLocal: local, force: force);
@@ -2153,22 +2153,8 @@ void _install(List<String> args, {bool notes = true}) {
     _fail('Run this inside a Nimvello app (no pubspec.yaml found).');
   }
 
-  // The outbox of nimvello_offline is in the database of nimvello_db.
-  if (name == 'nimvello_offline') {
-    if (!pubspecDeclaresDependency(
-      pubspecFile.readAsStringSync(),
-      'nimvello_db',
-    )) {
-      _install([
-        'nimvello_db',
-        '--no-pub-get',
-        if (noWire) '--no-wire',
-      ], notes: false);
-    } else if (!noWire && !_libMentions('NimvelloDbPlugin')) {
-      // Declared and not wired, as after --no-wire. An app that creates the
-      // plugin somewhere keeps its own wiring.
-      _wirePlugin(nimvelloPackageCatalog['nimvello_db']!);
-    }
+  if (nimvelloPackagePrerequisites[name] case final required?) {
+    _requirePackage(required, noPubGet: true, noWire: noWire);
   }
 
   final pubspec = pubspecFile.readAsStringSync();
@@ -2190,10 +2176,6 @@ void _install(List<String> args, {bool notes = true}) {
   }
   pubspecFile.writeAsStringSync(updatedPubspec);
   stdout.writeln('Added ${package.name} to pubspec.yaml.');
-
-  if (name == 'nimvello_fcm' || name == 'nimvello_local_notifications') {
-    _enableNotifications();
-  }
 
   // Packages that only add a dependency (no plugins: [...] wiring — see
   // NimvelloPackageInstall.wiresPlugin) have nothing for wirePluginIntoBoot to
@@ -2265,6 +2247,30 @@ void _install(List<String> args, {bool notes = true}) {
   stdout.writeln('Installed ${package.name}.');
 }
 
+/// Installs [name] if the app lacks it. One that is declared and not wired, as
+/// after `--no-wire`, is wired; an app that creates its plugin somewhere keeps
+/// its own wiring.
+void _requirePackage(
+  String name, {
+  bool noPubGet = false,
+  bool noWire = false,
+}) {
+  final pubspec = File('pubspec.yaml');
+  if (!pubspec.existsSync()) {
+    _fail('Run this inside a Nimvello app (no pubspec.yaml found).');
+  }
+  final package = nimvelloPackageCatalog[name]!;
+  if (!pubspecDeclaresDependency(pubspec.readAsStringSync(), name)) {
+    _install([
+      name,
+      if (noPubGet) '--no-pub-get',
+      if (noWire) '--no-wire',
+    ], notes: false);
+  } else if (!noWire && !_libMentions(package.pluginExpr!.split('(').first)) {
+    _wirePlugin(package);
+  }
+}
+
 /// Passes the plugin of [package] to `Nimvello.boot()` in `lib/main.dart`, or
 /// says how to.
 void _wirePlugin(NimvelloPackageInstall package) {
@@ -2312,16 +2318,6 @@ bool _libMentions(String text) =>
               file.path.endsWith('.dart') &&
               file.readAsStringSync().contains(text),
         );
-
-/// Turns the notifications of a new app on, which `nimvello new` leaves off.
-void _enableNotifications() {
-  final mainFile = File(p.join('lib', 'main.dart'));
-  final main = _readIfExists(mainFile);
-  final updated = enableNotifications(main);
-  if (updated == main) return;
-  mainFile.writeAsStringSync(updated);
-  stdout.writeln('Turned notifications on in ${mainFile.path}.');
-}
 
 /// Puts the two files that the database needs in a browser into `web/`. They
 /// come from the fetched drift package, so their versions match.
@@ -2813,8 +2809,6 @@ Future<void> main() async {
         defaultValue: 'https://api.example.com/api',
       ),
       locales: ['en'],
-      // `nimvello make:notifications` and the push packages turn this on.
-      notifications: NotificationConfig(enabled: false),
     ),
   );
   runApp(const {{appClass}}());
@@ -4194,10 +4188,11 @@ class _{{className}}EditPageState extends State<{{className}}EditPage> {
 String _notificationsPage() =>
     r'''import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 import '../widgets/notification_badge.dart';
 
-/// The notifications of the signed-in user. `Nimvello.notify` loads them,
+/// The notifications of the signed-in user. `NimvelloNotifications.notify` loads them,
 /// marks them as read and opens their route.
 class NotificationsPage extends StatefulWidget {
   static const route = '/notifications';
@@ -4215,7 +4210,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     _fetch();
   }
 
-  Future<void> _fetch() => _report(Nimvello.notify.fetch);
+  Future<void> _fetch() => _report(NimvelloNotifications.notify.fetch);
 
   /// Tells the user when [action] fails.
   Future<void> _report(Future<void> Function() action) async {
@@ -4235,7 +4230,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           const NotificationBadge(child: Icon(Icons.notifications)),
           IconButton(
             tooltip: 'Mark all read',
-            onPressed: () => _report(Nimvello.notify.markAllAsRead),
+            onPressed: () => _report(NimvelloNotifications.notify.markAllAsRead),
             icon: const Icon(Icons.done_all),
           ),
         ],
@@ -4243,7 +4238,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       body: RefreshIndicator(
         onRefresh: _fetch,
         child: Obx(() {
-          final items = Nimvello.notify.notifications.toList();
+          final items = NimvelloNotifications.notify.notifications.toList();
           if (items.isEmpty) {
             return ListView(
               children: const [
@@ -4265,7 +4260,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 ),
                 title: Text(item.title),
                 subtitle: Text(item.body),
-                onTap: () => Nimvello.notify.handleTap(item),
+                onTap: () => NimvelloNotifications.notify.handleTap(item),
               );
             },
           );
@@ -4279,6 +4274,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 String _notificationBadge() =>
     r'''import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 /// [child] with the number of unread notifications on it.
 class NotificationBadge extends StatelessWidget {
@@ -4289,7 +4285,7 @@ class NotificationBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final count = Nimvello.notify.unreadCount.value;
+      final count = NimvelloNotifications.notify.unreadCount.value;
       return Badge(
         isLabelVisible: count > 0,
         label: Text(count > 99 ? '99+' : '$count'),
@@ -4324,20 +4320,22 @@ messaging.onBackgroundMessage((payload) => {
 
 const _notificationsAi = '''# Notification Architecture
 
-`Nimvello.notify` (a `NotificationService`, registered by `Nimvello.boot`) is the
-single source of truth: the notification list, the unread count, the push token,
-and what a tap opens. Your API is reached through its `NotificationRepository`,
-with the endpoints of `NotificationConfig`.
+`NimvelloNotifications.notify` (a `NotificationService`, registered by
+`NimvelloNotificationsPlugin` of `nimvello_notifications`) is the single source
+of truth: the notification list, the unread count, the push token, and what a
+tap opens. Your API is reached through its `NotificationRepository`, with the
+endpoints of the `NotificationConfig` of the plugin.
 
 Adapters come from packages: `nimvello_fcm` for push and
 `nimvello_local_notifications` for local display. Without them both do nothing.
 
 A class that uses notifications takes a `NotificationService` in its
 constructor. Its tests pass a `FakeNotificationService` from
-`package:nimvello/testing.dart`.
+`package:nimvello_notifications/testing.dart`.
 
 Actions such as `fetch` and `markAllAsRead` throw a `NimvelloFailure`: call them
-in `run()`. What fails with no caller is in `Nimvello.notify.lastFailure`.
+in `run()`. What fails with no caller is in
+`NimvelloNotifications.notify.lastFailure`.
 
 Rules:
 

@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _config = NimvelloConfig(
   appName: 'Keyring',
   apiBaseUrl: 'https://api.test',
-  notifications: NotificationConfig(enabled: false),
 );
 
 void main() {

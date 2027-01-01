@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart' show Locale, WidgetsFlutterBinding;
 import 'package:get/get.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_http/nimvello_http.dart';
-import 'package:nimvello_notifications/nimvello_notifications.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 // The one testing library that production code imports, for the default storage
 // of [Nimvello.testBoot]: a static method can't come from `testing.dart`. See
@@ -16,9 +16,7 @@ import '../config/config.dart';
 import '../features/feature_service.dart';
 import '../feedback/feedback_presenter.dart';
 import '../localization/localization.dart';
-import '../notifications/notification_service.dart';
 import '../permissions/permission_service.dart';
-import '../routing/nav.dart';
 import '../routing/route_guard.dart';
 import '../validation/validator.dart';
 import 'plugin.dart';
@@ -49,10 +47,9 @@ class Nimvello {
   static NimvelloConfig get config => runtime.config;
 
   /// Completes when the steps that [boot] runs after the first frame are done,
-  /// whether they succeeded or not: notifications (including the answer to a
-  /// permission prompt), the plugins' [NimvelloPlugin.afterFirstFrame], the
-  /// other translations and the `afterFirstFrame` tasks. Completed when nothing
-  /// is booted.
+  /// whether they succeeded or not: the plugins'
+  /// [NimvelloPlugin.afterFirstFrame], the other translations and the
+  /// `afterFirstFrame` tasks. Completed when nothing is booted.
   ///
   /// Don't await it before `runApp`: the steps wait for the first frame.
   static Future<void> get ready =>
@@ -81,7 +78,6 @@ class Nimvello {
   static ApiClient get api => runtime.api;
   static AuthService get auth => runtime.auth;
   static LogoutCoordinator get logoutCoordinator => runtime.logoutCoordinator;
-  static NotificationService get notify => runtime.notify;
   static NimvelloStorage get storage => runtime.storage;
   static NimvelloNav get nav => runtime.nav;
   static FeedbackPresenter get feedback => runtime.feedback;
@@ -173,7 +169,6 @@ class Nimvello {
     FeedbackPresenter? feedback,
     NimvelloNav? nav,
     PermissionService? permission,
-    NotificationService? notify,
     List<NimvelloPlugin> plugins = const [],
     BootTimer? timer,
     AuthDriver? authDriver,
@@ -187,13 +182,11 @@ class Nimvello {
           NimvelloConfig(
             appName: 'Test',
             apiBaseUrl: 'http://localhost',
-            notifications: const NotificationConfig(enabled: false),
             locales: locales,
           ),
       feedback: feedback ?? const NoopFeedbackPresenter(),
       nav: nav,
       permission: permission,
-      notify: notify,
       plugins: plugins,
       storage: storage ?? FakeStorage(),
       timer: timer,
@@ -267,34 +260,12 @@ class Nimvello {
     /// Defaults to an [AuthPermissionService], which reads the signed-in user.
     PermissionService? permission,
 
-    /// Replaces what [Nimvello.notify] returns.
-    /// Defaults to a [NimvelloNotify]. A replacement brings its own adapters,
-    /// server calls and tap routing: [pushAdapter], [localAdapter],
-    /// [onNotificationTap] and adapter plugins are for the built-in one.
-    NotificationService? notify,
-
     /// HTTP interceptors applied (in order) after the built-in auth injector.
     List<ApiInterceptor> interceptors = const [],
 
-    /// The push adapter, for one that isn't a plugin. Defaults to the first of
-    /// [plugins] that is a [PushAdapter], else to [NoopPushAdapter].
-    PushAdapter? pushAdapter,
-
-    /// The local-notification adapter, for one that isn't a plugin. Defaults to
-    /// the first of [plugins] that is a [LocalNotificationAdapter], else to
-    /// [NoopLocalNotificationAdapter].
-    LocalNotificationAdapter? localAdapter,
-
-    /// Optional handler invoked when a notification is tapped, so the app owns
-    /// navigation instead of the notification service. When omitted, the
-    /// service falls back to the routes in [NotificationConfig].
-    NotificationTapHandler? onNotificationTap,
-
     /// Official/third-party extensions to self-wire after core services are
     /// registered. Each plugin can add its own services, HTTP interceptors,
-    /// and logout lifecycle hooks via the [NimvelloContext] it receives. A
-    /// plugin that is a [PushAdapter] or [LocalNotificationAdapter] is used as
-    /// such.
+    /// and lifecycle hooks via the [NimvelloContext] it receives.
     List<NimvelloPlugin> plugins = const [],
 
     /// Measures startup when given. Read the result from [bootReport], or
@@ -337,11 +308,7 @@ class Nimvello {
         feedback: feedback,
         nav: nav,
         permission: permission,
-        notify: notify,
         interceptors: interceptors,
-        pushAdapter: pushAdapter,
-        localAdapter: localAdapter,
-        onNotificationTap: onNotificationTap,
         plugins: plugins,
         timer: timer,
         authDriver: authDriver,

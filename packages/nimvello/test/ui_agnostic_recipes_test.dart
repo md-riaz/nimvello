@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:nimvello/nimvello.dart' hide NotificationConfig;
-import 'package:nimvello_notifications/nimvello_notifications.dart';
+import 'package:nimvello/nimvello.dart';
 
 class _CounterController extends NimvelloController {
   final count = 0.obs;
@@ -52,7 +51,6 @@ void main() {
         config: const NimvelloConfig(
           appName: 'RecipeApp',
           apiBaseUrl: 'https://example.test',
-          notifications: NotificationConfig(enabled: false),
         ),
         feedback: presenter,
       ),

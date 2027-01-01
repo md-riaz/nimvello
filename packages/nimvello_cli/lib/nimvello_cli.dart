@@ -132,7 +132,7 @@ const nimvelloCommands = <NimvelloCommand>[
   NimvelloCommand(
     'make:notifications',
     '[--force]',
-    'Generate a notifications page and badge over Nimvello.notify.',
+    'Add nimvello_notifications, and generate a notifications page and badge.',
   ),
   NimvelloCommand(
     'make:pwa',
@@ -142,7 +142,7 @@ const nimvelloCommands = <NimvelloCommand>[
   NimvelloCommand(
     'install:push',
     '--fcm | --local [--force]',
-    'Turn notifications on and write FCM or local-notification setup '
+    'Add nimvello_notifications and write FCM or local-notification setup '
         'reminders.',
   ),
   NimvelloCommand(
@@ -264,6 +264,17 @@ const nimvelloSharedPackages = {
   'nimvello_http',
   'nimvello_auth',
   'nimvello_db',
+  'nimvello_notifications',
+};
+
+/// The packages that `nimvello install` adds before the one it is asked for,
+/// which does nothing without them.
+const nimvelloPackagePrerequisites = {
+  // The outbox of nimvello_offline is in the database of nimvello_db.
+  'nimvello_offline': 'nimvello_db',
+  // The adapters are used by the notifications plugin.
+  'nimvello_fcm': 'nimvello_notifications',
+  'nimvello_local_notifications': 'nimvello_notifications',
 };
 
 /// Catalog of packages installable via `nimvello install <package>`.
@@ -349,6 +360,20 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
       'Note: .env assets are bundled into the app and are readable — use them for config/flavor switching, NOT for secrets.',
     ],
   ),
+  'nimvello_notifications': NimvelloPackageInstall(
+    name: 'nimvello_notifications',
+    summary: 'Notifications: inbox, server calls, taps and adapter contracts.',
+    wiring: '`plugins: [NimvelloNotificationsPlugin()]` (automatic)',
+    docs: 'docs/packages/notifications.md',
+    importLine:
+        "import 'package:nimvello_notifications/nimvello_notifications.dart';",
+    pluginExpr: 'NimvelloNotificationsPlugin()',
+    notes: [
+      'Read it with NimvelloNotifications.notify, such as `await NimvelloNotifications.notify.fetch()`.',
+      'Endpoints and routes: pass config: NotificationConfig(...) to NimvelloNotificationsPlugin.',
+      'For push or local display, run `nimvello install nimvello_fcm` or `nimvello install nimvello_local_notifications`.',
+    ],
+  ),
   'nimvello_fcm': NimvelloPackageInstall(
     name: 'nimvello_fcm',
     summary: 'Firebase Cloud Messaging push adapter.',
@@ -360,7 +385,6 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
       'The app runs as it is, but gets no push messages until Firebase is set up:',
       '1. Run `flutter pub add firebase_core`, then `flutterfire configure` to generate platform config (google-services.json for Android, GoogleService-Info.plist for iOS) and firebase_options.dart.',
       "2. In main(), call `await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` BEFORE `Nimvello.boot(...)`.",
-      'Set `notifications: NotificationConfig(provider: PushProvider.fcm)` on NimvelloConfig (PushProvider.fcm is already the default).',
     ],
   ),
   'nimvello_local_notifications': NimvelloPackageInstall(
@@ -372,7 +396,7 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
     pluginExpr: 'LocalNotificationsAdapter()',
     notes: [
       'ANDROID: add the notification permission and icon your channel needs; notification channels themselves are created automatically by the adapter on init() — no manual channel setup required.',
-      'iOS/macOS: request permission is handled by Nimvello.notify — no extra Info.plist entries are required for basic local notifications.',
+      'iOS/macOS: request permission is handled by NimvelloNotifications.notify — no extra Info.plist entries are required for basic local notifications.',
     ],
   ),
   'nimvello_desktop': NimvelloPackageInstall(
@@ -464,17 +488,6 @@ String? addLocaleToConfig(String main, String locale) {
   return main.replaceRange(end, end, ", '$locale'");
 }
 
-/// Removes the lines with which `nimvello new` turns notifications off, so that
-/// a new app doesn't ask its API for `/notifications`.
-String enableNotifications(String main) => main.replaceFirst(
-  RegExp(
-    r'^ *// `nimvello make:notifications` and .*\r?\n'
-    r' *notifications: NotificationConfig\(enabled: false\),\r?\n',
-    multiLine: true,
-  ),
-  '',
-);
-
 /// Whether an app cannot be called [name]: a reserved word of Dart, a package
 /// in the dependencies of a generated app (pub refuses a package that depends
 /// on itself), or `material`, whose app class would be `MaterialApp`.
@@ -499,7 +512,7 @@ const _appDependencies = {
   'flutter_web_plugins', 'get', 'hooks', 'http', 'http_parser',
   'image_picker', 'intl', 'jni', 'logger', 'logging', 'matcher',
   'material_color_utilities', 'material_ui', 'meta', 'mime', 'nimvello',
-  'nimvello_cli', 'nimvello_notifications', 'nimvello_storage', 'path',
+  'nimvello_cli', 'nimvello_storage', 'path',
   'path_provider', 'platform', 'shared_preferences', 'sky_engine', 'sqlite3',
   'stack_trace', 'test_api', 'typed_data', 'vector_math', 'vm_service', 'web',
   'win32', 'xml', 'yaml', //
@@ -599,13 +612,6 @@ List<String> doctorPackageWarnings(
 }) {
   bool installed(String name) => pubspecDeclaresDependency(pubspec, name);
   final warnings = <String>[];
-  if (installed('nimvello_notifications') &&
-      !installed('nimvello_fcm') &&
-      !installed('nimvello_local_notifications')) {
-    warnings.add(
-      'nimvello_notifications has no concrete adapter; add nimvello_fcm or nimvello_local_notifications if needed.',
-    );
-  }
   if (installed('nimvello_offline') && !installed('nimvello_db')) {
     warnings.add(
       'nimvello_offline keeps its outbox in the database of nimvello_db. Run `nimvello install nimvello_db`.',
@@ -617,11 +623,7 @@ List<String> doctorPackageWarnings(
     final doc = loadYaml(pubspec);
     final dependencies = doc is Map ? doc['dependencies'] : null;
     if (dependencies is Map) {
-      for (final name in [
-        'nimvello',
-        'nimvello_notifications',
-        ...nimvelloPackageCatalog.keys,
-      ]) {
+      for (final name in ['nimvello', ...nimvelloPackageCatalog.keys]) {
         final entry = dependencies[name];
         final constraint = entry is String
             ? entry
@@ -658,13 +660,18 @@ List<String> doctorPackageWarnings(
   final call = _findNimvelloBootCall(mask);
   final body = call == null ? '' : mask.substring(call.argsStart, call.argsEnd);
   for (final package in nimvelloPackageCatalog.values) {
-    // The notification adapters may also be named arguments.
     if (package.wiresPlugin &&
         installed(package.name) &&
         !_constructsPlugin(body, package.pluginExpr!) &&
         !constructed(package.pluginExpr!.split('(').first) &&
         !(package.name == 'nimvello_db' && constructed('AppDatabase')) &&
         !(package.name == 'nimvello_media' && constructed('MediaService')) &&
+        // An app can use the service, or only an adapter contract, itself.
+        !(package.name == 'nimvello_notifications' &&
+            (constructed('NimvelloNotify') ||
+                ((constructed('LocalNotificationsAdapter') ||
+                        constructed('FcmAdapter')) &&
+                    !_wiresAdapter(body)))) &&
         !(package.name == 'nimvello_offline' &&
             (constructed('OfflineFirstRepository') ||
                 constructed('ToggleConnectivitySource') ||
@@ -673,6 +680,13 @@ List<String> doctorPackageWarnings(
         '${package.name} is declared but ${package.pluginExpr} is not wired into Nimvello.boot(); add it to plugins.',
       );
     }
+  }
+  if (!installed('nimvello_notifications') && _wiresAdapter(body)) {
+    warnings.add(
+      'A notification adapter is passed to Nimvello.boot() without '
+      'NimvelloNotificationsPlugin, so nothing uses it. Run '
+      '`nimvello install nimvello_notifications`.',
+    );
   }
   if (installed('nimvello_fcm') &&
       !RegExp(r'\bFirebase\.initializeApp\s*\(').hasMatch(mask)) {
@@ -689,6 +703,11 @@ List<String> doctorPackageWarnings(
   }
   return warnings;
 }
+
+/// Whether the arguments of the boot call, [body], have a notification adapter.
+bool _wiresAdapter(String body) =>
+    _constructsPlugin(body, 'FcmAdapter()') ||
+    _constructsPlugin(body, 'LocalNotificationsAdapter()');
 
 /// Inserts `name: constraint` as the first entry under a top-level
 /// `dependencies:` block in a `pubspec.yaml` [content] string. If [name] is

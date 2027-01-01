@@ -8,7 +8,7 @@
 
 `Nimvello.boot()` builds one `NimvelloRuntime`: the config, the services and the plugins, each service passed what it needs by constructor. `Nimvello.x` reads it and throws a `StateError` before boot. GetX gets the services only once every plugin has registered, so app code may use `Get.find` after `boot` returns. An app boots once: a second `boot()` throws until `Nimvello.reset()` (or `Nimvello.runtime.dispose()`) took the first down. A failed boot and `reset()` share that teardown, and `reset()` also clears the rest of GetX. `Get.reset()` alone does not unboot.
 
-`Nimvello.boot()` only does what picks the first route and paints it. Notifications, the auth resume, plugins' `afterFirstFrame` and the app's own tasks run after the first frame. See [Startup performance](performance.md).
+`Nimvello.boot()` only does what picks the first route and paints it. The auth resume, plugins' `afterFirstFrame` (notifications start there) and the app's own tasks run after the first frame. See [Startup performance](performance.md).
 
 ## API convention
 

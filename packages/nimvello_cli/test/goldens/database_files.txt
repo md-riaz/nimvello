@@ -57,8 +57,6 @@ Future<void> main() async {
         defaultValue: 'https://api.example.com/api',
       ),
       locales: ['en'],
-      // `nimvello make:notifications` and the push packages turn this on.
-      notifications: NotificationConfig(enabled: false),
     ),
    plugins: [NimvelloDbPlugin(location: DbLocation.applicationSupport)]);
   runApp(const AppApp());
@@ -198,8 +196,6 @@ Future<void> main() async {
         defaultValue: 'https://api.example.com/api',
       ),
       locales: ['en'],
-      // `nimvello make:notifications` and the push packages turn this on.
-      notifications: NotificationConfig(enabled: false),
     ),
    plugins: [NimvelloDbPlugin.fromSchema(appSchema)]);
   runApp(const AppApp());
@@ -291,7 +287,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 97dc466d7c70a316  .ai/architecture.md
 22e0d0bf7a390c3c  .ai/conventions.md
 03d5a4caae0f5479  .ai/module-map.json
-372a05537690d46e  .ai/notifications.md
+3172de1783b455fe  .ai/notifications.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
@@ -307,7 +303,7 @@ b648333196d0d272  lib/app/routes/app_routes.dart
 14cc38a65cb8874c  lib/database/migrations/add_body_migration.dart
 7508de157dc5cabf  lib/database/migrations/add_title_migration.dart
 bf9901d2b03128a2  lib/database/schema.dart
-b18fd287beda07cd  lib/main.dart
+27bfb206de54c14c  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 2d1fc31e8cf82214  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart

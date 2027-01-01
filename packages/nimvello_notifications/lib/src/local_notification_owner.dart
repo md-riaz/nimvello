@@ -1,5 +1,6 @@
 import 'package:nimvello_auth/nimvello_auth.dart';
-import 'package:nimvello_notifications/nimvello_notifications.dart';
+
+import 'local_notification_activation.dart';
 
 // The rule of who owns a local notification, shared by NimvelloNotify and
 // FakeNotificationService so that the fake is not more lenient.

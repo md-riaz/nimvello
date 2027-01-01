@@ -1,6 +1,6 @@
 # Design: runtime and notifications plugin (WP 4.3)
 
-Status: approved by the owner on 2027-01-01, including the two recommendations at the end. The runtime is implemented. The notifications plugin is not yet.
+Status: implemented. Approved by the owner on 2027-01-01, including the two recommendations at the end.
 
 ## Problem
 

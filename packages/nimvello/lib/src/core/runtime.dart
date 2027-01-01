@@ -1,12 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart'
-    show ErrorDescription, FlutterError, FlutterErrorDetails;
 import 'package:flutter/widgets.dart' show WidgetsBinding, debugPrint;
 import 'package:get/get.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_http/nimvello_http.dart';
-import 'package:nimvello_notifications/nimvello_notifications.dart';
 import 'package:nimvello_storage/nimvello_storage.dart';
 
 import '../auth/logout_coordinator.dart';
@@ -15,12 +12,7 @@ import '../features/feature_service.dart';
 import '../feedback/feedback_presenter.dart';
 import '../http/api_service.dart';
 import '../localization/localization.dart';
-import '../notifications/notification_remote_datasource.dart';
-import '../notifications/notification_repository.dart';
-import '../notifications/notification_service.dart';
-import '../notifications/notify.dart';
 import '../permissions/permission_service.dart';
-import '../routing/nav.dart';
 import 'plugin.dart';
 
 /// `nimvello.locale` in storage holds the locale the user chose.
@@ -39,7 +31,6 @@ final class NimvelloRuntime {
     required this.feedback,
     required this.permission,
     required this.feature,
-    required this.notify,
     required this.logoutCoordinator,
     required List<NimvelloPlugin> plugins,
   }) : _scope = scope, // ignore: prefer_initializing_formals
@@ -53,7 +44,6 @@ final class NimvelloRuntime {
   final FeedbackPresenter feedback;
   final PermissionService permission;
   final FeatureService feature;
-  final NotificationService notify;
   final LogoutCoordinator logoutCoordinator;
 
   /// In registration order.
@@ -94,11 +84,7 @@ Future<BuiltRuntime> buildRuntime({
   required FeedbackPresenter? feedback,
   required NimvelloNav? nav,
   required PermissionService? permission,
-  required NotificationService? notify,
   required List<ApiInterceptor> interceptors,
-  required PushAdapter? pushAdapter,
-  required LocalNotificationAdapter? localAdapter,
-  required NotificationTapHandler? onNotificationTap,
   required List<NimvelloPlugin> plugins,
   required BootTimer? timer,
   required AuthDriver? authDriver,
@@ -156,9 +142,8 @@ Future<BuiltRuntime> buildRuntime({
   final lifecycle = LifecycleRegistry();
   scope.put<LifecycleRegistry>(lifecycle);
 
-  // Created after auth, whose callbacks use them.
+  // Created after auth, whose callbacks use it.
   FeatureService? features;
-  NotificationService? notifications;
 
   // A 401 during boot can't end the session: the logout hooks below are
   // missing and there is no page to leave. The next request ends it.
@@ -173,15 +158,7 @@ Future<BuiltRuntime> buildRuntime({
     onUserRefreshed: (user) => features?.syncFromUserFeatures(user.features),
     onLoginSuccess: (user) async {
       features?.syncFromUserFeatures(user.features);
-
-      final n = config.notifications;
-      if (!n.enabled) return;
-      try {
-        await notifications?.initForUser(prompt: n.requestPermissionAfterLogin);
-      } catch (error, stackTrace) {
-        // Only a replacement throws here; it must not fail the login.
-        _reportNotificationError(error, stackTrace, 'while starting');
-      }
+      await lifecycle.signedIn();
     },
   );
   scope.onDispose(auth.abandon);
@@ -202,7 +179,7 @@ Future<BuiltRuntime> buildRuntime({
     cancelUserRequests: cancelUserRequests,
     forgetUser: () {
       features?.forgetUser();
-      notifications?.forgetUser();
+      lifecycle.forgetUser();
     },
   );
   scope.put<LogoutCoordinator>(logoutCoordinator);
@@ -218,54 +195,17 @@ Future<BuiltRuntime> buildRuntime({
 
   final feature = features = FeatureService(permissionCheck: permissions.can);
   scope.put<FeatureService>(feature);
+  scope.put<FeatureCheck>(feature);
   lifecycle.register(feature);
-
-  final notificationRemote = NotificationRemoteDataSource(
-    api: client,
-    config: config.notifications,
-  );
-  scope.put<NotificationRemoteDataSource>(notificationRemote);
-
-  final notificationRepository = NotificationRepositoryImpl(notificationRemote);
-  scope.put<NotificationRepository>(notificationRepository);
-
-  final service = notifications =
-      notify ??
-      NimvelloNotify(
-        repository: notificationRepository,
-        pushAdapter:
-            pushAdapter ??
-            plugins.whereType<PushAdapter>().firstOrNull ??
-            NoopPushAdapter(),
-        localAdapter:
-            localAdapter ??
-            plugins.whereType<LocalNotificationAdapter>().firstOrNull ??
-            const NoopLocalNotificationAdapter(),
-        onNotificationTap: onNotificationTap,
-        auth: auth,
-        feature: feature,
-        permission: permissions,
-        nav: navigation,
-        config: config.notifications,
-      );
-  scope.onDispose(service.abandon);
-  scope.put<NotificationService>(service);
 
   if (auth.check && auth.currentUser.value != null) {
     feature.syncFromUserFeatures(auth.currentUser.value!.features);
   }
-  // Two hooks, so that a hanging first one cannot skip the second.
-  lifecycle
-    ..register(
-      LogoutHook(
-        id: 'nimvello.notifications',
-        onBeforeLogout: () => _stopNotifications(service),
-      ),
-    )
-    ..register(
-      LogoutHook(id: 'nimvello.requests', onBeforeLogout: cancelUserRequests),
-    );
+  lifecycle.register(
+    LogoutHook(id: 'nimvello.requests', onBeforeLogout: cancelUserRequests),
+  );
 
+  final all = List<NimvelloPlugin>.unmodifiable(plugins);
   final registered = <NimvelloPlugin>[];
   for (final p in plugins) {
     if (registered.any((existing) => existing.name == p.name)) {
@@ -278,6 +218,7 @@ Future<BuiltRuntime> buildRuntime({
       timer: timer,
       component: p.name,
       scope: scope,
+      plugins: all,
     );
     await measure(BootPhase.plugin, p.name, () => p.register(context));
     registered.add(p);
@@ -294,7 +235,6 @@ Future<BuiltRuntime> buildRuntime({
     feedback: feedback ?? const NoopFeedbackPresenter(),
     permission: permissions,
     feature: feature,
-    notify: service,
     logoutCoordinator: logoutCoordinator,
     plugins: registered,
   );
@@ -356,15 +296,6 @@ Future<void> _start(
   // Returns at once; the driver reconnects on its own.
   await step(BootPhase.auth, 'resume', () async => runtime.auth.start());
   await Future.wait([
-    if (config.notifications.enabled)
-      step(BootPhase.notifications, 'notifications', () async {
-        // Also false while a logout runs. A guest's taps and presses, and
-        // the one that launched the app, need no user.
-        if (!runtime.auth.check) return runtime.notify.initLocal();
-        await runtime.notify.initForUser(
-          prompt: config.notifications.requestPermissionAfterLogin,
-        );
-      }),
     for (final p in runtime.plugins)
       step(
         BootPhase.plugin,
@@ -375,6 +306,7 @@ Future<void> _start(
             timer: timer,
             component: p.name,
             scope: runtime._scope,
+            plugins: runtime.plugins,
           ),
         ),
         parent: p.name,
@@ -391,26 +323,4 @@ Future<void> _start(
     for (final task in tasks) step(BootPhase.app, 'app_task', task),
   ]);
   if (!runtime._ready.isCompleted) runtime._ready.complete();
-}
-
-Future<void> _stopNotifications(NotificationService notifications) async {
-  try {
-    await notifications.disposeForUser();
-  } catch (error, stackTrace) {
-    // Only a replacement throws here; it must not stop the logout.
-    _reportNotificationError(error, stackTrace, 'while stopping at logout');
-  }
-}
-
-/// Hands an error of a notification service that nobody waits for to
-/// `FlutterError.onError`, where an app collects its errors.
-void _reportNotificationError(Object error, StackTrace stack, String context) {
-  FlutterError.reportError(
-    FlutterErrorDetails(
-      exception: error,
-      stack: stack,
-      library: 'nimvello notifications',
-      context: ErrorDescription(context),
-    ),
-  );
 }

@@ -39,7 +39,7 @@ bool _isObservableContract(DartType? type) {
   return [type, ...type.allSupertypes].any(
     (t) =>
         t.element.name == 'PermissionService' &&
-        t.element.library.uri.toString().startsWith('package:nimvello/'),
+        t.element.library.uri.toString().startsWith('package:nimvello_core/'),
   );
 }
 

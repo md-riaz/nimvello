@@ -1,8 +1,12 @@
 $ nimvello install:push --local
 exit: 0
 --- stdout
-Turned notifications on in lib/main.dart.
+Added nimvello_notifications to pubspec.yaml.
+Wired NimvelloNotificationsPlugin() into Nimvello.boot().
+Installed nimvello_notifications.
 Set up local notifications. Run `nimvello install nimvello_local_notifications` for the adapter.
+--- tools
+flutter pub get
 --- added docs/reminders/android.md
 # Android Notification Setup Reminder
 
@@ -41,6 +45,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/material.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 import 'app/routes/app_router.dart';
 import 'app/routes/app_routes.dart';
@@ -64,7 +69,7 @@ Future<void> main() async {
       ),
       locales: ['en'],
     ),
-  );
+   plugins: [NimvelloNotificationsPlugin()]);
   runApp(const AppApp());
   if (timer != null) {
     WidgetsBinding.instance.addPostFrameCallback(
@@ -108,6 +113,34 @@ class AppApp extends StatelessWidget {
     );
   }
 }
+--- changed pubspec.yaml
+name: app
+description: Nimvello generated app.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^<min-dart>
+  flutter: '>=<min-flutter>'
+
+dependencies:
+  nimvello_notifications: <nimvello-constraint>
+  flutter:
+    sdk: flutter
+  nimvello: <nimvello-constraint>
+  nimvello_flutter_ui: <nimvello-constraint>
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  nimvello_cli: <nimvello-constraint>
+
+flutter:
+  uses-material-design: true
+  assets:
+    - lang/
 
 $ nimvello install:push
 exit: 64
@@ -125,7 +158,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 97dc466d7c70a316  .ai/architecture.md
 22e0d0bf7a390c3c  .ai/conventions.md
 03d5a4caae0f5479  .ai/module-map.json
-372a05537690d46e  .ai/notifications.md
+3172de1783b455fe  .ai/notifications.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
@@ -141,7 +174,7 @@ da78519615fc9d5b  docs/reminders/web.md
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-bb7f7ef4af489cbd  lib/main.dart
+df4a7911d551094d  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
-c5906891a0f0ba21  pubspec.yaml
+b5b4af8e6ba2cba6  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart

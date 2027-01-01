@@ -1,9 +1,8 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:nimvello/nimvello.dart' hide NotificationConfig;
+import 'package:nimvello/nimvello.dart';
 import 'package:nimvello/testing.dart';
-import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 class _Presenter implements FeedbackPresenter {
   final successes = <String>[];
@@ -29,7 +28,6 @@ void main() {
   const config = NimvelloConfig(
     appName: 'Test',
     apiBaseUrl: 'https://example.test',
-    notifications: NotificationConfig(enabled: false),
   );
   const request = ConfirmationRequest(
     title: 'Delete',

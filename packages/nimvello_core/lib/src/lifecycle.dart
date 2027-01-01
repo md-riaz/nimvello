@@ -80,8 +80,24 @@ class LogoutHook implements LogoutAware {
   }
 }
 
+/// The other end of the session from [LogoutAware]: what starts when a user
+/// signs in, and what is only forgotten when their session was replaced.
+class SessionHook {
+  const SessionHook({this.onSignIn, this.onForgetUser});
+
+  /// Runs after a sign-in, and the sign-in waits for it. Not for a session that
+  /// is restored at startup.
+  final Future<void> Function()? onSignIn;
+
+  /// Runs when another writer over the same stores replaced the session. No
+  /// logout hook runs then, and what is stored is the other session's: only
+  /// drop what is kept in memory.
+  final void Function()? onForgetUser;
+}
+
 class LifecycleRegistry extends GetxService {
   final List<LogoutAware> _logoutAware = [];
+  final List<SessionHook> _sessionHooks = [];
 
   /// How long a logout waits for one hook before it goes on without it. A hook
   /// that is still running then is not stopped.
@@ -112,6 +128,31 @@ class LifecycleRegistry extends GetxService {
 
   void unregister(LogoutAware service) {
     _logoutAware.remove(service);
+  }
+
+  void addSessionHook(SessionHook hook) => _sessionHooks.add(hook);
+
+  /// Runs every [SessionHook.onSignIn] in the order they were added. A failure
+  /// goes to [onHookError] and does not fail the sign-in.
+  Future<void> signedIn() async {
+    for (final hook in List.of(_sessionHooks)) {
+      try {
+        await hook.onSignIn?.call();
+      } catch (error, stackTrace) {
+        onHookError(error, stackTrace);
+      }
+    }
+  }
+
+  /// Runs every [SessionHook.onForgetUser].
+  void forgetUser() {
+    for (final hook in List.of(_sessionHooks)) {
+      try {
+        hook.onForgetUser?.call();
+      } catch (error, stackTrace) {
+        onHookError(error, stackTrace);
+      }
+    }
   }
 
   /// One run of the registered hooks.

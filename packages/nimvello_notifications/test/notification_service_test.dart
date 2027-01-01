@@ -3,15 +3,17 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello/testing.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
+import 'package:nimvello_notifications/testing.dart';
 
 void main() {
   tearDown(Nimvello.reset);
 
   test('the replacement is the only registration', () async {
     final notify = FakeNotificationService();
-    await Nimvello.testBoot(notify: notify);
+    await _testBoot(notify);
 
-    expect(Nimvello.notify, same(notify));
+    expect(NimvelloNotifications.notify, same(notify));
     expect(Get.find<NotificationService>(), same(notify));
     expect(Get.isRegistered<NimvelloNotify>(), isFalse);
   });
@@ -19,9 +21,8 @@ void main() {
   test('boot, login, logout and reset use the replacement', () async {
     final notify = FakeNotificationService(token: 'token');
     await Nimvello.testBoot(
-      notify: notify,
       authDriver: FakeAuthDriver(),
-      config: _config,
+      plugins: [_plugin(notify)],
     );
     expect(notify.initCalls, isEmpty, reason: 'nobody is signed in');
 
@@ -55,8 +56,8 @@ void main() {
     final notify = FakeNotificationService(
       notifications: [_notification('1'), _notification('2')],
     );
-    await Nimvello.testBoot(notify: notify);
-    final controller = _InboxController(Nimvello.notify);
+    await _testBoot(notify);
+    final controller = _InboxController(NimvelloNotifications.notify);
     final counts = <int>[];
     final subscription = controller.notify.unreadCount.listen(counts.add);
     addTearDown(subscription.cancel);
@@ -185,10 +186,21 @@ void main() {
   });
 }
 
-const _config = NimvelloConfig(
-  appName: 'Test',
-  apiBaseUrl: 'http://localhost',
-  notifications: NotificationConfig(requestPermissionAfterLogin: false),
+const _config = NimvelloConfig(appName: 'Test', apiBaseUrl: 'http://localhost');
+
+NimvelloNotificationsPlugin _plugin(NotificationService service) =>
+    NimvelloNotificationsPlugin(
+      service: service,
+      config: const NotificationConfig(requestPermissionAfterLogin: false),
+    );
+
+Future<void> _testBoot(NotificationService service) => Nimvello.testBoot(
+  plugins: [
+    NimvelloNotificationsPlugin(
+      service: service,
+      config: const NotificationConfig(enabled: false),
+    ),
+  ],
 );
 
 Future<void> _boot(
@@ -197,8 +209,7 @@ Future<void> _boot(
 }) => Nimvello.boot(
   config: _config,
   storage: FakeStorage(),
-  notify: notify,
-  plugins: plugins,
+  plugins: [_plugin(notify), ...plugins],
   deferStartup: false,
 );
 

@@ -87,6 +87,7 @@ nav:
     - nimvello_auth: packages/auth.md
     - nimvello_offline: packages/offline.md
     - nimvello_db: packages/db.md
+    - nimvello_notifications: packages/notifications.md
     - nimvello_fcm: packages/fcm.md
     - nimvello_local_notifications: packages/local-notifications.md
     - nimvello_env: packages/env.md

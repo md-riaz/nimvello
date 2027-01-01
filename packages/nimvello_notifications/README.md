@@ -1,5 +1,18 @@
 # nimvello_notifications
 
-Transport-agnostic notification contracts for Nimvello and its optional notification adapters. This package depends only on Flutter.
+Notifications for Nimvello apps: the service, the server calls, the adapter contracts and the plugin. The Nimvello umbrella does not depend on it, so an app without notifications does not carry it.
 
-Import `package:nimvello_notifications/nimvello_notifications.dart` for the public API. Tests import `FakeLocalNotificationAdapter` from `package:nimvello_notifications/testing.dart`.
+```sh
+nimvello install nimvello_notifications
+```
+
+```dart
+await Nimvello.boot(
+  config: config,
+  plugins: [NimvelloNotificationsPlugin()],
+);
+
+await NimvelloNotifications.notify.fetch();
+```
+
+Import `package:nimvello_notifications/nimvello_notifications.dart` for the public API. Tests import `FakeNotificationService`, `FakeNotificationRepository` and `FakeLocalNotificationAdapter` from `package:nimvello_notifications/testing.dart`. See [notifications](../../docs/notifications.md).

@@ -3,6 +3,7 @@ import '../../shared/app_theme_mode.dart';
 
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 import '../../../resources/theme/claude_colors.dart';
 import '../../routes/app_routes.dart';
@@ -51,7 +52,7 @@ class HomePage extends GetView<HomeController> {
             actions: [
               // Notification bell with unread badge
               Obx(() {
-                final count = Nimvello.notify.unreadCount.value;
+                final count = NimvelloNotifications.notify.unreadCount.value;
                 return IconButton(
                   tooltip: 'Notifications',
                   onPressed: () => Nimvello.nav.to(AppRoutes.notifications),

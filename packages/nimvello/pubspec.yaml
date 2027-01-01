@@ -1,5 +1,5 @@
 name: nimvello
-description: Flutter app framework with login, API client, routing, storage, forms, localization, and notifications, for any JSON API.
+description: Flutter app framework with login, API client, routing, storage, forms, and localization, for any JSON API.
 version: 0.1.0
 publish_to: none
 homepage:
@@ -19,8 +19,6 @@ dependencies:
     path: ../nimvello_http
   nimvello_auth:
     path: ../nimvello_auth
-  nimvello_notifications:
-    path: ../nimvello_notifications
   nimvello_storage:
     path: ../nimvello_storage
 

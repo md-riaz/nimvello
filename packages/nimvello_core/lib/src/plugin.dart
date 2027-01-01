@@ -33,6 +33,11 @@ abstract class NimvelloPlugin {
 /// so plugins never touch GetX or the facade while they register.
 class NimvelloContext {
   final dynamic config;
+
+  /// Every plugin given to the boot, also the ones that register later. For a
+  /// plugin that works with others of a kind, such as notifications with its
+  /// adapters.
+  final List<NimvelloPlugin> plugins;
   final BootTimer? _timer;
   final String? _component;
   final NimvelloScope? _scope;
@@ -45,6 +50,7 @@ class NimvelloContext {
     BootTimer? timer,
     String? component,
     NimvelloScope? scope,
+    this.plugins = const [],
   }) : _timer = timer, // ignore: prefer_initializing_formals
        _component = component, // ignore: prefer_initializing_formals
        _scope = scope; // ignore: prefer_initializing_formals
@@ -109,6 +115,10 @@ class NimvelloContext {
   /// [LogoutAware.id].
   void onBeforeLogout(String id, Future<void> Function() hook) =>
       onLogout(LogoutHook(id: id, onBeforeLogout: hook));
+
+  /// Register what runs on sign-in, see [SessionHook].
+  void onSession(SessionHook hook) =>
+      find<LifecycleRegistry>().addSessionHook(hook);
 
   /// Retrieve a typed config extension the app registered on [NimvelloConfig].
   T? configExtension<T extends NimvelloConfigExtension>() =>

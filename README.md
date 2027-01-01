@@ -4,7 +4,7 @@ Rapid Flutter app development with less code, for any JSON API.
 
 [Build your first Nimvello app](docs/first-app.md) with a users list that runs without a backend.
 
-Nimvello is a batteries-included Flutter DX framework for Android, iOS, web, and desktop apps from one codebase. It works with any JSON API — REST or otherwise — and handles bearer-token auth, storage, routing, permissions, notifications, and more so you can focus on building features.
+Nimvello is a batteries-included Flutter DX framework for Android, iOS, web, and desktop apps from one codebase. It works with any JSON API — REST or otherwise — and handles bearer-token auth, storage, routing, permissions, and more, with plugins for notifications and the rest, so you can focus on building features.
 
 ```sh
 dart pub global activate --source git https://github.com/md-riaz/nimvello.git --git-path packages/nimvello_cli
@@ -49,6 +49,7 @@ Requires Flutter 3.50.0+ / Dart 3.14.0+ — see [Toolchain baseline](docs/toolch
 | `nimvello_offline` | Offline-first data layer: connectivity, write outbox, optimistic repository over nimvello_db. | `plugins: [NimvelloOfflinePlugin()]` (automatic) | [offline](docs/packages/offline.md) |
 | `nimvello_db` | Reactive local database on drift (native and web WASM SQLite). | `plugins: [NimvelloDbPlugin(...)]` (automatic) | [db](docs/packages/db.md) |
 | `nimvello_env` | `.env` config and dev/staging/prod flavors. | `await NimvelloEnv.load()` in `main()` (manual) | [env](docs/packages/env.md) |
+| `nimvello_notifications` | Notifications: inbox, server calls, taps and adapter contracts. | `plugins: [NimvelloNotificationsPlugin()]` (automatic) | [notifications](docs/packages/notifications.md) |
 | `nimvello_fcm` | Firebase Cloud Messaging push adapter. | `plugins: [FcmAdapter()]` (automatic), then set up Firebase | [fcm](docs/packages/fcm.md) |
 | `nimvello_local_notifications` | On-device local notifications adapter. | `plugins: [LocalNotificationsAdapter()]` (automatic) | [local-notifications](docs/packages/local-notifications.md) |
 | `nimvello_desktop` | Desktop lifecycle: close-to-tray, single instance, protocol activation, auto-start, suspend/resume. | Manual — construct `DesktopCoordinator` in `main()` | [desktop](docs/packages/desktop.md) |

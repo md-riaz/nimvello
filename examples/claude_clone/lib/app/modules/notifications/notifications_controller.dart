@@ -1,10 +1,11 @@
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 import '../../shared/feature_ids.dart';
 
 /// Demonstrates [NotificationService] patterns in Nimvello.
 ///
-/// In a real app [Nimvello.notify.fetch()] loads notifications from the server.
+/// In a real app [NimvelloNotifications.notify.fetch()] loads notifications from the server.
 /// Here we seed the list directly so the demo works without a backend.
 class NotificationsController extends NimvelloController {
   @override
@@ -15,10 +16,10 @@ class NotificationsController extends NimvelloController {
 
   void _seedMockNotifications() {
     // Only seed once — avoids duplicate entries if the controller is hot-reloaded.
-    if (Nimvello.notify.notifications.isNotEmpty) return;
+    if (NimvelloNotifications.notify.notifications.isNotEmpty) return;
 
     final now = DateTime.now();
-    Nimvello.notify.notifications.assignAll([
+    NimvelloNotifications.notify.notifications.assignAll([
       AppNotification(
         id: 'n1',
         type: 'system',
@@ -56,7 +57,7 @@ class NotificationsController extends NimvelloController {
 
   Future<void> markAsRead(NotificationPayload notification) async {
     if (notification.isRead) return;
-    final notifications = Nimvello.notify.notifications;
+    final notifications = NimvelloNotifications.notify.notifications;
     final index = notifications.indexWhere((n) => n.id == notification.id);
     if (index == -1) return;
     notifications[index] = notification.copyWith(readAt: DateTime.now());
@@ -64,19 +65,21 @@ class NotificationsController extends NimvelloController {
   }
 
   Future<void> markAllAsRead() async {
-    if (Nimvello.notify.unreadCount.value == 0) return;
+    if (NimvelloNotifications.notify.unreadCount.value == 0) return;
     final now = DateTime.now();
-    Nimvello.notify.notifications.assignAll(
-      Nimvello.notify.notifications
+    NimvelloNotifications.notify.notifications.assignAll(
+      NimvelloNotifications.notify.notifications
           .map((n) => n.isUnread ? n.copyWith(readAt: now) : n)
           .toList(growable: false),
     );
-    Nimvello.notify.unreadCount.value = 0;
+    NimvelloNotifications.notify.unreadCount.value = 0;
     Nimvello.feedback.success('All notifications marked as read');
   }
 
   void _recalculateUnread() {
-    Nimvello.notify.unreadCount.value = Nimvello.notify.notifications
+    NimvelloNotifications.notify.unreadCount.value = NimvelloNotifications
+        .notify
+        .notifications
         .where((n) => n.isUnread)
         .length;
   }

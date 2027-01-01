@@ -13,12 +13,12 @@ void main() {
     final storage = FakeStorage();
     final api = _Api();
     final nav = _Nav();
-    final notify = FakeNotificationService();
+    final session = _SessionPlugin();
     await Nimvello.testBoot(
       storage: storage,
       api: api,
       nav: nav,
-      notify: notify,
+      plugins: [session],
       authDriver: FakeAuthDriver(principal: _ada),
     );
     var hooks = 0;
@@ -31,9 +31,6 @@ void main() {
       ..registerUserScopeDisposer(() async => disposed++);
     await Nimvello.login('ada');
     Nimvello.feature.syncFromUserFeatures(_ada.features);
-    notify.notifications.add(
-      AppNotification.fromJson({'id': '1', 'title': 'For Ada'}),
-    );
 
     // Another isolate over the same stores: Ada leaves and Bob signs in.
     final other = await AuthService(
@@ -46,7 +43,6 @@ void main() {
     await other.login('bob');
     nav.opened.clear();
     api.cancels = 0;
-    notify.disposals = 0;
 
     await Nimvello.auth.logout();
 
@@ -55,11 +51,21 @@ void main() {
     expect(Nimvello.auth.session, isA<SignedOut>());
     expect(Nimvello.feature.enabled('reports'), isFalse);
     expect(Nimvello.feature.enabled('dark'), isTrue);
-    expect(notify.notifications, isEmpty);
-    expect(notify.forgets, 1);
-    expect([hooks, disposed, notify.disposals], [0, 0, 0]);
+    expect(session.forgets, 1);
+    expect([hooks, disposed], [0, 0]);
     expect(await AuthService.storedSecret(storage), 'bob');
   });
+}
+
+class _SessionPlugin extends NimvelloPlugin {
+  int forgets = 0;
+
+  @override
+  String get name => 'session';
+
+  @override
+  Future<void> register(NimvelloContext context) async =>
+      context.onSession(SessionHook(onForgetUser: () => forgets++));
 }
 
 class _Api extends FakeApiClient {

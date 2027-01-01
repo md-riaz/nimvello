@@ -7,24 +7,25 @@ import 'package:get/get.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_core/nimvello_core.dart';
 
-import '../features/feature_service.dart';
-import '../permissions/permission_service.dart';
-import '../routing/nav.dart';
+import 'adapters/local_notification_adapter.dart';
+import 'adapters/push_adapter.dart';
+import 'local_notification_activation.dart';
 import 'local_notification_owner.dart';
+import 'notification_config.dart';
+import 'notification_event.dart';
 import 'notification_failure.dart';
+import 'notification_payload.dart';
 import 'notification_repository.dart';
 import 'notification_service.dart';
 
-import 'package:nimvello_notifications/nimvello_notifications.dart';
-
-/// The [NotificationService] that `Nimvello.boot` registers: it connects the
+/// The [NotificationService] that `NimvelloNotificationsPlugin` registers: it connects the
 /// adapters, [repository] and the signed-in user.
 class NimvelloNotify implements NotificationService {
   final NotificationRepository repository;
   final PushAdapter pushAdapter;
   final LocalNotificationAdapter localAdapter;
   final AuthService auth;
-  final FeatureService feature;
+  final FeatureCheck feature;
   final PermissionService permission;
   final NimvelloNav nav;
   final NotificationConfig config;

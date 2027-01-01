@@ -23,9 +23,9 @@ Run the same command again to update it. Then use `nimvello` from the generated 
 | `nimvello make:auth` | Add login and logout: the login page, its route, and a guard that sends guests there. |
 | `nimvello make:theme [--preset <aurora\|meadow\|neutral\|corporate>] [--font <family>] [--force]` | Generate an app theme from a nimvello_flutter_ui preset. |
 | `nimvello make:lang <locale>` | Add a language: copy lang/en.json and add the locale to the app config. |
-| `nimvello make:notifications [--force]` | Generate a notifications page and badge over Nimvello.notify. |
+| `nimvello make:notifications [--force]` | Add nimvello_notifications, and generate a notifications page and badge. |
 | `nimvello make:pwa [--force]` | Write a production web manifest and an offline service worker. |
-| `nimvello install:push --fcm \| --local [--force]` | Turn notifications on and write FCM or local-notification setup reminders. |
+| `nimvello install:push --fcm \| --local [--force]` | Add nimvello_notifications and write FCM or local-notification setup reminders. |
 | `nimvello install <package> [--no-pub-get] [--no-wire]` | Add an official Nimvello package and wire it into Nimvello.boot() when it can be. |
 | `nimvello doctor` | Check the nimvello dependency, Nimvello.boot() wiring, unwired plugins, the Linux runner and build tools, the managed AGENTS.md section, and the Flutter/Dart baseline. |
 | `nimvello make:agents [--dry-run]` | Write or refresh the managed Nimvello section in AGENTS.md. |
@@ -103,7 +103,7 @@ flutter test
 
 ## Notification commands
 
-`make:notifications` writes a notifications page and an unread badge under `lib/app/modules/notifications`, plus `.ai/notifications.md` and platform reminder docs. Both widgets use the shipped `Nimvello.notify`; add the route to the page yourself. This command, `install:push`, and `make:pwa` keep a file that you changed unless you pass `--force`.
+`make:notifications` writes a notifications page and an unread badge under `lib/app/modules/notifications`, plus `.ai/notifications.md` and platform reminder docs. It installs `nimvello_notifications` first, as `install:push` does. Both widgets use the shipped `NimvelloNotifications.notify`; add the route to the page yourself. This command, `install:push`, and `make:pwa` keep a file that you changed unless you pass `--force`.
 
 `install:push --fcm` writes `web/firebase-messaging-sw.js` and reminders for Android, iOS, Web, and Laravel. Install `nimvello_fcm` for the push adapter. Placeholder Firebase credentials must be replaced by the app team.
 
@@ -137,6 +137,7 @@ Installable packages:
 | `nimvello_offline` | Offline-first data layer: connectivity, write outbox, optimistic repository over nimvello_db. | `plugins: [NimvelloOfflinePlugin()]` (automatic) | [offline](packages/offline.md) |
 | `nimvello_db` | Reactive local database on drift (native and web WASM SQLite). | `plugins: [NimvelloDbPlugin(...)]` (automatic) | [db](packages/db.md) |
 | `nimvello_env` | `.env` config and dev/staging/prod flavors. | `await NimvelloEnv.load()` in `main()` (manual) | [env](packages/env.md) |
+| `nimvello_notifications` | Notifications: inbox, server calls, taps and adapter contracts. | `plugins: [NimvelloNotificationsPlugin()]` (automatic) | [notifications](packages/notifications.md) |
 | `nimvello_fcm` | Firebase Cloud Messaging push adapter. | `plugins: [FcmAdapter()]` (automatic), then set up Firebase | [fcm](packages/fcm.md) |
 | `nimvello_local_notifications` | On-device local notifications adapter. | `plugins: [LocalNotificationsAdapter()]` (automatic) | [local-notifications](packages/local-notifications.md) |
 | `nimvello_desktop` | Desktop lifecycle: close-to-tray, single instance, protocol activation, auto-start, suspend/resume. | Manual — construct `DesktopCoordinator` in `main()` | [desktop](packages/desktop.md) |

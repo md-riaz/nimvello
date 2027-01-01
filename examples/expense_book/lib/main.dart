@@ -21,7 +21,6 @@ Future<void> main() async {
       ),
       locales: ['en', 'bn'],
       // `nimvello make:notifications` and the push packages turn this on.
-      notifications: NotificationConfig(enabled: false),
     ),
     plugins: [NimvelloDbPlugin.fromSchema(appSchema), NimvelloOfflinePlugin()],
   );

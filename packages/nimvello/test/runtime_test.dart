@@ -7,11 +7,7 @@ import 'package:nimvello/nimvello.dart';
 import 'package:nimvello/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _config = NimvelloConfig(
-  appName: 'Test',
-  apiBaseUrl: 'http://localhost',
-  notifications: NotificationConfig(enabled: false),
-);
+const _config = NimvelloConfig(appName: 'Test', apiBaseUrl: 'http://localhost');
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,7 +26,7 @@ void main() {
     expect(Get.isRegistered<LogoutCoordinator>(), isFalse);
     expect(Get.isRegistered<PermissionService>(), isFalse);
     expect(Get.isRegistered<FeatureService>(), isFalse);
-    expect(Get.isRegistered<NotificationService>(), isFalse);
+    expect(Get.isRegistered<FeatureCheck>(), isFalse);
     expect(Get.isRegistered<_Service>(), isFalse);
     expect(Get.isRegistered<_Lazy>(), isFalse);
     expect(Nimvello.isBooted, isFalse);

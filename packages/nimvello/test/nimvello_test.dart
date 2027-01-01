@@ -7,14 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:nimvello/nimvello.dart'
-    hide
-        AppNotification,
-        NoopPushAdapter,
-        NotificationConfig,
-        NotificationPayload,
-        PushProvider;
-import 'package:nimvello_notifications/nimvello_notifications.dart';
+import 'package:nimvello/nimvello.dart';
 import 'package:nimvello/testing.dart';
 
 void main() {
@@ -339,194 +332,6 @@ void main() {
     expect(page.total, 4);
   });
 
-  test(
-    'notification service exposes core state and local adapter methods',
-    () async {
-      final repository = FakeNotificationRepository([
-        AppNotification(
-          id: 'one',
-          type: 'users.created',
-          title: 'User created',
-          body: 'A user was created',
-          createdAt: DateTime.parse('2026-06-24T10:30:00Z'),
-        ),
-      ]);
-      final pushAdapter = NoopPushAdapter(
-        permissionGranted: true,
-        token: 'push-token',
-      );
-      final localAdapter = FakeLocalNotificationAdapter();
-      final auth = await _authService();
-      final permission = AuthPermissionService(auth: auth);
-      final feature = FeatureService(permissionCheck: permission.can);
-      const notificationConfig = NotificationConfig(
-        provider: PushProvider.none,
-      );
-      final service = NimvelloNotify(
-        repository: repository,
-        pushAdapter: pushAdapter,
-        localAdapter: localAdapter,
-        auth: auth,
-        feature: feature,
-        permission: permission,
-        nav: NimvelloNav(),
-        config: notificationConfig,
-      );
-
-      await service.initForUser();
-
-      expect(service.initialized.value, isTrue);
-      expect(service.permissionGranted.value, isTrue);
-      expect(service.pushToken.value, 'push-token');
-      expect(service.notifications, hasLength(1));
-      expect(service.unreadCount.value, 1);
-      expect(repository.registeredTokens.single['provider'], 'none');
-
-      await service.showLocal(title: 'Saved', body: 'Done');
-      await service.scheduleLocal(
-        id: 'reminder_1',
-        title: 'Reminder',
-        body: 'Submit',
-        dateTime: DateTime.now().add(const Duration(hours: 1)),
-      );
-
-      expect(localAdapter.shown, hasLength(1));
-      expect(localAdapter.scheduled, contains('reminder_1'));
-
-      await service.markAsRead('one');
-      expect(service.unreadCount.value, 0);
-      expect(service.notifications.single.isRead, isTrue);
-
-      await service.cancelLocal('reminder_1');
-      expect(localAdapter.scheduled, isEmpty);
-
-      await service.disposeForUser();
-      expect(service.initialized.value, isFalse);
-      expect(repository.unregisteredTokens, ['push-token']);
-    },
-  );
-
-  test('a server that refuses to unregister keeps no push token', () async {
-    final push = _RecordingPushAdapter();
-    final auth = await _authService();
-    final permission = AuthPermissionService(auth: auth);
-    final service = NimvelloNotify(
-      repository: _RefusingNotificationRepository(),
-      pushAdapter: push,
-      localAdapter: FakeLocalNotificationAdapter(),
-      auth: auth,
-      feature: FeatureService(permissionCheck: permission.can),
-      permission: permission,
-      nav: NimvelloNav(),
-      config: const NotificationConfig(provider: PushProvider.none),
-    );
-    await service.initForUser();
-
-    await service.disposeForUser();
-
-    expect(service.lastFailure.value!.operation, NotificationOperation.signOut);
-    expect(push.deleted, isTrue);
-    expect(push.disposed, isTrue);
-    expect(service.initialized.value, isFalse);
-  });
-
-  test('a session that ends during its setup is not set up', () async {
-    final repository = _SlowNotificationRepository();
-    final auth = await _authService();
-    final permission = AuthPermissionService(auth: auth);
-    final service = NimvelloNotify(
-      repository: repository,
-      pushAdapter: NoopPushAdapter(),
-      localAdapter: FakeLocalNotificationAdapter(),
-      auth: auth,
-      feature: FeatureService(permissionCheck: permission.can),
-      permission: permission,
-      nav: NimvelloNav(),
-      config: const NotificationConfig(provider: PushProvider.none),
-    );
-    final setup = service.initForUser();
-    await repository.asked.future;
-    await service.disposeForUser();
-    repository.answer.complete([
-      AppNotification(
-        id: 'one',
-        type: 'users.created',
-        title: 'For the last user',
-        body: 'Private',
-        createdAt: DateTime(2026, 1, 1),
-      ),
-    ]);
-    await setup;
-    expect(service.initialized.value, isFalse);
-    expect(service.notifications, isEmpty);
-    expect(service.unreadCount.value, 0);
-
-    await service.initForUser();
-    expect(service.initialized.value, isTrue);
-  });
-
-  test(
-    'auth lifecycle initializes and disposes notifications when configured',
-    () async {
-      final tokenRequests = <String>[];
-      final api = await _apiService((options) {
-        if ('${options.data}'.contains('push-token')) {
-          tokenRequests.add(options.method);
-        }
-        if (options.path == '/auth/login') {
-          return _jsonResponse(200, {
-            'success': true,
-            'data': {
-              'token': 'auth-token',
-              'user': {
-                'id': 7,
-                'name': 'Admin',
-                'email': 'admin@example.test',
-                'permissions': ['notifications.view'],
-                'features': ['notifications'],
-              },
-            },
-          });
-        }
-        return _jsonResponse(200, {'success': true, 'data': []});
-      });
-      SharedPreferences.setMockInitialValues({});
-      await Nimvello.boot(
-        config: const NimvelloConfig(
-          appName: 'Test',
-          apiBaseUrl: 'https://example.test',
-          notifications: NotificationConfig(
-            provider: PushProvider.none,
-            requestPermissionAfterLogin: true,
-          ),
-        ),
-        storage: await _storage(),
-        api: api,
-        pushAdapter: NoopPushAdapter(
-          permissionGranted: true,
-          token: 'push-token',
-        ),
-        localAdapter: FakeLocalNotificationAdapter(),
-        deferStartup: false,
-      );
-
-      await Nimvello.login({
-        'email': 'admin@example.test',
-        'password': 'secret',
-      });
-
-      expect(Nimvello.auth.check, isTrue);
-      expect(Nimvello.notify.initialized.value, isTrue);
-      expect(tokenRequests, ['POST']);
-
-      await Nimvello.logout();
-
-      expect(Nimvello.auth.check, isFalse);
-      expect(Nimvello.notify.initialized.value, isFalse);
-      expect(tokenRequests, ['POST', 'DELETE']);
-    },
-  );
-
   test('logout coordinator is idempotent and clears local session after remote failure', () async {
     var logoutRequests = 0;
     final api = await _apiService((options) {
@@ -752,10 +557,6 @@ void main() {
       config: const NimvelloConfig(
         appName: 'Test',
         apiBaseUrl: 'https://example.test',
-        notifications: NotificationConfig(
-          enabled: false,
-          provider: PushProvider.none,
-        ),
       ),
       plugins: [plugin],
     );
@@ -778,10 +579,6 @@ void main() {
         config: const NimvelloConfig(
           appName: 'Test',
           apiBaseUrl: 'https://example.test',
-          notifications: NotificationConfig(
-            enabled: false,
-            provider: PushProvider.none,
-          ),
         ),
         plugins: [_FakePlugin(), _FakePlugin()],
       ),
@@ -797,10 +594,6 @@ void main() {
       config: const NimvelloConfig(
         appName: 'Test',
         apiBaseUrl: 'https://example.test',
-        notifications: NotificationConfig(
-          enabled: false,
-          provider: PushProvider.none,
-        ),
       ),
       plugins: [plugin],
     );
@@ -812,97 +605,6 @@ void main() {
 
     expect(plugin.built, isTrue);
     expect(instance, isA<_LazyFakeService>());
-  });
-
-  test('boot wires a custom localAdapter into NimvelloNotify', () async {
-    SharedPreferences.setMockInitialValues({});
-    final fakeLocalAdapter = _FakeLocalNotificationAdapter();
-
-    await Nimvello.boot(
-      config: const NimvelloConfig(
-        appName: 'Test',
-        apiBaseUrl: 'https://example.test',
-        notifications: NotificationConfig(
-          enabled: true,
-          provider: PushProvider.none,
-        ),
-      ),
-      localAdapter: fakeLocalAdapter,
-    );
-
-    // One registration, under the contract.
-    expect(Get.find<NotificationService>(), same(Nimvello.notify));
-    expect(Nimvello.notify, isA<NimvelloNotify>());
-    expect(Get.isRegistered<NimvelloNotify>(), isFalse);
-
-    await Nimvello.notify.initForUser();
-    await Nimvello.notify.showLocal(title: 'Hello', body: 'World');
-    await Nimvello.notify.scheduleLocal(
-      id: 'reminder_1',
-      title: 'Reminder',
-      body: 'Submit',
-      dateTime: DateTime.now().add(const Duration(hours: 1)),
-    );
-
-    expect(fakeLocalAdapter.initCalled, isTrue);
-    expect(fakeLocalAdapter.shownTitles, ['Hello']);
-    expect(fakeLocalAdapter.scheduledIds, contains('reminder_1'));
-
-    await Nimvello.notify.cancelLocal('reminder_1');
-    expect(fakeLocalAdapter.cancelledIds, contains('reminder_1'));
-  });
-
-  test('boot uses the adapters among its plugins', () async {
-    SharedPreferences.setMockInitialValues({});
-    final local = _LocalAdapterPlugin();
-    final push = _PushAdapterPlugin();
-    Future<void> boot({PushAdapter? pushAdapter}) => Nimvello.boot(
-      config: const NimvelloConfig(
-        appName: 'Test',
-        apiBaseUrl: 'https://example.test',
-      ),
-      pushAdapter: pushAdapter,
-      plugins: [_FakePlugin(), local, push],
-    );
-
-    await boot();
-    expect((Nimvello.notify as NimvelloNotify).localAdapter, same(local));
-    expect((Nimvello.notify as NimvelloNotify).pushAdapter, same(push));
-    expect(Nimvello.plugins, hasLength(3));
-
-    await Nimvello.reset();
-    final named = NoopPushAdapter();
-    await boot(pushAdapter: named);
-    expect((Nimvello.notify as NimvelloNotify).pushAdapter, same(named));
-  });
-
-  test('an adapter that fails to start does not stop the rest', () async {
-    final auth = await _authService();
-    final permission = AuthPermissionService(auth: auth);
-    final service = NimvelloNotify(
-      repository: FakeNotificationRepository([
-        AppNotification(
-          id: 'one',
-          type: 'users.created',
-          title: 'User created',
-          body: 'A user was created',
-          createdAt: DateTime(2026, 1, 1),
-        ),
-      ]),
-      pushAdapter: _BrokenPushAdapter(),
-      localAdapter: FakeLocalNotificationAdapter(),
-      auth: auth,
-      feature: FeatureService(permissionCheck: permission.can),
-      permission: permission,
-      nav: NimvelloNav(),
-      config: const NotificationConfig(provider: PushProvider.none),
-    );
-
-    await service.initForUser();
-
-    expect(service.initialized.value, isTrue);
-    expect(service.notifications, hasLength(1));
-    expect(service.pushToken.value, isNull);
   });
 
   test('storage insecure fallback persists token to prefs when opted in', () async {
@@ -1032,82 +734,6 @@ class _ThrowingSecureStorage extends FlutterSecureStorage {
   }) async => _boom();
 }
 
-/// Records every call made through it, proving [Nimvello.boot]'s `localAdapter`
-/// parameter is actually threaded into the registered [NimvelloNotify]
-/// instead of the hardcoded in-memory default.
-class _FakeLocalNotificationAdapter implements LocalNotificationAdapter {
-  bool initCalled = false;
-  final List<String> shownTitles = [];
-  final List<String> scheduledIds = [];
-  final List<String> cancelledIds = [];
-
-  @override
-  Future<void> init() async {
-    initCalled = true;
-  }
-
-  @override
-  Future<void> show({
-    String? id,
-    required String title,
-    required String body,
-    Map<String, dynamic> payload = const {},
-    List<LocalNotificationAction> actions = const [],
-    bool silent = false,
-  }) async {
-    shownTitles.add(title);
-  }
-
-  @override
-  Future<void> schedule({
-    required String id,
-    required String title,
-    required String body,
-    required DateTime dateTime,
-    Map<String, dynamic> payload = const {},
-  }) async {
-    scheduledIds.add(id);
-  }
-
-  @override
-  Future<void> cancel(String id) async {
-    cancelledIds.add(id);
-  }
-
-  @override
-  Future<void> cancelAll() async {
-    cancelledIds.add('*all*');
-  }
-}
-
-class _LocalAdapterPlugin extends _FakeLocalNotificationAdapter
-    implements NimvelloPlugin {
-  @override
-  String get name => 'local';
-
-  @override
-  Future<void> register(NimvelloContext context) async {}
-
-  @override
-  Future<void> afterFirstFrame(NimvelloContext context) async {}
-}
-
-class _PushAdapterPlugin extends NoopPushAdapter implements NimvelloPlugin {
-  @override
-  String get name => 'push';
-
-  @override
-  Future<void> register(NimvelloContext context) async {}
-
-  @override
-  Future<void> afterFirstFrame(NimvelloContext context) async {}
-}
-
-class _BrokenPushAdapter extends NoopPushAdapter {
-  @override
-  Future<void> init() async => throw StateError('No Firebase app');
-}
-
 class _FakeService {}
 
 class _FakePlugin extends NimvelloPlugin {
@@ -1150,32 +776,6 @@ class _RequestPlugin extends NimvelloPlugin {
       error = e;
     }
   }
-}
-
-class _RefusingNotificationRepository extends FakeNotificationRepository {
-  @override
-  Future<void> unregisterDeviceToken({required String token}) async =>
-      throw const ApiException(message: 'Unauthenticated.', statusCode: 401);
-}
-
-class _SlowNotificationRepository extends FakeNotificationRepository {
-  final asked = Completer<void>();
-  final answer = Completer<List<NotificationPayload>>();
-
-  @override
-  Future<List<NotificationPayload>> index() {
-    if (!asked.isCompleted) asked.complete();
-    return answer.future;
-  }
-}
-
-class _RecordingPushAdapter extends NoopPushAdapter {
-  _RecordingPushAdapter() : super(permissionGranted: true, token: 'push-token');
-
-  bool deleted = false;
-
-  @override
-  Future<void> deleteToken() async => deleted = true;
 }
 
 class _LazyFakeService {}

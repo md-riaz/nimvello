@@ -155,7 +155,6 @@ void main() {
           config: NimvelloConfig(
             appName: 'Test',
             apiBaseUrl: 'http://localhost',
-            notifications: const NotificationConfig(enabled: false),
             errorFormatter: (failure) =>
                 failure is TimeoutFailure ? 'Slow today.' : null,
           ),

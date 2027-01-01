@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
 import 'package:nimvello_app_updates/nimvello_app_updates.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
@@ -105,7 +106,6 @@ Future<void> _start(List<String> args) async {
     config: const NimvelloConfig(
       appName: 'Nimvello Desktop Readiness',
       apiBaseUrl: 'http://localhost',
-      notifications: NotificationConfig(enabled: false),
     ),
     plugins: [
       NimvelloDbPlugin.fromSchema(readinessDbSchema),
@@ -131,7 +131,7 @@ Future<void> _start(List<String> args) async {
   final desktop = Get.find<DesktopService>();
 
   // The app has no users and no server, so it uses the local notification
-  // contract itself instead of `Nimvello.notify`.
+  // contract itself instead of the notifications plugin.
   final notifications =
       Platform.isWindows || Platform.isMacOS || Platform.isLinux
       ? LocalNotificationsAdapter()

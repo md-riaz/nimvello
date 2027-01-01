@@ -1549,7 +1549,7 @@ void main() {
     },
   );
 
-  test('a new app asks for no notifications until they are added', () async {
+  test('a new app has no notifications until they are added', () async {
     final temp = Directory.systemTemp.createTempSync('nimvello_notify_');
     addTearDown(() => temp.deleteSync(recursive: true));
     final cli = '${Directory.current.path}/bin/nimvello_cli.dart';
@@ -1565,15 +1565,20 @@ void main() {
       ], workingDirectory: temp.path);
       expect(created.exitCode, 0, reason: '${created.stderr}');
       final main = File('${temp.path}/$name/lib/main.dart');
-      expect(main.readAsStringSync(), contains('(enabled: false)'));
+      final pubspec = File('${temp.path}/$name/pubspec.yaml');
+      expect(main.readAsStringSync(), isNot(contains('Notification')));
+      expect(pubspec.readAsStringSync(), isNot(contains('notifications')));
 
       final added = await Process.run(Platform.resolvedExecutable, [
         cli,
         ...command,
       ], workingDirectory: '${temp.path}/$name');
       expect(added.exitCode, 0, reason: '${added.stderr}');
-      expect(added.stdout, contains('Turned notifications on'));
-      expect(main.readAsStringSync(), isNot(contains('NotificationConfig')));
+      expect(
+        main.readAsStringSync(),
+        contains('NimvelloNotificationsPlugin()'),
+      );
+      expect(pubspec.readAsStringSync(), contains('nimvello_notifications:'));
     }
   });
 
@@ -1757,9 +1762,11 @@ void main() {
 
     final app = Directory('${temp.path}/app')..createSync();
     Directory('${app.path}/lib').createSync();
-    const booted =
-        '      // `nimvello make:notifications` and the push packages turn this on.\n'
-        '      notifications: NotificationConfig(enabled: false),\n';
+    // Declared and wired, so no command has to run `flutter pub get`.
+    const booted = 'void main() => NimvelloNotificationsPlugin();\n';
+    File('${app.path}/pubspec.yaml').writeAsStringSync(
+      'name: demo\ndependencies:\n  nimvello_notifications: ^0.1.0\n',
+    );
     final main = File('${app.path}/lib/main.dart')..writeAsStringSync(booted);
     for (final rejected in [
       ['make:notifications', 'extra'],
@@ -1778,7 +1785,7 @@ void main() {
     final local = await runCli(<String>['install:push', '--local']);
     expect(local.exitCode, 0, reason: local.stderr.toString());
 
-    expect(main.readAsStringSync(), isEmpty);
+    expect(main.readAsStringSync(), booted);
     final edited = [
       'lib/app/modules/notifications/pages/notifications_page.dart',
       'web/firebase-messaging-sw.js',
@@ -2637,22 +2644,27 @@ Future<void> main() async {
     expect(output, contains('Wired FcmAdapter() into Nimvello.boot().'));
     expect(output, contains('flutterfire configure'));
     expect(output, contains('Firebase.initializeApp'));
+    expect(
+      File('${app.path}/pubspec.yaml').readAsStringSync(),
+      contains('nimvello_notifications:'),
+    );
 
     final main = mainFile.readAsStringSync();
     expect(
       main,
       contains(
         'plugins: [FcmAdapter(), LocalNotificationsAdapter(), '
-        'NimvelloOfflinePlugin()]',
+        'NimvelloNotificationsPlugin(), NimvelloOfflinePlugin()]',
       ),
     );
     expect(main, contains("import 'package:nimvello_fcm/nimvello_fcm.dart';"));
 
-    // An app from before keeps its named argument.
-    const named = 'void main() => Nimvello.boot(pushAdapter: FcmAdapter());\n';
-    mainFile.writeAsStringSync(named);
+    // An app that creates the plugins itself keeps its own wiring.
+    const own =
+        'final plugins = [NimvelloNotificationsPlugin(), FcmAdapter()];\n';
+    mainFile.writeAsStringSync(own);
     await install('nimvello_fcm');
-    expect(mainFile.readAsStringSync(), named);
+    expect(mainFile.readAsStringSync(), own);
   });
 
   test('install command wires a package into a generated app', () async {
@@ -3037,7 +3049,7 @@ dependencies:
   nimvello_offline: ^0.1.0
   nimvello_db: ^2.0.0
 ''');
-        expect(warnings.join('\n'), contains('no concrete adapter'));
+        expect(warnings.join('\n'), isNot(contains('nimvello_notifications')));
         expect(warnings.join('\n'), contains('nimvello_db constraint'));
         expect(
           doctorPackageWarnings('dependencies:\n  nimvello_offline: ^0.1.0\n')
@@ -3086,12 +3098,30 @@ dependencies:
 void main() {
   final desktop = DesktopCoordinator();
   Firebase.initializeApp();
-  Nimvello.boot(plugins: [NimvelloDbPlugin(databaseName: 'app'), NimvelloOfflinePlugin(), LocalNotificationsAdapter()],
-    pushAdapter: FcmAdapter());
+  Nimvello.boot(plugins: [
+    NimvelloDbPlugin(databaseName: 'app'),
+    NimvelloOfflinePlugin(),
+    NimvelloNotificationsPlugin(),
+    LocalNotificationsAdapter(),
+    FcmAdapter(),
+  ]);
 }
 ''',
       );
       expect(warnings, isEmpty);
+    });
+
+    test('warns about an adapter that no plugin uses', () {
+      final warnings = doctorPackageWarnings(
+        'dependencies:\n  nimvello_local_notifications: ^0.1.0\n',
+        mainContent:
+            'void main() => Nimvello.boot(plugins: '
+            '[LocalNotificationsAdapter()]);\n',
+      );
+      expect(
+        warnings.join('\n'),
+        contains('nimvello install nimvello_notifications'),
+      );
     });
 
     Future<ProcessResult> runDoctor(String workingDirectory) {
@@ -3109,7 +3139,6 @@ void main() {
       expect(result.exitCode, 0, reason: result.stderr.toString());
       final output = result.stdout.toString();
       expect(output, isNot(contains('is declared but')));
-      expect(output, isNot(contains('no concrete adapter')));
     });
 
     test(

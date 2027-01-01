@@ -7,7 +7,8 @@ import 'flutter_local_notifications_client.dart';
 import 'local_notifications_client.dart';
 
 /// A [LocalNotificationAdapter] backed by `flutter_local_notifications`,
-/// installed with `Nimvello.boot(plugins: [LocalNotificationsAdapter()])`.
+/// installed with
+/// `Nimvello.boot(plugins: [NimvelloNotificationsPlugin(), LocalNotificationsAdapter()])`.
 ///
 /// `flutter_local_notifications` requires integer notification ids. This
 /// adapter derives one from the string id with a stable 32-bit FNV-1a hash

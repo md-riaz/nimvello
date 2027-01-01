@@ -98,7 +98,12 @@ extension ListObs<E> on List<E> {
 
   final nimvelloLib = Directory.fromUri(workspace.uri.resolve('nimvello/lib/'))
     ..createSync(recursive: true);
-  File.fromUri(nimvelloLib.uri.resolve('nimvello.dart')).writeAsStringSync('''
+  File.fromUri(
+    nimvelloLib.uri.resolve('nimvello.dart'),
+  ).writeAsStringSync("export 'package:nimvello_core/nimvello_core.dart';\n");
+  final coreLib = Directory.fromUri(workspace.uri.resolve('nimvello_core/lib/'))
+    ..createSync(recursive: true);
+  File.fromUri(coreLib.uri.resolve('nimvello_core.dart')).writeAsStringSync('''
 abstract interface class PermissionService {
   bool can(String permission);
 }
@@ -126,6 +131,12 @@ abstract interface class PermissionService {
             {
               'name': 'nimvello',
               'rootUri': workspace.uri.resolve('nimvello/').toString(),
+              'packageUri': 'lib/',
+              'languageVersion': '3.11',
+            },
+            {
+              'name': 'nimvello_core',
+              'rootUri': workspace.uri.resolve('nimvello_core/').toString(),
               'packageUri': 'lib/',
               'languageVersion': '3.11',
             },
