@@ -41,18 +41,23 @@ class NotificationRemoteDataSource {
     );
   }
 
+  // An answer that is no list is a failure, not an empty inbox.
   List<NotificationPayload> _parseNotifications(Object? value) {
     final items = switch (value) {
+      null => const <Object?>[],
       List() => value,
       {'data': final List data} => data,
       {'notifications': final List notifications} => notifications,
-      _ => const <Object?>[],
+      _ => throw const FormatException('Not a list of notifications'),
     };
 
     final parse = config.notificationParser ?? AppNotification.fromJson;
     return items
-        .whereType<Map>()
-        .map((item) => parse(Map<String, dynamic>.from(item)))
+        .map(
+          (item) => item is Map
+              ? parse(Map<String, dynamic>.from(item))
+              : throw const FormatException('Not a notification'),
+        )
         .toList(growable: false);
   }
 

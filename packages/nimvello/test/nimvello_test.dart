@@ -424,8 +424,9 @@ void main() {
     );
     await service.initForUser();
 
-    await expectLater(service.disposeForUser(), throwsA(isA<ApiException>()));
+    await service.disposeForUser();
 
+    expect(service.lastFailure.value!.operation, NotificationOperation.signOut);
     expect(push.deleted, isTrue);
     expect(push.disposed, isTrue);
     expect(service.initialized.value, isFalse);

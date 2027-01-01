@@ -224,6 +224,19 @@ The members that an app uses on `Nimvello.notify` are unchanged: the observable 
 
 `Nimvello.boot(notify:)` replaces the service. Tests can pass a `FakeNotificationService`, see [Testing notifications](../notifications.md#testing).
 
+## Notification failures
+
+Failures of notifications were only printed. See [Failures](../notifications.md#failures).
+
+| Before | After |
+|---|---|
+| `await Nimvello.notify.fetch()` completes when the load fails | It throws a `NimvelloFailure`. Call it in `run()`, or catch it. The same goes for `markAsRead`, `markAllAsRead` and `registerDeviceToken` |
+| `requestPermission`, `showLocal`, `scheduleLocal`, `cancelLocal` and `cancelAllLocal` throw the plugin's error | They throw a `NimvelloFailure` with it as the `cause`. An `Error` is thrown as it is |
+| `disposeForUser` of a `NimvelloNotify` throws when the server or the adapter fails | It completes; the failure is in `lastFailure` |
+| `implements NotificationService` | Add `Rxn<NotificationFailure> get lastFailure` |
+| An answer of the notifications endpoint that is not a list, or holds something else than objects, loads an empty or shorter list | It is a failure. Answer a list, or an object with it under `data` or `notifications` |
+| `NotificationsPage` from `nimvello make:notifications` | It keeps working, but a failed load or mark is then an unhandled error: run `nimvello make:notifications --force`, or catch it in your page |
+
 ## Local notifications
 
 `LocalNotificationAdapter` is the one local notification contract. `NimvelloNativeNotifications`, `FlutterLocalNotificationsNativeAdapter`, `FakeNativeNotifications`, `NativeNotificationsCompat` and their models are removed.

@@ -120,6 +120,8 @@ await Nimvello.notify.markAllAsRead();
 expect(notify.unreadCount.value, 0);
 ```
 
+Set `notify.failure` to a `NimvelloFailure` to test how a screen handles one: the actions then throw it.
+
 `boot` and the login start the service only when `NotificationConfig.enabled` is true. The config of `testBoot` turns it off, so pass a `config:` to test that start.
 
 ## Permission, taps and tokens
@@ -131,6 +133,29 @@ A tap on a push or local notification goes to `onNotificationTap` when you pass 
 `showLocal` also takes an `id` that replaces a shown notification, `actions` and `silent`. Presses of actions arrive in `Nimvello.notify.localActions`. A local notification belongs to the user who showed it: see [Which user gets it](packages/local-notifications.md#which-user-gets-it).
 
 A notification is marked as read at once, and as unread again when the server does not confirm it.
+
+## Failures
+
+An action that the app calls (`fetch`, `markAsRead`, `markAllAsRead`, `registerDeviceToken`, `requestPermission`, `showLocal`, `scheduleLocal`, `cancelLocal`, `cancelAllLocal`) throws a [`NimvelloFailure`](packages/core.md#failures-and-results) when it fails, so run it like any other work:
+
+```dart
+await run(Nimvello.notify.markAllAsRead);
+```
+
+`requestPermission` answering `false` is not a failure: the permission was refused. A `payload` that cannot be stored as JSON is a bug and throws the `Error` as it is.
+
+`initForUser`, `initLocal` and `disposeForUser` go on instead of throwing. What fails there, and in the work that messages, taps and new device tokens start, is in `Nimvello.notify.lastFailure`, a `NotificationFailure` with the `NotificationOperation` and the `NimvelloFailure`:
+
+```dart
+ever(Nimvello.notify.lastFailure, (NotificationFailure? problem) {
+  if (problem == null) return;
+  log('${problem.operation.name}: ${problem.failure.cause}');
+});
+```
+
+Boot starts the notifications after the first frame, so read `lastFailure.value` too when you subscribe late. It is cleared at logout.
+
+A `boot(notify:)` replacement that throws from `initForUser` or `disposeForUser` does not stop the login or logout; the error goes to `FlutterError.onError`.
 
 Adapters of your own can add optional interfaces: `PushTokenRefreshSource` (a replaced device token is registered), `LocalNotificationActivationSource` (taps are routed and actions reach `localActions`) and `LocalNotificationPermissionRequester` (asks apart from `init()`). Make `onMessage` and `onMessageOpenedApp` readable before `init()`, so that nothing `init()` delivers is lost.
 

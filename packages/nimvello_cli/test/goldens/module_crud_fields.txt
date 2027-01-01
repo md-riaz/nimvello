@@ -706,7 +706,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 97dc466d7c70a316  .ai/architecture.md
 22e0d0bf7a390c3c  .ai/conventions.md
 dc7e431fccd9d6ba  .ai/module-map.json
-930b2aa9fc32c606  .ai/notifications.md
+372a05537690d46e  .ai/notifications.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md

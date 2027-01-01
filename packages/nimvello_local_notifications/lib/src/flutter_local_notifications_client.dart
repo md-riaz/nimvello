@@ -207,35 +207,29 @@ class FlutterLocalNotificationsClient
   @override
   Future<bool> requestPermission() async {
     var refused = false;
-    try {
-      refused |=
-          await _plugin
-              .resolvePlatformSpecificImplementation<
-                AndroidFlutterLocalNotificationsPlugin
-              >()
-              ?.requestNotificationsPermission() ==
-          false;
-    } catch (_) {}
+    refused |=
+        await _plugin
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >()
+            ?.requestNotificationsPermission() ==
+        false;
 
-    try {
-      refused |=
-          await _plugin
-              .resolvePlatformSpecificImplementation<
-                IOSFlutterLocalNotificationsPlugin
-              >()
-              ?.requestPermissions(alert: true, badge: true, sound: true) ==
-          false;
-    } catch (_) {}
+    refused |=
+        await _plugin
+            .resolvePlatformSpecificImplementation<
+              IOSFlutterLocalNotificationsPlugin
+            >()
+            ?.requestPermissions(alert: true, badge: true, sound: true) ==
+        false;
 
-    try {
-      refused |=
-          await _plugin
-              .resolvePlatformSpecificImplementation<
-                MacOSFlutterLocalNotificationsPlugin
-              >()
-              ?.requestPermissions(alert: true, badge: true, sound: true) ==
-          false;
-    } catch (_) {}
+    refused |=
+        await _plugin
+            .resolvePlatformSpecificImplementation<
+              MacOSFlutterLocalNotificationsPlugin
+            >()
+            ?.requestPermissions(alert: true, badge: true, sound: true) ==
+        false;
     return !refused;
   }
 

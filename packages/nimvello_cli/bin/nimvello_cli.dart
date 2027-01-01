@@ -4060,7 +4060,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
   @override
   void initState() {
     super.initState();
-    Nimvello.notify.fetch();
+    _fetch();
+  }
+
+  Future<void> _fetch() => _report(Nimvello.notify.fetch);
+
+  /// Tells the user when [action] fails.
+  Future<void> _report(Future<void> Function() action) async {
+    try {
+      await action();
+    } on NimvelloFailure catch (failure) {
+      Nimvello.feedback.error(failure.message);
+    }
   }
 
   @override
@@ -4072,13 +4083,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
           const NotificationBadge(child: Icon(Icons.notifications)),
           IconButton(
             tooltip: 'Mark all read',
-            onPressed: Nimvello.notify.markAllAsRead,
+            onPressed: () => _report(Nimvello.notify.markAllAsRead),
             icon: const Icon(Icons.done_all),
           ),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: Nimvello.notify.fetch,
+        onRefresh: _fetch,
         child: Obx(() {
           final items = Nimvello.notify.notifications.toList();
           if (items.isEmpty) {
@@ -4172,6 +4183,9 @@ Adapters come from packages: `nimvello_fcm` for push and
 A class that uses notifications takes a `NotificationService` in its
 constructor. Its tests pass a `FakeNotificationService` from
 `package:nimvello/testing.dart`.
+
+Actions such as `fetch` and `markAllAsRead` throw a `NimvelloFailure`: call them
+in `run()`. What fails with no caller is in `Nimvello.notify.lastFailure`.
 
 Rules:
 

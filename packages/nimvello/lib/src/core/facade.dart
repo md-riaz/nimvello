@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart'
+    show ErrorDescription, FlutterError, FlutterErrorDetails;
 import 'package:flutter/widgets.dart'
     show Locale, WidgetsBinding, WidgetsFlutterBinding, debugPrint;
 import 'package:get/get.dart';
@@ -569,8 +571,9 @@ class Nimvello {
             await Get.find<NotificationService>().initForUser(
               prompt: n.requestPermissionAfterLogin,
             );
-          } catch (_) {
-            // Notification init failure must not block/fail the primary login flow.
+          } catch (error, stackTrace) {
+            // Only a replacement throws here; it must not fail the login.
+            _reportNotificationError(error, stackTrace, 'while starting');
           }
         }
       },
@@ -711,10 +714,23 @@ Future<void> _disposeNotificationsForLogout() async {
 
   try {
     await Get.find<NotificationService>().disposeForUser();
-  } catch (error) {
-    // Notification runtime may be absent or partly initialized.
-    debugPrint('Notifications were not fully stopped at logout: $error');
+  } catch (error, stackTrace) {
+    // Only a replacement throws here; it must not stop the logout.
+    _reportNotificationError(error, stackTrace, 'while stopping at logout');
   }
+}
+
+/// Hands an error of a notification service that nobody waits for to
+/// `FlutterError.onError`, where an app collects its errors.
+void _reportNotificationError(Object error, StackTrace stack, String context) {
+  FlutterError.reportError(
+    FlutterErrorDetails(
+      exception: error,
+      stack: stack,
+      library: 'nimvello notifications',
+      context: ErrorDescription(context),
+    ),
+  );
 }
 
 Future<void> _cancelUserScopedRequestsForLogout() async {

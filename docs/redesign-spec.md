@@ -105,7 +105,7 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 | 3.1 (done) | `sealed class NimvelloFailure` (network, timeout, unauthorized, validation, server, storage unavailable, unexpected) and `Result<T>` | Every exception maps to one failure; `cause` is kept for logs |
 | 3.2 (done) | `NimvelloController.run` returns `Result<T>`; UI text is derived from the failure and translated | No raw Dio text on screen; the `error.value.isNotEmpty` pattern is gone from code, generators and `AGENTS.md`; concurrent runs do not clear each other |
 | 3.3 (done) ∥ | Media throws typed failures; cancel stays `null`. Denied permission gets its own case | No swallowed error. A screen can tell a denied permission from another failed pick |
-| 3.4 ∥ | Notifications expose failures to the app | No `debugPrint`-only path |
+| 3.4 (done) ∥ | Notifications expose failures to the app | No `debugPrint`-only path |
 
 ### Phase 4: core redesign
 

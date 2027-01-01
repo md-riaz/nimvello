@@ -58,7 +58,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
   @override
   void initState() {
     super.initState();
-    Nimvello.notify.fetch();
+    _fetch();
+  }
+
+  Future<void> _fetch() => _report(Nimvello.notify.fetch);
+
+  /// Tells the user when [action] fails.
+  Future<void> _report(Future<void> Function() action) async {
+    try {
+      await action();
+    } on NimvelloFailure catch (failure) {
+      Nimvello.feedback.error(failure.message);
+    }
   }
 
   @override
@@ -70,13 +81,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
           const NotificationBadge(child: Icon(Icons.notifications)),
           IconButton(
             tooltip: 'Mark all read',
-            onPressed: Nimvello.notify.markAllAsRead,
+            onPressed: () => _report(Nimvello.notify.markAllAsRead),
             icon: const Icon(Icons.done_all),
           ),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: Nimvello.notify.fetch,
+        onRefresh: _fetch,
         child: Obx(() {
           final items = Nimvello.notify.notifications.toList();
           if (items.isEmpty) {
@@ -232,6 +243,9 @@ A class that uses notifications takes a `NotificationService` in its
 constructor. Its tests pass a `FakeNotificationService` from
 `package:nimvello/testing.dart`.
 
+Actions such as `fetch` and `markAllAsRead` throw a `NimvelloFailure`: call them
+in `run()`. What fails with no caller is in `Nimvello.notify.lastFailure`.
+
 Rules:
 
 - Do not store notification state in controllers.
@@ -259,7 +273,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
   @override
   void initState() {
     super.initState();
-    Nimvello.notify.fetch();
+    _fetch();
+  }
+
+  Future<void> _fetch() => _report(Nimvello.notify.fetch);
+
+  /// Tells the user when [action] fails.
+  Future<void> _report(Future<void> Function() action) async {
+    try {
+      await action();
+    } on NimvelloFailure catch (failure) {
+      Nimvello.feedback.error(failure.message);
+    }
   }
 
   @override
@@ -271,13 +296,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
           const NotificationBadge(child: Icon(Icons.notifications)),
           IconButton(
             tooltip: 'Mark all read',
-            onPressed: Nimvello.notify.markAllAsRead,
+            onPressed: () => _report(Nimvello.notify.markAllAsRead),
             icon: const Icon(Icons.done_all),
           ),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: Nimvello.notify.fetch,
+        onRefresh: _fetch,
         child: Obx(() {
           final items = Nimvello.notify.notifications.toList();
           if (items.isEmpty) {
@@ -322,7 +347,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 97dc466d7c70a316  .ai/architecture.md
 22e0d0bf7a390c3c  .ai/conventions.md
 03d5a4caae0f5479  .ai/module-map.json
-930b2aa9fc32c606  .ai/notifications.md
+372a05537690d46e  .ai/notifications.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
@@ -336,7 +361,7 @@ e597ae3ff39e2838  docs/reminders/web.md
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
-d94782f65aee2bd0  lib/app/modules/notifications/pages/notifications_page.dart
+3a2af731bee2739b  lib/app/modules/notifications/pages/notifications_page.dart
 e7ecab8134e209d0  lib/app/modules/notifications/widgets/notification_badge.dart
 6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart

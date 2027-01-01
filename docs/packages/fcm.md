@@ -63,7 +63,7 @@ The first command adds the dependency and puts `FcmAdapter()` into `plugins: [..
 
 3. **Set `provider: PushProvider.fcm`** on `NotificationConfig` (this is already the default, but make it explicit alongside a real adapter).
 
-Without `Firebase.initializeApp()`, or on a platform that Firebase Messaging doesn't support, push does not start. The debug console says why, and the rest of the app works.
+Without `Firebase.initializeApp()`, or on a platform that Firebase Messaging doesn't support, push does not start. `Nimvello.notify.lastFailure` says why (see [Failures](../notifications.md#failures)), and the rest of the app works.
 
 ## Usage
 

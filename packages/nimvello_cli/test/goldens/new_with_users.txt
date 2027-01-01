@@ -90,6 +90,9 @@ A class that uses notifications takes a `NotificationService` in its
 constructor. Its tests pass a `FakeNotificationService` from
 `package:nimvello/testing.dart`.
 
+Actions such as `fetch` and `markAllAsRead` throw a `NimvelloFailure`: call them
+in `run()`. What fails with no caller is in `Nimvello.notify.lastFailure`.
+
 Rules:
 
 - Do not store notification state in controllers.
@@ -594,7 +597,7 @@ fc264d6505ac1ab7  app/.ai/api-contract.md
 97dc466d7c70a316  app/.ai/architecture.md
 22e0d0bf7a390c3c  app/.ai/conventions.md
 54b1044891b18fec  app/.ai/module-map.json
-930b2aa9fc32c606  app/.ai/notifications.md
+372a05537690d46e  app/.ai/notifications.md
 293f36699074458e  app/.ai/project-context.md
 11d1fc2c065399fa  app/.ai/tasks.md
 2517e498644ea385  app/AGENTS.md
