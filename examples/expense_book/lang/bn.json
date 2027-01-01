@@ -9,7 +9,11 @@
     "refresh": "রিফ্রেশ",
     "untitled": "নামহীন",
     "confirm_delete": "এটি মুছে ফেলবেন?",
-    "no_records": "এখনো কিছু নেই।"
+    "no_records": "এখনো কিছু নেই।",
+    "not_saved": "সংরক্ষিত হয়নি",
+    "retry": "আবার চেষ্টা",
+    "discard": "বাতিল করুন",
+    "confirm_discard": "অসংরক্ষিত পরিবর্তনগুলো বাদ দেবেন?"
   },
   "dashboard": {
     "title": "ড্যাশবোর্ড",

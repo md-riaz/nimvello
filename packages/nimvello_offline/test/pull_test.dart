@@ -211,4 +211,74 @@ void main() {
     await pull;
     expect(server.sent, isEmpty);
   });
+
+  group('a refused write', () {
+    Object? refuse(Object? options) => 422;
+
+    Future<Map<String, OutboxEntry>> refused() => todos.watchRefused().first;
+
+    test('of a create stays until it is discarded, with the later ones', () async {
+      server.answer = refuse;
+      await todos.store({'id': 'a', 'title': 'Typed'});
+      await todos.update('a', {'title': 'Typed more'});
+      await pumpEventQueue();
+
+      final entry = (await refused())['a']!;
+      expect(entry.failure!.status, 422);
+      expect(await titles(), ['Typed more']);
+      expect(await todos.outbox.entries(), hasLength(2));
+      expect(todos.outbox.markReported(entry.id), isTrue);
+      expect(todos.outbox.markReported(entry.id), isFalse);
+
+      server.sent.clear();
+      server.answer = (_) => <Object?>[];
+      await todos.discard('a');
+
+      expect(await todos.outbox.entries(), isEmpty);
+      expect(await titles(), isEmpty);
+      // The held update was never sent.
+      expect(server.lines, ['GET /todos']);
+    });
+
+    test('of a create is removed without a connection too', () async {
+      server.answer = refuse;
+      await todos.store({'id': 'a', 'title': 'Typed'});
+      await pumpEventQueue();
+      await setOnline(false);
+
+      await todos.discard('a');
+
+      expect(await titles(), isEmpty);
+      expect(await todos.outbox.entries(), isEmpty);
+    });
+
+    test('of a delete brings the record back when discarded', () async {
+      await todos.table.insert({'id': 'a', 'title': 'Server'});
+      server.answer = refuse;
+      await todos.destroy('a');
+      await pumpEventQueue();
+      expect(await refused(), contains('a'));
+
+      server.answer = (_) => [
+        {'id': 'a', 'title': 'Server'},
+      ];
+      await todos.discard('a');
+
+      expect(await titles(), ['Server']);
+    });
+
+    test('is to be told again after a retry', () async {
+      server.answer = refuse;
+      await todos.store({'id': 'a', 'title': 'Typed'});
+      await pumpEventQueue();
+      final id = (await refused())['a']!.id;
+      expect(todos.outbox.markReported(id), isTrue);
+
+      await todos.outbox.retry(id);
+      await pumpEventQueue();
+
+      expect((await refused())['a']!.id, id);
+      expect(todos.outbox.markReported(id), isTrue);
+    });
+  });
 }

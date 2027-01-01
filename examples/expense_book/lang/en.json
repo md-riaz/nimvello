@@ -9,7 +9,11 @@
     "refresh": "Refresh",
     "untitled": "Untitled",
     "confirm_delete": "Delete this record?",
-    "no_records": "No records found."
+    "no_records": "No records found.",
+    "not_saved": "Not saved",
+    "retry": "Retry",
+    "discard": "Discard",
+    "confirm_discard": "Discard the changes that are not saved?"
   },
   "dashboard": {
     "title": "Dashboard",

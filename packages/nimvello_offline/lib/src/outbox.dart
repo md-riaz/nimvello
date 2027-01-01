@@ -70,6 +70,9 @@ class Outbox extends GetxService {
   /// Whose data was on the device at the start, see [moveLegacyQueue].
   final ({String? userId})? _storedData;
 
+  /// The refusals that [markReported] has answered for.
+  final _reported = <String>{};
+
   /// Goes up with every [commit], so that `OfflineFirstRepository.pull` can
   /// tell whether one was made while the server answered.
   int get revision => _revision;
@@ -230,9 +233,14 @@ class Outbox extends GetxService {
         }());
       });
 
+  /// Whether the refusal of the write [id] is still to be told to the user.
+  /// Answers `true` once, and again after a [retry] of it.
+  bool markReported(String id) => _reported.add(id);
+
   /// Sends a refused write again, under the same id.
   Future<void> retry(String id) async {
     await (await _open()).markPending(id, _owner);
+    _reported.remove(id);
     if (_online) unawaited(flush());
   }
 
@@ -241,6 +249,22 @@ class Outbox extends GetxService {
   Future<void> discard(String id) async {
     await (await _open()).discard(id, _owner);
     if (_online) unawaited(flush());
+  }
+
+  /// Gives up on every write of [record]: the refused one and those that it
+  /// holds back. Nothing is sent in between, so a held write can't reach the
+  /// server without the one before it. Answers the writes it deleted.
+  Future<List<OutboxEntry>> discardRecord(String record) async {
+    final table = await _open();
+    final owner = _owner;
+    return table.db.transaction(() async {
+      final removed = [
+        for (final entry in await table.entries(owner))
+          if (entry.op.record == record) entry,
+      ];
+      await table.discardRecord(record, owner);
+      return removed;
+    });
   }
 
   /// Sends the pending writes, oldest first, one at a time. A call while that

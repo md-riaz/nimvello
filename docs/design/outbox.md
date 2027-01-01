@@ -39,6 +39,11 @@ await outbox.commit(
 Stream<List<OutboxEntry>> outbox.watch({OutboxState? state});
 Future<void> outbox.retry(String id);
 Future<void> outbox.discard(String id);
+Future<List<OutboxEntry>> outbox.discardRecord(String record);
+bool outbox.markReported(String id);
+
+Stream<Map<String, OutboxEntry>> repository.watchRefused(); // by record id
+Future<void> repository.discard(ID id);
 ```
 
 `local` and the insert commit together or not at all. With a session, the transaction runs inside `SessionHandle.commit`, so a closed session cannot add a write.
@@ -58,6 +63,8 @@ One flush at a time, oldest `seq` first, only rows of the signed-in owner (or gu
 
 - A `failed` row holds back later rows with the same `record`. Other records continue.
 - `pull()` does not overwrite a record that has any row, pending or failed. `discard` deletes the row only; the next `pull()` restores the server's version.
+- A refused write is never discarded by itself, as that would lose the input of a refused create. `repository.discard` deletes all rows of the record in one statement, so a held write is not sent against a record that was never created, removes the local row if the create was among them, and pulls.
+- `markReported` answers once per refusal of an app run, and again after `retry`.
 - A 401 that ends the session, answering the first write of the sending that follows an online sign-in, marks it `failed`, so it cannot end every new session.
 - A 401 that did not end the session because its token was replaced meanwhile is tried once more at once.
 - A 401 for a `userScoped: false` write marks it `failed`: no session token can change the answer.

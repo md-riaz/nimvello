@@ -1156,7 +1156,7 @@ void _makeModule(List<String> raw) {
       if (crud || form)
         'pages/${name}_form_page.dart': _withIds(
           offline,
-          _smallFormPage(name, className, title),
+          _smallFormPage(name, className, title, offline: offline),
         ),
       if (crud)
         'pages/${name}_show_page.dart': _withIds(
@@ -3455,25 +3455,32 @@ ${offline ? '''
   /// Sends the changes that wait, and brings the server's records.
   Future<Result<void>> pull() => run(repository.pull);
 
-  /// Says that the server refused a change, now or earlier, and gives the change
-  /// up, so that the next pull brings the server's version back.
+  /// The refused change of each record that has one, by the record's id.
+  Stream<Map<String, OutboxEntry>> watchRefused() => repository.watchRefused();
+
+  /// Says that the server refused a change, once for each. The change stays
+  /// until the user retries or discards it.
   void reportRefused() {
-    final reported = <String>{};
-    listenStream(repository.outbox.watch(state: OutboxState.failed), (failed) {
-      for (final entry in failed) {
-        final ours = entry.op.record?.startsWith('$name/') ?? false;
-        if (!ours || !reported.add(entry.id)) continue;
+    listenStream(watchRefused(), (refused) {
+      for (final entry in refused.values) {
+        if (!repository.outbox.markReported(entry.id)) continue;
         Nimvello.feedback.error(entry.failure!.message);
-        repository.outbox.discard(entry.id);
       }
     });
   }
+
+  Future<Result<void>> retry(OutboxEntry entry) {
+    return run(() => repository.outbox.retry(entry.id));
+  }
+
+  /// Gives up on the refused change of a record, and on those made after it.
+  Future<Result<void>> discard(String id) => run(() => repository.discard(id));
 ''' : '''
 
   Future<Result<List<${className}Model>>> load() => run(repository.index);
 '''}
   Future<Result<${className}Model>> show(int id) {
-    return run(() => repository.show(id));
+    return run(() => repository.show(id)${offline ? ', reportError: false' : ''});
   }
 
   Future<Result<${className}Model>> create(Map<String, dynamic> data) {
@@ -3539,11 +3546,16 @@ String _smallIndexPage(
   return _substitute(result, appBar, '$appBar, actions: [$button]');
 }
 
-String _smallFormPage(String name, String className, String title) =>
+String _smallFormPage(
+  String name,
+  String className,
+  String title, {
+  bool offline = false,
+}) =>
     '''import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart'
-    show Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
-
+    show ${offline ? 'ConfirmationRequest, ' : ''}Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
+${offline ? "import 'package:nimvello_offline/nimvello_offline.dart' show OutboxEntry;\n" : ''}
 import '../${name}_controller.dart';
 import '../${name}_model.dart';
 import '../${name}_module.dart';
@@ -3561,11 +3573,15 @@ class ${className}FormPage extends StatefulWidget {
 
 class _${className}FormPageState extends State<${className}FormPage> {
   final _data = <String, dynamic>{};
-  Future<Result<${className}Model>>? _item;
+  Future<Result<${className}Model>>? _item;${offline ? '''
+
+  late final Stream<Map<String, OutboxEntry>> _refused;''' : ''}
 
   @override
   void initState() {
-    super.initState();
+    super.initState();${offline ? '''
+
+    _refused = widget.controller.watchRefused();''' : ''}
     final id = widget.id;
     if (id != null) _item = widget.controller.show(id);
   }
@@ -3589,14 +3605,81 @@ class _${className}FormPageState extends State<${className}FormPage> {
       Nimvello.nav.off<void>(${className}Routes.index);
     }
   }
+${offline ? '''
 
+  void _leave() {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
+    } else {
+      Nimvello.nav.off<void>(${className}Routes.index);
+    }
+  }
+
+  Future<void> _retry(OutboxEntry entry) async {
+    await widget.controller.retry(entry);
+    if (mounted) _leave();
+  }
+
+  Future<void> _discard(String id) async {
+    final confirmed = await Nimvello.feedback.confirm(
+      ConfirmationRequest(
+        title: 'Discard',
+        message: 'Discard the changes that are not saved?',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Cancel',
+        destructive: true,
+      ),
+    );
+    if (!confirmed || !mounted) return;
+    await widget.controller.discard(id);
+    if (mounted) _leave();
+  }
+
+  /// Why the server refused the change, and what the user can do about it.
+  Widget _notSaved(String id, OutboxEntry entry) {
+    final failure = entry.failure!;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: <Widget>[
+        Text('Not saved', style: Theme.of(context).textTheme.titleLarge),
+        Text(failure.message),
+        for (final MapEntry(key: field, value: messages) in failure.errors.entries)
+          Text('\$field: \${messages.join(' ')}'),
+        const SizedBox(height: 16),
+        OverflowBar(
+          spacing: 8,
+          children: <Widget>[
+            TextButton(onPressed: () => _discard(id), child: const Text('Discard')),
+            FilledButton(onPressed: () => _retry(entry), child: const Text('Retry')),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// [form], unless the server refused a change of the record: a later save
+  /// would wait behind that change for ever.
+  Widget _unlessRefused(Widget form) {
+    final id = widget.id;
+    if (id == null) return form;
+    return StreamBuilder<Map<String, OutboxEntry>>(
+      stream: _refused,
+      builder: (context, snapshot) {
+        final entry = snapshot.data?[id];
+        return entry == null ? form : _notSaved(id, entry);
+      },
+    );
+  }
+''' : ''}
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
     final editing = widget.id != null;
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'Edit $title' : 'Create $title')),
-      body: FutureBuilder<Result<${className}Model>>(
+      body: ${offline ? '_unlessRefused(' : ''}FutureBuilder<Result<${className}Model>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -3631,7 +3714,7 @@ class _${className}FormPageState extends State<${className}FormPage> {
             ),
           );
         },
-      ),
+      )${offline ? ')' : ''},
     );
   }
 }

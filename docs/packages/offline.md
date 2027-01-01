@@ -87,13 +87,23 @@ The user saw "saved", but the server can still refuse the write later, for examp
 ```dart
 listenStream(NimvelloOffline.outbox.watch(state: OutboxState.failed), (failed) {
   for (final entry in failed) {
+    // Answers true once for each refusal, however often the page opens.
+    if (!NimvelloOffline.outbox.markReported(entry.id)) continue;
     Nimvello.feedback.error(entry.failure!.message);
-    unawaited(NimvelloOffline.outbox.discard(entry.id)); // or retry(entry.id)
   }
 });
 ```
 
-`entry.failure` has the `status`, the `message` and the field `errors`. `discard` deletes the write only: the local change stays until the next `pull()` brings the server's version back. Without such a listener, a refused write stays in the database and nothing is shown. The list page of [`make:module --offline`](../scaffolding.md) does this for its own records, see `reportRefused()` in its controller.
+`entry.failure` has the `status`, the `message` and the field `errors`. Don't discard the write there: a refused create would lose what the user typed. Let the user choose:
+
+- `outbox.retry(entry.id)` sends it again.
+- `outbox.discard(entry.id)` deletes this write only. The writes that it held back are sent next, and the local change stays until the next `pull()` brings the server's version back.
+- `outbox.discardRecord(record)` deletes every write of a record without sending one in between.
+- `OfflineFirstRepository.discard(id)` does that and then pulls. Use it for a refused create, whose later writes must not reach a server that never had the record: it also removes the local row, without a connection too.
+
+`OfflineFirstRepository.watchRefused()` gives the refused write of each record of a repository by its id. A later save of such a record waits behind the refused write, so don't offer to edit it before the user has chosen. Without any listener, a refused write stays in the database and nothing is shown.
+
+The pages of [`make:module --offline`](../scaffolding.md) do all this for their own records: the list marks a record as not saved, and the page that would edit it shows the server's message with Retry and Discard instead of the form. A refused delete, whose row is gone, is listed above the table.
 
 ### Your server must apply a write only once
 

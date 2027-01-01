@@ -99,6 +99,12 @@ class OutboxTable {
   Future<void> discard(String id, String? owner) =>
       _write('DELETE FROM $name WHERE id = ? AND $_visible', [id, owner]);
 
+  /// Deletes the rows of [record] that [owner] sees.
+  Future<void> discardRecord(String record, String? owner) => _write(
+    'DELETE FROM $name WHERE record = ? AND $_visible',
+    [record, owner],
+  );
+
   /// Deletes the rows of every user but [keep]. Rows of guests stay.
   Future<void> deleteOwned({String? keep}) => _write(
     'DELETE FROM $name WHERE owner IS NOT NULL'

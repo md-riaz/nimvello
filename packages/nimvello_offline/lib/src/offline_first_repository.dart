@@ -80,6 +80,39 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   /// to pass to [watchQuery].
   QueryBuilder query() => table.query();
 
+  /// The refused write of each record that has one, by the record's id as text,
+  /// now and after every change. The writes that it holds back are not in it.
+  Stream<Map<String, OutboxEntry>> watchRefused() {
+    final prefix = '${table.table}/';
+    return outbox
+        .watch(state: OutboxState.failed)
+        .map(
+          (failed) => {
+            for (final entry in failed)
+              if (entry.op.record case final record?
+                  when record.startsWith(prefix))
+                record.substring(prefix.length): entry,
+          },
+        );
+  }
+
+  /// Gives up on the writes of the record with [id], see
+  /// [Outbox.discardRecord], then [pull]s the server's version. A record whose
+  /// create is among them never reached the server, so it is removed here, also
+  /// without a connection.
+  Future<void> discard(ID id) async {
+    await outbox.open();
+    await table.db.transaction(() async {
+      final removed = await outbox.discardRecord(record(id));
+      if (removed.any(
+        (entry) => entry.op.method == 'POST' && entry.op.path == endpoint,
+      )) {
+        await table.delete(id);
+      }
+    });
+    await pull();
+  }
+
   /// Sends the waiting writes, then makes [table] match the server: adds and
   /// updates the records of [fetch], and deletes the others. A record with a
   /// write in the outbox, waiting or refused, stays as it is here.

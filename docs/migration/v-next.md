@@ -429,7 +429,7 @@ The queue of `nimvello_offline`, one value in storage, is replaced by a table in
 | A plain `api.post` made offline was queued and sent later | It fails with `NetworkFailure`. Use `NimvelloOffline.outbox.commit(local: ..., op: OutboxOp.post(...))` or an `OfflineFirstRepository` |
 | `NimvelloOffline.queue`, `OfflineRequestQueue` | `NimvelloOffline.outbox`, `Outbox` |
 | `queue.pending`, a list of `OfflineRequest` | `await outbox.entries()`, or `outbox.watch()`, of `OutboxEntry`: `request.path` is `entry.op.path` |
-| `NimvelloOfflinePlugin(onRejected: ...)` | A refused write stays as `OutboxState.failed`. Watch it, see [Tell the user](../packages/offline.md#tell-the-user-about-a-refused-write). An offline module made earlier has no such listener; add one |
+| `NimvelloOfflinePlugin(onRejected: ...)` | A refused write stays as `OutboxState.failed`. Watch it, see [Tell the user](../packages/offline.md#tell-the-user-about-a-refused-write). An offline module made earlier has no such listener; add one, and let the user retry or discard instead of discarding in the listener |
 | A refused write was dropped | It is kept until `retry` or `discard`, holds back later writes of its record, and `pull()` leaves the record alone |
 | `excludedPaths`, `shouldQueue`, `unscopedPathsToQueue`, `OfflineQueueInterceptor` | Removed: only what you put into the outbox is sent later |
 | `replayTimeout`, `maxTimeoutRetries` | `Outbox(receiveTimeout:)`; a timeout is retried like a lost connection |

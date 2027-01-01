@@ -24,21 +24,19 @@ class DashboardController extends NimvelloController {
     run(expenses.pull, reportError: false);
   }
 
-  /// Tells the user about a change that the server refused, and gives up on it,
-  /// so that the next pull brings the server's version back.
+  /// Tells the user about a change that the server refused. It stays until the
+  /// user retries or discards it in the list of expenses.
   void _onOutbox(List<OutboxEntry> entries) {
     waiting.value = entries
         .where((entry) => entry.state == OutboxState.pending)
         .length;
     for (final entry in entries) {
-      if (entry.failure case final failure? when _told.add(entry.id)) {
+      if (entry.failure case final failure?
+          when NimvelloOffline.outbox.markReported(entry.id)) {
         Nimvello.feedback.error(failure.message);
-        NimvelloOffline.outbox.discard(entry.id);
       }
     }
   }
-
-  final _told = <String>{};
 
   Future<void> switchLanguage() =>
       Nimvello.setLocale(Nimvello.locale?.languageCode == 'bn' ? 'en' : 'bn');
