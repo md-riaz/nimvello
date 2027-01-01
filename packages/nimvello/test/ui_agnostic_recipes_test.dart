@@ -39,7 +39,7 @@ class _RecordingFeedbackPresenter implements FeedbackPresenter {
 }
 
 void main() {
-  tearDown(Get.reset);
+  tearDown(Nimvello.reset);
 
   Future<void> bootWithPresenter(
     WidgetTester tester,
@@ -47,7 +47,6 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
-    Get.reset();
     await tester.runAsync(
       () => Nimvello.boot(
         config: const NimvelloConfig(

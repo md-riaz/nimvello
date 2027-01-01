@@ -411,6 +411,8 @@ No code changes are needed between platforms — only these two files an app has
 
 ## Testing without a device
 
+`Nimvello.reset()` and a boot that fails close the database the plugin opened. An `executor` that you pass in stays open, so that you can boot with it again.
+
 Pass `NimvelloDbPlugin.inMemory(appSchema)` to `testBoot` for an app's own tests:
 
 ```dart

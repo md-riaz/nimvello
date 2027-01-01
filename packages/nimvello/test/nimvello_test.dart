@@ -25,9 +25,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
-  tearDown(() {
-    Get.reset();
-  });
+  tearDown(Nimvello.reset);
 
   test('validator handles required and email rules', () {
     expect(Nimvello.validator.required(''), isNotNull);
@@ -470,10 +468,12 @@ void main() {
   test(
     'auth lifecycle initializes and disposes notifications when configured',
     () async {
-      var requestIndex = 0;
+      final tokenRequests = <String>[];
       final api = await _apiService((options) {
-        requestIndex += 1;
-        if (requestIndex == 1) {
+        if ('${options.data}'.contains('push-token')) {
+          tokenRequests.add(options.method);
+        }
+        if (options.path == '/auth/login') {
           return _jsonResponse(200, {
             'success': true,
             'data': {
@@ -490,71 +490,24 @@ void main() {
         }
         return _jsonResponse(200, {'success': true, 'data': []});
       });
-      final storage = await _storage();
-      final repository = FakeNotificationRepository();
-      // Declared before `auth` so the login hook below can close over it —
-      // it is only invoked once login() runs, by which point `notify` has
-      // already been assigned below, making this deterministic.
-      late final NotificationService notify;
-      final auth = await AuthService(
+      SharedPreferences.setMockInitialValues({});
+      await Nimvello.boot(
+        config: const NimvelloConfig(
+          appName: 'Test',
+          apiBaseUrl: 'https://example.test',
+          notifications: NotificationConfig(
+            provider: PushProvider.none,
+            requestPermissionAfterLogin: true,
+          ),
+        ),
+        storage: await _storage(),
         api: api,
-        storage: storage,
-        config: const AuthConfig(),
-        onLoginSuccess: (user) async {
-          await notify.initForUser();
-        },
-      ).init();
-      final permission = AuthPermissionService(auth: auth);
-      final feature = FeatureService(permissionCheck: permission.can);
-      const notificationConfig = NotificationConfig(
-        provider: PushProvider.none,
-        requestPermissionAfterLogin: true,
-      );
-      final nav = NimvelloNav();
-      notify = NimvelloNotify(
-        repository: repository,
         pushAdapter: NoopPushAdapter(
           permissionGranted: true,
           token: 'push-token',
         ),
         localAdapter: FakeLocalNotificationAdapter(),
-        auth: auth,
-        feature: feature,
-        permission: permission,
-        nav: nav,
-        config: notificationConfig,
-      );
-      final lifecycle = LifecycleRegistry();
-      final coordinator = LogoutCoordinator(
-        lifecycle: lifecycle,
-        auth: auth,
-        nav: nav,
-        logoutRedirectRoute: '/login',
-      );
-      auth.attachLogoutCoordinator(coordinator);
-
-      Get.put<AuthService>(auth);
-      Get.put<NotificationService>(notify);
-      Get.put<ApiClient>(api);
-      Get.put<LifecycleRegistry>(lifecycle);
-      Get.put<LogoutCoordinator>(coordinator);
-
-      // Mirrors boot(): dispose notifications for the logged-out user via
-      // the Phase-1 logout-hook lifecycle, not AuthService itself.
-      lifecycle.register(
-        LogoutHook(
-          id: 'nimvello.notifications',
-          onBeforeLogout: () async {
-            if (!Get.isRegistered<NotificationService>()) return;
-            await Get.find<NotificationService>().disposeForUser();
-          },
-        ),
-      );
-
-      Nimvello.config = const NimvelloConfig(
-        appName: 'Test',
-        apiBaseUrl: 'https://example.test',
-        notifications: notificationConfig,
+        deferStartup: false,
       );
 
       await Nimvello.login({
@@ -562,15 +515,15 @@ void main() {
         'password': 'secret',
       });
 
-      expect(auth.check, isTrue);
-      expect(notify.initialized.value, isTrue);
-      expect(repository.registeredTokens.single['token'], 'push-token');
+      expect(Nimvello.auth.check, isTrue);
+      expect(Nimvello.notify.initialized.value, isTrue);
+      expect(tokenRequests, ['POST']);
 
       await Nimvello.logout();
 
-      expect(auth.check, isFalse);
-      expect(notify.initialized.value, isFalse);
-      expect(repository.unregisteredTokens, ['push-token']);
+      expect(Nimvello.auth.check, isFalse);
+      expect(Nimvello.notify.initialized.value, isFalse);
+      expect(tokenRequests, ['POST', 'DELETE']);
     },
   );
 
@@ -587,30 +540,8 @@ void main() {
       'name': 'Admin',
       'email': 'admin@example.test',
     });
-    final lifecycle = LifecycleRegistry();
-    final auth = await AuthService(
-      api: api,
-      storage: storage,
-      config: const AuthConfig(),
-    ).init();
-    final coordinator = LogoutCoordinator(
-      lifecycle: lifecycle,
-      auth: auth,
-      nav: NimvelloNav(),
-      logoutRedirectRoute: '/login',
-    );
-    auth.attachLogoutCoordinator(coordinator);
-
-    Get.put<AuthService>(auth);
-    Get.put<ApiClient>(api);
-    Get.put<LogoutCoordinator>(coordinator);
-    Get.put<LifecycleRegistry>(lifecycle);
-    Nimvello.config = const NimvelloConfig(
-      appName: 'Test',
-      apiBaseUrl: 'https://example.test',
-      auth: AuthConfig(logoutRedirectRoute: '/login'),
-      notifications: NotificationConfig(enabled: false),
-    );
+    await Nimvello.testBoot(storage: storage, api: api);
+    final auth = Nimvello.auth;
 
     expect(auth.check, isTrue);
 

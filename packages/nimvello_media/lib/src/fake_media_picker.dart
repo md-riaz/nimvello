@@ -7,7 +7,6 @@ import 'package:nimvello_core/nimvello_core.dart';
 import 'attachment.dart';
 import 'media_exceptions.dart';
 import 'media_picker.dart';
-import 'plugin.dart';
 
 /// One call to a [FakeMediaPicker].
 class MediaPickRequest {
@@ -60,8 +59,8 @@ class FakeMediaPicker extends NimvelloPlugin implements MediaPicker {
   String get name => 'fake_media_picker';
 
   @override
-  Future<void> register(NimvelloContext context) =>
-      registerMediaPicker(context, this);
+  Future<void> register(NimvelloContext context) async =>
+      context.put<MediaPicker>(this);
 
   @override
   Future<MediaAttachment?> pickImage({

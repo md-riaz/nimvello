@@ -19,20 +19,8 @@ class NimvelloMediaPlugin extends NimvelloPlugin {
   String get name => 'nimvello_media';
 
   @override
-  Future<void> register(NimvelloContext context) =>
-      registerMediaPicker(context, picker ?? MediaService());
-}
-
-/// Makes [picker] the app's, also when an earlier boot registered another.
-Future<void> registerMediaPicker(
-  NimvelloContext context,
-  MediaPicker picker,
-) async {
-  // put() keeps the instance of an earlier boot.
-  if (context.isRegistered<MediaPicker>()) {
-    await Get.delete<MediaPicker>(force: true);
-  }
-  context.put<MediaPicker>(picker);
+  Future<void> register(NimvelloContext context) async =>
+      context.put<MediaPicker>(picker ?? MediaService());
 }
 
 /// Package-level facade for the picker [NimvelloMediaPlugin] registers.

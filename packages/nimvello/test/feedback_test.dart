@@ -43,9 +43,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
   });
-  tearDown(Get.reset);
+  tearDown(Nimvello.reset);
 
   test('missing presenter ignores messages and rejects confirmation', () async {
+    await Nimvello.testBoot();
     Nimvello.feedback.success('saved');
     Nimvello.feedback.error('failed');
     expect(() => Nimvello.feedback.confirm(request), throwsStateError);
@@ -82,7 +83,7 @@ void main() {
     expect(presenter.successes, ['saved']);
     expect(presenter.errors, ['failed']);
     expect(controller.loading.value, isFalse);
-    Get.reset();
+    await Nimvello.reset();
     await Nimvello.boot(config: config);
     expect(() => Nimvello.feedback.confirm(request), throwsStateError);
   });
@@ -90,7 +91,6 @@ void main() {
   test('FakeFeedback records what testBoot code shows', () async {
     final feedback = FakeFeedback();
     await Nimvello.testBoot(feedback: feedback);
-    addTearDown(Nimvello.reset);
 
     final controller = _Controller();
     await controller.run(() async => 1, successMessage: 'saved');

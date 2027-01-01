@@ -47,13 +47,15 @@ class UploadsPlugin extends NimvelloPlugin {
 
 ## `NimvelloContext` API
 
-`register` receives a `NimvelloContext`, the only surface a plugin needs — it never touches GetX or `Nimvello.*` directly:
+`register` receives a `NimvelloContext`, the only surface a plugin needs. While plugins register, GetX holds none of the framework's services or the plugins' and `Nimvello.*` throws, so resolve and publish through the context, not with `Get.find` or `Get.put`:
 
 | Method | Purpose |
 |---|---|
 | `context.config` | The `NimvelloConfig` passed to `boot()`. |
-| `context.put<T>(dependency)` | Register a permanent singleton, resolvable elsewhere via `Get.find<T>()` or your own facade getter. |
-| `context.find<T>()` / `context.isRegistered<T>()` | Resolve or probe for a dependency (yours or core's). |
+| `context.put<T>(dependency)` | Register a permanent singleton. Once `boot()` returns, app code resolves it with `Get.find<T>()` or your own facade getter. |
+| `context.find<T>()` / `context.isRegistered<T>()` | Resolve or probe for a dependency (yours, an earlier plugin's or core's). |
+| `context.lazyPut<T>(builder)` | Register a singleton that is created when it is first resolved. |
+| `context.onDispose(dispose)` | Close what the plugin opened, when a boot fails or on `Nimvello.reset()`. A `GetxService` that was `put` gets its `onClose` without it. |
 | `context.addInterceptor(interceptor)` | Add a `ApiInterceptor` to the shared API client, after the built-in auth injector and any interceptors passed to `boot()`. |
 | `context.onLogout(participant)` | Register a `LogoutAware` participant with the logout lifecycle registry. |
 | `context.onBeforeLogout(id, hook)` | Shorthand for a `beforeLogout`-only hook — the common case (clear caches, cancel timers). `id` is [stable across versions](auth.md#lifecycle-hooks); the plugin's `name` works for one hook. |
@@ -91,7 +93,7 @@ It runs once, after the first frame, at the same time as the other plugins' and 
 
 A plugin that `extends NimvelloPlugin` gets an empty default. One that `implements NimvelloPlugin` has to add the method. See [Startup performance](performance.md).
 
-When `boot()` fails, for example because a plugin's `register` throws, it removes everything it registered, including what plugins registered with `context.put` and `context.lazyPut`. `Nimvello.isBooted` is `false` again and `boot()` can be retried. A dependency a plugin registers with `Get.put` itself stays, so use the context.
+Nothing reaches GetX until every plugin has registered. A boot that fails, for example because a plugin's `register` throws, and `Nimvello.reset()` then take the same path: the disposers run and the registrations are removed, in the reverse order of creation. A disposer that throws is reported to `FlutterError.onError` and the rest still run. `boot()` can be retried. A dependency a plugin registers with `Get.put` itself is outside this and stays, so use the context. Register the disposer right after you open something, so that a later failure in the same `register` still closes it.
 
 ### Notification adapters are plugins too
 

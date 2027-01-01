@@ -39,36 +39,16 @@ void main() {
     expect(notify.abandons, 1);
   });
 
-  test('boot replaces and abandons the service of an earlier boot', () async {
-    final first = FakeNotificationService();
-    await Nimvello.testBoot(
-      notify: first,
-      authDriver: FakeAuthDriver(),
-      config: _config,
-    );
-    final second = FakeNotificationService();
-
-    await _bootAgain(second);
-
-    expect(Nimvello.notify, same(second));
-    expect(first.abandons, 1);
-    await Nimvello.login('credentials');
-    expect(first.initCalls, isEmpty);
-    expect(second.initCalls, [false]);
-  });
-
-  test('a later boot that fails keeps the earlier service', () async {
-    final first = FakeNotificationService();
-    await Nimvello.testBoot(notify: first);
-    final second = FakeNotificationService();
+  test('a failed boot abandons the service it was given', () async {
+    final service = FakeNotificationService();
 
     await expectLater(
-      _bootAgain(second, plugins: [_FailingPlugin()]),
+      _boot(service, plugins: [_FailingPlugin()]),
       throwsStateError,
     );
 
-    expect(Nimvello.notify, same(first));
-    expect(first.abandons, 0);
+    expect(service.abandons, 1);
+    expect(Get.isRegistered<NotificationService>(), isFalse);
   });
 
   test('a controller uses the fake without widgets', () async {
@@ -211,7 +191,7 @@ const _config = NimvelloConfig(
   notifications: NotificationConfig(requestPermissionAfterLogin: false),
 );
 
-Future<void> _bootAgain(
+Future<void> _boot(
   NotificationService notify, {
   List<NimvelloPlugin> plugins = const [],
 }) => Nimvello.boot(

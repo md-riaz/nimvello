@@ -40,11 +40,11 @@ class _RecordingFeedback implements FeedbackPresenter {
 void main() {
   late _RecordingFeedback feedback;
 
-  setUp(() {
+  setUp(() async {
     feedback = _RecordingFeedback();
-    Get.put<FeedbackPresenter>(feedback);
+    await Nimvello.testBoot(feedback: feedback);
   });
-  tearDown(Get.reset);
+  tearDown(Nimvello.reset);
 
   testWidgets('a 422 shows under its field until the form is sent again', (
     tester,

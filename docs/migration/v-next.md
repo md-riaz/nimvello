@@ -29,6 +29,23 @@ Core is UI-agnostic. Register a `FeedbackPresenter` (the shipped `MaterialFeedba
 
 The [native widget table](../packages/ui.md#deleted-wrappers) lists the deleted UI wrappers and their Flutter replacements. Migrate wrapper-specific options and enum values to the corresponding native widget configuration.
 
+## Runtime
+
+`Nimvello` now reads one `NimvelloRuntime`, which `boot()` builds. It is not in GetX until every plugin has registered.
+
+| Before | Replacement |
+|---|---|
+| A second `boot()` replaced `permission`, `notify` or `feedback` and kept the other services | It throws a `StateError`. Call `await Nimvello.reset()` first |
+| `Get.reset()` unbooted the app, such as in `tearDown(Get.reset)` | `tearDown(Nimvello.reset)` |
+| `Nimvello.config = ...` | Read-only. Pass the config to `boot()` or `testBoot()` |
+| `Nimvello.feedback` answered a no-op presenter before boot | Every service of `Nimvello` throws a `StateError` before boot. A test of a controller that reports messages calls `await Nimvello.testBoot()` first |
+| `Get.find` or `Nimvello.x` inside a plugin's `register` | `context.find<T>()` |
+| `Get.put` of a framework service after boot changed what `Nimvello.x` answers | `Nimvello.x` keeps what it booted with. Pass a replacement to `boot()` or `testBoot()` |
+| A registration of the app's own, made before boot, of a type that boot registers stayed | Boot replaces it |
+| `NimvelloContext(config, onRegister: ...)` | `NimvelloContext(config, scope: NimvelloScope())` |
+
+A plugin closes what it opens with `context.onDispose`. `Nimvello.reset()` now calls `onClose` on the services that boot registered, and closes the database of `NimvelloDbPlugin` unless you passed the `executor`.
+
 ## Navigation
 
 `NimvelloNav`, the type of `Nimvello.nav`, is now an `abstract interface class`. `NimvelloNav()` still builds the default one.

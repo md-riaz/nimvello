@@ -18,7 +18,7 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 |---|---|---|---|---|
 | `auth` | 2 | 2 | flutter, get, nimvello_auth | core, routing |
 | `config` | 1 | 1 | nimvello_auth, nimvello_core, nimvello_http, nimvello_notifications | — |
-| `core` | 3 | 3 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_notifications, nimvello_storage | auth, config, features, feedback, http, localization, notifications, permissions, routing, validation |
+| `core` | 4 | 4 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_notifications, nimvello_storage | auth, config, features, feedback, http, localization, notifications, permissions, routing, validation |
 | `data` | 3 | 3 | get, nimvello_core, nimvello_http | core, support, validation |
 | `features` | 1 | 1 | flutter, get | core |
 | `feedback` | 3 | 1 | get, material_ui | — |
