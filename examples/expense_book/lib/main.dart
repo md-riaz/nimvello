@@ -25,7 +25,8 @@ Future<void> main() async {
     ),
     plugins: [
       NimvelloOfflinePlugin(
-        onRejected: (request, error) => Nimvello.feedback.error(error.message),
+        onRejected: (request, error) =>
+            Nimvello.feedback.error(error.toFailure().message),
       ),
       NimvelloDbPlugin.fromSchema(appSchema),
     ],

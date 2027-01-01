@@ -84,13 +84,4 @@ void main() {
     expect(() => Nimvello.actingAs(CustomUser()), throwsStateError);
     expect(Nimvello.auth.check, isFalse);
   });
-
-  test('controller errorMessage reflects the reactive error', () {
-    final controller = TestController();
-    expect(controller.errorMessage, isNull);
-    controller.error.value = 'Oops';
-    expect(controller.errorMessage, 'Oops');
-    controller.clearError();
-    expect(controller.errorMessage, isNull);
-  });
 }

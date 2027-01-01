@@ -24,7 +24,7 @@ register with `LifecycleRegistry`.
 
 The first row of the table that fits an `ApiException` wins, in this order: unauthorized, timeout, network, validation, server. An exception of your own implements `FailureSource` to be something other than unexpected.
 
-`Result<T>` is a `Success<T>` with a `value` or a `Failed<T>` with a `failure`. `NimvelloController.run()` does not return it yet.
+`Result<T>` is a `Success<T>` with a `value` or a `Failed<T>` with a `failure`. `NimvelloController.run()` returns it; [architecture](../architecture.md#controllers-own-their-own-rx-state) says what a controller and the screen get from it.
 
 ## Measure startup
 

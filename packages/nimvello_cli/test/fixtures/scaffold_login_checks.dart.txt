@@ -91,15 +91,12 @@ void main() {
 
     await signIn(tester, 'wrong');
     expect(find.byType(LoginPage), findsOneWidget);
-    for (final place in [
-      find.byType(TextFormField).first,
-      find.byType(SnackBar),
+    for (final (place, text) in [
+      (find.byType(TextFormField).first, 'These credentials do not match.'),
+      (find.byType(SnackBar), 'Please check the information you entered.'),
     ]) {
       expect(
-        find.descendant(
-          of: place,
-          matching: find.text('These credentials do not match.'),
-        ),
+        find.descendant(of: place, matching: find.text(text)),
         findsOneWidget,
       );
     }

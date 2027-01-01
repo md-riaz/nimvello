@@ -100,20 +100,24 @@ Services, when a feature has them, are **plain Dart classes — not `GetxService
 
 ## Controllers own their own Rx state
 
-`NimvelloController` gives every controller `loading` (`RxBool`) and `error` (`RxString`), plus a `run()` helper that wraps async work with loading/error bookkeeping and optional success/error reporting through FeedbackPresenter:
+`NimvelloController` gives every controller `loading` (`RxBool`), `failure` (the `NimvelloFailure` of the last run that failed), and a `run()` helper that wraps async work, returns a [`Result`](packages/core.md#failures-and-results) and reports success or failure through FeedbackPresenter:
 
 ```dart
 class UsersController extends NimvelloFormController {
   final UsersRepository repository;
   UsersController(this.repository);
 
-  Future<List<UsersModel>> load() async {
-    return await run(repository.index) ?? [];
-  }
+  Future<Result<List<UsersModel>>> load() => run(repository.index);
 }
 ```
 
-For list screens, `NimvelloPaginatedController<T>` (page-number pagination) and `NimvelloCursorController<T, C>` (cursor pagination) add `items`, `hasMore`, `reload()` (which replaces a load that still runs), and `loadMore()` (one page at a time) on top of the same `loading`/`error`/`run()` base — **the controller itself owns that screen's Rx list**, not a separate service. For forms, `NimvelloFormController` adds a form key, validation rules, and the server's `errors` by field name (see [Forms](forms.md)). This screen-local Rx state (`loading`/`error`/`items`/`errors`) is the only state a controller should own directly; shared or cross-screen data belongs elsewhere — a reactive query, a plain feature service, or a session service depending on its scope — never duplicated across controllers. [Where shared state lives](#where-shared-state-lives) covers which is which.
+A caller switches on the result, and guards a local change with `if (await run(...) case Failed()) return;`. The text on screen is never what was thrown:
+
+- `failure.message` is the translated text of the kind of failure. Its keys are `failure.network`, `failure.timeout`, `failure.unauthorized`, `failure.forbidden`, `failure.validation`, `failure.not_found`, `failure.server`, `failure.storage` and `failure.unexpected`. `NimvelloConfig.errorFormatter` replaces it, and returns `null` for the failures it leaves alone. `failure.cause` is for logs.
+- `controller.errorMessage` is that text for `controller.failure`, or the `errorMessage` given to the run. Both are reactive, and `clearFailure()` removes them.
+- `loading` lasts until the last of the overlapping runs ends. Starting a run clears `failure`; one that succeeds does not, so a run never hides the failure of another that overlaps it.
+
+For list screens, `NimvelloPaginatedController<T>` (page-number pagination) and `NimvelloCursorController<T, C>` (cursor pagination) add `items`, `hasMore`, `reload()` (which replaces a load that still runs), and `loadMore()` (one page at a time) on top of the same `loading`/`failure`/`run()` base — **the controller itself owns that screen's Rx list**, not a separate service. For forms, `NimvelloFormController` adds a form key, validation rules, and the server's `errors` by field name (see [Forms](forms.md)). This screen-local Rx state (`loading`/`failure`/`items`/`errors`) is the only state a controller should own directly; shared or cross-screen data belongs elsewhere — a reactive query, a plain feature service, or a session service depending on its scope — never duplicated across controllers. [Where shared state lives](#where-shared-state-lives) covers which is which.
 
 For binding a reactive source — e.g. a `nimvello_db`/`nimvello_offline` `watch*` stream — into that Rx state, `NimvelloController.listenStream(stream, onData)` subscribes and automatically cancels the subscription when the controller is disposed, so a controller never has to hand-manage a `StreamSubscription` field or an `onClose` cancel call itself.
 
@@ -123,7 +127,7 @@ For binding a reactive source — e.g. a `nimvello_db`/`nimvello_offline` `watch
 
 | State | Home | Example |
 |---|---|---|
-| One screen's UI state | The **controller** (`NimvelloController` Rx fields) | `loading`, `error`, the current list/page, form `errors` |
+| One screen's UI state | The **controller** (`NimvelloController` Rx fields) | `loading`, `failure`, the current list/page, form `errors` |
 | Shared **records**, **in memory** (no persistence needed) | An **app- or feature-scoped service** holding reactive collections (`RxList`/`RxMap`), fed by your source (websocket/poll/fetch) — the single source of truth | Live chat threads, or a cart, shared by a list screen and a detail screen |
 | Shared records that must **persist / work offline / survive restart** | The **reactive data layer** (`nimvello_db` / `nimvello_offline`) | Message history, a cached catalog |
 | **Session / app-wide** value tied to login↔logout | A **session service** (a `GetxService`, or a plain class held app-wide) | Current org/tenant, current user, feature flags, locale |
@@ -315,14 +319,12 @@ class UsersRepository extends ApiRepository<UsersModel, int> {
   const UsersRepository() : super('/users', UsersModel.fromJson);
 }
 
-// 2. Controller — owns loading/error, delegates to the repository
+// 2. Controller — owns loading and failure, delegates to the repository
 class UsersController extends NimvelloFormController {
   final UsersRepository repository;
   UsersController(this.repository);
 
-  Future<List<UsersModel>> load() async {
-    return await run(repository.index) ?? [];
-  }
+  Future<Result<List<UsersModel>>> load() => run(repository.index);
   // show / create / updateRecord / destroy call the repository the same way.
 }
 
@@ -381,7 +383,7 @@ The recommended pattern, everywhere, is the module factory: `{ClassName}Module.c
 - **Controllers** must not call `Nimvello.api` directly — go through a repository, or (like `claude_clone`'s `HomeController`) through a data source.
 - **Services**, when used, must not call `Get.back()`, push routes, or show dialogs — those are controller/navigation concerns.
 - **Repositories** are the only layer that knows where data comes from. When a feature has data sources, that knowledge moves down to them.
-- **`NimvelloController.run()`** (and the `reload()`/`loadMore()` it powers on `NimvelloPaginatedController`/`NimvelloCursorController`) is the standard wrapper for async work — use it everywhere loading/error state is needed.
+- **`NimvelloController.run()`** (and the `reload()`/`loadMore()` it powers on `NimvelloPaginatedController`/`NimvelloCursorController`) is the standard wrapper for async work — use it everywhere loading or failure state is needed.
 - **Wiring is explicit and constructor-based**: a per-module factory (`{name}_module.dart`) constructs and injects dependencies by hand. This is the recommended DI pattern for app **modules** — preferred over a service locator or a `Bindings` subclass because the dependency graph stays explicit and compile-checked. (Genuinely app-wide *session* state is the one case registered as a singleton rather than constructor-wired — see [Where shared state lives](#where-shared-state-lives). And `claude_clone`'s per-route `BindingsBuilder` is a GetX routing convenience for constructing that route's controller — fine as routing, just keep it out of your app-wide dependency wiring.)
 
 ---

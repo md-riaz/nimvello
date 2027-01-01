@@ -65,15 +65,15 @@ class HomeController extends NimvelloPaginatedController<ConversationModel> {
   void search(String query) => searchQuery.value = query;
 
   Future<void> startNewChat() async {
-    final conv = await run(() => _dataSource.create('New conversation'));
-    if (conv == null) return;
+    final result = await run(() => _dataSource.create('New conversation'));
+    if (result is! Success<ConversationModel>) return;
+    final conv = result.value;
     await Nimvello.nav.to('/chat/${conv.id}', arguments: conv);
     await reload();
   }
 
   Future<void> toggleStar(String id) async {
-    await run(() => _dataSource.toggleStar(id));
-    if (error.value.isNotEmpty) return;
+    if (await run(() => _dataSource.toggleStar(id)) case Failed()) return;
     final idx = items.indexWhere((c) => c.id == id);
     if (idx != -1) {
       items[idx] = items[idx].copyWith(isStarred: !items[idx].isStarred);
@@ -81,8 +81,7 @@ class HomeController extends NimvelloPaginatedController<ConversationModel> {
   }
 
   Future<void> renameConversation(String id, String title) async {
-    await run(() => _dataSource.rename(id, title));
-    if (error.value.isNotEmpty) return;
+    if (await run(() => _dataSource.rename(id, title)) case Failed()) return;
     final idx = items.indexWhere((c) => c.id == id);
     if (idx != -1) {
       items[idx] = items[idx].copyWith(title: title);
@@ -99,8 +98,7 @@ class HomeController extends NimvelloPaginatedController<ConversationModel> {
       ),
     );
     if (!confirmed) return;
-    await run(() => _dataSource.delete(id));
-    if (error.value.isNotEmpty) return;
+    if (await run(() => _dataSource.delete(id)) case Failed()) return;
     items.removeWhere((c) => c.id == id);
     Nimvello.feedback.success('Conversation deleted');
   }

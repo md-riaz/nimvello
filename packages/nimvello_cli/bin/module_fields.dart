@@ -290,11 +290,11 @@ String withFields(String source, List<ModuleField> fields) {
       if (result.contains('$widget(')) widget,
   ];
   if (widgets.isEmpty) return result;
-  const nimvello =
-      "import 'package:nimvello/nimvello.dart' show Nimvello, Obx;\n";
-  return result.replaceFirst(
+  final nimvello = RegExp("import 'package:nimvello/nimvello.dart'[^;]*;\n");
+  return result.replaceFirstMapped(
     nimvello,
-    "${nimvello}import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'\n"
-    "    show ${widgets.join(', ')};\n",
+    (match) =>
+        "${match[0]}import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'\n"
+        "    show ${widgets.join(', ')};\n",
   );
 }

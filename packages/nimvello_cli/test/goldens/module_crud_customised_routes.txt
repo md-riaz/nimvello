@@ -37,7 +37,8 @@ Created module: posts
 }
 --- added lib/app/modules/posts/pages/posts_index_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+import 'package:nimvello/nimvello.dart'
+    show NimvelloTrans, Failed, NimvelloFailureMessage, Result, Success;
 
 import '../posts_controller.dart';
 import '../posts_model.dart';
@@ -52,7 +53,7 @@ class PostsIndexPage extends StatefulWidget {
 }
 
 class _PostsIndexPageState extends State<PostsIndexPage> {
-  late Future<List<PostsModel>> _items;
+  late Future<Result<List<PostsModel>>> _items;
 
   @override
   void initState() {
@@ -64,13 +65,19 @@ class _PostsIndexPageState extends State<PostsIndexPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('posts.title'.trans())),
-      body: FutureBuilder<List<PostsModel>>(
+      body: FutureBuilder<Result<List<PostsModel>>>(
         future: _items,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final items = snapshot.data ?? <PostsModel>[];
+          final List<PostsModel> items;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              items = value;
+          }
           if (items.isEmpty) return Center(child: Text('common.no_records'.trans()));
           return ListView.separated(
             itemCount: items.length,
@@ -96,34 +103,31 @@ class PostsController extends NimvelloFormController {
 
   PostsController(this.repository);
 
-  Future<List<PostsModel>> load() async {
-    return await run(repository.index) ?? [];
-  }
+  Future<Result<List<PostsModel>>> load() => run(repository.index);
 
-  Future<PostsModel?> show(int id) {
+  Future<Result<PostsModel>> show(int id) {
     return run(() => repository.show(id));
   }
 
-  Future<PostsModel?> create(Map<String, dynamic> data) {
+  Future<Result<PostsModel>> create(Map<String, dynamic> data) {
     return run(
       () => repository.store(data),
       successMessage: 'posts.created'.trans(),
     );
   }
 
-  Future<PostsModel?> updateRecord(int id, Map<String, dynamic> data) {
+  Future<Result<PostsModel>> updateRecord(int id, Map<String, dynamic> data) {
     return run(
       () => repository.update(id, data),
       successMessage: 'posts.updated'.trans(),
     );
   }
 
-  Future<bool> destroy(int id) async {
-    await run(
+  Future<Result<void>> destroy(int id) {
+    return run(
       () => repository.destroy(id),
       successMessage: 'posts.deleted'.trans(),
     );
-    return error.value.isEmpty;
   }
 }
 --- added lib/app/modules/posts/posts_model.dart
@@ -192,7 +196,7 @@ void main() {
     final controller = PostsModule.controller();
 
     expect(controller.loading.value, isFalse);
-    expect(controller.error.value, isEmpty);
+    expect(controller.failure, isNull);
     controller.onClose();
   });
 }
@@ -219,7 +223,7 @@ be6399233b77a849  lang/en.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
-079d5dcaf6cce9f5  lib/app/modules/posts/posts_controller.dart
+272db1408ecc8c6d  lib/app/modules/posts/posts_controller.dart
 5fb7e47f25046c27  lib/app/modules/posts/posts_model.dart
 d1d96b045b5018f9  lib/app/modules/posts/posts_module.dart
 e69b4d1b84e53310  lib/app/modules/posts/posts_repository.dart
@@ -228,5 +232,5 @@ b648333196d0d272  lib/app/routes/app_routes.dart
 3dad4bc80f3629d4  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
-7d688d64fd904e99  test/modules/posts/posts_controller_test.dart
+c5b55620900a17ee  test/modules/posts/posts_controller_test.dart
 f4c9b572e952b078  test/widget_test.dart

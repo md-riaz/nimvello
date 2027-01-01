@@ -35,9 +35,7 @@ class ArticlePage extends GetView<ArticleController> {
                   height: MediaQuery.sizeOf(context).height * 0.6,
                   child: Center(
                     child: Text(
-                      controller.error.value.isEmpty
-                          ? 'Article not available.'
-                          : controller.error.value,
+                      controller.errorMessage ?? 'Article not available.',
                       textAlign: TextAlign.center,
                     ),
                   ),

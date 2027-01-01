@@ -133,16 +133,13 @@ class ChatController extends NimvelloController with AttachmentsMixin {
   }
 
   Future<void> _bootstrapFromId(String id) async {
-    ConversationModel? conv;
-    await run(() async {
-      conv = await _conversationsDs.getById(id);
-    });
-    if (conv == null || error.value.isNotEmpty) {
+    final result = await run(() => _conversationsDs.getById(id));
+    if (result case Success(value: final ConversationModel conv)) {
+      conversation.value = conv;
+      _loadMessages();
+    } else {
       Nimvello.nav.back<void>();
-      return;
     }
-    conversation.value = conv!;
-    _loadMessages();
   }
 
   @override
@@ -170,7 +167,7 @@ class ChatController extends NimvelloController with AttachmentsMixin {
   Future<void> loadEarlier() async {
     if (loadingEarlier.value || !hasEarlier.value) return;
     loadingEarlier.value = true;
-    try {
+    await run(() async {
       final page = await _messagesDs.getPage(
         conversation.value.id,
         beforeId: _earlierCursor,
@@ -189,11 +186,8 @@ class ChatController extends NimvelloController with AttachmentsMixin {
           scrollController.jumpTo(scrollController.offset + delta);
         }
       });
-    } catch (e) {
-      error.value = e.toString();
-    } finally {
-      loadingEarlier.value = false;
-    }
+    }, reportError: false);
+    loadingEarlier.value = false;
   }
 
   // ---------------------------------------------------------------------------
@@ -205,11 +199,11 @@ class ChatController extends NimvelloController with AttachmentsMixin {
     final text = inputController.text.trim();
     if (text.isEmpty && !hasAttachments) return;
 
-    clearError();
     isTyping.value = true;
     ChatMessage? optimistic;
 
-    try {
+    // The page shows the failure in its banner, so no message on top of it.
+    final result = await run(() async {
       if (hasAttachments) await uploadAll();
       final urls = uploadedUrls;
 
@@ -219,7 +213,7 @@ class ChatController extends NimvelloController with AttachmentsMixin {
         role: MessageRole.user,
         createdAt: DateTime.now(),
       );
-      messages.add(optimistic);
+      messages.add(optimistic!);
       _scrollToBottom();
 
       final reply = await _messagesDs.sendMessage(
@@ -249,13 +243,11 @@ class ChatController extends NimvelloController with AttachmentsMixin {
         lastMessage: preview,
         updatedAt: updatedAt,
       );
-    } catch (e) {
-      if (optimistic != null) messages.remove(optimistic);
-      error.value = e.toString();
-    } finally {
-      isTyping.value = false;
-      _scrollToBottom();
-    }
+    }, reportError: false);
+
+    if (result case Failed()) messages.remove(optimistic);
+    isTyping.value = false;
+    _scrollToBottom();
   }
 
   // ---------------------------------------------------------------------------
@@ -268,11 +260,11 @@ class ChatController extends NimvelloController with AttachmentsMixin {
     );
     if (newTitle == null || newTitle.trim().isEmpty) return;
     final trimmed = newTitle.trim();
-    await run(() async {
+    final result = await run(() async {
       await _messagesDs.rename(conversation.value.id, trimmed);
       await _conversationsDs.rename(conversation.value.id, trimmed);
     });
-    if (error.value.isNotEmpty) return;
+    if (result case Failed()) return;
     conversation.value = conversation.value.copyWith(title: trimmed);
     Nimvello.feedback.success('Renamed');
   }
@@ -280,11 +272,11 @@ class ChatController extends NimvelloController with AttachmentsMixin {
   Future<void> toggleStar() async {
     final newStarred = !conversation.value.isStarred;
     conversation.value = conversation.value.copyWith(isStarred: newStarred);
-    await run(() async {
+    final result = await run(() async {
       await _messagesDs.toggleStar(conversation.value.id);
       await _conversationsDs.toggleStar(conversation.value.id);
     });
-    if (error.value.isNotEmpty) {
+    if (result case Failed()) {
       conversation.value = conversation.value.copyWith(isStarred: !newStarred);
       return;
     }
@@ -307,11 +299,11 @@ class ChatController extends NimvelloController with AttachmentsMixin {
       ),
     );
     if (!confirmed) return;
-    await run(() async {
+    final result = await run(() async {
       await _messagesDs.clearMessages(conversation.value.id);
       await _conversationsDs.clearHistory(conversation.value.id);
     });
-    if (error.value.isNotEmpty) return;
+    if (result case Failed()) return;
     messages.clear();
     hasEarlier.value = false;
     _earlierCursor = null;
@@ -329,11 +321,11 @@ class ChatController extends NimvelloController with AttachmentsMixin {
       ),
     );
     if (!confirmed) return;
-    await run(() async {
+    final result = await run(() async {
       await _messagesDs.delete(conversation.value.id);
       await _conversationsDs.delete(conversation.value.id);
     });
-    if (error.value.isNotEmpty) return;
+    if (result case Failed()) return;
     Nimvello.nav.back();
     Nimvello.feedback.success('Conversation deleted');
   }

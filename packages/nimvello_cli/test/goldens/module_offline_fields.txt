@@ -53,8 +53,7 @@ flutter pub get
     "refresh": "Refresh",
     "untitled": "Untitled",
     "confirm_delete": "Delete this record?",
-    "no_records": "No records found.",
-    "record_not_found": "Record not found."
+    "no_records": "No records found."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -93,32 +92,31 @@ class NotesController extends NimvelloFormController {
   Stream<List<NotesModel>> watch() => repository.watchAll();
 
   /// Sends the changes that wait, and brings the server's records.
-  Future<void> pull() => run(repository.pull);
+  Future<Result<void>> pull() => run(repository.pull);
 
-  Future<NotesModel?> show(String id) {
+  Future<Result<NotesModel>> show(String id) {
     return run(() => repository.show(id));
   }
 
-  Future<NotesModel?> create(Map<String, dynamic> data) {
+  Future<Result<NotesModel>> create(Map<String, dynamic> data) {
     return run(
       () => repository.store(data),
       successMessage: 'notes.created'.trans(),
     );
   }
 
-  Future<NotesModel?> updateRecord(String id, Map<String, dynamic> data) {
+  Future<Result<NotesModel>> updateRecord(String id, Map<String, dynamic> data) {
     return run(
       () => repository.update(id, data),
       successMessage: 'notes.updated'.trans(),
     );
   }
 
-  Future<bool> destroy(String id) async {
-    await run(
+  Future<Result<void>> destroy(String id) {
+    return run(
       () => repository.destroy(id),
       successMessage: 'notes.deleted'.trans(),
     );
-    return error.value.isEmpty;
   }
 }
 --- added lib/app/modules/notes/notes_model.dart
@@ -204,7 +202,8 @@ class NotesRepository extends OfflineFirstRepository<NotesModel, String> {
 }
 --- added lib/app/modules/notes/pages/notes_form_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Nimvello, Obx;
+import 'package:nimvello/nimvello.dart'
+    show NimvelloTrans, Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DateFormField, SwitchFormField;
 
@@ -225,7 +224,7 @@ class NotesFormPage extends StatefulWidget {
 
 class _NotesFormPageState extends State<NotesFormPage> {
   final _data = <String, dynamic>{};
-  Future<NotesModel?>? _item;
+  Future<Result<NotesModel>>? _item;
 
   @override
   void initState() {
@@ -244,7 +243,7 @@ class _NotesFormPageState extends State<NotesFormPage> {
     final saved = id == null
         ? await controller.create(data)
         : await controller.updateRecord(id, data);
-    if (saved == null || !mounted) return;
+    if (saved is Failed || !mounted) return;
     final route = ModalRoute.of(context);
     if (route == null || !route.isCurrent) return;
     if (route.canPop) {
@@ -260,15 +259,20 @@ class _NotesFormPageState extends State<NotesFormPage> {
     final editing = widget.id != null;
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'notes.edit'.trans() : 'notes.create'.trans())),
-      body: FutureBuilder<NotesModel?>(
+      body: FutureBuilder<Result<NotesModel>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final item = snapshot.data;
-          if (editing && item == null) {
-            return Center(child: Text(controller.errorMessage ?? 'common.record_not_found'.trans()));
+          final NotesModel? item;
+          switch (snapshot.data) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              item = value;
+            case null:
+              item = null;
           }
           return Form(
             key: controller.formKey,
@@ -462,7 +466,8 @@ class _NotesIndexPageState extends State<NotesIndexPage> {
 }
 --- added lib/app/modules/notes/pages/notes_show_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+import 'package:nimvello/nimvello.dart'
+    show NimvelloTrans, Failed, NimvelloFailureMessage, Result, Success;
 
 import '../notes_controller.dart';
 import '../notes_model.dart';
@@ -478,7 +483,7 @@ class NotesShowPage extends StatefulWidget {
 }
 
 class _NotesShowPageState extends State<NotesShowPage> {
-  late final Future<NotesModel?> _item;
+  late final Future<Result<NotesModel>> _item;
 
   @override
   void initState() {
@@ -490,15 +495,18 @@ class _NotesShowPageState extends State<NotesShowPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('notes.details'.trans())),
-      body: FutureBuilder<NotesModel?>(
+      body: FutureBuilder<Result<NotesModel>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final item = snapshot.data;
-          if (item == null) {
-            return Center(child: Text(widget.controller.errorMessage ?? 'common.record_not_found'.trans()));
+          final NotesModel item;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              item = value;
           }
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -742,7 +750,7 @@ Future<void> main() async {
       // `nimvello make:notifications` and the push packages turn this on.
       notifications: NotificationConfig(enabled: false),
     ),
-   plugins: [NimvelloOfflinePlugin(onRejected: (request, error) => Nimvello.feedback.error(error.message)), NimvelloDbPlugin.fromSchema(appSchema)]);
+   plugins: [NimvelloOfflinePlugin(onRejected: (request, error) => Nimvello.feedback.error(error.toFailure().message)), NimvelloDbPlugin.fromSchema(appSchema)]);
   runApp(const AppApp());
   if (timer != null) {
     WidgetsBinding.instance.addPostFrameCallback(
@@ -857,22 +865,22 @@ fc264d6505ac1ab7  .ai/api-contract.md
 2517e498644ea385  AGENTS.md
 272ce46e41c0e9ca  README.md
 37c8a649bfdba99b  analysis_options.yaml
-b724308818a297cd  lang/en.json
+10de235f5c7a4087  lang/en.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
-dd3dd1f9702f94f3  lib/app/modules/notes/notes_controller.dart
+2cac530f5ad151cc  lib/app/modules/notes/notes_controller.dart
 b566eb8715294253  lib/app/modules/notes/notes_model.dart
 e4f4aa9922bea457  lib/app/modules/notes/notes_module.dart
 6770eff4957a2ef3  lib/app/modules/notes/notes_repository.dart
-5b5bbc2a14eb7bde  lib/app/modules/notes/pages/notes_form_page.dart
+8bacc1b0ea99d28b  lib/app/modules/notes/pages/notes_form_page.dart
 25ccba06be0bdcd6  lib/app/modules/notes/pages/notes_index_page.dart
-e92e9b2992e1f08a  lib/app/modules/notes/pages/notes_show_page.dart
+909ce49a09169420  lib/app/modules/notes/pages/notes_show_page.dart
 0bd92f9fcaaa4c16  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
 fff30f8ab348b92b  lib/database/migrations/create_notes_migration.dart
 2c42fd25f25529af  lib/database/schema.dart
-a5e91ce270338b01  lib/main.dart
+beec9f200606fda1  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 3ead9a88567c90be  pubspec.yaml
 f6886aa1ed6f2075  test/modules/notes/notes_controller_test.dart

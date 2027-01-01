@@ -17,7 +17,7 @@ import 'package:analyzer/error/error.dart';
 /// ```dart
 /// @override
 /// Widget build(BuildContext context) {
-///   ever(controller.error, (v) => showSnackbar(v)); // new listener every build
+///   ever(controller.items, (v) => showCount(v)); // new listener every build
 ///   return ...;
 /// }
 /// ```
@@ -27,7 +27,7 @@ import 'package:analyzer/error/error.dart';
 /// @override
 /// void onInit() {
 ///   super.onInit();
-///   ever(error, (v) { if ((v as String).isNotEmpty) Nimvello.feedback.error(v); });
+///   ever(items, (v) { if ((v as String).isNotEmpty) Nimvello.feedback.error(v); });
 /// }
 /// ```
 class EverInWidgetBuild extends AnalysisRule {

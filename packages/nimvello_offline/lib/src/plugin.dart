@@ -40,7 +40,7 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
   /// 422. The write is dropped, so tell the user:
   ///
   /// ```dart
-  /// onRejected: (request, error) => Nimvello.feedback.error(error.message),
+  /// onRejected: (request, error) => Nimvello.feedback.error(error.toFailure().message),
   /// ```
   final void Function(OfflineRequest request, ApiException error)? onRejected;
 

@@ -294,7 +294,7 @@ class UsersController extends NimvelloController {
 
   Future<void> reload() async {
     final result = await run(loadUsers, reportError: false);
-    if (result != null && !isClosed) users.assignAll(result);
+    if (result case Success(:final value) when !isClosed) users.assignAll(value);
   }
 }
 
@@ -310,7 +310,7 @@ class UsersPage extends StatelessWidget {
       if (controller.loading.value) {
         return const Center(child: CircularProgressIndicator());
       }
-      if (controller.error.value.isNotEmpty) {
+      if (controller.failure != null) {
         return Center(
           child: TextButton(
             onPressed: controller.reload,
@@ -658,7 +658,7 @@ class LoginController extends NimvelloFormController {
       SessionExpired(:final from) => (from, null),
       final arguments => (asked?.name, arguments),
     };
-    final user = await run(
+    final result = await run(
       () => Nimvello.auth.login({
         'email': emailController.text.trim(),
         'password': passwordController.text,
@@ -666,7 +666,7 @@ class LoginController extends NimvelloFormController {
       successMessage: 'auth.welcome_back'.trans(),
     );
 
-    if (user == null) return;
+    if (result is Failed) return;
     // Clears the stack, so Back can't return to a login page.
     Nimvello.nav
         .offAll<void>(
@@ -865,7 +865,7 @@ class UsersController extends NimvelloController {
 
   Future<void> reload() async {
     final result = await run(loadUsers, reportError: false);
-    if (result != null && !isClosed) users.assignAll(result);
+    if (result case Success(:final value) when !isClosed) users.assignAll(value);
   }
 }
 
@@ -881,7 +881,7 @@ class UsersPage extends StatelessWidget {
       if (controller.loading.value) {
         return const Center(child: CircularProgressIndicator());
       }
-      if (controller.error.value.isNotEmpty) {
+      if (controller.failure != null) {
         return Center(
           child: TextButton(
             onPressed: controller.reload,
@@ -1116,13 +1116,13 @@ c5b43d6481a1f4ee  app/.ai/module-map.json
 37c8a649bfdba99b  app/analysis_options.yaml
 a5a0b833ae05b1f2  app/lang/en.json
 e3da9e21db3e3121  app/lib/app/modules/auth/auth_module.dart
-5c3df8244b89ce4e  app/lib/app/modules/auth/controllers/login_controller.dart
+1331723aeb97ee94  app/lib/app/modules/auth/controllers/login_controller.dart
 87c58a91227f9671  app/lib/app/modules/auth/pages/login_page.dart
 4ed191cb96ae5df2  app/lib/app/modules/auth/widgets/logout_button.dart
 0b09706c4c3b025f  app/lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  app/lib/app/modules/dashboard/dashboard_module.dart
 e89e695dfac7ed2e  app/lib/app/modules/dashboard/pages/dashboard_page.dart
-cf8dbb4b61eb6d72  app/lib/app/modules/users/users_module.dart
+c67babb723688be0  app/lib/app/modules/users/users_module.dart
 fb2ca3b32a8b7b7c  app/lib/app/routes/app_router.dart
 7b2b97b15c4f0112  app/lib/app/routes/app_routes.dart
 c3861fe00001babc  app/lib/main.dart

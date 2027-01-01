@@ -32,8 +32,7 @@ Created CRUD module: posts
     "untitled": "Untitled",
     "id": "ID",
     "confirm_delete": "Delete this record?",
-    "no_records": "No records found.",
-    "record_not_found": "Record not found."
+    "no_records": "No records found."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -64,38 +63,31 @@ class PostsController extends NimvelloFormController {
 
   PostsController(this.service);
 
-  Future<List<PostsModel>> load() async {
-    final result = await run<List<PostsModel>>(service.index);
-    return result ?? <PostsModel>[];
+  Future<Result<List<PostsModel>>> load() => run(service.index);
+
+  Future<Result<PostsModel>> show(int id) {
+    return run(() => service.show(id));
   }
 
-  Future<PostsModel?> show(int id) {
-    return run<PostsModel>(() => service.show(id));
-  }
-
-  Future<PostsModel?> create(Map<String, dynamic> data) {
-    return run<PostsModel>(
+  Future<Result<PostsModel>> create(Map<String, dynamic> data) {
+    return run(
       () => service.store(data),
       successMessage: 'posts.created'.trans(),
     );
   }
 
-  Future<PostsModel?> updateRecord(int id, Map<String, dynamic> data) {
-    return run<PostsModel>(
+  Future<Result<PostsModel>> updateRecord(int id, Map<String, dynamic> data) {
+    return run(
       () => service.update(id, data),
       successMessage: 'posts.updated'.trans(),
     );
   }
 
-  Future<bool> destroy(int id) async {
-    final deleted = await run<bool>(
-      () async {
-        await service.destroy(id);
-        return true;
-      },
+  Future<Result<void>> destroy(int id) {
+    return run(
+      () => service.destroy(id),
       successMessage: 'posts.deleted'.trans(),
     );
-    return deleted ?? false;
   }
 }
 --- added lib/app/modules/posts/controllers/posts_form_controller.dart
@@ -239,7 +231,7 @@ class PostsModel {
 }
 --- added lib/app/modules/posts/pages/posts_create_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Nimvello, Obx;
+import 'package:nimvello/nimvello.dart' show NimvelloTrans, Failed, Nimvello, Obx;
 
 import '../controllers/posts_controller.dart';
 import '../posts_routes.dart';
@@ -267,7 +259,7 @@ class _PostsCreatePageState extends State<PostsCreatePage> {
     final created = await widget.controller.create(<String, dynamic>{
       'name': _nameController.text.trim(),
     });
-    if (widget.controller.error.value.isNotEmpty || created == null || !mounted) return;
+    if (created is Failed || !mounted) return;
     final route = ModalRoute.of(context);
     if (route == null || !route.isCurrent) return;
     if (route.canPop) {
@@ -304,7 +296,8 @@ class _PostsCreatePageState extends State<PostsCreatePage> {
 }
 --- added lib/app/modules/posts/pages/posts_edit_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Nimvello, Obx;
+import 'package:nimvello/nimvello.dart'
+    show NimvelloTrans, Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
 
 import '../controllers/posts_controller.dart';
 import '../models/posts_model.dart';
@@ -321,7 +314,7 @@ class PostsEditPage extends StatefulWidget {
 }
 
 class _PostsEditPageState extends State<PostsEditPage> {
-  late final Future<PostsModel?> _item;
+  late final Future<Result<PostsModel>> _item;
   String? _name;
 
   @override
@@ -337,7 +330,7 @@ class _PostsEditPageState extends State<PostsEditPage> {
       ...item.toJson(),
       'name': _name,
     });
-    if (widget.controller.error.value.isNotEmpty || updated == null || !mounted) return;
+    if (updated is Failed || !mounted) return;
     final route = ModalRoute.of(context);
     if (route == null || !route.isCurrent) return;
     if (route.canPop) {
@@ -351,15 +344,18 @@ class _PostsEditPageState extends State<PostsEditPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('posts.edit'.trans())),
-      body: FutureBuilder<PostsModel?>(
+      body: FutureBuilder<Result<PostsModel>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final item = snapshot.data;
-          if (item == null) {
-            return Center(child: Text(widget.controller.errorMessage ?? 'common.record_not_found'.trans()));
+          final PostsModel item;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              item = value;
           }
           return Form(
             key: widget.controller.formKey,
@@ -423,7 +419,15 @@ class _PostsFormPageState extends State<PostsFormPage> {
 }
 --- added lib/app/modules/posts/pages/posts_index_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, ConfirmationRequest, Nimvello, Obx;
+import 'package:nimvello/nimvello.dart'
+    show
+        NimvelloTrans, ConfirmationRequest,
+        Failed,
+        Nimvello,
+        NimvelloFailureMessage,
+        Obx,
+        Result,
+        Success;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
 
@@ -441,7 +445,7 @@ class PostsIndexPage extends StatefulWidget {
 }
 
 class _PostsIndexPageState extends State<PostsIndexPage> {
-  late Future<List<PostsModel>> _items;
+  late Future<Result<List<PostsModel>>> _items;
 
   @override
   void initState() {
@@ -474,8 +478,7 @@ class _PostsIndexPageState extends State<PostsIndexPage> {
     );
     if (!confirmed || !mounted || widget.controller.loading.value) return;
     final deleted = await widget.controller.destroy(id);
-    if (widget.controller.error.value.isNotEmpty) return;
-    if (deleted && mounted) _refresh();
+    if (deleted is Success && mounted) _refresh();
   }
 
   @override
@@ -501,13 +504,19 @@ class _PostsIndexPageState extends State<PostsIndexPage> {
           )),
         ],
       ),
-      body: FutureBuilder<List<PostsModel>>(
+      body: FutureBuilder<Result<List<PostsModel>>>(
         future: _items,
         builder: (context, snapshot) {
           final waiting = snapshot.connectionState == ConnectionState.waiting;
-          final error = waiting ? null : widget.controller.errorMessage;
+          final error = switch (snapshot.data) {
+            Failed(:final failure) when !waiting => failure.message,
+            _ => null,
+          };
           final table = ResponsiveDataTable<PostsModel>(
-            rows: snapshot.data ?? const [],
+            rows: switch (snapshot.data) {
+              Success(:final value) => value,
+              _ => const [],
+            },
             columns: [
               ResponsiveDataColumn(
                 id: 'name',
@@ -562,7 +571,8 @@ class _PostsIndexPageState extends State<PostsIndexPage> {
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+import 'package:nimvello/nimvello.dart'
+    show NimvelloTrans, Failed, NimvelloFailureMessage, Result, Success;
 
 import '../controllers/posts_controller.dart';
 import '../models/posts_model.dart';
@@ -578,7 +588,7 @@ class PostsShowPage extends StatefulWidget {
 }
 
 class _PostsShowPageState extends State<PostsShowPage> {
-  late final Future<PostsModel?> _item;
+  late final Future<Result<PostsModel>> _item;
 
   @override
   void initState() {
@@ -590,15 +600,18 @@ class _PostsShowPageState extends State<PostsShowPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('posts.details'.trans())),
-      body: FutureBuilder<PostsModel?>(
+      body: FutureBuilder<Result<PostsModel>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final item = snapshot.data;
-          if (item == null) {
-            return Center(child: Text(widget.controller.errorMessage ?? 'common.record_not_found'.trans()));
+          final PostsModel item;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              item = value;
           }
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -818,7 +831,7 @@ void main() {
     final controller = PostsModule.controller();
 
     expect(controller.loading.value, isFalse);
-    expect(controller.error.value, isEmpty);
+    expect(controller.failure, isNull);
     controller.onClose();
   });
 }
@@ -849,20 +862,20 @@ dc7e431fccd9d6ba  .ai/module-map.json
 2517e498644ea385  AGENTS.md
 272ce46e41c0e9ca  README.md
 37c8a649bfdba99b  analysis_options.yaml
-9594d7aac62a8695  lang/en.json
+ee2d3b8bc5cfb59d  lang/en.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
-6a843c151ad31f0f  lib/app/modules/posts/controllers/posts_controller.dart
+363379f9dec66f46  lib/app/modules/posts/controllers/posts_controller.dart
 e61a28e917144c9d  lib/app/modules/posts/controllers/posts_form_controller.dart
 24e1d9350a630954  lib/app/modules/posts/data/posts_remote_data_source.dart
 fcb37629ca24df5b  lib/app/modules/posts/data/posts_repository.dart
 5fb7e47f25046c27  lib/app/modules/posts/models/posts_model.dart
-6b9ab4c73cb69b92  lib/app/modules/posts/pages/posts_create_page.dart
-b603aa2cd8b3600a  lib/app/modules/posts/pages/posts_edit_page.dart
+200225a2f5bd062c  lib/app/modules/posts/pages/posts_create_page.dart
+be5ec224259ded75  lib/app/modules/posts/pages/posts_edit_page.dart
 726153774970abd4  lib/app/modules/posts/pages/posts_form_page.dart
-745b2fb8c7651dd0  lib/app/modules/posts/pages/posts_index_page.dart
-6de430157dc5b0e8  lib/app/modules/posts/pages/posts_show_page.dart
+6add15512ef0da17  lib/app/modules/posts/pages/posts_index_page.dart
+1d2376f1c620ba44  lib/app/modules/posts/pages/posts_show_page.dart
 fdf95454247161fc  lib/app/modules/posts/posts_module.dart
 b68cf939e2250213  lib/app/modules/posts/posts_routes.dart
 fe7ff60aa8a07d31  lib/app/modules/posts/services/posts_service.dart
@@ -871,6 +884,6 @@ b648333196d0d272  lib/app/routes/app_routes.dart
 3dad4bc80f3629d4  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
-7d688d64fd904e99  test/modules/posts/posts_controller_test.dart
+c5b55620900a17ee  test/modules/posts/posts_controller_test.dart
 94bf11d943abcebe  test/modules/posts/posts_form_controller_test.dart
 f4c9b572e952b078  test/widget_test.dart

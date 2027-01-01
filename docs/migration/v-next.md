@@ -288,3 +288,29 @@ Fakes are exported only by the `testing.dart` library of their package. Add the 
 |---|---|
 | `implements ApiException` | Add `toFailure` and `isTimeout` |
 | A class of your own named `Result`, `Success`, `Failed`, `FailureSource` or like a failure case, such as `NetworkFailure` | Your own declaration wins over the import. Where two imports clash, add `hide` to one of them or use a prefix |
+
+## Controller failures
+
+| Before | After |
+|---|---|
+| `T? value = await run(task)` | `switch (await run(task)) { case Success(:final value): ... case Failed(:final failure): ... }` |
+| `await run(task); if (error.value.isNotEmpty) return;` | `if (await run(task) case Failed()) return;` |
+| `controller.error` (`RxString`) | `controller.failure`, or `controller.errorMessage` for the text; read either in an `Obx` |
+| `ever(error, ...)` | Act on the `Result` of the run |
+| `error.value = e.toString()` | Do the work inside `run()` |
+| `clearError()` | `clearFailure()` |
+| `run(rethrowError: true)` | Read `Failed.failure`; its `cause` is what was thrown |
+| `errorFormatter: (Object error) => String` | `errorFormatter: (NimvelloFailure failure) => String?`, `null` for the default text |
+
+The text on screen no longer holds the exception, nor the server's `message`. To keep the server's words for a refusal:
+
+```dart
+errorFormatter: (failure) => switch (failure) {
+  ValidationFailure(cause: ApiException(:final message)) => message,
+  _ => null,
+},
+```
+
+Translate the other texts with the keys under `failure.` in `lang/<locale>.json`. The field messages of a 422 still show under the fields of a `NimvelloFormController`, when the status is below 500. `ApiException.message` can hold the text of Dio, so show `error.toFailure().message` where you showed it, as in `NimvelloOfflinePlugin(onRejected:)`.
+
+Pages generated earlier call the old members: change them as above. A new `make:module` returns `Result<T>` from the controller and no longer adds `common.record_not_found` to `lang/`.

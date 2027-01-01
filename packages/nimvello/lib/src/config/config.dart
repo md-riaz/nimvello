@@ -43,9 +43,10 @@ class NimvelloConfig implements NimvelloCoreConfig {
   /// Typed config extensions. Retrieve with [extension<T>()].
   final List<NimvelloConfigExtension> extensions;
 
-  /// Formats uncaught errors in [NimvelloController.run] when no explicit
-  /// `errorMessage` is provided. Defaults to `error.toString()`.
-  final String Function(Object error)? errorFormatter;
+  /// Replaces the text of a failure, as [NimvelloFailureMessage.message] gives
+  /// it. Return `null` to keep the translated text of its kind. `failure.cause`
+  /// is what was thrown: show no more of it than the user should read.
+  final String? Function(NimvelloFailure failure)? errorFormatter;
 
   const NimvelloConfig({
     required this.appName,

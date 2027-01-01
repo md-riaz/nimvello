@@ -28,7 +28,7 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 | `permissions` | 2 | 1 | get, nimvello_auth | — |
 | `routing` | 3 | 2 | flutter, get, nimvello_auth | config |
 | `support` | 1 | 1 | — | — |
-| `validation` | 3 | 3 | flutter, get, nimvello_auth, nimvello_http | core, localization |
+| `validation` | 4 | 4 | flutter, get, nimvello_auth, nimvello_core, nimvello_http | core, localization |
 
 Bold pub packages ship native code. Folder pairs that import each other (3): auth ↔ core; core ↔ features; core ↔ validation.
 <!-- /generated:core-inventory -->

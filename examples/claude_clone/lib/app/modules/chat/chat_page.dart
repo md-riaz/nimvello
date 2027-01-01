@@ -22,8 +22,8 @@ class ChatPage extends GetView<ChatController> {
         children: [
           // Send error banner
           Obx(() {
-            final err = controller.error.value;
-            if (err.isEmpty) return const SizedBox.shrink();
+            final err = controller.errorMessage;
+            if (err == null) return const SizedBox.shrink();
             return Container(
               color: scheme.errorContainer,
               padding: EdgeInsets.symmetric(
@@ -55,7 +55,7 @@ class ChatPage extends GetView<ChatController> {
                     ),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
-                    onPressed: controller.clearError,
+                    onPressed: controller.clearFailure,
                   ),
                 ],
               ),

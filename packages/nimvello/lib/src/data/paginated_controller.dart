@@ -38,7 +38,6 @@ mixin _PageLoading on NimvelloController {
     final generation = ++_generation;
     isRefreshing.value = true;
     reset();
-    clearError();
     await _loadPage();
     if (generation == _generation) isRefreshing.value = false;
   }
@@ -61,15 +60,13 @@ mixin _PageLoading on NimvelloController {
       }
       if (generation == _generation) apply(result);
     });
-    if (generation == _generation) {
-      _fetching = false;
-    } else if (_fetching) {
-      loading.value = true; // The newer load still runs.
-    }
+    if (generation == _generation) _fetching = false;
   }
 }
 
 /// Base controller for screens backed by a cursor/keyset-paginated data source.
+///
+/// A page that fails to load sets [failure] and keeps the [items] there are.
 ///
 /// Subclasses implement [fetchNextPage] with the cursor from the previous
 /// response (null on the first call).  The controller handles accumulation,
@@ -136,6 +133,8 @@ abstract class NimvelloCursorController<T, C> extends NimvelloController
 }
 
 /// Base controller for screens backed by a paginated data source.
+///
+/// A page that fails to load sets [failure] and keeps the [items] there are.
 ///
 /// Subclasses implement [fetchPage] to call their repository.  The controller
 /// handles paging state, incremental loading, and pull-to-refresh out of the

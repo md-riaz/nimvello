@@ -1,5 +1,13 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show Nimvello, NimvelloTrans, Obx;
+import 'package:nimvello/nimvello.dart'
+    show
+        Failed,
+        Nimvello,
+        NimvelloFailureMessage,
+        NimvelloTrans,
+        Obx,
+        Result,
+        Success;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DateFormField;
 
@@ -20,7 +28,7 @@ class ExpensesFormPage extends StatefulWidget {
 
 class _ExpensesFormPageState extends State<ExpensesFormPage> {
   final _data = <String, dynamic>{};
-  Future<ExpensesModel?>? _item;
+  Future<Result<ExpensesModel>>? _item;
 
   @override
   void initState() {
@@ -39,7 +47,7 @@ class _ExpensesFormPageState extends State<ExpensesFormPage> {
     final saved = id == null
         ? await controller.create(data)
         : await controller.updateRecord(id, data);
-    if (saved == null || !mounted) return;
+    if (saved is Failed || !mounted) return;
     final route = ModalRoute.of(context);
     if (route == null || !route.isCurrent) return;
     if (route.canPop) {
@@ -59,19 +67,20 @@ class _ExpensesFormPageState extends State<ExpensesFormPage> {
           editing ? 'expenses.edit'.trans() : 'expenses.create'.trans(),
         ),
       ),
-      body: FutureBuilder<ExpensesModel?>(
+      body: FutureBuilder<Result<ExpensesModel>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final item = snapshot.data;
-          if (editing && item == null) {
-            return Center(
-              child: Text(
-                controller.errorMessage ?? 'common.record_not_found'.trans(),
-              ),
-            );
+          final ExpensesModel? item;
+          switch (snapshot.data) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              item = value;
+            case null:
+              item = null;
           }
           return Form(
             key: controller.formKey,

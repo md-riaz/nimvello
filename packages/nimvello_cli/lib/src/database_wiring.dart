@@ -91,7 +91,7 @@ int nextMigrationVersion(Iterable<String> migrations) {
 String reportRejectedWrites(String main) => main.replaceFirst(
   'NimvelloOfflinePlugin()',
   'NimvelloOfflinePlugin(onRejected: (request, error) => '
-      'Nimvello.feedback.error(error.message))',
+      'Nimvello.feedback.error(error.toFailure().message))',
 );
 
 /// Words that SQLite doesn't take as the name of a table.

@@ -112,7 +112,7 @@ The user saw "saved", but the server can still refuse the write later, for examp
 
 ```dart
 NimvelloOfflinePlugin(
-  onRejected: (request, error) => Nimvello.feedback.error(error.message),
+  onRejected: (request, error) => Nimvello.feedback.error(error.toFailure().message),
 )
 ```
 

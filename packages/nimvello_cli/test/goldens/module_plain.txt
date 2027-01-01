@@ -46,34 +46,31 @@ class BlogPostsController extends NimvelloFormController {
 
   BlogPostsController(this.repository);
 
-  Future<List<BlogPostsModel>> load() async {
-    return await run(repository.index) ?? [];
-  }
+  Future<Result<List<BlogPostsModel>>> load() => run(repository.index);
 
-  Future<BlogPostsModel?> show(int id) {
+  Future<Result<BlogPostsModel>> show(int id) {
     return run(() => repository.show(id));
   }
 
-  Future<BlogPostsModel?> create(Map<String, dynamic> data) {
+  Future<Result<BlogPostsModel>> create(Map<String, dynamic> data) {
     return run(
       () => repository.store(data),
       successMessage: 'blog_posts.created'.trans(),
     );
   }
 
-  Future<BlogPostsModel?> updateRecord(int id, Map<String, dynamic> data) {
+  Future<Result<BlogPostsModel>> updateRecord(int id, Map<String, dynamic> data) {
     return run(
       () => repository.update(id, data),
       successMessage: 'blog_posts.updated'.trans(),
     );
   }
 
-  Future<bool> destroy(int id) async {
-    await run(
+  Future<Result<void>> destroy(int id) {
+    return run(
       () => repository.destroy(id),
       successMessage: 'blog_posts.deleted'.trans(),
     );
-    return error.value.isEmpty;
   }
 }
 --- added lib/app/modules/blog_posts/blog_posts_model.dart
@@ -134,7 +131,8 @@ class BlogPostsRepository extends ApiRepository<BlogPostsModel, int> {
 }
 --- added lib/app/modules/blog_posts/pages/blog_posts_index_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+import 'package:nimvello/nimvello.dart'
+    show NimvelloTrans, Failed, NimvelloFailureMessage, Result, Success;
 
 import '../blog_posts_controller.dart';
 import '../blog_posts_model.dart';
@@ -149,7 +147,7 @@ class BlogPostsIndexPage extends StatefulWidget {
 }
 
 class _BlogPostsIndexPageState extends State<BlogPostsIndexPage> {
-  late Future<List<BlogPostsModel>> _items;
+  late Future<Result<List<BlogPostsModel>>> _items;
 
   @override
   void initState() {
@@ -161,13 +159,19 @@ class _BlogPostsIndexPageState extends State<BlogPostsIndexPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('blog_posts.title'.trans())),
-      body: FutureBuilder<List<BlogPostsModel>>(
+      body: FutureBuilder<Result<List<BlogPostsModel>>>(
         future: _items,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final items = snapshot.data ?? <BlogPostsModel>[];
+          final List<BlogPostsModel> items;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              items = value;
+          }
           if (items.isEmpty) return Center(child: Text('common.no_records'.trans()));
           return ListView.separated(
             itemCount: items.length,
@@ -192,7 +196,7 @@ void main() {
     final controller = BlogPostsModule.controller();
 
     expect(controller.loading.value, isFalse);
-    expect(controller.error.value, isEmpty);
+    expect(controller.failure, isNull);
     controller.onClose();
   });
 }
@@ -215,11 +219,11 @@ fc264d6505ac1ab7  .ai/api-contract.md
 272ce46e41c0e9ca  README.md
 37c8a649bfdba99b  analysis_options.yaml
 47a783e286a9e2b4  lang/en.json
-6f841c786fa87c9e  lib/app/modules/blog_posts/blog_posts_controller.dart
+2d42a5e1e2c00fde  lib/app/modules/blog_posts/blog_posts_controller.dart
 a7356569ff515b23  lib/app/modules/blog_posts/blog_posts_model.dart
 ff651aa81f744f91  lib/app/modules/blog_posts/blog_posts_module.dart
 87fc7d93865ac3d0  lib/app/modules/blog_posts/blog_posts_repository.dart
-0bc4597d84c35f98  lib/app/modules/blog_posts/pages/blog_posts_index_page.dart
+b01ad7e1f31991cb  lib/app/modules/blog_posts/pages/blog_posts_index_page.dart
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
@@ -228,5 +232,5 @@ b648333196d0d272  lib/app/routes/app_routes.dart
 3dad4bc80f3629d4  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
-bc8c4fe393b20a57  test/modules/blog_posts/blog_posts_controller_test.dart
+9c0a0dc8b06ea0a4  test/modules/blog_posts/blog_posts_controller_test.dart
 f4c9b572e952b078  test/widget_test.dart

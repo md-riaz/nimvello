@@ -41,16 +41,16 @@ Pass credentials to `Nimvello.auth.login()`. It POSTs to your login endpoint, an
 ```dart
 class LoginController extends NimvelloController {
   Future<void> submit(String email, String password) async {
-    await run(() async {
-      await Nimvello.auth.login({'email': email, 'password': password});
-    });
-    if (error.value.isNotEmpty) return; // UI shows error.value reactively
+    final result = await run(
+      () => Nimvello.auth.login({'email': email, 'password': password}),
+    );
+    if (result case Failed()) return; // already reported
     Nimvello.nav.offAll('/home');
   }
 }
 ```
 
-`run()` catches exceptions and writes them to `error.value` — your login form reads `controller.error` reactively and displays the message without any try/catch in the controller.
+`run()` catches exceptions. It reports the failure through `Nimvello.feedback`, and a login form that shows it in place reads `controller.errorMessage` in an `Obx`. See [Controller state](architecture.md#controllers-own-their-own-rx-state).
 
 ## Reading session state
 

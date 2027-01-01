@@ -730,7 +730,7 @@ void main() {
     expect(await storage.getToken(), isNull);
     expect(requests, ['/posts', '/posts']);
     expect(feedback.errors, isEmpty);
-    expect(controllers.first.error.value, isNotEmpty);
+    expect(controllers.first.failure, isA<UnauthorizedFailure>());
 
     // Another user must not get what the last one passed to a page.
     Nimvello.actingAs(const AuthUser(id: 7, name: 'Admin'));

@@ -61,17 +61,17 @@ Always check `res.data` for null — a `204 No Content` response has a non-null 
 
 ## Error handling
 
-`Nimvello.api` turns an error response into an `ApiException`. Inside `NimvelloController.run()`, exceptions are caught automatically and written to `error.value`:
+`Nimvello.api` turns an error response into an `ApiException`. `NimvelloController.run()` catches it and returns a `Result`, so a controller needs no `try`/`catch`:
 
 ```dart
 class UsersController extends NimvelloController {
   Future<void> createUser(String name, String email) async {
-    await run(() async {
-      final user = await _dataSource.create(name: name, email: email);
-      users.add(user);
-    });
-    if (error.value.isNotEmpty) return; // validation/network error shown by UI
-    Nimvello.feedback.success('User created');
+    final result = await run(
+      () => _dataSource.create(name: name, email: email),
+      successMessage: 'User created',
+    );
+    // A failure was already reported, in the words of its kind.
+    if (result case Success(:final value)) users.add(value);
   }
 }
 ```

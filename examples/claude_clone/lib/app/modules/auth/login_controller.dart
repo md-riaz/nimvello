@@ -40,8 +40,7 @@ class LoginController extends NimvelloController {
       Nimvello.feedback.error('Enter an email to continue');
       return;
     }
-    await run(() => _mockLogin(email));
-    if (error.value.isNotEmpty) return;
+    if (await run(() => _mockLogin(email)) case Failed()) return;
     Nimvello.nav.offAll(AppRoutes.home);
   }
 

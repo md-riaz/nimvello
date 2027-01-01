@@ -37,7 +37,8 @@ Created module: posts
 }
 --- added lib/app/modules/posts/pages/posts_index_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+import 'package:nimvello/nimvello.dart'
+    show NimvelloTrans, Failed, NimvelloFailureMessage, Result, Success;
 
 import '../posts_controller.dart';
 import '../posts_model.dart';
@@ -52,7 +53,7 @@ class PostsIndexPage extends StatefulWidget {
 }
 
 class _PostsIndexPageState extends State<PostsIndexPage> {
-  late Future<List<PostsModel>> _items;
+  late Future<Result<List<PostsModel>>> _items;
 
   @override
   void initState() {
@@ -64,13 +65,19 @@ class _PostsIndexPageState extends State<PostsIndexPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('posts.title'.trans())),
-      body: FutureBuilder<List<PostsModel>>(
+      body: FutureBuilder<Result<List<PostsModel>>>(
         future: _items,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final items = snapshot.data ?? <PostsModel>[];
+          final List<PostsModel> items;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              items = value;
+          }
           if (items.isEmpty) return Center(child: Text('common.no_records'.trans()));
           return ListView.separated(
             itemCount: items.length,
@@ -96,34 +103,31 @@ class PostsController extends NimvelloFormController {
 
   PostsController(this.repository);
 
-  Future<List<PostsModel>> load() async {
-    return await run(repository.index) ?? [];
-  }
+  Future<Result<List<PostsModel>>> load() => run(repository.index);
 
-  Future<PostsModel?> show(int id) {
+  Future<Result<PostsModel>> show(int id) {
     return run(() => repository.show(id));
   }
 
-  Future<PostsModel?> create(Map<String, dynamic> data) {
+  Future<Result<PostsModel>> create(Map<String, dynamic> data) {
     return run(
       () => repository.store(data),
       successMessage: 'posts.created'.trans(),
     );
   }
 
-  Future<PostsModel?> updateRecord(int id, Map<String, dynamic> data) {
+  Future<Result<PostsModel>> updateRecord(int id, Map<String, dynamic> data) {
     return run(
       () => repository.update(id, data),
       successMessage: 'posts.updated'.trans(),
     );
   }
 
-  Future<bool> destroy(int id) async {
-    await run(
+  Future<Result<void>> destroy(int id) {
+    return run(
       () => repository.destroy(id),
       successMessage: 'posts.deleted'.trans(),
     );
-    return error.value.isEmpty;
   }
 }
 --- added lib/app/modules/posts/posts_model.dart
@@ -192,7 +196,7 @@ void main() {
     final controller = PostsModule.controller();
 
     expect(controller.loading.value, isFalse);
-    expect(controller.error.value, isEmpty);
+    expect(controller.failure, isNull);
     controller.onClose();
   });
 }
@@ -210,8 +214,7 @@ Created module: posts
     "untitled": "Untitled",
     "no_records": "No records found.",
     "create": "Create",
-    "save": "Save",
-    "record_not_found": "Record not found."
+    "save": "Save"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -231,7 +234,8 @@ Created module: posts
 }
 --- added lib/app/modules/posts/pages/posts_form_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Nimvello, Obx;
+import 'package:nimvello/nimvello.dart'
+    show NimvelloTrans, Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
 
 import '../posts_controller.dart';
 import '../posts_model.dart';
@@ -250,7 +254,7 @@ class PostsFormPage extends StatefulWidget {
 
 class _PostsFormPageState extends State<PostsFormPage> {
   final _data = <String, dynamic>{};
-  Future<PostsModel?>? _item;
+  Future<Result<PostsModel>>? _item;
 
   @override
   void initState() {
@@ -269,7 +273,7 @@ class _PostsFormPageState extends State<PostsFormPage> {
     final saved = id == null
         ? await controller.create(data)
         : await controller.updateRecord(id, data);
-    if (saved == null || !mounted) return;
+    if (saved is Failed || !mounted) return;
     final route = ModalRoute.of(context);
     if (route == null || !route.isCurrent) return;
     if (route.canPop) {
@@ -285,15 +289,20 @@ class _PostsFormPageState extends State<PostsFormPage> {
     final editing = widget.id != null;
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'posts.edit'.trans() : 'posts.create'.trans())),
-      body: FutureBuilder<PostsModel?>(
+      body: FutureBuilder<Result<PostsModel>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final item = snapshot.data;
-          if (editing && item == null) {
-            return Center(child: Text(controller.errorMessage ?? 'common.record_not_found'.trans()));
+          final PostsModel? item;
+          switch (snapshot.data) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              item = value;
+            case null:
+              item = null;
           }
           return Form(
             key: controller.formKey,
@@ -321,7 +330,8 @@ class _PostsFormPageState extends State<PostsFormPage> {
 }
 --- changed lib/app/modules/posts/pages/posts_index_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans, Nimvello;
+import 'package:nimvello/nimvello.dart'
+    show NimvelloTrans, Nimvello, Failed, NimvelloFailureMessage, Result, Success;
 
 import '../posts_controller.dart';
 import '../posts_model.dart';
@@ -336,7 +346,7 @@ class PostsIndexPage extends StatefulWidget {
 }
 
 class _PostsIndexPageState extends State<PostsIndexPage> {
-  late Future<List<PostsModel>> _items;
+  late Future<Result<List<PostsModel>>> _items;
 
   @override
   void initState() {
@@ -356,13 +366,19 @@ class _PostsIndexPageState extends State<PostsIndexPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('posts.title'.trans()), actions: [IconButton(tooltip: 'common.create'.trans(), onPressed: _create, icon: const Icon(Icons.add))]),
-      body: FutureBuilder<List<PostsModel>>(
+      body: FutureBuilder<Result<List<PostsModel>>>(
         future: _items,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final items = snapshot.data ?? <PostsModel>[];
+          final List<PostsModel> items;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              items = value;
+          }
           if (items.isEmpty) return Center(child: Text('common.no_records'.trans()));
           return ListView.separated(
             itemCount: items.length,
@@ -516,13 +532,13 @@ dc7e431fccd9d6ba  .ai/module-map.json
 2517e498644ea385  AGENTS.md
 272ce46e41c0e9ca  README.md
 37c8a649bfdba99b  analysis_options.yaml
-43ff81fc5d38f801  lang/en.json
+3d68051ecce91f81  lang/en.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
-a353173adcf176ef  lib/app/modules/posts/pages/posts_form_page.dart
-0c80a4c8053bd10c  lib/app/modules/posts/pages/posts_index_page.dart
-079d5dcaf6cce9f5  lib/app/modules/posts/posts_controller.dart
+aaf7b2719a518b96  lib/app/modules/posts/pages/posts_form_page.dart
+688f8d6ca1f95c83  lib/app/modules/posts/pages/posts_index_page.dart
+272db1408ecc8c6d  lib/app/modules/posts/posts_controller.dart
 5fb7e47f25046c27  lib/app/modules/posts/posts_model.dart
 a43ea595cdc9d1c0  lib/app/modules/posts/posts_module.dart
 e69b4d1b84e53310  lib/app/modules/posts/posts_repository.dart
@@ -531,5 +547,5 @@ b648333196d0d272  lib/app/routes/app_routes.dart
 3dad4bc80f3629d4  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
-7d688d64fd904e99  test/modules/posts/posts_controller_test.dart
+c5b55620900a17ee  test/modules/posts/posts_controller_test.dart
 f4c9b572e952b078  test/widget_test.dart

@@ -50,30 +50,27 @@ class EditProfileController extends NimvelloFormController {
       return;
     }
 
-    loading.value = true;
-    try {
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-      final current = Nimvello.auth.user;
-      if (current is AuthUser) {
-        Nimvello.auth.currentUser.value = AuthUser(
-          id: current.id,
-          name: name,
-          email: email,
-          roles: current.roles,
-          permissions: current.permissions,
-          features: current.features,
-        );
-        Nimvello.feedback.success('Profile updated');
-        Nimvello.nav.back();
-      } else {
-        Nimvello.feedback.error(
-          'Failed to update profile: User session not found',
-        );
-      }
-    } catch (e) {
-      Nimvello.feedback.error(e.toString());
-    } finally {
-      loading.value = false;
+    final result = await run(
+      () => Future<void>.delayed(const Duration(milliseconds: 600)),
+    );
+    if (result case Failed()) return;
+
+    final current = Nimvello.auth.user;
+    if (current is AuthUser) {
+      Nimvello.auth.currentUser.value = AuthUser(
+        id: current.id,
+        name: name,
+        email: email,
+        roles: current.roles,
+        permissions: current.permissions,
+        features: current.features,
+      );
+      Nimvello.feedback.success('Profile updated');
+      Nimvello.nav.back();
+    } else {
+      Nimvello.feedback.error(
+        'Failed to update profile: User session not found',
+      );
     }
   }
 }

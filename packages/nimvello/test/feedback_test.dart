@@ -50,12 +50,15 @@ void main() {
     Nimvello.feedback.error('failed');
     expect(() => Nimvello.feedback.confirm(request), throwsStateError);
     final controller = _Controller();
-    expect(await controller.run(() async => 1, successMessage: 'saved'), 1);
+    expect(
+      await controller.run(() async => 1, successMessage: 'saved'),
+      isA<Success<int>>(),
+    );
     expect(
       await controller.run<int>(() async => throw StateError('failed')),
-      isNull,
+      isA<Failed<int>>(),
     );
-    expect(controller.error.value, contains('failed'));
+    expect(controller.failure, isNotNull);
     expect(controller.loading.value, isFalse);
   });
 
@@ -67,7 +70,7 @@ void main() {
     expect(await Nimvello.feedback.confirm(request), isTrue);
     expect(presenter.request, same(request));
     final controller = _Controller();
-    expect(await controller.run(() async => 1, successMessage: 'saved'), 1);
+    await controller.run(() async => 1, successMessage: 'saved');
     await controller.run<void>(
       () async => throw StateError('oops'),
       errorMessage: 'failed',
@@ -78,13 +81,6 @@ void main() {
     );
     expect(presenter.successes, ['saved']);
     expect(presenter.errors, ['failed']);
-    await expectLater(
-      controller.run<void>(
-        () async => throw StateError('again'),
-        rethrowError: true,
-      ),
-      throwsStateError,
-    );
     expect(controller.loading.value, isFalse);
     Get.reset();
     await Nimvello.boot(config: config);
@@ -101,7 +97,7 @@ void main() {
     await controller.run<int>(() async => throw StateError('failed'));
 
     expect(feedback.successes, ['saved']);
-    expect(feedback.errors.single, contains('failed'));
+    expect(feedback.errors, ['Something went wrong.']);
     expect(await Nimvello.feedback.confirm(request), isFalse);
     feedback.confirms = true;
     expect(await Nimvello.feedback.confirm(request), isTrue);

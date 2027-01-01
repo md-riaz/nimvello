@@ -12,31 +12,33 @@ class ExpensesController extends NimvelloFormController {
   Stream<List<ExpensesModel>> watch() => repository.watchAll();
 
   /// Sends the changes that wait, and brings the server's records.
-  Future<void> pull() => run(repository.pull);
+  Future<Result<void>> pull() => run(repository.pull);
 
-  Future<ExpensesModel?> show(String id) {
+  Future<Result<ExpensesModel>> show(String id) {
     return run(() => repository.show(id));
   }
 
-  Future<ExpensesModel?> create(Map<String, dynamic> data) {
+  Future<Result<ExpensesModel>> create(Map<String, dynamic> data) {
     return run(
       () => repository.store(data),
       successMessage: 'expenses.created'.trans(),
     );
   }
 
-  Future<ExpensesModel?> updateRecord(String id, Map<String, dynamic> data) {
+  Future<Result<ExpensesModel>> updateRecord(
+    String id,
+    Map<String, dynamic> data,
+  ) {
     return run(
       () => repository.update(id, data),
       successMessage: 'expenses.updated'.trans(),
     );
   }
 
-  Future<bool> destroy(String id) async {
-    await run(
+  Future<Result<void>> destroy(String id) {
+    return run(
       () => repository.destroy(id),
       successMessage: 'expenses.deleted'.trans(),
     );
-    return error.value.isEmpty;
   }
 }
