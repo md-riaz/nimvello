@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nimvello/nimvello.dart' hide Response;
+import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
+
+import 'support/server.dart';
 
 /// Answers the first look only when [first] is completed.
 class _SlowSource extends ToggleConnectivitySource {
@@ -14,74 +15,27 @@ class _SlowSource extends ToggleConnectivitySource {
   Future<bool> isConnected() => first.future;
 }
 
-class _CreateTodos extends DbMigration {
-  @override
-  int get version => 1;
-
-  @override
-  Future<void> up(DbMigrationContext context) =>
-      context.execute('CREATE TABLE todos (id TEXT PRIMARY KEY, title TEXT)');
-}
-
 typedef _Row = Map<String, dynamic>;
 
-/// Answers every request with [answer], after [requests] has got its line.
-class _Server extends ApiInterceptor {
-  final requests = <String>[];
-  FutureOr<Object?> Function(RequestOptions request) answer = (_) => null;
-
-  @override
-  Future<void> onRequest(
-    RequestOptions options,
-    RequestInterceptorHandler handler,
-  ) async {
-    requests.add('${options.method} ${options.path}');
-    final data = await answer(options);
-    final status = data is int ? data : 200;
-    final response = Response<Object?>(
-      requestOptions: options,
-      statusCode: status,
-      data: data is int ? {'message': 'No.'} : data,
-    );
-    if (status < 400) return handler.resolve(response);
-    handler.reject(
-      DioException.badResponse(
-        statusCode: status,
-        requestOptions: options,
-        response: response,
-      ),
-      true,
-    );
-  }
-}
-
 void main() {
-  late _Server server;
+  late Server server;
   late ToggleConnectivitySource connection;
   late OfflineFirstRepository<_Row, String> todos;
-  final rejected = <String>[];
 
   Future<List<Object?>> titles() async => [
     for (final row in await todos.index()) row['title'],
   ];
 
   setUp(() async {
-    server = _Server();
+    server = Server();
     connection = ToggleConnectivitySource();
-    rejected.clear();
     await Nimvello.testBoot(
       plugins: [
-        NimvelloDbPlugin.inMemory(
-          DbSchema.fromMigrations(migrations: [_CreateTodos()]),
-        ),
-        NimvelloOfflinePlugin(
-          source: connection,
-          onRejected: (request, error) =>
-              rejected.add('${request.path}: ${error.message}'),
-        ),
+        NimvelloDbPlugin.inMemory(schema),
+        NimvelloOfflinePlugin(source: connection),
       ],
     );
-    Nimvello.api.addInterceptor(server);
+    (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = server;
     todos = OfflineFirstRepository(
       table: NimvelloDb.table(
         table: 'todos',
@@ -97,13 +51,12 @@ void main() {
     await Nimvello.reset();
   });
 
-  /// Goes online or offline, and lets the app notice.
   Future<void> setOnline(bool online) async {
     connection.setOnline(online);
     await pumpEventQueue();
   }
 
-  test('makes the table match the server', () async {
+  test('makes the table match the server in one change', () async {
     await todos.table.insert({'id': 'old', 'title': 'Gone'});
     await todos.table.insert({'id': 'a', 'title': 'Before'});
     server.answer = (_) => {
@@ -120,17 +73,36 @@ void main() {
     await pumpEventQueue();
 
     expect(await titles(), unorderedEquals(['After', 'New']));
-    expect(seen, [2, 2], reason: 'one change for the watchers');
+    expect(seen, [2, 2]);
     await watching.cancel();
+  });
+
+  test('keeps a record whose id a write without a record names', () async {
+    await setOnline(false);
+    await todos.table.insert({'id': '5', 'title': 'local'});
+    await todos.outbox.commit(
+      local: () async {},
+      op: const OutboxOp.post('/todos/5/complete'),
+    );
+    server.answer = (options) => options.method == 'POST'
+        ? 500
+        : [
+            {'id': '5', 'title': 'server'},
+          ];
+    await setOnline(true);
+
+    await todos.pull();
+
+    expect(await titles(), ['local']);
   });
 
   test('does nothing while offline', () async {
     await setOnline(false);
     await todos.pull();
-    expect(server.requests, isEmpty);
+    expect(server.sent, isEmpty);
   });
 
-  test('sends what waits first, and keeps what still waits', () async {
+  test('sends what waits first, and keeps records with writes', () async {
     await setOnline(false);
     await todos.table.insert({'id': 'a', 'title': 'Server'});
     await todos.table.insert({'id': 'b', 'title': 'Server'});
@@ -148,8 +120,7 @@ void main() {
     await todos.pull();
     expect(await titles(), unorderedEquals(['Mine', 'Mine too']));
 
-    // The server works again.
-    server.requests.clear();
+    server.sent.clear();
     server.answer = (request) => request.method == 'GET'
         ? [
             {'id': 'a', 'title': 'Mine too'},
@@ -157,13 +128,29 @@ void main() {
           ]
         : <String, Object?>{};
     await todos.pull();
-    expect(server.requests, [
+    expect(server.lines, [
       'POST /todos',
       'PUT /todos/a',
       'DELETE /todos/b',
       'GET /todos',
     ]);
     expect(await titles(), unorderedEquals(['Mine', 'Mine too']));
+  });
+
+  test('keeps a refused record until it is discarded', () async {
+    await setOnline(false);
+    await todos.store({'id': 'a', 'title': 'Refused'});
+    server.answer = (request) => request.method == 'GET' ? <Object?>[] : 422;
+    await setOnline(true);
+    await todos.pull();
+    expect(await titles(), ['Refused']);
+
+    final failed = await NimvelloOffline.outbox.entries(
+      state: OutboxState.failed,
+    );
+    await NimvelloOffline.outbox.discard(failed.single.id);
+    await todos.pull();
+    expect(await titles(), isEmpty);
   });
 
   test('asks again when a record is made while the server answers', () async {
@@ -189,81 +176,23 @@ void main() {
     expect(await titles(), ['Meanwhile']);
   });
 
-  test('says when the server refuses a write', () async {
-    await setOnline(false);
-    await todos.store({'id': 'a', 'title': 'Refused'});
-    server.answer = (request) => request.method == 'GET' ? <Object?>[] : 422;
-    await setOnline(true);
-    await todos.pull();
-
-    expect(rejected, ['/todos: No.']);
-    expect(await titles(), isEmpty);
-  });
-
-  test('waits for a flush that is running', () async {
-    await setOnline(false);
-    await todos.store({'id': 'a', 'title': 'Mine'});
-    final slow = Completer<void>();
-    server.answer = (request) async {
-      if (request.method == 'GET') {
-        return [
-          {'id': 'a', 'title': 'Mine'},
-          {'id': 'b', 'title': 'Other'},
-        ];
-      }
-      await slow.future;
-      return <String, Object?>{};
-    };
-    await setOnline(true);
-
-    final pull = todos.pull();
-    await pumpEventQueue();
-    expect(server.requests, ['POST /todos']);
-    slow.complete();
-    await pull;
-
-    expect(await titles(), unorderedEquals(['Mine', 'Other']));
-  });
-
   test('an answer that comes after the logout is not stored', () async {
     Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
     final slow = Completer<void>();
     server.answer = (request) async {
-      if (request.method == 'GET')
-        return [
-          <String, Object?>{'id': 'a'},
-        ];
       await slow.future;
-      return <String, Object?>{};
+      return [
+        {'id': 'a', 'title': 'Ada'},
+      ];
     };
-    await todos.store({'id': 'mine', 'title': 'Slow'});
-    await pumpEventQueue();
 
-    final pull = todos.pull();
-    await todos.table.deleteAll();
-    Nimvello.auth.state.value = SessionState.loggingOut;
+    // The logout cancels the request.
+    final pull = expectLater(todos.pull(), throwsA(isA<ApiException>()));
+    await pumpEventQueue();
+    await Nimvello.logout();
     slow.complete();
     await pull;
     expect(await titles(), isEmpty);
-
-    await todos.pull();
-    expect(await titles(), isEmpty);
-    expect(server.requests, ['POST /todos']);
-  });
-
-  test('an int id has to be given', () async {
-    final numbered = OfflineFirstRepository<_Row, int>(
-      table: NimvelloDb.table(
-        table: 'todos',
-        fromMap: (row) => row,
-        toMap: (row) => row,
-      ),
-      endpoint: '/todos',
-    );
-    await expectLater(
-      numbered.store({'title': 'No id'}),
-      throwsA(isA<ArgumentError>()),
-    );
   });
 
   test('a pull before the first look waits for it', () async {
@@ -273,7 +202,6 @@ void main() {
       endpoint: '/todos',
       connectivity: ConnectivityService(slow),
     );
-    server.answer = (_) => throw StateError('No network.');
 
     var done = false;
     final pull = repository.pull().then((_) => done = true);
@@ -281,7 +209,101 @@ void main() {
     expect(done, isFalse);
     slow.first.complete(false);
     await pull;
+    expect(server.sent, isEmpty);
+  });
 
-    expect(server.requests, isEmpty);
+  group('a refused write', () {
+    Object? refuse(Object? options) => 422;
+
+    Future<Map<String, OutboxEntry>> refused() => todos.watchRefused().first;
+
+    test(
+      'of a create stays until it is discarded, with the later ones',
+      () async {
+        server.answer = refuse;
+        await todos.store({'id': 'a', 'title': 'Typed'});
+        await todos.update('a', {'title': 'Typed more'});
+        await pumpEventQueue();
+
+        final entry = (await refused())['a']!;
+        expect(entry.failure!.status, 422);
+        expect(await titles(), ['Typed more']);
+        expect(await todos.outbox.entries(), hasLength(2));
+        expect(todos.outbox.markReported(entry.id), isTrue);
+        expect(todos.outbox.markReported(entry.id), isFalse);
+
+        server.sent.clear();
+        server.answer = (_) => <Object?>[];
+        await todos.discard('a');
+
+        expect(await todos.outbox.entries(), isEmpty);
+        expect(await titles(), isEmpty);
+        // The held update was never sent.
+        expect(server.lines, ['GET /todos']);
+      },
+    );
+
+    test('of a create is removed without a connection too', () async {
+      server.answer = refuse;
+      await todos.store({'id': 'a', 'title': 'Typed'});
+      await pumpEventQueue();
+      await setOnline(false);
+
+      await todos.discard('a');
+
+      expect(await titles(), isEmpty);
+      expect(await todos.outbox.entries(), isEmpty);
+    });
+
+    test('of a delete brings the record back when discarded', () async {
+      await todos.table.insert({'id': 'a', 'title': 'Server'});
+      server.answer = refuse;
+      await todos.destroy('a');
+      await pumpEventQueue();
+      expect(await refused(), contains('a'));
+
+      server.answer = (_) => [
+        {'id': 'a', 'title': 'Server'},
+      ];
+      await todos.discard('a');
+
+      expect(await titles(), ['Server']);
+    });
+
+    test(
+      'without a record, as of an earlier version, is listed and discarded',
+      () async {
+        server.answer = refuse;
+        await todos.outbox.commit(
+          local: () => todos.table.upsert({'id': 'a', 'title': 'Typed'}),
+          op: const OutboxOp.post(
+            '/todos',
+            body: {'id': 'a', 'title': 'Typed'},
+          ),
+        );
+        await pumpEventQueue();
+        expect(await refused(), contains('a'));
+
+        await setOnline(false);
+        await todos.discard('a');
+
+        expect(await todos.outbox.entries(), isEmpty);
+        expect(await titles(), isEmpty);
+      },
+    );
+
+    test('is to be told again after a retry', () async {
+      server.answer = refuse;
+      await todos.store({'id': 'a', 'title': 'Typed'});
+      await pumpEventQueue();
+      final id = (await refused())['a']!.id;
+      expect(todos.outbox.markReported(id), isTrue);
+
+      await todos.outbox.retry(id);
+      await pumpEventQueue();
+
+      expect((await refused())['a']!.id, id);
+      expect(todos.outbox.markReported(id), isTrue);
+    });
   });
 }

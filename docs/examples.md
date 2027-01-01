@@ -102,7 +102,7 @@ Future<void> send(String text) async {
 }
 ```
 
-`store()` writes the message to `nimvello_db` first — instantly, with `status: 'pending'` — then enqueues it onto the offline write outbox. If the app is online, a flush kicks off immediately; if not, the message just sits in the outbox (visible as a badge on the conversations list) until connectivity returns.
+`store()` writes the message to `nimvello_db` — instantly, with `status: 'pending'` — and puts it into the outbox in the same transaction. If the app is online, a flush kicks off immediately; if not, the message just sits in the outbox (visible as a badge on the conversations list) until connectivity returns.
 
 ### The connectivity toggle
 

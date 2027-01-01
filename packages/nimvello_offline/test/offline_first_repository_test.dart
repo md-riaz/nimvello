@@ -1,271 +1,136 @@
-import 'package:drift/native.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_http/testing.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
+
+import 'support/server.dart';
 
 typedef _Row = Map<String, dynamic>;
 
 void main() {
-  setUp(() {
-    Get.testMode = true;
-    FlutterSecureStorage.setMockInitialValues({});
-    SharedPreferences.setMockInitialValues({});
-  });
+  late AppDatabase database;
+  late Outbox outbox;
+  late OfflineFirstRepository<_Row, String> todos;
 
-  tearDown(() {
-    Get.reset();
-  });
-
-  group('OfflineFirstRepository', () {
-    late SqlDatabase db;
-    late DbTable<Map<String, dynamic>, String> table;
-    late _RecordingQueue queue;
-
-    Future<OfflineFirstRepository<Map<String, dynamic>, String>> buildRepo({
-      bool online = true,
-    }) async {
-      db = SqlDatabase(
-        NativeDatabase.memory(),
-        schemaVersion: 1,
-        runner: DbMigrationRunner(const []),
-      );
-      await db.customStatement(
-        'CREATE TABLE todos (id TEXT PRIMARY KEY, title TEXT)',
-      );
-      table = DbTable<Map<String, dynamic>, String>(
-        db: db,
+  setUp(() async {
+    database = await AppDatabase.inMemory(schema).open();
+    outbox = Outbox(
+      database: () => database,
+      api: FakeApiClient(),
+      isOnline: () => false,
+    );
+    todos = OfflineFirstRepository(
+      table: DbTable(
+        db: database.db,
         table: 'todos',
         fromMap: (row) => row,
-        toMap: (model) => model,
-      );
-
-      final storage = await StorageService().init();
-      final api = NimvelloApiService(
-        config: const NimvelloConfig(
-          appName: 'Test',
-          apiBaseUrl: 'https://example.test',
-        ),
-      );
-      queue = _RecordingQueue(storage: storage, api: api);
-      await queue.load();
-
-      final connectivity = await ConnectivityService(
-        ToggleConnectivitySource(online: online),
-      ).init();
-
-      return OfflineFirstRepository<Map<String, dynamic>, String>(
-        table: table,
-        queue: queue,
-        connectivity: connectivity,
-        endpoint: 'todos',
-      );
-    }
-
-    tearDown(() async {
-      await db.close();
-    });
-
-    test(
-      'store writes the row locally and enqueues exactly one POST',
-      () async {
-        final repo = await buildRepo();
-
-        final created = await repo.store({'id': '1', 'title': 'Buy milk'});
-        expect(created['title'], 'Buy milk');
-
-        final found = await table.find('1');
-        expect(found, isNotNull);
-        expect(found!['title'], 'Buy milk');
-
-        expect(queue.enqueued, hasLength(1));
-        expect(queue.enqueued.single.method, 'POST');
-        expect(queue.enqueued.single.path, 'todos');
-        expect(queue.enqueued.single.data, {'id': '1', 'title': 'Buy milk'});
-      },
+        toMap: (row) => row,
+      ),
+      endpoint: 'todos',
+      outbox: outbox,
+      connectivity: ConnectivityService(ToggleConnectivitySource()),
     );
-
-    test('watchAll emits the new row after store (reactive read through the '
-        'real drift table)', () async {
-      final repo = await buildRepo();
-
-      final emissions = <List<Map<String, dynamic>>>[];
-      final subscription = repo.watchAll().listen(emissions.add);
-      addTearDown(subscription.cancel);
-
-      await repo.store({'id': '1', 'title': 'Buy milk'});
-      // Let the watch stream's async emit() complete.
-      await pumpEventQueue();
-
-      expect(emissions.last.map((row) => row['title']), contains('Buy milk'));
-    });
-
-    test('update mutates the local row and enqueues a matching PUT', () async {
-      final repo = await buildRepo();
-      await repo.store({'id': '1', 'title': 'original'});
-      queue.enqueued.clear();
-
-      final updated = await repo.update('1', {'title': 'renamed'});
-      expect(updated['title'], 'renamed');
-
-      final found = await table.find('1');
-      expect(found!['title'], 'renamed');
-
-      expect(queue.enqueued, hasLength(1));
-      expect(queue.enqueued.single.method, 'PUT');
-      expect(queue.enqueued.single.path, 'todos/1');
-      expect(queue.enqueued.single.data, {'title': 'renamed'});
-    });
-
-    test(
-      'destroy deletes the local row and enqueues a DELETE with null data',
-      () async {
-        final repo = await buildRepo();
-        await repo.store({'id': '1', 'title': 'temp'});
-        queue.enqueued.clear();
-
-        await repo.destroy('1');
-
-        expect(await table.find('1'), isNull);
-        expect(queue.enqueued, hasLength(1));
-        expect(queue.enqueued.single.method, 'DELETE');
-        expect(queue.enqueued.single.path, 'todos/1');
-        expect(queue.enqueued.single.data, isNull);
-      },
-    );
-
-    test('a write triggers a flush when already online', () async {
-      final repo = await buildRepo(online: true);
-      await repo.store({'id': '1', 'title': 'x'});
-      await pumpEventQueue();
-      expect(queue.flushCalls, greaterThan(0));
-    });
-
-    test(
-      'a write does NOT trigger a flush when offline, but is still enqueued',
-      () async {
-        final repo = await buildRepo(online: false);
-        await repo.store({'id': '1', 'title': 'x'});
-        await pumpEventQueue();
-        expect(queue.flushCalls, 0);
-        expect(queue.enqueued, hasLength(1));
-      },
-    );
-
-    test('show throws StateError when the row is absent', () async {
-      final repo = await buildRepo();
-      await expectLater(repo.show('missing'), throwsA(isA<StateError>()));
-    });
-
-    test('show returns the row when present', () async {
-      final repo = await buildRepo();
-      await repo.store({'id': '1', 'title': 'here'});
-      final shown = await repo.show('1');
-      expect(shown['title'], 'here');
-    });
-
-    test('store makes a UUID for a record without an id', () async {
-      final repo = await buildRepo();
-      final created = await repo.store({'title': 'no id'});
-
-      final id = created['id'] as String;
-      expect(
-        id,
-        matches(
-          r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-'
-          r'[0-9a-f]{12}$',
-        ),
-      );
-      expect((queue.enqueued.single.data as Map)['id'], id);
-      expect((await repo.store({'title': 'other'}))['id'], isNot(id));
-    });
-
-    test('a failed enqueue rolls back the optimistic local store', () async {
-      final repo = await buildRepo();
-      queue.failEnqueue = true;
-      await expectLater(
-        repo.store({'id': '1', 'title': 'rollback me'}),
-        throwsA(isA<Exception>()),
-      );
-      // The optimistic local row must have been undone.
-      expect(await table.find('1'), isNull);
-    });
-
-    test('a failed enqueue restores what the write changed', () async {
-      final repo = await buildRepo();
-      await db.customStatement('ALTER TABLE todos ADD COLUMN note TEXT');
-      await db.customStatement(
-        'CREATE TABLE lines (parent TEXT REFERENCES todos(id) '
-        'ON DELETE CASCADE)',
-      );
-      // toMap drops "note", a column that only this device has.
-      final repository = OfflineFirstRepository<_Row, String>(
-        table: DbTable(
-          db: db,
-          table: 'todos',
-          fromMap: (row) => {'id': row['id'], 'title': row['title']},
-          toMap: (model) => model,
-        ),
-        queue: queue,
-        connectivity: repo.connectivity,
-        endpoint: 'todos',
-      );
-      await db.customStatement(
-        "INSERT INTO todos VALUES ('1', 'Before', 'local')",
-      );
-      await db.customStatement("INSERT INTO lines VALUES ('1')");
-      queue.failEnqueue = true;
-
-      Future<void> expectRestored({bool children = true}) async {
-        final row = (await table.find('1'))!;
-        expect(row, {'id': '1', 'title': 'Before', 'note': 'local'});
-        if (children) {
-          expect(
-            await db.customSelect('SELECT * FROM lines').get(),
-            hasLength(1),
-          );
-        }
-      }
-
-      await expectLater(
-        repository.store({'id': '1', 'title': 'Again'}),
-        throwsException,
-      );
-      await expectRestored();
-      await expectLater(
-        repository.update('1', {'title': 'Changed'}),
-        throwsException,
-      );
-      await expectRestored();
-      await expectLater(repository.destroy('1'), throwsException);
-      await expectRestored(children: false);
-    });
   });
-}
 
-/// Records every [enqueue]d [OfflineRequest] and counts [flush] calls
-/// without ever touching a real API — [flush] never delegates to
-/// `super.flush()`, so these tests never attempt a real network call.
-class _RecordingQueue extends OfflineRequestQueue {
-  final List<OfflineRequest> enqueued = [];
-  int flushCalls = 0;
-  bool failEnqueue = false;
+  tearDown(() async {
+    outbox.dispose();
+    await database.close();
+  });
 
-  _RecordingQueue({required super.storage, required super.api});
+  Future<List<OutboxOp>> ops() async => [
+    for (final entry in await outbox.entries()) entry.op,
+  ];
 
-  @override
-  Future<void> enqueue(OfflineRequest request) async {
-    if (failEnqueue) {
-      throw Exception('enqueue failed');
-    }
-    enqueued.add(request);
-    await super.enqueue(request);
-  }
+  test(
+    'store, update and destroy change the table and add the request',
+    () async {
+      await todos.store({'id': '1', 'title': 'Milk'});
+      expect((await todos.show('1'))['title'], 'Milk');
+      expect(
+        (await todos.update('1', {'title': 'Oat milk'}))['title'],
+        'Oat milk',
+      );
+      await todos.destroy('1');
+      expect(await todos.index(), isEmpty);
 
-  @override
-  Future<void> flush() async {
-    flushCalls += 1;
-  }
+      final made = await ops();
+      expect(
+        [for (final op in made) '${op.method} ${op.path}'],
+        ['POST todos', 'PUT todos/1', 'DELETE todos/1'],
+      );
+      expect(made.map((op) => op.record), everyElement('todos/1'));
+      expect(made.first.body, {'id': '1', 'title': 'Milk'});
+      expect(made.last.body, isNull);
+    },
+  );
+
+  test('the row and the request keep what the caller passed', () async {
+    final data = <String, dynamic>{'id': '1', 'title': 'Milk'};
+    final stored = todos.store(data);
+    data['title'] = 'Changed';
+    expect((await stored)['title'], 'Milk');
+    expect(((await ops()).single.body as Map)['title'], 'Milk');
+
+    final update = <String, dynamic>{'title': 'Oat milk'};
+    final updated = todos.update('1', update);
+    update['title'] = 'Changed';
+    expect((await updated)['title'], 'Oat milk');
+  });
+
+  test('store and update keep the bytes the caller passed', () async {
+    final bytes = Uint8List.fromList([1]);
+    final stored = todos.store({'id': '1', 'title': bytes});
+    bytes[0] = 2;
+    expect((await stored)['title'], [1]);
+
+    final updated = todos.update('1', {'title': bytes});
+    bytes[0] = 3;
+    expect((await updated)['title'], [2]);
+  });
+
+  test('watchAll emits the new row after store', () async {
+    final seen = <List<_Row>>[];
+    final watching = todos.watchAll().listen(seen.add);
+    addTearDown(watching.cancel);
+    await todos.store({'id': '1', 'title': 'Milk'});
+    await pumpEventQueue();
+    expect(seen.last.single['title'], 'Milk');
+  });
+
+  test('store makes a UUID for a record without an id', () async {
+    final id = (await todos.store({'title': 'no id'}))['id'] as String;
+    expect(
+      id,
+      matches(
+        r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-'
+        r'[0-9a-f]{12}$',
+      ),
+    );
+    expect((await ops()).single.record, 'todos/$id');
+    expect((await todos.store({'title': 'other'}))['id'], isNot(id));
+  });
+
+  test('an int id has to be given', () async {
+    final numbered = OfflineFirstRepository<_Row, int>(
+      table: DbTable(
+        db: database.db,
+        table: 'todos',
+        fromMap: (row) => row,
+        toMap: (row) => row,
+      ),
+      endpoint: 'todos',
+      outbox: outbox,
+      connectivity: todos.connectivity,
+    );
+    await expectLater(
+      numbered.store({'title': 'No id'}),
+      throwsA(isA<ArgumentError>()),
+    );
+  });
+
+  test('show throws for an absent row', () async {
+    await expectLater(todos.show('missing'), throwsStateError);
+  });
 }

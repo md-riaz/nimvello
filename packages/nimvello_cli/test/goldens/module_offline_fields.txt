@@ -22,7 +22,9 @@ Server contract (paths are relative to API_BASE_URL):
   answer, and answer a repeat with it without applying the write again. While
   the first one still runs, answer 429.
 - After a 408, 429, or 5xx the app tries again. A 401 follows your auth setup.
-  Another 4xx, or "success": false, drops the write.
+  Another 4xx, or "success": false, refuses the write: the app keeps it as
+  failed and doesn't send it again. The list page marks the record as not saved
+  until the user retries or discards the change.
 - For a web app on another origin (CORS), allow GET, POST, PUT, DELETE and the
   headers Authorization, Content-Type, and Idempotency-Key.
 Details: `nimvello docs offline`.
@@ -53,7 +55,11 @@ flutter pub get
     "refresh": "Refresh",
     "untitled": "Untitled",
     "confirm_delete": "Delete this record?",
-    "no_records": "No records found."
+    "no_records": "No records found.",
+    "not_saved": "Not saved",
+    "retry": "Retry",
+    "discard": "Discard",
+    "confirm_discard": "Discard the changes that are not saved?"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -79,6 +85,7 @@ flutter pub get
 }
 --- added lib/app/modules/notes/notes_controller.dart
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
 
 import 'notes_model.dart';
 import 'notes_repository.dart';
@@ -94,8 +101,29 @@ class NotesController extends NimvelloFormController {
   /// Sends the changes that wait, and brings the server's records.
   Future<Result<void>> pull() => run(repository.pull);
 
+  /// The refused change of each record that has one, by the record's id.
+  Stream<Map<String, OutboxEntry>> watchRefused() => repository.watchRefused();
+
+  /// Says that the server refused a change, once for each. The change stays
+  /// until the user retries or discards it.
+  void reportRefused() {
+    listenStream(watchRefused(), (refused) {
+      for (final entry in refused.values) {
+        if (!repository.outbox.markReported(entry.id)) continue;
+        Nimvello.feedback.error(entry.failure!.message);
+      }
+    });
+  }
+
+  Future<Result<void>> retry(OutboxEntry entry) {
+    return run(() => repository.outbox.retry(entry.id));
+  }
+
+  /// Gives up on the refused change of a record, and on those made after it.
+  Future<Result<void>> discard(String id) => run(() => repository.discard(id));
+
   Future<Result<NotesModel>> show(String id) {
-    return run(() => repository.show(id));
+    return run(() => repository.show(id), reportError: false);
   }
 
   Future<Result<NotesModel>> create(Map<String, dynamic> data) {
@@ -203,9 +231,10 @@ class NotesRepository extends OfflineFirstRepository<NotesModel, String> {
 --- added lib/app/modules/notes/pages/notes_form_page.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart'
-    show NimvelloTrans, Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
+    show NimvelloTrans, ConfirmationRequest, Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DateFormField, SwitchFormField;
+import 'package:nimvello_offline/nimvello_offline.dart' show OutboxEntry;
 
 import '../notes_controller.dart';
 import '../notes_model.dart';
@@ -225,10 +254,12 @@ class NotesFormPage extends StatefulWidget {
 class _NotesFormPageState extends State<NotesFormPage> {
   final _data = <String, dynamic>{};
   Future<Result<NotesModel>>? _item;
+  late final Stream<Map<String, OutboxEntry>> _refused;
 
   @override
   void initState() {
     super.initState();
+    _refused = widget.controller.watchRefused();
     final id = widget.id;
     if (id != null) _item = widget.controller.show(id);
   }
@@ -253,13 +284,79 @@ class _NotesFormPageState extends State<NotesFormPage> {
     }
   }
 
+  void _leave() {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
+    } else {
+      Nimvello.nav.off<void>(NotesRoutes.index);
+    }
+  }
+
+  Future<void> _retry(OutboxEntry entry) async {
+    await widget.controller.retry(entry);
+    if (mounted) _leave();
+  }
+
+  Future<void> _discard(String id) async {
+    final confirmed = await Nimvello.feedback.confirm(
+      ConfirmationRequest(
+        title: 'common.discard'.trans(),
+        message: 'common.confirm_discard'.trans(),
+        confirmLabel: 'common.discard'.trans(),
+        cancelLabel: 'common.cancel'.trans(),
+        destructive: true,
+      ),
+    );
+    if (!confirmed || !mounted) return;
+    await widget.controller.discard(id);
+    if (mounted) _leave();
+  }
+
+  /// Why the server refused the change, and what the user can do about it.
+  Widget _notSaved(String id, OutboxEntry entry) {
+    final failure = entry.failure!;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: <Widget>[
+        Text('common.not_saved'.trans(), style: Theme.of(context).textTheme.titleLarge),
+        Text(failure.message),
+        for (final MapEntry(key: field, value: messages) in failure.errors.entries)
+          Text('$field: ${messages.join(' ')}'),
+        const SizedBox(height: 16),
+        OverflowBar(
+          spacing: 8,
+          children: <Widget>[
+            TextButton(onPressed: () => _discard(id), child: Text('common.discard'.trans())),
+            FilledButton(onPressed: () => _retry(entry), child: Text('common.retry'.trans())),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// [form], unless the server refused a change of the record: a later save
+  /// would wait behind that change for ever.
+  Widget _unlessRefused(Widget form) {
+    final id = widget.id;
+    if (id == null) return form;
+    return StreamBuilder<Map<String, OutboxEntry>>(
+      stream: _refused,
+      builder: (context, snapshot) {
+        final entry = snapshot.data?[id];
+        return entry == null ? form : _notSaved(id, entry);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
     final editing = widget.id != null;
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'notes.edit'.trans() : 'notes.create'.trans())),
-      body: FutureBuilder<Result<NotesModel>>(
+      body: _unlessRefused(FutureBuilder<Result<NotesModel>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -333,7 +430,7 @@ class _NotesFormPageState extends State<NotesFormPage> {
             ),
           );
         },
-      ),
+      )),
     );
   }
 }
@@ -342,6 +439,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart' show NimvelloTrans, ConfirmationRequest, Nimvello;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
+import 'package:nimvello_offline/nimvello_offline.dart' show OutboxEntry;
 
 import '../notes_controller.dart';
 import '../notes_model.dart';
@@ -358,11 +456,14 @@ class NotesIndexPage extends StatefulWidget {
 
 class _NotesIndexPageState extends State<NotesIndexPage> {
   late final Stream<List<NotesModel>> _items;
+  late final Stream<Map<String, OutboxEntry>> _refused;
 
   @override
   void initState() {
     super.initState();
     _items = widget.controller.watch();
+    _refused = widget.controller.watchRefused();
+    widget.controller.reportRefused();
     widget.controller.pull();
   }
 
@@ -406,12 +507,16 @@ class _NotesIndexPageState extends State<NotesIndexPage> {
           ),
         ],
       ),
-      body: StreamBuilder<List<NotesModel>>(
-        stream: _items,
-        builder: (context, snapshot) {
-          final table = ResponsiveDataTable<NotesModel>(
-            rows: snapshot.data ?? const [],
-            columns: [
+      body: StreamBuilder<Map<String, OutboxEntry>>(
+        stream: _refused,
+        builder: (context, refusedSnapshot) => StreamBuilder<List<NotesModel>>(
+          stream: _items,
+          builder: (context, snapshot) {
+            final refused = refusedSnapshot.data ?? const <String, OutboxEntry>{};
+            final rows = snapshot.data ?? const <NotesModel>[];
+            final table = ResponsiveDataTable<NotesModel>(
+              rows: rows,
+              columns: [
               ResponsiveDataColumn(
                 id: 'title',
                 label: 'notes.title_field'.trans(),
@@ -434,32 +539,63 @@ class _NotesIndexPageState extends State<NotesIndexPage> {
                 label: 'notes.done'.trans(),
                 cell: (item) => Checkbox(value: item.done, onChanged: null),
               ),
-            ],
-            loading: !snapshot.hasData,
-            empty: Text('common.no_records'.trans()),
-            rowLabel: (item) => item.title,
-            onRowTap: (item) => _open(NotesRoutes.show(item.id)),
-            rowActions: (item) => Wrap(
-              spacing: 4,
-              children: <Widget>[
-                IconButton(
-                  tooltip: 'common.edit'.trans(),
-                  onPressed: () => _open(NotesRoutes.edit(item.id)),
-                  icon: const Icon(Icons.edit),
-                ),
-                IconButton(
-                  tooltip: 'common.delete'.trans(),
-                  onPressed: () => _delete(item.id),
-                  icon: const Icon(Icons.delete_outline),
-                ),
               ],
-            ),
-          );
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Theme(data: tableTheme, child: table),
-          );
-        },
+              loading: !snapshot.hasData,
+              empty: Text('common.no_records'.trans()),
+              rowLabel: (item) => item.title,
+              // The edit page of a refused record shows why, instead of a form.
+              onRowTap: (item) => _open(
+                refused.containsKey(item.id)
+                    ? NotesRoutes.edit(item.id)
+                    : NotesRoutes.show(item.id),
+              ),
+              rowActions: (item) {
+                if (refused.containsKey(item.id)) {
+                  return TextButton.icon(
+                    onPressed: () => _open(NotesRoutes.edit(item.id)),
+                    icon: const Icon(Icons.error_outline),
+                    label: Text('common.not_saved'.trans()),
+                  );
+                }
+                return Wrap(
+                  spacing: 4,
+                  children: <Widget>[
+                    IconButton(
+                      tooltip: 'common.edit'.trans(),
+                      onPressed: () => _open(NotesRoutes.edit(item.id)),
+                      icon: const Icon(Icons.edit),
+                    ),
+                    IconButton(
+                      tooltip: 'common.delete'.trans(),
+                      onPressed: () => _delete(item.id),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
+                );
+              },
+            );
+            final listed = {for (final item in rows) item.id};
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  // A refused delete has no row any more.
+                  if (snapshot.hasData)
+                    for (final MapEntry(key: id, value: entry) in refused.entries)
+                      if (!listed.contains(id))
+                        ListTile(
+                          leading: const Icon(Icons.error_outline),
+                          title: Text('common.not_saved'.trans()),
+                          subtitle: Text(entry.failure!.message),
+                          onTap: () => _open(NotesRoutes.edit(id)),
+                        ),
+                  Theme(data: tableTheme, child: table),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -750,7 +886,7 @@ Future<void> main() async {
       // `nimvello make:notifications` and the push packages turn this on.
       notifications: NotificationConfig(enabled: false),
     ),
-   plugins: [NimvelloOfflinePlugin(onRejected: (request, error) => Nimvello.feedback.error(error.toFailure().message)), NimvelloDbPlugin.fromSchema(appSchema)]);
+   plugins: [NimvelloOfflinePlugin(), NimvelloDbPlugin.fromSchema(appSchema)]);
   runApp(const AppApp());
   if (timer != null) {
     WidgetsBinding.instance.addPostFrameCallback(
@@ -848,7 +984,8 @@ void main() {
     await controller.create({'title': 'First', 'pages': 1, 'done': true, 'due_on': '2026-01-31'});
 
     expect((await controller.watch().first).single.title, 'First');
-    expect(NimvelloOffline.queue.pending.single.path, '/notes');
+    final waiting = await NimvelloOffline.outbox.entries();
+    expect(waiting.single.op.path, '/notes');
     controller.onClose();
   });
 }
@@ -865,23 +1002,23 @@ fc264d6505ac1ab7  .ai/api-contract.md
 2517e498644ea385  AGENTS.md
 272ce46e41c0e9ca  README.md
 37c8a649bfdba99b  analysis_options.yaml
-10de235f5c7a4087  lang/en.json
+320176f472bf3a67  lang/en.json
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
-2cac530f5ad151cc  lib/app/modules/notes/notes_controller.dart
+19b66b4d178426ee  lib/app/modules/notes/notes_controller.dart
 b566eb8715294253  lib/app/modules/notes/notes_model.dart
 e4f4aa9922bea457  lib/app/modules/notes/notes_module.dart
 6770eff4957a2ef3  lib/app/modules/notes/notes_repository.dart
-8bacc1b0ea99d28b  lib/app/modules/notes/pages/notes_form_page.dart
-25ccba06be0bdcd6  lib/app/modules/notes/pages/notes_index_page.dart
+7e13016af254ecfd  lib/app/modules/notes/pages/notes_form_page.dart
+99b90cc126d25ada  lib/app/modules/notes/pages/notes_index_page.dart
 909ce49a09169420  lib/app/modules/notes/pages/notes_show_page.dart
 0bd92f9fcaaa4c16  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
 fff30f8ab348b92b  lib/database/migrations/create_notes_migration.dart
 2c42fd25f25529af  lib/database/schema.dart
-beec9f200606fda1  lib/main.dart
+80d9ca7ba1889d5c  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 3ead9a88567c90be  pubspec.yaml
-f6886aa1ed6f2075  test/modules/notes/notes_controller_test.dart
+0948193274536286  test/modules/notes/notes_controller_test.dart
 f4c9b572e952b078  test/widget_test.dart

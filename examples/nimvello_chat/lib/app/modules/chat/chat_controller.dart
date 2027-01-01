@@ -12,8 +12,8 @@ import '../../data/message.dart';
 /// Reads come straight from `nimvello_offline`'s
 /// `OfflineFirstRepository.watchQuery` — reactive, local-first, and
 /// fully functional offline. [send] writes the new message locally first
-/// (so it shows up instantly with `status: 'pending'`) and enqueues it onto
-/// the write outbox; [MockChatServerInterceptor] flips it to `'sent'` once
+/// (so it shows up instantly with `status: 'pending'`) and adds it to the
+/// write outbox in the same transaction; [MockChatServerInterceptor] flips it to `'sent'` once
 /// the (simulated) server acknowledges it.
 class ChatController extends NimvelloController {
   static const _uuid = Uuid();
@@ -76,7 +76,7 @@ class ChatController extends NimvelloController {
 
     // A failed write is reported through Nimvello.feedback by run().
     await run(() async {
-      // Local write + outbox enqueue (and an immediate flush if already
+      // Local write and outbox row (and an immediate send if already
       // online) — see OfflineFirstRepository.store's dartdoc.
       await _messages.store(message.toMap());
 

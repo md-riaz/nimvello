@@ -3,7 +3,7 @@
 library;
 
 /// What the server of `make:module <name> --offline` has to do. It restates
-/// `OfflineFirstRepository` and `OfflineRequestQueue` of `nimvello_offline`.
+/// `OfflineFirstRepository` and `Outbox` of `nimvello_offline`.
 String offlineServerContract(String name) =>
     '''
 
@@ -17,7 +17,9 @@ Server contract (paths are relative to API_BASE_URL):
   answer, and answer a repeat with it without applying the write again. While
   the first one still runs, answer 429.
 - After a 408, 429, or 5xx the app tries again. A 401 follows your auth setup.
-  Another 4xx, or "success": false, drops the write.
+  Another 4xx, or "success": false, refuses the write: the app keeps it as
+  failed and doesn't send it again. The list page marks the record as not saved
+  until the user retries or discards the change.
 - For a web app on another origin (CORS), allow GET, POST, PUT, DELETE and the
   headers Authorization, Content-Type, and Idempotency-Key.\nDetails: `nimvello docs offline`.''';
 
@@ -71,6 +73,7 @@ String offlineIndexPage(String name, String className, String title) =>
 import 'package:nimvello/nimvello.dart' show ConfirmationRequest, Nimvello;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
+import 'package:nimvello_offline/nimvello_offline.dart' show OutboxEntry;
 
 import '../${name}_controller.dart';
 import '../${name}_model.dart';
@@ -87,11 +90,14 @@ class ${className}IndexPage extends StatefulWidget {
 
 class _${className}IndexPageState extends State<${className}IndexPage> {
   late final Stream<List<${className}Model>> _items;
+  late final Stream<Map<String, OutboxEntry>> _refused;
 
   @override
   void initState() {
     super.initState();
     _items = widget.controller.watch();
+    _refused = widget.controller.watchRefused();
+    widget.controller.reportRefused();
     widget.controller.pull();
   }
 
@@ -135,43 +141,78 @@ class _${className}IndexPageState extends State<${className}IndexPage> {
           ),
         ],
       ),
-      body: StreamBuilder<List<${className}Model>>(
-        stream: _items,
-        builder: (context, snapshot) {
-          final table = ResponsiveDataTable<${className}Model>(
-            rows: snapshot.data ?? const [],
-            columns: [
+      body: StreamBuilder<Map<String, OutboxEntry>>(
+        stream: _refused,
+        builder: (context, refusedSnapshot) => StreamBuilder<List<${className}Model>>(
+          stream: _items,
+          builder: (context, snapshot) {
+            final refused = refusedSnapshot.data ?? const <String, OutboxEntry>{};
+            final rows = snapshot.data ?? const <${className}Model>[];
+            final table = ResponsiveDataTable<${className}Model>(
+              rows: rows,
+              columns: [
               ResponsiveDataColumn(
                 id: 'name',
                 label: 'Name',
                 cell: (item) => Text(item.name.isEmpty ? 'Untitled' : item.name),
               ),
-            ],
-            loading: !snapshot.hasData,
-            empty: const Text('No records found.'),
-            rowLabel: (item) => item.name,
-            onRowTap: (item) => _open(${className}Routes.show(item.id)),
-            rowActions: (item) => Wrap(
-              spacing: 4,
-              children: <Widget>[
-                IconButton(
-                  tooltip: 'Edit',
-                  onPressed: () => _open(${className}Routes.edit(item.id)),
-                  icon: const Icon(Icons.edit),
-                ),
-                IconButton(
-                  tooltip: 'Delete',
-                  onPressed: () => _delete(item.id),
-                  icon: const Icon(Icons.delete_outline),
-                ),
               ],
-            ),
-          );
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Theme(data: tableTheme, child: table),
-          );
-        },
+              loading: !snapshot.hasData,
+              empty: const Text('No records found.'),
+              rowLabel: (item) => item.name,
+              // The edit page of a refused record shows why, instead of a form.
+              onRowTap: (item) => _open(
+                refused.containsKey(item.id)
+                    ? ${className}Routes.edit(item.id)
+                    : ${className}Routes.show(item.id),
+              ),
+              rowActions: (item) {
+                if (refused.containsKey(item.id)) {
+                  return TextButton.icon(
+                    onPressed: () => _open(${className}Routes.edit(item.id)),
+                    icon: const Icon(Icons.error_outline),
+                    label: const Text('Not saved'),
+                  );
+                }
+                return Wrap(
+                  spacing: 4,
+                  children: <Widget>[
+                    IconButton(
+                      tooltip: 'Edit',
+                      onPressed: () => _open(${className}Routes.edit(item.id)),
+                      icon: const Icon(Icons.edit),
+                    ),
+                    IconButton(
+                      tooltip: 'Delete',
+                      onPressed: () => _delete(item.id),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
+                );
+              },
+            );
+            final listed = {for (final item in rows) item.id};
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  // A refused delete has no row any more.
+                  if (snapshot.hasData)
+                    for (final MapEntry(key: id, value: entry) in refused.entries)
+                      if (!listed.contains(id))
+                        ListTile(
+                          leading: const Icon(Icons.error_outline),
+                          title: const Text('Not saved'),
+                          subtitle: Text(entry.failure!.message),
+                          onTap: () => _open(${className}Routes.edit(id)),
+                        ),
+                  Theme(data: tableTheme, child: table),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -204,7 +245,8 @@ void main() {
     await controller.create({'name': 'First'});
 
     expect((await controller.watch().first).single.name, 'First');
-    expect(NimvelloOffline.queue.pending.single.path, '/$name');
+    final waiting = await NimvelloOffline.outbox.entries();
+    expect(waiting.single.op.path, '/$name');
     controller.onClose();
   });
 }

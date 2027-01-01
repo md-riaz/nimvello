@@ -19,6 +19,9 @@ void main() {
     feedback = FakeFeedback();
     await bootForTest(feedback: feedback);
     Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada Lovelace'));
+    // The outbox takes the user over in the database. A widget test would wait
+    // for ever for work that is still running from here.
+    await pumpEventQueue();
   });
   tearDown(() async => Nimvello.reset());
 

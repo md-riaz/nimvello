@@ -15,7 +15,7 @@
 | The stored session (`AuthDriver.restore`) | `AuthDriver.resume` |
 | Every plugin's `register` | Every plugin's `afterFirstFrame` |
 | Desktop: single instance, window size and position, a hidden start | Desktop: tray, hotkeys, protocol links, auto-start, power events, overlay |
-| | `nimvello_offline`: connectivity check and queue replay |
+| | `nimvello_offline`: connectivity check and sending the outbox |
 | | Your `afterFirstFrame` tasks |
 
 `nimvello_db` opens its database with the first query, not during boot. See [nimvello_db](packages/db.md#boot).

@@ -1,5 +1,5 @@
 name: nimvello_offline
-description: Connectivity awareness and an offline request queue for Nimvello apps.
+description: Connectivity awareness and an outbox of writes for Nimvello apps.
 version: 0.1.0
 publish_to: none
 
@@ -22,6 +22,7 @@ dependencies:
     path: ../nimvello_db
   connectivity_plus: ^7.3.2
   dio: ^5.9.0
+  drift: ^2.34.2
   get: ^4.7.2
 
 dev_dependencies:
@@ -32,7 +33,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_secure_storage: ^11.2.0
   shared_preferences: ^2.5.3
-  drift: ^2.34.2
   sqlite3: ^3.4.0
 
 flutter:

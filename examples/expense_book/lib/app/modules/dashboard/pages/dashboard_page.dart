@@ -38,7 +38,7 @@ class DashboardPage extends StatelessWidget {
           ),
           Card(
             child: Obx(() {
-              final waiting = controller.waiting;
+              final waiting = controller.waiting.value;
               return ListTile(
                 leading: Icon(
                   waiting == 0 ? Icons.cloud_done : Icons.cloud_off,

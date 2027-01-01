@@ -1,10 +1,9 @@
 # nimvello_offline
 
-The queue accepts a `ApiHttpClient`, including the umbrella's
-`NimvelloApiService`, and uses `NimvelloStorage` for persistence. The
-plugin resolves the shared HTTP client registered by `Nimvello.boot`.
+The outbox sends through the `ApiClient` that `Nimvello.boot` registered, and
+keeps its writes in the database of [`nimvello_db`](db.md).
 
-**What you'll do:** Install the first official Nimvello package, wire it into `Nimvello.boot`, and use it to detect connectivity and queue writes made while offline.
+**What you'll do:** Install the first official Nimvello package, wire it into `Nimvello.boot`, and use it to detect connectivity and to send writes made while offline.
 
 ---
 
@@ -13,9 +12,9 @@ plugin resolves the shared HTTP client registered by `Nimvello.boot`.
 `nimvello_offline` is the reference implementation of a [Nimvello plugin](../plugins.md): a self-contained package that proves the plugin contract end-to-end. It adds two things to a booted app:
 
 - **`ConnectivityService`** — a reactive `isOnline` flag backed by `connectivity_plus`, plus an `onOnline` hook that fires exactly once per offline → online transition.
-- **`OfflineRequestQueue`** — persists write requests (`POST`/`PUT`/`PATCH`/`DELETE`) that fail with a connection-level error, and replays them in order once connectivity returns.
+- **`Outbox`** — writes (`POST`/`PUT`/`PATCH`/`DELETE`) that are stored in the app's database together with the local change they belong to, and sent when there is a connection.
 
-The two are wired together automatically: an `OfflineQueueInterceptor` on the shared `NimvelloApiService` queues failed writes, and the queue flushes whenever `ConnectivityService` reports a reconnect.
+A write goes through the outbox only when you put it there, with `outbox.commit` or an [`OfflineFirstRepository`](#offline-first-reactive-local-store--write-sync). A plain `api.post` made offline throws an `ApiException` with `isConnectionError`, like without the plugin; `run()` turns it into a `NetworkFailure`, or a `TimeoutFailure` on a timeout.
 
 ## Install
 
@@ -23,7 +22,7 @@ The two are wired together automatically: an `OfflineQueueInterceptor` on the sh
 nimvello install nimvello_offline
 ```
 
-This adds the dependency and wires `NimvelloOfflinePlugin()` into `Nimvello.boot()`. Connectivity is first checked after the first frame, and until then the app counts as online. Queued writes from an earlier run are sent then, also when the check fails. Any write that fails with a connection error is queued for replay.
+This adds `nimvello_offline` and `nimvello_db`, and wires both plugins into `Nimvello.boot()`. On the web, `nimvello_db` needs its [two files in `web/`](db.md#cross-platform). Connectivity is first checked after the first frame, and until then the app counts as online. Writes from an earlier run are sent then, also when the check fails.
 
 For a list that also opens and changes without a connection, run `nimvello make:module notes --offline` instead. It installs what it needs and writes the table, the pages, and the sync. See [Offline-first](#offline-first-reactive-local-store--write-sync).
 
@@ -31,11 +30,12 @@ For a list that also opens and changes without a connection, run `nimvello make:
 
 ```dart
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 
 await Nimvello.boot(
   config: myConfig,
-  plugins: [NimvelloOfflinePlugin()],
+  plugins: [NimvelloDbPlugin(), NimvelloOfflinePlugin()],
 );
 ```
 
@@ -54,48 +54,62 @@ if (!NimvelloOffline.isOnline) {
   showSnackBar('You are offline — changes will sync automatically.');
 }
 
-// Inspect or manipulate the queue directly.
-final pendingCount = NimvelloOffline.queue.pending.length;
-await NimvelloOffline.queue.flush(); // force a replay attempt
+// A write, stored with the local change: both happen, or neither.
+await NimvelloOffline.outbox.commit(
+  local: () => notes.upsert(data),
+  op: OutboxOp.post('notes', body: data, record: 'notes/${data['id']}'),
+);
+
+// What still waits, and what the server refused.
+final waiting = await NimvelloOffline.outbox.entries(state: OutboxState.pending);
+await NimvelloOffline.outbox.flush(); // send now
 ```
 
-Queued writes persist across app restarts (backed by `NimvelloStorage`), and are cleared when the user logs out.
+`local` must write to the app's database. It must not call `commit`, `logout`, `signIn` or `me`, and don't call `commit` inside a transaction of your own: each would wait for the other. The body must be JSON and is stored as plain text, so it must not carry a password or a token. `record` names the local row as `"<table>/<primary key>"`. `userScoped: false` sends a write without the session's token.
 
-### When the token expires
+## Sending
 
-Nobody chose to log out when a [token expires](../auth.md#when-the-token-expires), so the queued writes stay on the device, also when the app restarts. What happens next depends on who signs in:
+The outbox sends one write at a time, oldest first, and never throws. What the server answers decides what happens to the write:
 
-- **The same user:** the writes are sent, in order.
-- **Another user:** the writes of the first user are dropped and never sent.
-- **Nobody:** they wait, and `flush()` leaves them alone.
+| Answer | Write |
+|---|---|
+| `2xx`, unless `success` is `false` | deleted |
+| no connection, timeout, `408`, `429`, `5xx` | stays pending; sending stops and is tried again after 5 seconds, then 10, and so on up to every 5 minutes, and at a reconnect |
+| `401` | stays pending and sending stops; see [the session](#sessions-and-logout) |
+| another `4xx`, or `success: false` | kept as failed until you call `retry` or `discard` |
 
-Each write remembers `AuthService.userId`, which is `id` or `uuid` in the user's `toJson()`. If your user model has neither, set `AuthConfig(userIdExtractor: ...)`. The id can also arrive later, with `Nimvello.auth.me()`: kept writes wait until it is known. Without an id, nothing tells two users apart, so the writes are dropped when the token expires.
+A failed write holds back the later writes of the same `record`, so that they don't reach the server out of order. Writes of other records go on. With an `ApiHttpClient`, a receive timeout shorter than 2 minutes (`receiveTimeout` of the outbox) is raised to that for its writes; a longer or disabled one stays as it is. Another `ApiClient` keeps its own timeouts.
 
-With an [auth driver](../auth.md#custom-drivers) whose `http` is `null`, the app signs these requests itself. A write that gets a 401 stays queued and the flush stops there; call `NimvelloOffline.queue.flush()` once you have a new credential.
+### Tell the user about a refused write
 
-A write that gets a 401 right after a login is discarded, because the new token can't be the reason. That 401 still ends the session once more. Tables in `NimvelloDbPlugin(clearOnLogout: ...)` are cleared on an expired token too: their rows are gone from the device until you load them again, but the queued writes are still sent.
+The user saw "saved", but the server can still refuse the write later, for example with a `422`. Watch the outbox and say so:
 
-## How replay works
+```dart
+listenStream(NimvelloOffline.outbox.watch(state: OutboxState.failed), (failed) {
+  for (final entry in failed) {
+    // Answers true once for each refusal, however often the page opens.
+    if (!NimvelloOffline.outbox.markReported(entry.id)) continue;
+    Nimvello.feedback.error(entry.failure!.message);
+  }
+});
+```
 
-`OfflineRequestQueue.flush()` replays queued requests strictly in order, through the same `NimvelloApiService` used everywhere else in the app (so auth headers and interceptors still apply). It never throws, and it never reorders the writes of one user. A write that waits for its user doesn't hold back what a guest writes. A transient failure — no connectivity, a 5xx server error, or a `408`/`429` response — halts the flush immediately and leaves that item and everything behind it queued. While there is a connection, the queue tries again after 5 seconds, then 10, and so on up to every 5 minutes; a reconnect tries at once. A logout stops the retries. Set `retryDelay` and `maxRetryDelay` on an `OfflineRequestQueue` that you make yourself. A call during a replay waits for it. An answer with `success: false` is a refusal, also with a 2xx status. A permanent `4xx` response (any other client error except a [401 that ends the session](#when-the-token-expires) — the request can never succeed as-is, a "poison pill") is discarded, and the flush continues with the next item.
+`entry.failure` has the `status`, the `message` and the field `errors`. Don't discard the write there: a refused create would lose what the user typed. Let the user choose:
 
-A replay waits up to 2 minutes for the answer, or `receiveTimeout` if that is longer. After a timeout the timer tries again up to 3 more times. The write then stays queued, and the next `flush()` sends it: a reconnect, the next offline-first write, or the next app start. Set `replayTimeout` and `maxTimeoutRetries` on an `OfflineRequestQueue` that you make yourself. A replay runs your interceptors again, with the path that the write was made with.
+- `outbox.retry(entry.id)` sends it again.
+- `outbox.discard(entry.id)` deletes this write only. The writes that it held back are sent next, and the local change stays until the next `pull()` brings the server's version back.
+- `outbox.discardWhere((op) => op.record == record)` deletes every write of a record without sending one in between.
+- `OfflineFirstRepository.discard(id)` does that and then pulls. Use it for a refused create, whose later writes must not reach a server that never had the record: it also removes the local row, without a connection too.
 
-A write whose body isn't JSON, for example with a `DateTime`, or that can't be saved, is not queued: `enqueue` throws, and `OfflineFirstRepository` undoes the local change. A write that you make while a replay runs is queued like any other.
+`OfflineFirstRepository.watchRefused()` gives the refused write of each record of a repository by its id. A later save of such a record waits behind the refused write, so don't offer to edit it before the user has chosen. Without any listener, a refused write stays in the database and nothing is shown.
 
-### Requests that are never queued
-
-The login, logout, and `me` endpoints, and every request sent with `userScoped: false`, are not queued: a registration, a password reset, or a token refresh carries secrets, and the queue stores bodies as plain text. They fail like without the plugin, so let the user try again. Neither is a write made while a sign-in runs, because a [custom driver's](../auth.md#custom-drivers) sign-in request can carry a password.
-
-To queue one that carries no secret, name its path: `NimvelloOfflinePlugin(unscopedPathsToQueue: {'/feedback'})`. It is replayed with `userScoped: false` too, so without the token. A request that you send with `api.dio` is user-scoped unless you pass `options: Options(extra: {ApiHttpClient.userScopedExtra: false})`.
+The pages of [`make:module --offline`](../scaffolding.md) do all this for their own records: the list marks a record as not saved, and the page that would edit it shows the server's message with Retry and Discard instead of the form. A refused delete, whose row is gone, is listed above the table.
 
 ### Your server must apply a write only once
 
-A connection can fail after the server applied a write, and the queue then sends it again. So the queue gives each write a UUID, saves it with the write, and sends it as the `Idempotency-Key` header with every attempt, also the first one.
+A connection can fail after the server applied a write, and the outbox then sends it again. So every write has a UUID, which is sent as the `Idempotency-Key` header with every attempt, also the first one.
 
-Your server has to use it: remember the key, per user, with the response, and answer a repeated key with that response without applying the write again. While the first attempt is still running, answer `429`, which the queue retries. A `409` or another `4xx` drops the write. Keep keys for as long as a device can stay offline. Without this on the server, a write can be applied twice.
-
-The header that the queue adds doesn't make `RetryInterceptor` repeat a write. A header that you set yourself does, and the write is still queued once.
+Your server has to use it: remember the key, per user, with the response, and answer a repeated key with that response without applying the write again. While the first attempt is still running, answer `429`, which the outbox retries. A `409` or another `4xx` marks the write as failed. Keep keys for as long as a device can stay offline. Without this on the server, a write can be applied twice.
 
 For a web app on another origin, add `Idempotency-Key` to `Access-Control-Allow-Headers`, otherwise the browser blocks every write. If you can't change the server, use a header that it already allows, or send none:
 
@@ -104,26 +118,38 @@ NimvelloOfflinePlugin(idempotencyHeader: 'X-Request-Id') // another name
 NimvelloOfflinePlugin(idempotencyHeader: null) // no header
 ```
 
-Without the header, a write can be applied twice.
+Without the header, a write can be applied twice. The header is added when the app's client is an [`ApiHttpClient`](http.md#contract-and-fake).
 
-### Tell the user about a refused write
+## Sessions and logout
 
-The user saw "saved", but the server can still refuse the write later, for example with a 422. Say so with `onRejected`; without it, the only trace is a line in the debug console. `make:module --offline` wires this:
+A write belongs to the user who made it, `AuthService.userId`, and is only sent in their session. Writes made as a guest are sent by whoever is signed in. `entries` and `watch` show the writes of the signed-in user and of guests.
 
-```dart
-NimvelloOfflinePlugin(
-  onRejected: (request, error) => Nimvello.feedback.error(error.toFailure().message),
-)
-```
+| What happens | The user's writes |
+|---|---|
+| `logout()`, or the server ends the session | deleted |
+| the [token expires](../auth.md#when-the-token-expires) | kept, and sent when the same user signs in again |
+| another user signs in | deleted, never sent |
+
+With a custom `ApiClient`, a driver must not change the user of a session in place (`AuthSink.update` with another user): only `ApiHttpClient` can cancel a queued write when the token is read.
+
+A guest's writes stay. After the server ended a session, a write made before the next sign-in still counts as that user's, unless it is `userScoped: false`: a page can save while it closes. If the app was restarted before the cleanup of that session finished, the outbox doesn't know the user, and such a `commit` throws an `OutboxClosedException` until someone signs in. After `logout()` it is a guest's, and is sent by whoever signs in next, so stop autosaves before you log out. While a session is ending, `commit` writes nothing and throws an `OutboxClosedException`. For a signed-in user without an id it throws a `StateError`: set `AuthConfig(userIdExtractor: ...)` if your user model has neither `id` nor `uuid`.
+
+A `401` that ends the session stops the sending. The first write after a sign-in that gets one is marked as failed, so that it doesn't end every new session. With an [auth driver](../auth.md#custom-drivers) whose `http` is `null`, the app signs these requests itself: a `401` leaves the write pending, and `flush()` sends it once you have a new credential.
+
+Tables in `NimvelloDbPlugin(clearOnLogout: ...)` are cleared on an expired token too: their rows are gone from the device until you load them again, but the waiting writes are still sent.
+
+## Updating from the queue of an earlier version
+
+At the first start, the writes that the earlier queue kept in storage move into the outbox, with the same `Idempotency-Key`. See the [migration guide](../migration/v-next.md).
 
 ## Offline-first: reactive local store + write sync
 
 `nimvello_offline` bundles [`nimvello_db`](db.md) as its reactive local store engine, and layers an **offline-first repository** on top: `OfflineFirstRepository<T, ID>`. This is the offline-first (Dexie-in-a-browser-style) pattern, as opposed to the read-through cache pattern `nimvello_db`'s `CachedRepository` implements on its own (see the contrast below).
 
 - **Reads are reactive and local-first.** The bound `DbTable` is the source of truth for every read — `watchAll()` / `watchQuery(...)` / `watchFind(id)` return Streams that emit immediately and re-emit on every local write, so UI bound to them updates instantly and works fully offline.
-- **Writes are optimistic-local, then synced.** `store` / `update` / `destroy` write to the local table *first* (so the UI updates immediately), then enqueue the write onto the same `OfflineRequestQueue` this package already ships, so it's delivered to the server over the usual REST routes rooted at an `endpoint` you supply: create → `POST {endpoint}`, update → `PUT {endpoint}/{id}`, delete → `DELETE {endpoint}/{id}`. If already online, a flush is kicked off immediately; otherwise it waits for the next reconnect, exactly like any other queued write.
+- **Writes are optimistic-local, then synced.** `store` / `update` / `destroy` change the local table (so the UI updates immediately) and put the write into the [outbox](#sending) in the same transaction, so that neither can happen without the other. It is delivered over the usual REST routes rooted at an `endpoint` you supply: create → `POST {endpoint}`, update → `PUT {endpoint}/{id}`, delete → `DELETE {endpoint}/{id}`.
 
-- **`pull()` brings the server's records.** It sends the waiting writes, then makes the local table match `GET {endpoint}`.
+- **`pull()` brings the server's records.** It sends the waiting writes, then makes the local table match `GET {endpoint}`. A record with a write that still waits, or that the server refused, is left as it is.
 
 ### Generate it
 
@@ -135,7 +161,7 @@ This writes a module whose list, create, edit, and delete work without a connect
 
 ### Write it by hand
 
-Building one requires both `NimvelloDbPlugin()` and `NimvelloOfflinePlugin()` to have booted, since it resolves a `DbTable` (from `nimvello_db`) alongside the `OfflineRequestQueue` / `ConnectivityService` this package registers:
+Building one requires both `NimvelloDbPlugin()` and `NimvelloOfflinePlugin()` to have booted, since it resolves a `DbTable` (from `nimvello_db`) alongside the `Outbox` / `ConnectivityService` this package registers:
 
 ```dart
 import 'package:flutter/material.dart';
@@ -181,7 +207,7 @@ Five things to keep in mind:
 
 - **`fromMap` reads both the table and the server's JSON.** SQLite has no booleans, so read one as `row['done'] == 1 || row['done'] == true`, and write it as 1 or 0.
 - **The app makes the ids**, because the server can't give one to a record that is made offline. `store()` adds a UUID when the id type is `String`. Your API has to accept the `id` it receives. With another id type, put the id in the data yourself.
-- **`pull()` deletes local records that the server doesn't list.** `GET {endpoint}` therefore has to answer all records of the user, as a list or under `data`. If it answers in pages, override `fetch()` and collect them. A record with a write that still waits is left alone.
+- **`pull()` deletes local records that the server doesn't list.** `GET {endpoint}` therefore has to answer all records of the user, as a list or under `data`. If it answers in pages, override `fetch()` and collect them. A record with a write in the outbox is left alone.
 - **The last write wins.** Two devices that edit the same record offline overwrite each other's fields.
 - **`toMap` returns every column, also when it is `null`.** `pull()` keeps the value of a column that the map leaves out, so a field that the server cleared would stay. See [`upsert`](db.md).
 
@@ -194,6 +220,8 @@ Compare with `nimvello_db`'s `CachedRepository`: that one is **network-first**, 
 `nimvello_offline` is unit-testable without `connectivity_plus`'s platform channels: `NimvelloOfflinePlugin(source: ...)` accepts any `ConnectivitySource`, so tests can inject a fake that pushes connectivity events on demand instead of touching a real device radio.
 
 The package ships one ready-made: `ToggleConnectivitySource`, a `ConnectivitySource` you flip programmatically with `setOnline(bool)`. Reach for it in tests, in demos/previews that simulate connectivity drops, or in a real app that exposes a manual "work offline" toggle — `NimvelloOfflinePlugin(source: ToggleConnectivitySource())` wires it in just like any other source.
+
+Give the test a database in memory: `AppDatabase.inMemory(appSchema)`. In a widget test, call `await pumpEventQueue()` after `Nimvello.actingAs(...)` in `setUp`: signing in starts database work, which a widget test would otherwise wait for without an end.
 
 ---
 

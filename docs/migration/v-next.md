@@ -327,7 +327,7 @@ errorFormatter: (failure) => switch (failure) {
 },
 ```
 
-Translate the other texts with the keys under `failure.` in `lang/<locale>.json`. The field messages of a 422 still show under the fields of a `NimvelloFormController`, when the status is below 500. `ApiException.message` can hold the text of Dio, so show `error.toFailure().message` where you showed it, as in `NimvelloOfflinePlugin(onRejected:)`.
+Translate the other texts with the keys under `failure.` in `lang/<locale>.json`. The field messages of a 422 still show under the fields of a `NimvelloFormController`, when the status is below 500. `ApiException.message` can hold the text of Dio, so show `error.toFailure().message` where you showed it.
 
 Pages generated earlier call the old members: change them as above. A new `make:module` returns `Result<T>` from the controller and no longer adds `common.record_not_found` to `lang/`.
 
@@ -342,8 +342,8 @@ Pages generated earlier call the old members: change them as above. A new `make:
 | Your own client with `readToken: storage.getToken`, or a `NimvelloApiService` without `readToken` | `session: () => Nimvello.auth.requestSession()`, see [Request sessions](#request-sessions). The old slot stays empty |
 | `AuthService(tokenStore: store)` and `auth.tokenStore` | `AuthService(secretStore: store)`. `store` implements `SessionSecretStore`; when it is a `TokenStore` too, its token is moved. Without that, users sign in again |
 | `actingAs(user)` sent the token that was in the storage | Pass it: `Nimvello.actingAs(user, token: 'test-token')` |
-| A stored user whose session the driver refused was dropped | Their id stays as the owner of the data: `hasStoredUser` is `true`, and the logout hooks run before somebody else signs in |
-| `hasStoredUser` and `storedUserId` read the storage | They are known once `init()` has run, and deprecated: they are removed with the outbox of `nimvello_offline` |
+| A stored user whose session the driver refused was dropped | Their id stays as the owner of the data: `storedData` is not `null`, and the logout hooks run before somebody else signs in |
+| `hasStoredUser` and `storedUserId` read the storage | `storedData`: `null` without stored data, else its `userId`, which is `null` when unknown. Known once `init()` has run |
 | `storage.clear()` removed the stored user | On Linux and Windows the record is a file of its own and stays. Call `logout()` to end a session |
 
 Rolling an app back to an earlier version signs the user out there: it finds nothing of the session. If somebody else signs in there and the app is updated again, it starts signed out, and the logout hooks run before anybody signs in.
@@ -406,3 +406,36 @@ A hook must be safe to run twice.
 | A token that another isolate stored was sent at once | One request fails with a 401, and the next one carries it |
 | A locked keyring failed the requests of the session | They are sent with the token in memory |
 | A late 401 of an earlier session had `sessionEnded` false | It is `true` |
+
+## Retries
+
+`RetryInterceptor` repeats reads only.
+
+| Before | Now |
+|---|---|
+| A write with an `Idempotency-Key` header was retried | It fails at the first error. Send a write that has to arrive through the [outbox](../packages/offline.md), or repeat it in your code |
+| `extra[RetryInterceptor.retryKey]`, `RetryInterceptor(retryNonIdempotent: true)` | Removed, as above |
+| `extra[RetryInterceptor.autoKeyExtra]` | Removed: no header allows a retry |
+| `TRACE` was retried | It is not |
+| A request with a `FormData` body could be sent again | It is not retried |
+
+## Offline outbox
+
+The queue of `nimvello_offline`, one value in storage, is replaced by a table in the app's database, see [nimvello_offline](../packages/offline.md).
+
+| Before | Now |
+|---|---|
+| `nimvello_offline` alone | It needs `nimvello_db`: add it and `NimvelloDbPlugin()`, or run `nimvello install nimvello_offline` again. On the web, `nimvello_db` needs [`sqlite3.wasm` and `drift_worker.dart.js`](../packages/db.md#cross-platform) |
+| A plain `api.post` made offline was queued and sent later | It throws an `ApiException` with `isConnectionError`, which `run()` turns into a `NetworkFailure`, or a `TimeoutFailure` on a timeout. Use `NimvelloOffline.outbox.commit(local: ..., op: OutboxOp.post(...))` or an `OfflineFirstRepository` |
+| `NimvelloOffline.queue`, `OfflineRequestQueue` | `NimvelloOffline.outbox`, `Outbox` |
+| `queue.pending`, a list of `OfflineRequest` | `await outbox.entries()`, or `outbox.watch()`, of `OutboxEntry`: `request.path` is `entry.op.path` |
+| `NimvelloOfflinePlugin(onRejected: ...)` | A refused write stays as `OutboxState.failed`. Watch it, see [Tell the user](../packages/offline.md#tell-the-user-about-a-refused-write). An offline module made earlier has no such listener; add one, and let the user retry or discard instead of discarding in the listener |
+| A refused write was dropped | It is kept until `retry` or `discard`, holds back later writes of its record, and `pull()` leaves the record alone |
+| `excludedPaths`, `shouldQueue`, `unscopedPathsToQueue`, `OfflineQueueInterceptor` | Removed: only what you put into the outbox is sent later |
+| `replayTimeout`, `maxTimeoutRetries` | `Outbox(receiveTimeout:)`; a timeout is retried like a lost connection |
+| `OfflineFirstRepository(queue: ...)` | `OfflineFirstRepository(outbox: ...)` |
+| A write was stored apart from the local change | Both happen in one transaction. `commit` throws `OutboxClosedException` while the session ends, and a `StateError` for a signed-in user without an id |
+| The writes of a session that the server rejected stayed | They are deleted, as after `logout()`. Only an expired session keeps them |
+
+At the first start, the writes of the earlier queue move into the outbox and keep their `Idempotency-Key`. A write without a recorded user goes to the user whose data is on the device, else it is a guest's. It is dropped when there is data on the device whose user is unknown. Rolling an app back to an earlier version doesn't bring them back.
+

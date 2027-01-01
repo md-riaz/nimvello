@@ -1,16 +1,21 @@
 $ nimvello install nimvello_offline --no-pub-get
 exit: 0
 --- stdout
+Added nimvello_db to pubspec.yaml.
+Wired NimvelloDbPlugin(location: DbLocation.applicationSupport) into Nimvello.boot().
+Installed nimvello_db.
 Added nimvello_offline to pubspec.yaml.
 Wired NimvelloOfflinePlugin() into Nimvello.boot().
 Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.
-For a list that works without a connection, run `nimvello make:module notes --offline`. It also installs nimvello_db.
+Its outbox is in the app's database, so nimvello_db is installed with it. On the web that needs the two files that nimvello_db copies into web/.
+For a list that works without a connection, run `nimvello make:module notes --offline`.
 Installed nimvello_offline.
 --- changed lib/main.dart
 import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/material.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 
 import 'app/routes/app_router.dart';
@@ -37,7 +42,7 @@ Future<void> main() async {
       // `nimvello make:notifications` and the push packages turn this on.
       notifications: NotificationConfig(enabled: false),
     ),
-   plugins: [NimvelloOfflinePlugin()]);
+   plugins: [NimvelloOfflinePlugin(), NimvelloDbPlugin(location: DbLocation.applicationSupport)]);
   runApp(const AppApp());
   if (timer != null) {
     WidgetsBinding.instance.addPostFrameCallback(
@@ -94,6 +99,8 @@ environment:
 dependencies:
   nimvello_offline:
     path: ../packages/nimvello_offline
+  nimvello_db:
+    path: ../packages/nimvello_db
   flutter:
     sdk: flutter
   nimvello:
@@ -118,7 +125,8 @@ exit: 0
 Added nimvello_offline to pubspec.yaml.
 lib/main.dart already creates NimvelloOfflinePlugin, so it was left as it is.
 Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.
-For a list that works without a connection, run `nimvello make:module notes --offline`. It also installs nimvello_db.
+Its outbox is in the app's database, so nimvello_db is installed with it. On the web that needs the two files that nimvello_db copies into web/.
+For a list that works without a connection, run `nimvello make:module notes --offline`.
 Installed nimvello_offline.
 
 === tree
@@ -139,7 +147,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-dc5c2c488c9fb4ef  lib/main.dart
+3e964fb58ff88c3c  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
-c05f9e6adb84e65f  pubspec.yaml
+fb763b3deb8a45b5  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart

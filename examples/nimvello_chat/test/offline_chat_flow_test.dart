@@ -19,7 +19,7 @@ import 'package:nimvello_offline/nimvello_offline.dart';
 void main() {
   late AppDatabase db;
   late ToggleConnectivitySource toggleSource;
-  late OfflineRequestQueue queue;
+  late Outbox outbox;
   late ConnectivityService connectivity;
   late OfflineFirstRepository<Message, String> messagesRepo;
 
@@ -38,7 +38,6 @@ void main() {
     ).open();
     Get.put<AppDatabase>(db);
 
-    final storage = await StorageService().init();
     final api = NimvelloApiService(
       config: const NimvelloConfig(
         appName: 'Nimvello Chat Test',
@@ -56,11 +55,14 @@ void main() {
     connectivity = await ConnectivityService(toggleSource).init();
     Get.put<ConnectivityService>(connectivity);
 
-    queue = OfflineRequestQueue(storage: storage, api: api);
-    await queue.load();
-    Get.put<OfflineRequestQueue>(queue);
+    outbox = Outbox(
+      database: () => db,
+      api: api,
+      isOnline: () => connectivity.isOnline.value,
+    );
+    Get.put<Outbox>(outbox);
     // Mirrors NimvelloOfflinePlugin.register's own wiring: flush on reconnect.
-    connectivity.onOnline(() => queue.flush());
+    connectivity.onOnline(() => outbox.flush());
 
     messagesRepo = NimvelloOffline.offlineFirst<Message, String>(
       table: messagesTable(),
@@ -100,9 +102,9 @@ void main() {
     expect(stored!.status, 'pending');
     expect(stored.outgoing, isTrue);
 
-    expect(queue.pending, hasLength(1));
-    expect(queue.pending.single.method, 'POST');
-    expect(queue.pending.single.path, 'messages');
+    final waiting = await outbox.entries();
+    expect(waiting.single.op.method, 'POST');
+    expect(waiting.single.op.path, 'messages');
   });
 
   test('toggling online flushes the outbox, and the mock server acknowledges '
@@ -117,7 +119,7 @@ void main() {
         createdAt: DateTime.now(),
       ).toMap(),
     );
-    expect(queue.pending, hasLength(1));
+    expect(await outbox.entries(), hasLength(1));
     expect((await messagesTable().find('m2'))!.status, 'pending');
 
     // Flip the demo's simulated connectivity back on -- this is exactly
@@ -130,7 +132,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 800));
     await pumpEventQueue();
 
-    expect(queue.pending, isEmpty);
+    expect(await outbox.entries(), isEmpty);
     final stored = await messagesTable().find('m2');
     expect(stored!.status, 'sent');
   });
@@ -154,7 +156,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 800));
     await pumpEventQueue();
 
-    expect(queue.pending, isEmpty);
+    expect(await outbox.entries(), isEmpty);
     final stored = await messagesTable().find('m3');
     expect(stored!.status, 'sent');
   });

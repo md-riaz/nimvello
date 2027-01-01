@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -126,15 +125,10 @@ void main() {
     late ApiHttpClient client;
     late _Adapter adapter;
 
-    void build({bool retryNonIdempotent = false}) {
+    void build() {
       client = ApiHttpClient(
         baseUrl: 'https://api.invalid',
-        interceptors: [
-          RetryInterceptor(
-            delay: Duration.zero,
-            retryNonIdempotent: retryNonIdempotent,
-          ),
-        ],
+        interceptors: [RetryInterceptor(delay: Duration.zero)],
       );
       adapter = _Adapter(failures: 1);
       client.dio.httpClientAdapter = adapter;
@@ -142,81 +136,45 @@ void main() {
 
     setUp(build);
 
-    test('retries a safe method', () async {
-      await client.get<Object?>('/a');
-      expect(adapter.sent, hasLength(2));
-    });
+    for (final method in ['GET', 'HEAD', 'OPTIONS']) {
+      test('retries $method', () async {
+        await client.dio.request<Object?>(
+          '/a',
+          options: Options(method: method),
+        );
+        expect(adapter.sent, hasLength(2));
+      });
+    }
 
-    test('does not repeat a write that may have arrived', () async {
-      for (final write in [
-        () => client.post<Object?>('/a'),
-        () => client.put<Object?>('/a'),
-        () => client.patch<Object?>('/a'),
-        () => client.delete<Object?>('/a'),
-      ]) {
+    test('does not repeat a write, even with an Idempotency-Key', () async {
+      for (final method in ['POST', 'PUT', 'PATCH', 'DELETE', 'TRACE']) {
         build();
-        await expectLater(write(), throwsA(isA<ApiException>()));
-        expect(adapter.sent, hasLength(1));
+        await expectLater(
+          client.dio.request<Object?>(
+            '/a',
+            options: Options(
+              method: method,
+              headers: {'Idempotency-Key': 'k1'},
+            ),
+          ),
+          throwsA(isA<DioException>()),
+        );
+        expect(adapter.sent, hasLength(1), reason: method);
       }
     });
 
-    test('does not take an automatic key as opting in', () async {
-      await expectLater(
-        client.dio.post<Object?>(
-          '/a',
-          options: Options(
-            headers: {'Idempotency-Key': 'k1'},
-            extra: {RetryInterceptor.autoKeyExtra: true},
-          ),
-        ),
-        throwsA(isA<DioException>()),
-      );
-      expect(adapter.sent, hasLength(1));
-    });
-
-    test('repeats a write that opts in', () async {
-      await client.dio.post<Object?>(
-        '/a',
-        options: Options(headers: {'idempotency-key': 'k1'}),
-      );
-      expect(adapter.sent, hasLength(2));
-      build();
-      await client.dio.post<Object?>(
-        '/a',
-        options: Options(extra: {RetryInterceptor.retryKey: true}),
-      );
-      expect(adapter.sent, hasLength(2));
-      build(retryNonIdempotent: true);
-      await client.post<Object?>('/a');
-      expect(adapter.sent, hasLength(2));
-    });
-
-    test('sends a multipart body again', () async {
-      build(retryNonIdempotent: true);
-      final directory = await Directory.systemTemp.createTemp('retry');
-      addTearDown(() => directory.delete(recursive: true));
-      final file = File('${directory.path}/a.txt')..writeAsStringSync('hello');
-      await client.upload('/a', filePath: file.path, parser: (v) => v);
-      expect(adapter.bodies, hasLength(2));
-      expect(adapter.bodies.last, adapter.bodies.first);
-    });
-
-    test('keeps the first error if the body cannot be sent again', () async {
-      build(retryNonIdempotent: true);
-      var read = false;
-      final form = FormData.fromMap({
-        'file': MultipartFile.fromStream(() {
-          if (read) throw StateError('already read');
-          read = true;
-          return Stream.value([1]);
-        }, 1),
-      });
-      await expectLater(
-        client.post<Object?>('/a', data: form),
-        throwsA(
-          isA<ApiException>().having((e) => e.isConnectionError, 'first', true),
-        ),
-      );
+    test('does not repeat a body that cannot be sent twice', () async {
+      for (final body in <Object>[
+        Stream.value(<int>[1]),
+        FormData.fromMap({'a': 'b'}),
+      ]) {
+        build();
+        await expectLater(
+          client.dio.get<Object?>('/a', data: body),
+          throwsA(isA<DioException>()),
+        );
+        expect(adapter.sent, hasLength(1));
+      }
     });
   });
 

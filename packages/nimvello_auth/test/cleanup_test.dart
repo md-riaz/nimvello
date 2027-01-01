@@ -122,7 +122,7 @@ void main() {
     expect(auth.check, isFalse);
     expect(device.secrets.values, isEmpty);
     expect(device.records.record['pendingCleanup'], ['cache']);
-    expect(auth.storedUserId, '1');
+    expect(auth.storedData?.userId, '1');
   });
 
   test('a logout whose hooks return is clean', () async {
@@ -131,7 +131,7 @@ void main() {
     await device.signIn(auth, _ada);
 
     expect(await auth.logout(), isA<Clean>());
-    expect(auth.hasStoredUser, isFalse);
+    expect(auth.storedData, isNull);
   });
 
   test('the same user signs in again and it stays recorded', () async {
@@ -160,7 +160,7 @@ void main() {
     expect(auth.attempt, isA<NoAttempt>());
     expect(device.driver.signOuts, hasLength(1));
     expect(device.secrets.values, isEmpty);
-    expect(auth.storedUserId, '1');
+    expect(auth.storedData?.userId, '1');
     expect(device.cache, ['Ada']);
 
     device.hook = null;
@@ -177,7 +177,7 @@ void main() {
 
     expect(await auth.logout(), isA<Clean>());
 
-    expect(auth.hasStoredUser, isFalse);
+    expect(auth.storedData, isNull);
     expect(device.cache, isEmpty);
   });
 
@@ -201,11 +201,11 @@ void main() {
     device.hook = () => held.future;
 
     expect(await auth.logout(), isA<Pending>());
-    expect(auth.storedUserId, '1');
+    expect(auth.storedData?.userId, '1');
     held.complete();
     await pumpEventQueue();
 
-    expect(auth.hasStoredUser, isFalse);
+    expect(auth.storedData, isNull);
     expect(device.records.record['pendingCleanup'], isEmpty);
   });
 
@@ -235,7 +235,7 @@ void main() {
 
     await expectLater(auth.logout(), throwsA(isA<SecureStorageException>()));
 
-    expect(auth.hasStoredUser, isFalse);
+    expect(auth.storedData, isNull);
   });
 
   test('a process that dies while it refuses somebody keeps it', () async {
@@ -249,7 +249,7 @@ void main() {
       final next = await device.boot();
 
       expect(next.check, isFalse, reason: 'died at write $stop');
-      expect(next.storedUserId, '1');
+      expect(next.storedData?.userId, '1');
       expect(device.records.record['pendingCleanup'], ['cache']);
     }
   });

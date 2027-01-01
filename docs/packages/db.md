@@ -331,9 +331,9 @@ Every stream returned by `watchAll`/`watchQuery`/`watchFind` is broadcast (each 
 
 ## Offline reads (read-through cache)
 
-`nimvello_offline` handles offline **writes** — it queues failed POST/PUT/PATCH/DELETE requests and replays them once you're back online. It does not cache reads. `CachedRepository` is the read counterpart: a **network-first** `Repository` that tries your remote data source first and falls back to a local `DbTable` cache when (and only when) the request looks like it never reached the server.
+`nimvello_offline` handles offline **writes** — it stores them with the local change and sends them when there is a connection. It does not cache reads. `CachedRepository` is the read counterpart: a **network-first** `Repository` that tries your remote data source first and falls back to a local `DbTable` cache when (and only when) the request looks like it never reached the server.
 
-The two packages compose but don't depend on each other — `CachedRepository` never imports `nimvello_offline`; it decides "offline" purely via a pluggable error predicate.
+`nimvello_offline` depends on `nimvello_db`, not the other way round: `CachedRepository` never imports `nimvello_offline`; it decides "offline" purely via a pluggable error predicate.
 
 ```dart
 import 'package:nimvello/nimvello.dart';
@@ -357,7 +357,7 @@ final one = await todoRepository.show(1);
 Behavior, method by method:
 
 - **`index()` / `show(id)`** — try the remote source first. On success, the result is used to refresh the cache (upserted row by row, in a single batched write; columns the response doesn't have keep their value) and returned as-is. If the remote call throws an error that looks like "never reached the server" (see below), the cache is served instead — `index()` returns `cache.all()`, `show(id)` returns `cache.find(id)` if that row was ever cached, or rethrows the original error if it wasn't. Any *other* error — e.g. a 404 or 500 that the server actually returned — is rethrown untouched; it is not treated as offline, so a real API error never gets silently swallowed into a stale cache read.
-- **`store(data)` / `update(id, data)` / `destroy(id)`** — always delegate straight to the remote source (the source of truth for writes), then update the cache best-effort. A cache write failure here never masks or replaces the already-successful remote result. This class does **not** queue offline writes itself — that's what `nimvello_offline` is for; put its remote data source underneath (or in front of) a `CachedRepository` if you want both offline writes and offline reads.
+- **`store(data)` / `update(id, data)` / `destroy(id)`** — always delegate straight to the remote source (the source of truth for writes), then update the cache best-effort. A cache write failure here never masks or replaces the already-successful remote result. This class does **not** keep offline writes — that's what `nimvello_offline`'s `OfflineFirstRepository` is for.
 
 Because cache refreshes go through the same `notifyUpdates` mechanism as any other write, any `watchAll`/`watchQuery`/`watchFind` stream bound to `cache` (or an equivalent `DbTable` on the same table) re-emits automatically whenever `index()`/`show()` refreshes it — including a network-only refresh with no local user action at all.
 

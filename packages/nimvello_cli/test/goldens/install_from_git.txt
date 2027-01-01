@@ -1,16 +1,21 @@
 $ nimvello install nimvello_offline --no-pub-get
 exit: 0
 --- stdout
+Added nimvello_db to pubspec.yaml.
+Wired NimvelloDbPlugin(location: DbLocation.applicationSupport) into Nimvello.boot().
+Installed nimvello_db.
 Added nimvello_offline to pubspec.yaml.
 Wired NimvelloOfflinePlugin() into Nimvello.boot().
 Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.
-For a list that works without a connection, run `nimvello make:module notes --offline`. It also installs nimvello_db.
+Its outbox is in the app's database, so nimvello_db is installed with it. On the web that needs the two files that nimvello_db copies into web/.
+For a list that works without a connection, run `nimvello make:module notes --offline`.
 Installed nimvello_offline.
 --- changed lib/main.dart
 import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/material.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
 
 import 'app/routes/app_router.dart';
@@ -37,7 +42,7 @@ Future<void> main() async {
       // `nimvello make:notifications` and the push packages turn this on.
       notifications: NotificationConfig(enabled: false),
     ),
-   plugins: [NimvelloOfflinePlugin()]);
+   plugins: [NimvelloOfflinePlugin(), NimvelloDbPlugin(location: DbLocation.applicationSupport)]);
   runApp(const AppApp());
   if (timer != null) {
     WidgetsBinding.instance.addPostFrameCallback(
@@ -97,136 +102,11 @@ dependencies:
       url: https://example.com/nimvello.git
       ref: main
       path: packages/nimvello_offline
-  flutter:
-    sdk: flutter
-  nimvello:
-    git:
-      url: https://example.com/nimvello.git
-      ref: main
-      path: packages/nimvello
-  nimvello_flutter_ui: <nimvello-constraint>
-  material_ui: ^1.11.1
-
-dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  flutter_lints: ^6.0.0
-  nimvello_cli: <nimvello-constraint>
-
-flutter:
-  uses-material-design: true
-  assets:
-    - lang/
-
-$ nimvello install nimvello_db --no-pub-get
-exit: 0
---- stdout
-Added nimvello_db to pubspec.yaml.
-Wired NimvelloDbPlugin(location: DbLocation.applicationSupport) into Nimvello.boot().
-With location: DbLocation.applicationSupport the database file goes in the app's private data directory. Without a location it goes in Documents, where databases of existing apps are.
-Add a table with `nimvello make:migration create_notes`, or with `nimvello make:module notes --offline`. Read it via NimvelloDb.table<Model, int>(...) or a DbRepository.
-To clear user-scoped data on logout (shared devices), pass clearOnLogout: [...tables] to NimvelloDbPlugin.
-Reactive reads: table.watchAll()/watchQuery(...)/watchFind(id) return Streams that re-emit on every write -- bind them to Obx/StreamBuilder for live-updating UI.
-NATIVE (iOS/Android/macOS/Windows/Linux): nothing to set up -- nimvello_db depends on sqlite3 3.x, whose build hook bundles native SQLite into your build automatically (no sqlite3_flutter_libs needed -- that package is now end-of-life).
-WEB: an app with a web/ directory gets sqlite3.wasm and drift_worker.dart.js there. Your server must send sqlite3.wasm as application/wasm.
-Installed nimvello_db.
---- changed lib/main.dart
-import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
-import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/material.dart';
-import 'package:nimvello/nimvello.dart';
-import 'package:nimvello_offline/nimvello_offline.dart';
-import 'package:nimvello_db/nimvello_db.dart';
-
-import 'app/routes/app_router.dart';
-import 'app/routes/app_routes.dart';
-import 'resources/theme/app_theme.dart';
-
-// Everything awaited before runApp delays the first frame. Don't add awaits
-// here: put slow work in boot's `afterFirstFrame`, or in the
-// `afterFirstFrame` of a NimvelloPlugin.
-Future<void> main() async {
-  // Prints startup timings in debug and profile builds.
-  final timer = kReleaseMode ? null : BootTimer(observer: const PrintStartup());
-  WidgetsFlutterBinding.ensureInitialized();
-  await Nimvello.boot(
-    timer: timer,
-    feedback: const MaterialFeedbackPresenter(),
-    config: const NimvelloConfig(
-      appName: 'App',
-      apiBaseUrl: String.fromEnvironment(
-        'API_BASE_URL',
-        defaultValue: 'https://api.example.com/api',
-      ),
-      locales: ['en'],
-      // `nimvello make:notifications` and the push packages turn this on.
-      notifications: NotificationConfig(enabled: false),
-    ),
-   plugins: [NimvelloDbPlugin(location: DbLocation.applicationSupport), NimvelloOfflinePlugin()]);
-  runApp(const AppApp());
-  if (timer != null) {
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => timer.mark('first_frame'),
-    );
-  }
-}
-
-class PrintStartup extends BootObserver {
-  const PrintStartup();
-
-  @override
-  void onMeasurement(BootMeasurement measurement) =>
-      debugPrint('$measurement');
-}
-
-class AppApp extends StatelessWidget {
-  const AppApp({this.initialRoute = AppRoutes.dashboard, super.key});
-
-  final String initialRoute;
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: Get.key,
-      // Feeds Get.currentRoute and Get.arguments, so that Nimvello.nav
-      // doesn't push the route that is already open.
-      navigatorObservers: [GetObserver(null, Get.routing)],
-      title: 'App',
-      debugShowCheckedModeBanner: false,
-      locale: Nimvello.locale,
-      supportedLocales: Nimvello.supportedLocales,
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      initialRoute: initialRoute,
-      onGenerateInitialRoutes: (name) => [
-        AppRouter.onGenerateRoute(RouteSettings(name: name)),
-      ],
-      onGenerateRoute: AppRouter.onGenerateRoute,
-    );
-  }
-}
---- changed pubspec.yaml
-name: app
-description: Nimvello generated app.
-publish_to: 'none'
-version: 1.0.0+1
-
-environment:
-  sdk: ^<min-dart>
-  flutter: '>=<min-flutter>'
-
-dependencies:
   nimvello_db:
     git:
       url: https://example.com/nimvello.git
       ref: main
       path: packages/nimvello_db
-  nimvello_offline:
-    git:
-      url: https://example.com/nimvello.git
-      ref: main
-      path: packages/nimvello_offline
   flutter:
     sdk: flutter
   nimvello:
@@ -257,6 +137,19 @@ dependency_overrides:
       ref: main
       path: packages/nimvello_db
 
+$ nimvello install nimvello_db --no-pub-get
+exit: 0
+--- stdout
+Added nimvello_db to pubspec.yaml.
+lib/main.dart already creates NimvelloDbPlugin, so it was left as it is.
+With location: DbLocation.applicationSupport the database file goes in the app's private data directory. Without a location it goes in Documents, where databases of existing apps are.
+Add a table with `nimvello make:migration create_notes`, or with `nimvello make:module notes --offline`. Read it via NimvelloDb.table<Model, int>(...) or a DbRepository.
+To clear user-scoped data on logout (shared devices), pass clearOnLogout: [...tables] to NimvelloDbPlugin.
+Reactive reads: table.watchAll()/watchQuery(...)/watchFind(id) return Streams that re-emit on every write -- bind them to Obx/StreamBuilder for live-updating UI.
+NATIVE (iOS/Android/macOS/Windows/Linux): nothing to set up -- nimvello_db depends on sqlite3 3.x, whose build hook bundles native SQLite into your build automatically (no sqlite3_flutter_libs needed -- that package is now end-of-life).
+WEB: an app with a web/ directory gets sqlite3.wasm and drift_worker.dart.js there. Your server must send sqlite3.wasm as application/wasm.
+Installed nimvello_db.
+
 === tree
 f7958f20329f5b53  .ai/agent-rules.md
 fc264d6505ac1ab7  .ai/api-contract.md
@@ -275,7 +168,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-1c01ae21c0d25c04  lib/main.dart
+3e964fb58ff88c3c  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
-90b0374c82a315c7  pubspec.yaml
+52e9fe0ecbc4efe3  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart

@@ -163,7 +163,7 @@ These don't end a session:
 
 Several requests that fail together end the session once, and `run()` doesn't report them. Their `ApiException.sessionEnded` is `true`.
 
-The logout hooks run too. `nimvello_offline` keeps the writes that weren't sent yet: they are sent when the same user signs in again, and dropped when somebody else does. It compares `AuthService.userId`, which is `id` or `uuid` in the user's `toJson()`. For another key, set `AuthConfig(userIdExtractor: ...)`.
+The logout hooks run too. `nimvello_offline` keeps the writes that weren't sent yet: they are sent when the same user signs in again, and deleted when somebody else does. It compares `AuthService.userId`, which is `id` or `uuid` in the user's `toJson()`. For another key, set `AuthConfig(userIdExtractor: ...)`.
 
 If your API answers 401 for other reasons, set `AuthConfig(endSessionOnUnauthorized: false)`.
 
@@ -420,9 +420,9 @@ base class SipAuthDriver extends AuthDriver {
 
 A driver extends `AuthDriver` and is declared `base`, `final` or `sealed`.
 
-`AuthSession.secret` is kept in secure storage and only the driver reads it. With `http` `null` it is never added to a request and a 401 ends nothing. A driver whose secret is the bearer token of your API returns an `HttpAuth`, whose `endpoints` `nimvello_offline` never queues.
+`AuthSession.secret` is kept in secure storage and only the driver reads it. With `http` `null` it is never added to a request and a 401 ends nothing. A driver whose secret is the bearer token of your API returns an `HttpAuth`.
 
-Such a driver sends its sign-in requests with `userScoped: false`, as `TokenApiAuthDriver` does, so that a wrong password doesn't end the current session and the request is never kept to be sent later. `nimvello_offline` also queues nothing that is sent while a sign-in runs, but that doesn't cover a request made at other times, for example in `resume`.
+Such a driver sends its sign-in requests with `userScoped: false`, as `TokenApiAuthDriver` does, so that a wrong password doesn't end the current session. Never put such a request into the [outbox](packages/offline.md#what-it-does) of `nimvello_offline`, which stores bodies as plain text.
 
 A driver without HTTP gets an `AuthSessionEndedException`, with the `AuthEnd` reason, when the server ends the session before the sign-in is done. One with an `HttpAuth` gets an `ApiException` with `sessionEnded`.
 

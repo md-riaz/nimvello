@@ -14,6 +14,9 @@ class ConversationsController extends NimvelloController {
 
   final conversations = <Conversation>[].obs;
 
+  /// Every locally-written message still waiting to reach the (mock) server.
+  final outboxPending = <OutboxEntry>[].obs;
+
   ConversationsController({required this._table, required this.toggleSource});
 
   @override
@@ -23,15 +26,15 @@ class ConversationsController extends NimvelloController {
       _table.watchQuery(_table.query().orderBy('last_at', desc: true)),
       conversations.assignAll,
     );
+    listenStream(
+      NimvelloOffline.outbox.watch(state: OutboxState.pending),
+      outboxPending.assignAll,
+    );
   }
 
   /// Reactive online/offline flag, driven by `nimvello_offline`'s
   /// `ConnectivityService` (itself driven by [toggleSource]).
   RxBool get isOnline => NimvelloOffline.connectivity.isOnline;
-
-  /// Reactive outbox: every locally-written message still waiting to reach
-  /// the (mock) server shows up here until it's flushed.
-  RxList<OfflineRequest> get outboxPending => NimvelloOffline.queue.pending;
 
   void setOnline(bool online) => toggleSource.setOnline(online);
 

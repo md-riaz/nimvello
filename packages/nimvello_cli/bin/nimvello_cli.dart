@@ -1156,7 +1156,7 @@ void _makeModule(List<String> raw) {
       if (crud || form)
         'pages/${name}_form_page.dart': _withIds(
           offline,
-          _smallFormPage(name, className, title),
+          _smallFormPage(name, className, title, offline: offline),
         ),
       if (crud)
         'pages/${name}_show_page.dart': _withIds(
@@ -1320,10 +1320,6 @@ void _installForOffline() {
       if (package != missing.last) '--no-pub-get',
     ], notes: false);
   }
-  final mainFile = File(p.join('lib', 'main.dart'));
-  final main = _readIfExists(mainFile);
-  final updated = reportRejectedWrites(main);
-  if (updated != main) mainFile.writeAsStringSync(updated);
 }
 
 /// Writes the migration that creates the table of the offline module [name].
@@ -2157,6 +2153,24 @@ void _install(List<String> args, {bool notes = true}) {
     _fail('Run this inside a Nimvello app (no pubspec.yaml found).');
   }
 
+  // The outbox of nimvello_offline is in the database of nimvello_db.
+  if (name == 'nimvello_offline') {
+    if (!pubspecDeclaresDependency(
+      pubspecFile.readAsStringSync(),
+      'nimvello_db',
+    )) {
+      _install([
+        'nimvello_db',
+        '--no-pub-get',
+        if (noWire) '--no-wire',
+      ], notes: false);
+    } else if (!noWire && !_libMentions('NimvelloDbPlugin')) {
+      // Declared and not wired, as after --no-wire. An app that creates the
+      // plugin somewhere keeps its own wiring.
+      _wirePlugin(nimvelloPackageCatalog['nimvello_db']!);
+    }
+  }
+
   final pubspec = pubspecFile.readAsStringSync();
   final source = _siblingConstraint(
     pubspec,
@@ -2185,39 +2199,7 @@ void _install(List<String> args, {bool notes = true}) {
   // NimvelloPackageInstall.wiresPlugin) have nothing for wirePluginIntoBoot to
   // splice in, so skip the wiring step entirely for them; their setup notes
   // (printed below) carry the manual wiring instructions instead.
-  if (!noWire && package.wiresPlugin) {
-    final mainFile = File(p.join(Directory.current.path, 'lib', 'main.dart'));
-    if (!mainFile.existsSync()) {
-      stdout.writeln(
-        'Could not find lib/main.dart. Wire it manually: add '
-        '${package.importLine} and pass plugins: [${package.pluginExpr}] '
-        'to Nimvello.boot(...).',
-      );
-    } else {
-      final result = wirePluginIntoBoot(
-        mainFile.readAsStringSync(),
-        importLine: package.importLine!,
-        pluginExpr: package.pluginExpr!,
-      );
-      mainFile.writeAsStringSync(result.content);
-      if (result.alreadyWired) {
-        final plugin = package.pluginExpr!.split('(').first;
-        stdout.writeln(
-          'lib/main.dart already creates $plugin, so it was left as it is.',
-        );
-        if (!bootWiresPlugin(result.content, package.pluginExpr!)) {
-          stdout.writeln('Check that it is passed to Nimvello.boot().');
-        }
-      } else if (result.wired) {
-        stdout.writeln('Wired ${package.pluginExpr} into Nimvello.boot().');
-      } else {
-        stdout.writeln(
-          'Could not find Nimvello.boot(...) in lib/main.dart. Wire it '
-          'manually: add plugins: [${package.pluginExpr}] to Nimvello.boot(...).',
-        );
-      }
-    }
-  }
+  if (!noWire && package.wiresPlugin) _wirePlugin(package);
 
   if (!noPubGet) {
     var success = false;
@@ -2282,6 +2264,54 @@ void _install(List<String> args, {bool notes = true}) {
   }
   stdout.writeln('Installed ${package.name}.');
 }
+
+/// Passes the plugin of [package] to `Nimvello.boot()` in `lib/main.dart`, or
+/// says how to.
+void _wirePlugin(NimvelloPackageInstall package) {
+  final mainFile = File(p.join(Directory.current.path, 'lib', 'main.dart'));
+  if (!mainFile.existsSync()) {
+    stdout.writeln(
+      'Could not find lib/main.dart. Wire it manually: add '
+      '${package.importLine} and pass plugins: [${package.pluginExpr}] '
+      'to Nimvello.boot(...).',
+    );
+  } else {
+    final result = wirePluginIntoBoot(
+      mainFile.readAsStringSync(),
+      importLine: package.importLine!,
+      pluginExpr: package.pluginExpr!,
+    );
+    mainFile.writeAsStringSync(result.content);
+    if (result.alreadyWired) {
+      final plugin = package.pluginExpr!.split('(').first;
+      stdout.writeln(
+        'lib/main.dart already creates $plugin, so it was left as it is.',
+      );
+      if (!bootWiresPlugin(result.content, package.pluginExpr!)) {
+        stdout.writeln('Check that it is passed to Nimvello.boot().');
+      }
+    } else if (result.wired) {
+      stdout.writeln('Wired ${package.pluginExpr} into Nimvello.boot().');
+    } else {
+      stdout.writeln(
+        'Could not find Nimvello.boot(...) in lib/main.dart. Wire it '
+        'manually: add plugins: [${package.pluginExpr}] to Nimvello.boot(...).',
+      );
+    }
+  }
+}
+
+/// Whether a Dart file under `lib/` has [text].
+bool _libMentions(String text) =>
+    Directory('lib').existsSync() &&
+    Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .any(
+          (file) =>
+              file.path.endsWith('.dart') &&
+              file.readAsStringSync().contains(text),
+        );
 
 /// Turns the notifications of a new app on, which `nimvello new` leaves off.
 void _enableNotifications() {
@@ -3430,7 +3460,7 @@ String _smallController(
   String className, {
   bool offline = false,
 }) => _withIds(offline, '''import 'package:nimvello/nimvello.dart';
-
+${offline ? "import 'package:nimvello_offline/nimvello_offline.dart';\n" : ''}
 import '${name}_model.dart';
 import '${name}_repository.dart';
 
@@ -3445,12 +3475,33 @@ ${offline ? '''
 
   /// Sends the changes that wait, and brings the server's records.
   Future<Result<void>> pull() => run(repository.pull);
+
+  /// The refused change of each record that has one, by the record's id.
+  Stream<Map<String, OutboxEntry>> watchRefused() => repository.watchRefused();
+
+  /// Says that the server refused a change, once for each. The change stays
+  /// until the user retries or discards it.
+  void reportRefused() {
+    listenStream(watchRefused(), (refused) {
+      for (final entry in refused.values) {
+        if (!repository.outbox.markReported(entry.id)) continue;
+        Nimvello.feedback.error(entry.failure!.message);
+      }
+    });
+  }
+
+  Future<Result<void>> retry(OutboxEntry entry) {
+    return run(() => repository.outbox.retry(entry.id));
+  }
+
+  /// Gives up on the refused change of a record, and on those made after it.
+  Future<Result<void>> discard(String id) => run(() => repository.discard(id));
 ''' : '''
 
   Future<Result<List<${className}Model>>> load() => run(repository.index);
 '''}
   Future<Result<${className}Model>> show(int id) {
-    return run(() => repository.show(id));
+    return run(() => repository.show(id)${offline ? ', reportError: false' : ''});
   }
 
   Future<Result<${className}Model>> create(Map<String, dynamic> data) {
@@ -3516,11 +3567,16 @@ String _smallIndexPage(
   return _substitute(result, appBar, '$appBar, actions: [$button]');
 }
 
-String _smallFormPage(String name, String className, String title) =>
+String _smallFormPage(
+  String name,
+  String className,
+  String title, {
+  bool offline = false,
+}) =>
     '''import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart'
-    show Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
-
+    show ${offline ? 'ConfirmationRequest, ' : ''}Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
+${offline ? "import 'package:nimvello_offline/nimvello_offline.dart' show OutboxEntry;\n" : ''}
 import '../${name}_controller.dart';
 import '../${name}_model.dart';
 import '../${name}_module.dart';
@@ -3538,11 +3594,15 @@ class ${className}FormPage extends StatefulWidget {
 
 class _${className}FormPageState extends State<${className}FormPage> {
   final _data = <String, dynamic>{};
-  Future<Result<${className}Model>>? _item;
+  Future<Result<${className}Model>>? _item;${offline ? '''
+
+  late final Stream<Map<String, OutboxEntry>> _refused;''' : ''}
 
   @override
   void initState() {
-    super.initState();
+    super.initState();${offline ? '''
+
+    _refused = widget.controller.watchRefused();''' : ''}
     final id = widget.id;
     if (id != null) _item = widget.controller.show(id);
   }
@@ -3566,14 +3626,81 @@ class _${className}FormPageState extends State<${className}FormPage> {
       Nimvello.nav.off<void>(${className}Routes.index);
     }
   }
+${offline ? '''
 
+  void _leave() {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
+    } else {
+      Nimvello.nav.off<void>(${className}Routes.index);
+    }
+  }
+
+  Future<void> _retry(OutboxEntry entry) async {
+    await widget.controller.retry(entry);
+    if (mounted) _leave();
+  }
+
+  Future<void> _discard(String id) async {
+    final confirmed = await Nimvello.feedback.confirm(
+      ConfirmationRequest(
+        title: 'Discard',
+        message: 'Discard the changes that are not saved?',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Cancel',
+        destructive: true,
+      ),
+    );
+    if (!confirmed || !mounted) return;
+    await widget.controller.discard(id);
+    if (mounted) _leave();
+  }
+
+  /// Why the server refused the change, and what the user can do about it.
+  Widget _notSaved(String id, OutboxEntry entry) {
+    final failure = entry.failure!;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: <Widget>[
+        Text('Not saved', style: Theme.of(context).textTheme.titleLarge),
+        Text(failure.message),
+        for (final MapEntry(key: field, value: messages) in failure.errors.entries)
+          Text('\$field: \${messages.join(' ')}'),
+        const SizedBox(height: 16),
+        OverflowBar(
+          spacing: 8,
+          children: <Widget>[
+            TextButton(onPressed: () => _discard(id), child: const Text('Discard')),
+            FilledButton(onPressed: () => _retry(entry), child: const Text('Retry')),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// [form], unless the server refused a change of the record: a later save
+  /// would wait behind that change for ever.
+  Widget _unlessRefused(Widget form) {
+    final id = widget.id;
+    if (id == null) return form;
+    return StreamBuilder<Map<String, OutboxEntry>>(
+      stream: _refused,
+      builder: (context, snapshot) {
+        final entry = snapshot.data?[id];
+        return entry == null ? form : _notSaved(id, entry);
+      },
+    );
+  }
+''' : ''}
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
     final editing = widget.id != null;
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'Edit $title' : 'Create $title')),
-      body: FutureBuilder<Result<${className}Model>>(
+      body: ${offline ? '_unlessRefused(' : ''}FutureBuilder<Result<${className}Model>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -3608,7 +3735,7 @@ class _${className}FormPageState extends State<${className}FormPage> {
             ),
           );
         },
-      ),
+      )${offline ? ')' : ''},
     );
   }
 }
