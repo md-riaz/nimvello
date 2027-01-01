@@ -13,41 +13,92 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
   final AuthService auth;
   final NimvelloNav nav;
   final String logoutRedirectRoute;
-  Future<void>? _running;
+  Future<CleanupResult>? _running;
+
+  /// What [leave] calls to cancel the user's requests, and to forget what the
+  /// framework holds of them in memory.
+  final Future<void> Function()? cancelUserRequests;
+  final void Function()? forgetUser;
 
   LogoutCoordinator({
     required this.lifecycle,
     required this.auth,
     required this.nav,
     required this.logoutRedirectRoute,
+    this.cancelUserRequests,
+    this.forgetUser,
   });
 
   final RxBool isRunning = false.obs;
 
   @override
-  Future<void> run({
+  Future<CleanupResult> run({
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
+    required List<String> pending,
+    required void Function(String hook) onRecovered,
   }) {
     final inFlight = _running;
     if (inFlight != null) return inFlight;
 
-    final logout = _run(remoteLogout: remoteLogout, clearSession: clearSession);
+    final logout = _run(
+      lifecycle.cleanup(pending: pending, onRecovered: onRecovered),
+      remoteLogout: remoteLogout,
+      clearSession: clearSession,
+    );
     _running = logout;
     return logout.whenComplete(() {
       _running = null;
     });
   }
 
-  Future<void> _run({
+  @override
+  Future<void> leave({
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
   }) async {
     isRunning.value = true;
-    auth.state.value = SessionState.loggingOut;
 
     try {
-      await lifecycle.beforeLogout();
+      await cancelUserRequests?.call();
+      try {
+        await remoteLogout();
+      } catch (_) {
+        // As in a logout.
+      }
+      _navigateToGuestRoute();
+      await _nextFrame();
+      forgetUser?.call();
+      await clearSession();
+    } finally {
+      isRunning.value = false;
+    }
+  }
+
+  @override
+  Future<CleanupResult> clean({
+    required List<String> pending,
+    required void Function(String hook) onRecovered,
+  }) async {
+    final cleanup = lifecycle.cleanup(
+      pending: pending,
+      onRecovered: onRecovered,
+    );
+    await cleanup.beforeLogout();
+    await cleanup.afterLogoutNavigation();
+    await cleanup.onLogoutDispose();
+    return cleanup.finish();
+  }
+
+  Future<CleanupResult> _run(
+    LogoutCleanup cleanup, {
+    required Future<void> Function() remoteLogout,
+    required Future<void> Function() clearSession,
+  }) async {
+    isRunning.value = true;
+
+    try {
+      await cleanup.beforeLogout();
 
       try {
         await remoteLogout();
@@ -57,14 +108,14 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
 
       _navigateToGuestRoute();
       await _nextFrame();
-      await lifecycle.afterLogoutNavigation();
+      await cleanup.afterLogoutNavigation();
       try {
         await clearSession();
       } finally {
-        await lifecycle.onLogoutDispose();
+        await cleanup.onLogoutDispose();
       }
+      return cleanup.finish();
     } finally {
-      auth.state.value = SessionState.guest;
       isRunning.value = false;
     }
   }

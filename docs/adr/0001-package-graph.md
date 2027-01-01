@@ -22,13 +22,13 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 | `data` | 3 | 3 | get, nimvello_core, nimvello_http | core, support, validation |
 | `features` | 1 | 1 | flutter, get | core |
 | `feedback` | 3 | 1 | get, material_ui | — |
-| `http` | 1 | 1 | nimvello_http, nimvello_storage | config |
+| `http` | 1 | 1 | nimvello_http | config |
 | `localization` | 1 | 1 | flutter, get | — |
-| `notifications` | 7 | 4 | flutter, get, nimvello_auth, nimvello_http, nimvello_notifications | features, permissions, routing |
+| `notifications` | 8 | 5 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_notifications | features, permissions, routing |
 | `permissions` | 2 | 1 | get, nimvello_auth | — |
 | `routing` | 3 | 2 | flutter, get, nimvello_auth | config |
 | `support` | 1 | 1 | — | — |
-| `validation` | 3 | 3 | flutter, get, nimvello_auth, nimvello_http | core, localization |
+| `validation` | 4 | 4 | flutter, get, nimvello_auth, nimvello_core, nimvello_http | core, localization |
 
 Bold pub packages ship native code. Folder pairs that import each other (3): auth ↔ core; core ↔ features; core ↔ validation.
 <!-- /generated:core-inventory -->
@@ -42,7 +42,7 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 |---|---|---|
 | `nimvello` | `nimvello_auth`, `nimvello_core`, `nimvello_http`, `nimvello_notifications`, `nimvello_storage` | `get`, `material_ui` |
 | `nimvello_app_updates` | — | `in_app_update_flutter`, `material_ui`, `url_launcher` |
-| `nimvello_auth` | `nimvello_http`, `nimvello_storage` | `get` |
+| `nimvello_auth` | `nimvello_core`, `nimvello_http`, `nimvello_storage` | `get`, `path_provider` |
 | `nimvello_cli` | — | `path`, `pub_semver`, `yaml` |
 | `nimvello_core` | — | `get` |
 | `nimvello_db` | `nimvello_core`, `nimvello_http` | `dio`, `drift`, `get`, `path`, `path_provider`, `sqlite3` |
@@ -50,14 +50,14 @@ Bold pub packages ship native code. Folder pairs that import each other (3): aut
 | `nimvello_env` | — | — |
 | `nimvello_fcm` | `nimvello_core`, `nimvello_notifications` | `firebase_core`, `firebase_messaging` |
 | `nimvello_flutter_ui` | — | `material_ui` |
-| `nimvello_http` | — | `dio`, `get`, `logger` |
+| `nimvello_http` | `nimvello_core` | `dio`, `get`, `logger` |
 | `nimvello_lints` | — | `analysis_server_plugin`, `analyzer` |
 | `nimvello_local_notifications` | `nimvello_core`, `nimvello_notifications` | `flutter_local_notifications`, `flutter_timezone`, `timezone` |
 | `nimvello_media` | `nimvello_core`, `nimvello_http` | `dio`, `file_picker`, `get`, `image_picker` |
 | `nimvello_notifications` | — | — |
 | `nimvello_offline` | `nimvello_auth`, `nimvello_core`, `nimvello_db`, `nimvello_http`, `nimvello_storage` | `connectivity_plus`, `dio`, `get` |
 | `nimvello_realtime` | — | `resilient_ws` |
-| `nimvello_storage` | — | `flutter_secure_storage`, `get`, `shared_preferences` |
+| `nimvello_storage` | `nimvello_core` | `flutter_secure_storage`, `get`, `shared_preferences`, `shared_preferences_platform_interface` |
 <!-- /generated:package-graph -->
 
 ### What downstream packages use from `nimvello`
@@ -83,7 +83,6 @@ Read from each package's imports and usages:
 
 | Edge | Where | Contract that would break it |
 |---|---|---|
-| `http → storage` | The umbrella's `NimvelloApiService` passes a token reader to `ApiHttpClient` | The standalone client uses a callback and has no storage dependency |
 | `auth → storage`, `auth → http` | `auth_service.dart` | `TokenStore`; `nimvello_auth` depends on `nimvello_http` (one direction) |
 | `auth ↔ routing` | `logout_coordinator.dart` calls `NimvelloNav`; `route_guard.dart` calls `Get.find<AuthService>()` | a session-state reader in core; logout redirect as a callback or navigator interface |
 | `notifications → auth, http, features, permissions, routing` | `notification_service.dart`, `notification_remote_datasource.dart` | split contracts from the service (below) |
@@ -146,7 +145,7 @@ Each step keeps a compatibility re-export in `nimvello`, so app imports do not c
 
 Only where a verified import edge needs breaking:
 
-- `TokenStore` — read/write/clear the bearer token. Breaks `http → storage` and `auth → storage`.
+- `TokenStore` — read/write/clear the bearer token. Breaks `auth → storage`.
 - A session reader (is the user authenticated, where to redirect) — breaks `routing → auth`.
 - A logout redirect hook — breaks `auth → routing`.
 - Per-capability config classes — break `config ↔ auth` and `config → notifications`.

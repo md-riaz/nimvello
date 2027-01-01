@@ -45,7 +45,7 @@ class UsersController extends NimvelloController {
 
   Future<void> reload() async {
     final result = await run(loadUsers, reportError: false);
-    if (result != null && !isClosed) users.assignAll(result);
+    if (result case Success(:final value) when !isClosed) users.assignAll(value);
   }
 }
 
@@ -61,7 +61,7 @@ class UsersPage extends StatelessWidget {
       if (controller.loading.value) {
         return const Center(child: CircularProgressIndicator());
       }
-      if (controller.error.value.isNotEmpty) {
+      if (controller.failure != null) {
         return Center(
           child: TextButton(
             onPressed: controller.reload,

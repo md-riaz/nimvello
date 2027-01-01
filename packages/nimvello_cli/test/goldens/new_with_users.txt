@@ -90,6 +90,9 @@ A class that uses notifications takes a `NotificationService` in its
 constructor. Its tests pass a `FakeNotificationService` from
 `package:nimvello/testing.dart`.
 
+Actions such as `fetch` and `markAllAsRead` throw a `NimvelloFailure`: call them
+in `run()`. What fails with no caller is in `Nimvello.notify.lastFailure`.
+
 Rules:
 
 - Do not store notification state in controllers.
@@ -294,7 +297,7 @@ class UsersController extends NimvelloController {
 
   Future<void> reload() async {
     final result = await run(loadUsers, reportError: false);
-    if (result != null && !isClosed) users.assignAll(result);
+    if (result case Success(:final value) when !isClosed) users.assignAll(value);
   }
 }
 
@@ -310,7 +313,7 @@ class UsersPage extends StatelessWidget {
       if (controller.loading.value) {
         return const Center(child: CircularProgressIndicator());
       }
-      if (controller.error.value.isNotEmpty) {
+      if (controller.failure != null) {
         return Center(
           child: TextButton(
             onPressed: controller.reload,
@@ -594,7 +597,7 @@ fc264d6505ac1ab7  app/.ai/api-contract.md
 97dc466d7c70a316  app/.ai/architecture.md
 22e0d0bf7a390c3c  app/.ai/conventions.md
 54b1044891b18fec  app/.ai/module-map.json
-930b2aa9fc32c606  app/.ai/notifications.md
+372a05537690d46e  app/.ai/notifications.md
 293f36699074458e  app/.ai/project-context.md
 11d1fc2c065399fa  app/.ai/tasks.md
 2517e498644ea385  app/AGENTS.md
@@ -604,7 +607,7 @@ fc264d6505ac1ab7  app/.ai/api-contract.md
 0b09706c4c3b025f  app/lib/app/modules/dashboard/controllers/dashboard_controller.dart
 17f903e5bc327e1f  app/lib/app/modules/dashboard/dashboard_module.dart
 15f462ac433f5068  app/lib/app/modules/dashboard/pages/dashboard_page.dart
-20f4d19c903e950b  app/lib/app/modules/users/users_module.dart
+1d8ba56b1de9b143  app/lib/app/modules/users/users_module.dart
 5eac098cb3e4c1a5  app/lib/app/routes/app_router.dart
 f50e940864154b64  app/lib/app/routes/app_routes.dart
 c3861fe00001babc  app/lib/main.dart

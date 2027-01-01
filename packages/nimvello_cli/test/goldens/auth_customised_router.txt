@@ -66,7 +66,7 @@ class LoginController extends NimvelloFormController {
       SessionExpired(:final from) => (from, null),
       final arguments => (asked?.name, arguments),
     };
-    final user = await run(
+    final result = await run(
       () => Nimvello.auth.login({
         'email': emailController.text.trim(),
         'password': passwordController.text,
@@ -74,7 +74,7 @@ class LoginController extends NimvelloFormController {
       successMessage: 'auth.welcome_back'.trans(),
     );
 
-    if (user == null) return;
+    if (result is Failed) return;
     // Clears the stack, so Back can't return to a login page.
     Nimvello.nav
         .offAll<void>(
@@ -203,7 +203,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 97dc466d7c70a316  .ai/architecture.md
 22e0d0bf7a390c3c  .ai/conventions.md
 7b487f67ccaab789  .ai/module-map.json
-930b2aa9fc32c606  .ai/notifications.md
+372a05537690d46e  .ai/notifications.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
@@ -211,7 +211,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 37c8a649bfdba99b  analysis_options.yaml
 a5a0b833ae05b1f2  lang/en.json
 e3da9e21db3e3121  lib/app/modules/auth/auth_module.dart
-07a66ccd65c41186  lib/app/modules/auth/controllers/login_controller.dart
+035fae829e1a3160  lib/app/modules/auth/controllers/login_controller.dart
 87c58a91227f9671  lib/app/modules/auth/pages/login_page.dart
 4ed191cb96ae5df2  lib/app/modules/auth/widgets/logout_button.dart
 0b09706c4c3b025f  lib/app/modules/dashboard/controllers/dashboard_controller.dart

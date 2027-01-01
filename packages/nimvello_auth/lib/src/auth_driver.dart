@@ -1,3 +1,5 @@
+import 'package:nimvello_core/nimvello_core.dart';
+
 import 'auth_user.dart';
 
 /// How an app signs in. `AuthService` owns the session and its storage; a
@@ -127,10 +129,14 @@ final class AuthCancelledException implements Exception {
 /// Thrown by `AuthService.signIn`, `login` and `answer` when the server ended
 /// the new session before the sign-in was done. A driver with an [HttpAuth]
 /// gets an `ApiException` with `sessionEnded` instead.
-final class AuthSessionEndedException implements Exception {
+final class AuthSessionEndedException implements FailureSource {
   const AuthSessionEndedException(this.reason);
 
   final AuthEnd reason;
+
+  @override
+  NimvelloFailure toFailure([StackTrace? stackTrace]) =>
+      UnauthorizedFailure(this, stackTrace);
 
   @override
   String toString() => 'The session ended right after the login.';

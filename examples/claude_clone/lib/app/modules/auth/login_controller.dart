@@ -3,17 +3,17 @@ import 'package:nimvello/nimvello.dart';
 
 import '../../routes/app_routes.dart';
 import '../settings/settings_controller.dart';
+import 'demo_auth_driver.dart';
 
-/// Demonstrates the Nimvello auth flow with a mock (no real backend).
+/// Demonstrates the Nimvello auth flow with [DemoAuthDriver] (no real backend).
 ///
-/// In production, replace [_mockLogin] with [Nimvello.login(credentials)].
 /// Feature flags toggled here persist for the session and are visible on
 /// the Settings page.
 class LoginController extends NimvelloController {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
-  /// When true, the mock login grants the [admin] role and admin permissions.
+  /// When true, the demo login grants the [admin] role and admin permissions.
   /// This enables the [RoleOnly] and [Can] widgets on the Account page.
   final loginAsAdmin = false.obs;
 
@@ -40,31 +40,31 @@ class LoginController extends NimvelloController {
       Nimvello.feedback.error('Enter an email to continue');
       return;
     }
-    await run(() => _mockLogin(email));
-    if (error.value.isNotEmpty) return;
+    if (await run(() => _signIn(email)) case Failed()) return;
     Nimvello.nav.offAll(AppRoutes.home);
   }
 
-  Future<void> _mockLogin(String email) async {
-    // Simulate network latency so the loading state is exercised.
-    await Future<void>.delayed(const Duration(milliseconds: 700));
+  Future<void> _signIn(String email) async {
     final name = email.contains('@') ? email.split('@').first : email;
     final enabledFeatures = SettingsController.demoFeatures
         .where((f) => Nimvello.feature.enabled(f.id))
         .map((f) => f.id)
         .toList();
     final isAdmin = loginAsAdmin.value;
-    Nimvello.auth.currentUser.value = AuthUser(
-      id: 1,
-      name: _capitalise(name),
-      email: email,
-      roles: isAdmin ? const ['user', 'admin'] : const ['user'],
-      permissions: isAdmin
-          ? const ['admin.view', 'users.manage', 'notifications.view']
-          : const ['notifications.view'],
-      features: enabledFeatures,
+    await Nimvello.auth.login(
+      DemoCredentials(
+        AuthUser(
+          id: 1,
+          name: _capitalise(name),
+          email: email,
+          roles: isAdmin ? const ['user', 'admin'] : const ['user'],
+          permissions: isAdmin
+              ? const ['admin.view', 'users.manage', 'notifications.view']
+              : const ['notifications.view'],
+          features: enabledFeatures,
+        ),
+      ),
     );
-    Nimvello.auth.state.value = SessionState.authenticated;
   }
 
   static String _capitalise(String s) =>

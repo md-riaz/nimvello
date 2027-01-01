@@ -5,12 +5,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_http/nimvello_http.dart';
-import 'package:nimvello_storage/nimvello_storage.dart';
 import 'package:nimvello_storage/testing.dart';
+
+import 'support/logout_handlers.dart';
+import 'support/session_stores.dart';
 
 void main() {
   test(
-    'uses an injected token store to restore and clear the session',
+    'moves the token of an injected store to restore and clear the session',
     () async {
       final storage = FakeStorage();
       await storage.setJson('velora.auth.user', {
@@ -18,23 +20,27 @@ void main() {
         'name': 'Admin',
         'email': 'admin@example.test',
       });
-      final tokens = _MemoryTokenStore()..value = 'auth-token';
+      final secrets = MemorySecrets()..token = 'auth-token';
       final auth = await AuthService(
         api: ApiHttpClient(baseUrl: 'https://example.test'),
         storage: storage,
-        tokenStore: tokens,
+        secretStore: secrets,
         config: const AuthConfig(),
       ).init();
-      auth.attachLogoutCoordinator(_ClearSessionHandler());
+      auth.attachLogoutCoordinator(_CountingLogout());
 
       expect(auth.check, isTrue);
       expect(auth.user?.id, 7);
+      expect(await auth.token(), 'auth-token');
+      expect(secrets.token, isNull);
+      expect(secrets.values, {secretKey(storage): 'auth-token'});
+      expect(storage.getJson('velora.auth.user'), isNull);
 
       await auth.logout();
 
       expect(auth.currentUser.value, isNull);
-      expect(storage.getJson('velora.auth.user'), isNull);
-      expect(tokens.value, isNull);
+      expect(storedUser(storage), isNull);
+      expect(secrets.values, isEmpty);
     },
   );
 
@@ -65,9 +71,10 @@ void main() {
   });
 
   test('requests with an expired token end the session once', () async {
-    final (api, auth, logout) = await _signedIn();
+    final (_, auth, logout) = await _signedIn();
+    final session = auth.requestSession()!;
     final ended = await Future.wait([
-      for (var i = 0; i < 3; i++) api.onUnauthorized!('token-1'),
+      for (var i = 0; i < 3; i++) session.reject('token-1'),
     ]);
     await Future<void>.delayed(Duration.zero);
     expect(ended, everyElement(isTrue));
@@ -80,18 +87,18 @@ void main() {
     expect(auth.sessionExpired, isFalse);
 
     // An answer that was still on its way belongs to the old session.
-    expect(await api.onUnauthorized!('token-1'), isFalse);
+    expect(await session.reject('token-1'), isTrue);
     await Future<void>.delayed(Duration.zero);
     expect(logout.runs, 1);
     expect(await auth.token(), 'token-2');
   });
 
   test('a rejected token does not start a second logout', () async {
-    final (api, auth, _) = await _signedIn();
+    final (_, auth, _) = await _signedIn();
     final slow = _SlowLogout();
     auth.attachLogoutCoordinator(slow);
     final logout = auth.logout();
-    expect(await api.onUnauthorized!('token-1'), isTrue);
+    expect(await auth.requestSession()!.reject('token-1'), isTrue);
     expect(auth.logout(), same(logout));
     expect(auth.sessionExpired, isFalse);
     slow.server.complete();
@@ -99,40 +106,45 @@ void main() {
   });
 
   test('a rejected token without a session ends nothing', () async {
-    final (api, auth, logout) = await _signedIn();
+    final (_, auth, logout) = await _signedIn();
+    final session = auth.requestSession()!;
     await auth.logout();
-    await auth.tokenStore.setToken('token-3');
-    expect(await api.onUnauthorized!('token-3'), isFalse);
+    expect(session.hasEnded, isTrue);
+    expect(await session.credential(), isNull);
+    expect(await session.reject('token-1'), isTrue);
     expect(logout.runs, 1);
-    expect(await auth.tokenStore.getToken(), 'token-3');
+    expect(auth.requestSession(), isNull);
     expect(await auth.token(), isNull);
   });
 
-  test('a slow token store cannot end the next session', () async {
-    final tokens = _MemoryTokenStore();
-    final (api, auth, _) = await _signedIn(tokenStore: tokens);
-    final slow = tokens.slowRead = Completer<String?>();
-    final ended = api.onUnauthorized!('token-1');
-    tokens.slowRead = null;
+  test('a slow re-read cannot end the next session', () async {
+    final secrets = MemorySecrets();
+    final (_, auth, _) = await _signedIn(secretStore: secrets);
+    final slow = secrets.slowRead = Completer<String?>();
+    final ended = auth.requestSession()!.reject('token-1');
+    await Future<void>.delayed(Duration.zero);
+    secrets.slowRead = null;
     await auth.logout();
     await auth.login({'email': 'second'});
 
     slow.complete('token-1');
-    expect(await ended, isFalse);
+    expect(await ended, isTrue);
+    await Future<void>.delayed(Duration.zero);
     expect(auth.check, isTrue);
   });
 
   test('a login fails when the server refuses its token at once', () async {
     final api = _LoginApi();
-    final auth = await AuthService(
+    late final AuthService auth;
+    auth = await AuthService(
       api: api,
       storage: FakeStorage(),
       config: const AuthConfig(),
       onLoginSuccess: (_) async {
-        await api.onUnauthorized!('token-1');
+        await auth.requestSession()!.reject('token-1');
       },
     ).init();
-    auth.attachLogoutCoordinator(_CountingLogout(auth));
+    auth.attachLogoutCoordinator(_CountingLogout());
     await expectLater(
       auth.login({'email': 'first'}),
       throwsA(
@@ -168,10 +180,12 @@ void main() {
   });
 
   test('an app can keep the session on a 401', () async {
-    final (api, _, _) = await _signedIn(
+    final (_, auth, logout) = await _signedIn(
       config: const AuthConfig(endSessionOnUnauthorized: false),
     );
-    expect(api.onUnauthorized, isNull);
+    expect(await auth.requestSession()!.reject('token-1'), isFalse);
+    expect(auth.check, isTrue);
+    expect(logout.runs, 0);
   });
 
   test('a late answer of me() cannot bring a signed out user back', () async {
@@ -186,7 +200,7 @@ void main() {
     expect(await me, isNull);
     expect(auth.currentUser.value, isNull);
     expect(auth.check, isFalse);
-    expect(auth.storage.getJson('velora.auth.user'), isNull);
+    expect(storedUser(auth.storage), isNull);
   });
 
   test('a late answer of me() cannot replace the next user', () async {
@@ -220,12 +234,14 @@ void main() {
     final me = auth.me();
     answer.complete({'id': 1, 'name': 'User 1'});
     await Future<void>.delayed(Duration.zero);
-    await auth.logout();
+    // The logout waits for the write that is under way.
+    final logout = auth.logout();
     write.complete();
+    await logout;
 
     expect(await me, isNull);
     expect(refreshed, isEmpty);
-    expect(storage.getJson('velora.auth.user'), isNull);
+    expect(storedUser(storage), isNull);
   });
 
   test('a token without its user is dropped at start', () async {
@@ -267,19 +283,19 @@ void main() {
   });
 }
 
-/// A client that only passes on what the server rejected.
+/// Signed in as the first user.
 Future<(ApiHttpClient, AuthService, _CountingLogout)> _signedIn({
   AuthConfig config = const AuthConfig(),
-  TokenStore? tokenStore,
+  SessionSecretStore? secretStore,
 }) async {
   final api = _LoginApi();
   final auth = await AuthService(
     api: api,
     storage: FakeStorage(),
-    tokenStore: tokenStore,
+    secretStore: secretStore,
     config: config,
   ).init();
-  final logout = _CountingLogout(auth);
+  final logout = _CountingLogout();
   auth.attachLogoutCoordinator(logout);
   await auth.login({'email': 'first'});
   return (api, auth, logout);
@@ -299,21 +315,20 @@ class _PhoneUser implements Authenticatable {
   Map<String, dynamic> toJson() => {'id': 0, 'uuid': 'u-1', 'phone': '+100'};
 }
 
-/// Ends the session like the coordinator of `nimvello`, without pages.
-class _CountingLogout implements LogoutHandler {
-  _CountingLogout(this.auth);
-
-  final AuthService auth;
+/// Counts the logouts.
+class _CountingLogout extends TestLogoutHandler {
   int runs = 0;
 
   @override
-  Future<void> run({
+  Future<CleanupResult> run({
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
+    required List<String> pending,
+    required void Function(String hook) onRecovered,
   }) async {
     runs++;
     await clearSession();
-    auth.state.value = SessionState.guest;
+    return const Clean();
   }
 }
 
@@ -369,49 +384,30 @@ class _SilentServer implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-class _SlowLogout implements LogoutHandler {
+class _SlowLogout extends TestLogoutHandler {
   final server = Completer<void>();
 
   @override
-  Future<void> run({
+  Future<CleanupResult> run({
     required Future<void> Function() remoteLogout,
     required Future<void> Function() clearSession,
+    required List<String> pending,
+    required void Function(String hook) onRecovered,
   }) async {
     await server.future;
     await clearSession();
+    return const Clean();
   }
-}
-
-class _MemoryTokenStore implements TokenStore {
-  String? value;
-  Completer<String?>? slowRead;
-
-  @override
-  Future<String?> getToken() => slowRead?.future ?? Future.value(value);
-
-  @override
-  Future<void> setToken(String token) async => value = token;
-
-  @override
-  Future<void> clearToken() async => value = null;
-}
-
-class _ClearSessionHandler implements LogoutHandler {
-  @override
-  Future<void> run({
-    required Future<void> Function() remoteLogout,
-    required Future<void> Function() clearSession,
-  }) => clearSession();
 }
 
 class _SlowUserStorage extends FakeStorage {
   Completer<void>? hold;
 
   @override
-  Future<void> setJson(String key, Object? value) async {
+  Future<void> set(String key, Object value) async {
     final held = hold;
     hold = null;
-    await super.setJson(key, value);
+    await super.set(key, value);
     await held?.future;
   }
 }

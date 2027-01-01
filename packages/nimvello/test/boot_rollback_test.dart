@@ -31,7 +31,7 @@ void main() {
 
     expect((Nimvello.api as NimvelloApiService).config.appName, 'Retry');
     expect(Nimvello.storage, same(storage));
-    expect(Nimvello.api.onUnauthorized, isNotNull);
+    expect(Nimvello.auth.canEndSession(), isTrue);
     expect(Get.find<_Service>(), same(second.service));
   });
 

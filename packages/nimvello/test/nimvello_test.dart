@@ -424,8 +424,9 @@ void main() {
     );
     await service.initForUser();
 
-    await expectLater(service.disposeForUser(), throwsA(isA<ApiException>()));
+    await service.disposeForUser();
 
+    expect(service.lastFailure.value!.operation, NotificationOperation.signOut);
     expect(push.deleted, isTrue);
     expect(push.disposed, isTrue);
     expect(service.initialized.value, isFalse);
@@ -542,6 +543,7 @@ void main() {
       // the Phase-1 logout-hook lifecycle, not AuthService itself.
       lifecycle.register(
         LogoutHook(
+          id: 'nimvello.notifications',
           onBeforeLogout: () async {
             if (!Get.isRegistered<NotificationService>()) return;
             await Get.find<NotificationService>().disposeForUser();
@@ -619,7 +621,7 @@ void main() {
     expect(auth.isLoggingOut, isFalse);
     expect(auth.state.value, SessionState.guest);
     expect(await storage.getToken(), isNull);
-    expect(storage.getJson('velora.auth.user'), isNull);
+    expect(storage.getJson('nimvello.auth.session')?['user'], isNull);
   });
   testWidgets('logout clears the session while the guest route stays mounted', (
     tester,
@@ -659,7 +661,7 @@ void main() {
     expect(find.text('Dashboard'), findsNothing);
     expect(Nimvello.auth.state.value, SessionState.guest);
     expect(await storage.getToken(), isNull);
-    expect(storage.getJson('velora.auth.user'), isNull);
+    expect(storage.getJson('nimvello.auth.session')?['user'], isNull);
     await logout;
   });
 
@@ -730,11 +732,13 @@ void main() {
     expect(await storage.getToken(), isNull);
     expect(requests, ['/posts', '/posts']);
     expect(feedback.errors, isEmpty);
-    expect(controllers.first.error.value, isNotEmpty);
+    expect(controllers.first.failure, isA<UnauthorizedFailure>());
 
     // Another user must not get what the last one passed to a page.
-    Nimvello.actingAs(const AuthUser(id: 7, name: 'Admin'));
-    await storage.setToken('auth-token-2');
+    Nimvello.actingAs(
+      const AuthUser(id: 7, name: 'Admin'),
+      token: 'auth-token-2',
+    );
     Nimvello.nav.to<void>('/posts/7', arguments: 'draft');
     await tester.pumpAndSettle();
     unawaited(controllers.first.load());
@@ -1185,7 +1189,7 @@ class _FakePlugin extends NimvelloPlugin {
   @override
   Future<void> register(NimvelloContext context) async {
     context.put<_FakeService>(_FakeService());
-    context.onBeforeLogout(() async {
+    context.onBeforeLogout(name, () async {
       loggedOut = true;
     });
     registered = true;
@@ -1206,7 +1210,7 @@ class _RequestPlugin extends NimvelloPlugin {
     api.dio.httpClientAdapter = _FakeAdapter(
       (_) => _jsonResponse(401, {'message': 'Unauthenticated.'}),
     );
-    context.onBeforeLogout(() async {
+    context.onBeforeLogout(name, () async {
       loggedOut = true;
     });
     try {
@@ -1274,19 +1278,30 @@ Future<NimvelloApiService> _apiService(
   FutureOr<ResponseBody> Function(RequestOptions options) handler, {
   String? token,
 }) async {
-  final storage = await _storage();
-  if (token != null) {
-    await storage.setToken(token);
-  }
   final api = NimvelloApiService(
     config: const NimvelloConfig(
       appName: 'Test',
       apiBaseUrl: 'https://example.test',
     ),
-    storage: storage,
+    session: token == null ? null : () => _TokenSession(token),
   );
   api.dio.httpClientAdapter = _FakeAdapter(handler);
   return api;
+}
+
+class _TokenSession implements RequestSession {
+  _TokenSession(this.token);
+
+  final String token;
+
+  @override
+  bool get hasEnded => false;
+
+  @override
+  Future<String?> credential() async => token;
+
+  @override
+  Future<bool> reject(String credential) async => false;
 }
 
 Future<StorageService> _storage() async {

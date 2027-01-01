@@ -44,8 +44,26 @@ void main() {
       controller.answer(2, ['new'], page: 1);
       await reload;
 
-      expect(controller.error.value, isEmpty);
+      expect(controller.failure, isNull);
       expect(controller.items, ['new']);
+    });
+
+    test('a failed page keeps the items beside a run that succeeds', () async {
+      controller.answer(0, ['a'], page: 1);
+      await pumpEventQueue();
+
+      final more = controller.loadMore();
+      final other = Completer<void>();
+      final running = controller.run(() => other.future);
+      controller.pending[1].completeError(StateError('page'));
+      await more;
+      expect(controller.loading.value, isTrue);
+      other.complete();
+      await running;
+
+      expect(controller.failure, isA<UnexpectedFailure>());
+      expect(controller.items, ['a']);
+      expect(controller.loading.value, isFalse);
     });
 
     test('another run() does not let a page load twice', () async {

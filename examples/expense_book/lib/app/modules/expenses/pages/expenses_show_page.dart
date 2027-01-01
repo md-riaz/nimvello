@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show NimvelloTrans;
+import 'package:nimvello/nimvello.dart'
+    show Failed, NimvelloFailureMessage, NimvelloTrans, Result, Success;
 
 import '../expenses_controller.dart';
 import '../expenses_model.dart';
@@ -19,7 +20,7 @@ class ExpensesShowPage extends StatefulWidget {
 }
 
 class _ExpensesShowPageState extends State<ExpensesShowPage> {
-  late final Future<ExpensesModel?> _item;
+  late final Future<Result<ExpensesModel>> _item;
 
   @override
   void initState() {
@@ -31,20 +32,18 @@ class _ExpensesShowPageState extends State<ExpensesShowPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('expenses.details'.trans())),
-      body: FutureBuilder<ExpensesModel?>(
+      body: FutureBuilder<Result<ExpensesModel>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final item = snapshot.data;
-          if (item == null) {
-            return Center(
-              child: Text(
-                widget.controller.errorMessage ??
-                    'common.record_not_found'.trans(),
-              ),
-            );
+          final ExpensesModel item;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              item = value;
           }
           return ListView(
             padding: const EdgeInsets.all(16),

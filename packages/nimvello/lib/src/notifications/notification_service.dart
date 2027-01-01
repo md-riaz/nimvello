@@ -1,6 +1,8 @@
 import 'package:get/get.dart';
 import 'package:nimvello_notifications/nimvello_notifications.dart';
 
+import 'notification_failure.dart';
+
 /// Called when a notification is tapped so the presentation layer can decide
 /// where to navigate. Return without navigating to suppress the built-in
 /// routing entirely.
@@ -14,6 +16,14 @@ typedef NotificationTapHandler = Future<void> Function(
 /// which tests do with a `FakeNotificationService`.
 ///
 /// The state is observable, so an `Obx` that reads it rebuilds.
+///
+/// ## Failures
+///
+/// An action that the app calls throws a `NimvelloFailure` when it fails, so
+/// `NimvelloController.run` reports it like any other. [initLocal],
+/// [initForUser] and [disposeForUser] go on instead of throwing, and what fails
+/// there, or in the work that messages, taps and new tokens start, arrives in
+/// [lastFailure].
 abstract interface class NotificationService {
   RxList<NotificationPayload> get notifications;
 
@@ -29,10 +39,15 @@ abstract interface class NotificationService {
 
   Rxn<NotificationEvent> get lastEvent;
 
+  /// The latest failure that was not thrown to a caller, or `null`. Each one is
+  /// a new value, so `ever` hears all of them. [disposeForUser] clears it before
+  /// it stops, and then it holds what failed while stopping.
+  Rxn<NotificationFailure> get lastFailure;
+
   /// Gets the local notifications of the device ready and listens to their taps
   /// and presses, which needs no user. It never asks for a permission.
   /// `Nimvello.boot()` calls this while nobody is signed in; [initForUser] does
-  /// the same for a user.
+  /// the same for a user. Does not throw: see [lastFailure].
   Future<void> initLocal();
 
   /// Starts listening for messages and taps, and loads the notifications of
@@ -42,20 +57,26 @@ abstract interface class NotificationService {
   /// is registered until [requestPermission] is called. `Nimvello.boot()` and
   /// the login pass `NotificationConfig.requestPermissionAfterLogin`, and call
   /// this only when `NotificationConfig.enabled` is true.
+  ///
+  /// Does not throw: it goes on without what fails, see [lastFailure].
   Future<void> initForUser({bool prompt = true});
 
   /// Asks for the permission to show notifications. Once it is granted, the
-  /// device token is registered.
+  /// device token is registered. `false` means it was refused.
+  ///
+  /// Throws when it could not be asked for. A device token that could not be
+  /// registered afterwards is in [lastFailure].
   Future<bool> requestPermission();
 
-  /// Tells the server the device token of this user.
+  /// Tells the server the device token of this user. Throws when that fails.
   Future<void> registerDeviceToken();
 
-  /// Loads [notifications] again.
+  /// Loads [notifications] again. Throws when that fails, and keeps the ones it
+  /// had.
   Future<void> fetch();
 
   /// Marks the notification as read at once, and as unread again when the
-  /// server does not confirm it.
+  /// server does not confirm it, which also throws.
   Future<void> markAsRead(String id);
 
   /// Like [markAsRead], for every notification.
@@ -110,6 +131,13 @@ abstract interface class NotificationService {
   /// calls this; a later [initForUser] starts again. Local taps and presses are
   /// still heard.
   Future<void> disposeForUser();
+
+  /// Forgets the signed-in user in memory: drops their listeners and clears the
+  /// state, as [disposeForUser] does, but keeps the device token, here and on
+  /// the server. Nimvello calls this when another writer over the same stores
+  /// replaced the session, whose token that is now. A later [initForUser]
+  /// starts again.
+  void forgetUser();
 
   /// Drops the listeners and whatever still runs, and tells the server
   /// nothing. `Nimvello.reset()` calls this, and a `boot` that replaces this

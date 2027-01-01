@@ -60,14 +60,24 @@ void main() {
       ..onHookError = (error, _) => errors.add(error);
     var reached = false;
     lifecycle
-      ..register(LogoutHook(onBeforeLogout: () => Completer<void>().future))
       ..register(
-        LogoutHook(onBeforeLogout: () async => throw StateError('broken')),
+        LogoutHook(
+          id: 'hanging',
+          onBeforeLogout: () => Completer<void>().future,
+        ),
       )
-      ..register(LogoutHook(onBeforeLogout: () async => reached = true));
+      ..register(
+        LogoutHook(
+          id: 'broken',
+          onBeforeLogout: () async => throw StateError('broken'),
+        ),
+      )
+      ..register(
+        LogoutHook(id: 'next', onBeforeLogout: () async => reached = true),
+      );
 
     var done = false;
-    unawaited(lifecycle.beforeLogout().then((_) => done = true));
+    unawaited(lifecycle.cleanup().beforeLogout().then((_) => done = true));
     await tester.pump(const Duration(seconds: 19));
     expect(done, isFalse);
     await tester.pump(const Duration(seconds: 2));

@@ -1067,6 +1067,24 @@ void _makeModule(List<String> raw) {
     );
     return;
   }
+  // A small module's form page needs the results of its controller. One from an
+  // earlier version returns the values themselves.
+  if (form &&
+      !full &&
+      controllerFile.existsSync() &&
+      !File(p.join(base, 'pages', '${name}_form_page.dart')).existsSync() &&
+      !_returnsResults(controllerFile.readAsStringSync(), const [
+        'show',
+        'create',
+        'updateRecord',
+      ])) {
+    stdout.writeln(
+      'Kept existing module $name. The form page needs show, create and '
+      'updateRecord of ${controllerFile.path} to return Future<Result<...>>. '
+      'Change them, then run the command again.',
+    );
+    return;
+  }
   final routesPath = full ? '${name}_routes.dart' : '${name}_module.dart';
   String routesTemplate(String name, String className, bool crud) => full
       ? _moduleRoutes(name, className, crud)
@@ -1280,6 +1298,13 @@ List<ModuleField> _moduleFields(List<String> args, String base) {
     _fail(error.message);
   }
 }
+
+/// Whether [source] declares each of [methods] to return a `Future<Result>`.
+bool _returnsResults(String source, List<String> methods) => methods.every(
+  (method) =>
+      RegExp('Future<\\s*Result\\s*<[^;{}()]*>\\s*>\\s+$method\\s*\\(')
+          .hasMatch(source),
+);
 
 /// Installs the packages that an offline module uses, if the app lacks them.
 void _installForOffline() {
@@ -3216,38 +3241,31 @@ class {{className}}Controller extends NimvelloFormController {
 
   {{className}}Controller(this.service);
 
-  Future<List<{{className}}Model>> load() async {
-    final result = await run<List<{{className}}Model>>(service.index);
-    return result ?? <{{className}}Model>[];
+  Future<Result<List<{{className}}Model>>> load() => run(service.index);
+
+  Future<Result<{{className}}Model>> show(int id) {
+    return run(() => service.show(id));
   }
 
-  Future<{{className}}Model?> show(int id) {
-    return run<{{className}}Model>(() => service.show(id));
-  }
-
-  Future<{{className}}Model?> create(Map<String, dynamic> data) {
-    return run<{{className}}Model>(
+  Future<Result<{{className}}Model>> create(Map<String, dynamic> data) {
+    return run(
       () => service.store(data),
       successMessage: '{{className}} created',
     );
   }
 
-  Future<{{className}}Model?> updateRecord(int id, Map<String, dynamic> data) {
-    return run<{{className}}Model>(
+  Future<Result<{{className}}Model>> updateRecord(int id, Map<String, dynamic> data) {
+    return run(
       () => service.update(id, data),
       successMessage: '{{className}} updated',
     );
   }
 
-  Future<bool> destroy(int id) async {
-    final deleted = await run<bool>(
-      () async {
-        await service.destroy(id);
-        return true;
-      },
+  Future<Result<void>> destroy(int id) {
+    return run(
+      () => service.destroy(id),
       successMessage: '{{className}} deleted',
     );
-    return deleted ?? false;
   }
 }
 '''
@@ -3265,7 +3283,7 @@ void main() {
     final controller = ${className}Module.controller();
 
     expect(controller.loading.value, isFalse);
-    expect(controller.error.value, isEmpty);
+    expect(controller.failure, isNull);
     controller.onClose();
   });
 }
@@ -3293,6 +3311,9 @@ String _indexPage(
 
 /// An index without CRUD, which has no import of Nimvello yet.
 String _importNimvello(String page) {
+  if (RegExp(r'\bshow\b[^;]*\bNimvello\b[^;]*;').hasMatch(page)) return page;
+  const show = "import 'package:nimvello/nimvello.dart'\n    show ";
+  if (page.contains(show)) return _substitute(page, show, '${show}Nimvello, ');
   const material = "import 'package:material_ui/material_ui.dart';\n";
   return _substitute(
     page,
@@ -3423,37 +3444,34 @@ ${offline ? '''
   Stream<List<${className}Model>> watch() => repository.watchAll();
 
   /// Sends the changes that wait, and brings the server's records.
-  Future<void> pull() => run(repository.pull);
+  Future<Result<void>> pull() => run(repository.pull);
 ''' : '''
 
-  Future<List<${className}Model>> load() async {
-    return await run(repository.index) ?? [];
-  }
+  Future<Result<List<${className}Model>>> load() => run(repository.index);
 '''}
-  Future<${className}Model?> show(int id) {
+  Future<Result<${className}Model>> show(int id) {
     return run(() => repository.show(id));
   }
 
-  Future<${className}Model?> create(Map<String, dynamic> data) {
+  Future<Result<${className}Model>> create(Map<String, dynamic> data) {
     return run(
       () => repository.store(data),
       successMessage: '$className created',
     );
   }
 
-  Future<${className}Model?> updateRecord(int id, Map<String, dynamic> data) {
+  Future<Result<${className}Model>> updateRecord(int id, Map<String, dynamic> data) {
     return run(
       () => repository.update(id, data),
       successMessage: '$className updated',
     );
   }
 
-  Future<bool> destroy(int id) async {
-    await run(
+  Future<Result<void>> destroy(int id) {
+    return run(
       () => repository.destroy(id),
       successMessage: '$className deleted',
     );
-    return error.value.isEmpty;
   }
 }
 ''');
@@ -3500,7 +3518,8 @@ String _smallIndexPage(
 
 String _smallFormPage(String name, String className, String title) =>
     '''import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show Nimvello, Obx;
+import 'package:nimvello/nimvello.dart'
+    show Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
 
 import '../${name}_controller.dart';
 import '../${name}_model.dart';
@@ -3519,7 +3538,7 @@ class ${className}FormPage extends StatefulWidget {
 
 class _${className}FormPageState extends State<${className}FormPage> {
   final _data = <String, dynamic>{};
-  Future<${className}Model?>? _item;
+  Future<Result<${className}Model>>? _item;
 
   @override
   void initState() {
@@ -3538,7 +3557,7 @@ class _${className}FormPageState extends State<${className}FormPage> {
     final saved = id == null
         ? await controller.create(data)
         : await controller.updateRecord(id, data);
-    if (saved == null || !mounted) return;
+    if (saved is Failed || !mounted) return;
     final route = ModalRoute.of(context);
     if (route == null || !route.isCurrent) return;
     if (route.canPop) {
@@ -3554,15 +3573,20 @@ class _${className}FormPageState extends State<${className}FormPage> {
     final editing = widget.id != null;
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'Edit $title' : 'Create $title')),
-      body: FutureBuilder<${className}Model?>(
+      body: FutureBuilder<Result<${className}Model>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final item = snapshot.data;
-          if (editing && item == null) {
-            return Center(child: Text(controller.errorMessage ?? 'Record not found.'));
+          final ${className}Model? item;
+          switch (snapshot.data) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              item = value;
+            case null:
+              item = null;
           }
           return Form(
             key: controller.formKey,
@@ -3598,6 +3622,8 @@ String _indexPageTemplate(
 ) {
   if (!crud) {
     return r'''import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart'
+    show Failed, NimvelloFailureMessage, Result, Success;
 
 import '../controllers/{{name}}_controller.dart';
 import '../models/{{name}}_model.dart';
@@ -3612,7 +3638,7 @@ class {{className}}IndexPage extends StatefulWidget {
 }
 
 class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
-  late Future<List<{{className}}Model>> _items;
+  late Future<Result<List<{{className}}Model>>> _items;
 
   @override
   void initState() {
@@ -3624,13 +3650,19 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('{{title}}')),
-      body: FutureBuilder<List<{{className}}Model>>(
+      body: FutureBuilder<Result<List<{{className}}Model>>>(
         future: _items,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final items = snapshot.data ?? <{{className}}Model>[];
+          final List<{{className}}Model> items;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              items = value;
+          }
           if (items.isEmpty) return const Center(child: Text('No records found.'));
           return ListView.separated(
             itemCount: items.length,
@@ -3652,7 +3684,15 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
   }
 
   return r'''import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show ConfirmationRequest, Nimvello, Obx;
+import 'package:nimvello/nimvello.dart'
+    show
+        ConfirmationRequest,
+        Failed,
+        Nimvello,
+        NimvelloFailureMessage,
+        Obx,
+        Result,
+        Success;
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
     show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
 
@@ -3670,7 +3710,7 @@ class {{className}}IndexPage extends StatefulWidget {
 }
 
 class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
-  late Future<List<{{className}}Model>> _items;
+  late Future<Result<List<{{className}}Model>>> _items;
 
   @override
   void initState() {
@@ -3703,8 +3743,7 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
     );
     if (!confirmed || !mounted || widget.controller.loading.value) return;
     final deleted = await widget.controller.destroy(id);
-    if (widget.controller.error.value.isNotEmpty) return;
-    if (deleted && mounted) _refresh();
+    if (deleted is Success && mounted) _refresh();
   }
 
   @override
@@ -3730,13 +3769,19 @@ class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
           )),
         ],
       ),
-      body: FutureBuilder<List<{{className}}Model>>(
+      body: FutureBuilder<Result<List<{{className}}Model>>>(
         future: _items,
         builder: (context, snapshot) {
           final waiting = snapshot.connectionState == ConnectionState.waiting;
-          final error = waiting ? null : widget.controller.errorMessage;
+          final error = switch (snapshot.data) {
+            Failed(:final failure) when !waiting => failure.message,
+            _ => null,
+          };
           final table = ResponsiveDataTable<{{className}}Model>(
-            rows: snapshot.data ?? const [],
+            rows: switch (snapshot.data) {
+              Success(:final value) => value,
+              _ => const [],
+            },
             columns: [
               ResponsiveDataColumn(
                 id: 'name',
@@ -3797,6 +3842,8 @@ String _showPage(String name, String className, String title) =>
     r'''import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart'
+    show Failed, NimvelloFailureMessage, Result, Success;
 
 import '../controllers/{{name}}_controller.dart';
 import '../models/{{name}}_model.dart';
@@ -3812,7 +3859,7 @@ class {{className}}ShowPage extends StatefulWidget {
 }
 
 class _{{className}}ShowPageState extends State<{{className}}ShowPage> {
-  late final Future<{{className}}Model?> _item;
+  late final Future<Result<{{className}}Model>> _item;
 
   @override
   void initState() {
@@ -3824,15 +3871,18 @@ class _{{className}}ShowPageState extends State<{{className}}ShowPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('{{title}} details')),
-      body: FutureBuilder<{{className}}Model?>(
+      body: FutureBuilder<Result<{{className}}Model>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final item = snapshot.data;
-          if (item == null) {
-            return Center(child: Text(widget.controller.errorMessage ?? 'Record not found.'));
+          final {{className}}Model item;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              item = value;
           }
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -3854,7 +3904,7 @@ class _{{className}}ShowPageState extends State<{{className}}ShowPage> {
 
 String _createPage(String name, String className, String title) =>
     r'''import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show Nimvello, Obx;
+import 'package:nimvello/nimvello.dart' show Failed, Nimvello, Obx;
 
 import '../controllers/{{name}}_controller.dart';
 import '../{{name}}_routes.dart';
@@ -3882,7 +3932,7 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
     final created = await widget.controller.create(<String, dynamic>{
       'name': _nameController.text.trim(),
     });
-    if (widget.controller.error.value.isNotEmpty || created == null || !mounted) return;
+    if (created is Failed || !mounted) return;
     final route = ModalRoute.of(context);
     if (route == null || !route.isCurrent) return;
     if (route.canPop) {
@@ -3924,7 +3974,8 @@ class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
 
 String _editPage(String name, String className, String title) =>
     r'''import 'package:material_ui/material_ui.dart';
-import 'package:nimvello/nimvello.dart' show Nimvello, Obx;
+import 'package:nimvello/nimvello.dart'
+    show Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
 
 import '../controllers/{{name}}_controller.dart';
 import '../models/{{name}}_model.dart';
@@ -3941,7 +3992,7 @@ class {{className}}EditPage extends StatefulWidget {
 }
 
 class _{{className}}EditPageState extends State<{{className}}EditPage> {
-  late final Future<{{className}}Model?> _item;
+  late final Future<Result<{{className}}Model>> _item;
   String? _name;
 
   @override
@@ -3957,7 +4008,7 @@ class _{{className}}EditPageState extends State<{{className}}EditPage> {
       ...item.toJson(),
       'name': _name,
     });
-    if (widget.controller.error.value.isNotEmpty || updated == null || !mounted) return;
+    if (updated is Failed || !mounted) return;
     final route = ModalRoute.of(context);
     if (route == null || !route.isCurrent) return;
     if (route.canPop) {
@@ -3971,15 +4022,18 @@ class _{{className}}EditPageState extends State<{{className}}EditPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Edit {{title}}')),
-      body: FutureBuilder<{{className}}Model?>(
+      body: FutureBuilder<Result<{{className}}Model>>(
         future: _item,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final item = snapshot.data;
-          if (item == null) {
-            return Center(child: Text(widget.controller.errorMessage ?? 'Record not found.'));
+          final {{className}}Model item;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              item = value;
           }
           return Form(
             key: widget.controller.formKey,
@@ -4031,7 +4085,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
   @override
   void initState() {
     super.initState();
-    Nimvello.notify.fetch();
+    _fetch();
+  }
+
+  Future<void> _fetch() => _report(Nimvello.notify.fetch);
+
+  /// Tells the user when [action] fails.
+  Future<void> _report(Future<void> Function() action) async {
+    try {
+      await action();
+    } on NimvelloFailure catch (failure) {
+      Nimvello.feedback.error(failure.message);
+    }
   }
 
   @override
@@ -4043,13 +4108,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
           const NotificationBadge(child: Icon(Icons.notifications)),
           IconButton(
             tooltip: 'Mark all read',
-            onPressed: Nimvello.notify.markAllAsRead,
+            onPressed: () => _report(Nimvello.notify.markAllAsRead),
             icon: const Icon(Icons.done_all),
           ),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: Nimvello.notify.fetch,
+        onRefresh: _fetch,
         child: Obx(() {
           final items = Nimvello.notify.notifications.toList();
           if (items.isEmpty) {
@@ -4143,6 +4208,9 @@ Adapters come from packages: `nimvello_fcm` for push and
 A class that uses notifications takes a `NotificationService` in its
 constructor. Its tests pass a `FakeNotificationService` from
 `package:nimvello/testing.dart`.
+
+Actions such as `fetch` and `markAllAsRead` throw a `NimvelloFailure`: call them
+in `run()`. What fails with no caller is in `Nimvello.notify.lastFailure`.
 
 Rules:
 

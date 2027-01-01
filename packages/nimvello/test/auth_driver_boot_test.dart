@@ -43,7 +43,7 @@ void main() {
     );
 
     expect(sent, isNull);
-    expect(Nimvello.api.onUnauthorized, isNull);
+    expect(Nimvello.auth.requestSession(), isNull);
     expect(Nimvello.auth.check, isTrue);
   });
 

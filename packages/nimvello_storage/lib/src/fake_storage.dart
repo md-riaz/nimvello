@@ -18,7 +18,8 @@ class FakeStorage implements NimvelloStorage {
   final _values = <String, Object>{};
   final _secureValues = <String, String>{};
 
-  /// While set, every change and [reload] of the preferences throws a
+  /// While set, every change, [reload] and [fetchString] of the preferences
+  /// throws a
   /// [StorageException] with this as its cause.
   Object? failure;
 
@@ -38,6 +39,12 @@ class FakeStorage implements NimvelloStorage {
 
   @override
   Future<void> reload() async => _change(null);
+
+  @override
+  Future<String?> fetchString(String key) async {
+    _change(key);
+    return _values[key] as String?;
+  }
 
   @override
   Future<void> set(String key, Object value) async {

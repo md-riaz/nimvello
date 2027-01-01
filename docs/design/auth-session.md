@@ -1,6 +1,6 @@
 # Design: auth session (WP 4.1)
 
-Status: approved by the owner on 2026-12-27, including the three recommendations at the end. Not implemented.
+Status: implemented. Approved by the owner on 2026-12-27, including the three recommendations at the end.
 
 ## Problem
 
@@ -20,7 +20,7 @@ Status: approved by the owner on 2026-12-27, including the three recommendations
 sealed class Session {}
 final class SignedOut extends Session { final AuthEnd? reason; }
 final class SignedIn  extends Session { final SessionHandle handle; }
-final class Ending    extends Session { final SessionHandle handle; final AuthEnd? reason; }
+final class Ending    extends Session { final SessionHandle? handle; final AuthEnd? reason; }
 
 sealed class SignInAttempt {}
 final class NoAttempt  extends SignInAttempt {}
@@ -39,7 +39,7 @@ abstract interface class SessionHandle {
 
 One `SessionMachine` owns `Session` and `SignInAttempt` and is the only writer of credentials and the session record. Apps read them.
 
-**Transitions are serialized** through one queue: open, update, end, `commit`. Driver network calls and token reads for requests stay outside it. A `logout()` made from a logout hook returns the running future instead of queuing behind itself.
+**Transitions are serialized** through one queue: open, update, end, `commit`. Driver network calls and token reads for requests stay outside it. A `logout()` made from a logout hook is answered at once with `Pending`, also for the hooks of a sign-in or a boot retry: the run waits for the hook, so the call waits neither for the run nor behind it. The hooks run in a zone of their own, which tells such a call from one of the app.
 
 | From | Event | To |
 |---|---|---|
@@ -48,6 +48,7 @@ One `SessionMachine` owns `Session` and `SignInAttempt` and is the only writer o
 | SignedIn | `logout`, driver `end`, rejected token | Ending |
 | Ending | cleanup returns (clean or pending) | SignedOut |
 | Ending | `signIn` | waits, then signs in |
+| SignedOut | `logout` | Ending without a handle: the teardown still runs |
 | any | `update` or `end` from a closed handle | ignored |
 
 ## Storage
@@ -57,23 +58,34 @@ One record in preferences, plus one secret per session revision.
 ```text
 nimvello.auth.session = {
   phase: active | ending | none,
-  sessionId, rev, user, expiresAt,
+  sessionId, rev, secretKey, user, expiresAt,
+  endReason,            // why the server ended a session that is ending
+  hasLegacy,            // keys of an earlier version still to be deleted
   dataOwner,            // whose data is on this device; outlives the session
+  hasData,              // tells data of a user without an id from none
   pendingCleanup: [hook ids],
   staleSecrets: [keys]  // still to be deleted
 }
-secure: nimvello.auth.secret.<sessionId>.<rev>
+secure: nimvello.auth.secret.<sessionId>.<rev>.<random>
 ```
 
-A secret is **never overwritten**. Open or refresh: write the new key, point the record at it, delete the old key. A failed or slow write leaves the previous secret untouched, on every platform. A late write lands on a key nothing points to.
+A secret is **never overwritten**. The random part keeps two writers of one revision apart. Open or refresh: write the new key, point the record at it, delete the old key. A failed or slow write leaves the previous secret untouched, on every platform. A late write lands on a key nothing points to.
 
-Assumption to verify before coding: a single `SharedPreferences` string write is all-or-nothing on every supported platform, and survives process death once its future completes. If it does not, the record moves to `nimvello_db` or a file with atomic rename.
+Verified: `shared_preferences` on Linux and Windows (2.4.1) rewrites its JSON file in place, so a write there is not all-or-nothing. With `StorageService` on those two platforms the record is its own file, written as a temporary file and renamed over it. Elsewhere, and with another `NimvelloStorage`, it stays in the preferences.
+
+A clean cleanup clears `dataOwner` and `hasData`.
+
+**Other writers.** A background isolate has its own machine over the same stores. The record is read again before it is written; one that changed since is taken over, never written over. An update of a session that has ended is dropped. An unread record is never written. Hooks take long enough for the record to change, so it is read again before what a cleanup came to is recorded; when it is about another session by then, nothing is recorded, and a sign-in throws `AlreadySignedInException`.
+
+A session that another one replaced is found out when it is ended (`logout()`, driver `end`, 401). `LogoutHandler.leave` then cancels the user's requests, signs out with the driver, opens the logout route and resets what the framework holds in memory. No hook that may delete stored data runs, neither logout hooks nor feature disposers, and the device token is kept: all of that is the other session's. An app's own app-wide caches react to `auth.session` becoming `SignedOut`.
+
+Another writer is read with `SessionRecordStore.read`, which answers what is stored now. The preference store uses `NimvelloStorage.fetchString`, not `reload()`, which would take back writes of other preferences that are still under way. This is a check and then a write without a lock, so writes at the same moment can still collide.
 
 ### Opening a session
 
 1. Driver returns a session. Nothing local has changed yet, so a failed sign-in discards nothing.
 2. Write its secret under a new key.
-3. If `dataOwner` is another user, run cleanup. It must report clean.
+3. If the data on the device is another user's, or a logout was interrupted, run cleanup. For another user it must report clean.
 4. Write the record: `active`, `dataOwner` = new user.
 
 A failure at 2 or 3 revokes the new session and throws. A failure at 2 leaves the previous user's data intact.
@@ -83,7 +95,7 @@ A failure at 2 or 3 revokes the new session and throws. A failure at 2 leaves th
 | Record | Action |
 |---|---|
 | `none` | SignedOut |
-| `ending` | Delete the secret, run pending cleanup (no navigation), SignedOut |
+| `ending` | Delete the secret, SignedOut with the stored reason. Pending cleanup runs (no navigation) in `start()`, once the hooks are registered |
 | `active`, secret unreadable | SignedOut, record untouched (as today) |
 | `active`, user unreadable or driver rejects | Delete the secret, keep `dataOwner`, SignedOut |
 | `active`, restored | SignedIn |
@@ -100,11 +112,20 @@ final class Pending extends CleanupResult { final List<String> hooks; }
 - A hook that throws or times out is pending. A timed-out hook that later succeeds is removed.
 - Logout always deletes the credential and signs out, whatever cleanup reports.
 - With pending cleanup, the same user can sign in. A different user triggers a retry; if it is still pending, sign-in throws `CleanupPendingException`.
+- A retry runs every registered hook, not only the pending ones: the owner may have used the app since, and hooks are safe to run twice. A pending id without a registered hook stays pending. A `logout()` while signed out is a retry too.
+- A pending cleanup is retried at boot only for a record left in `ending`.
+- Two participants can't share an id; `register` throws.
+- `clearSession` doesn't throw into the handler: a secret that can't be deleted does not make the hooks pending.
 - `logout()` returns `Future<CleanupResult>`; existing `await logout()` calls keep compiling.
 
 ## Requests
 
-`ApiHttpClient` takes a `RequestSession? Function()` instead of `readToken`. A request captures the session (credential, cancel scope) when it is made, not when the interceptor runs. A 401 is reported to that handle; a closed handle ignores it. This replaces `onUnauthorized(token)` and its token comparison.
+`ApiHttpClient` takes a `RequestSession? Function()` instead of `readToken`. A request captures the session when it is made, not when the interceptor runs; the client's cancel scope was captured then already and stays the client's. A 401 is reported to that handle; a closed handle ignores it. This replaces `onUnauthorized(token)`.
+
+- A request whose session has ended is not sent. Sending it without a credential would make a write of that user a guest's.
+- The handle gives its credential while the session ends, until the credential is cleared, so that logout hooks can still call the server.
+- The handle answers a 401 with "not over" for a credential that was replaced since. Otherwise it reads the store once and takes over a newer secret that another isolate stored for this session. It does not take it over while another change runs, which may be a `commit` that holds the request; the next 401 does.
+- Until the logout hooks are registered, `Nimvello.boot()` lets no 401 end the session (`AuthService(canEndSession:)`).
 
 ## Compatibility
 
@@ -113,7 +134,7 @@ final class Pending extends CleanupResult { final List<String> hooks; }
 | Breaks | Sign-in over a live session throws. `LogoutAware` needs an `id`. A custom `TokenStore` must implement `SessionSecretStore` (`read`, `write`, `delete` by key). `onUserReplaced` is removed |
 | Deprecated | `hasStoredUser`, `storedUserId` (read from `dataOwner` until WP 4.2) |
 
-**Data migration:** on first boot, copy `velora.auth.*` into the record and a per-session secret, then delete the old keys. An app rolled back to an older version has to sign in again.
+**Data migration:** on first boot, copy `velora.auth.*` into the record and a per-session secret, then delete the old keys. An app rolled back to an older version has to sign in again. Old keys next to a record without `hasLegacy` mean that it did: on the next upgrade they are moved like the first time when they are the same user's or no data was left, and otherwise nobody owns the data and nobody is signed in.
 
 ## Proof
 

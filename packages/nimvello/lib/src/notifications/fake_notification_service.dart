@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:get/get.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 import 'local_notification_owner.dart';
+import 'notification_failure.dart';
 import 'notification_service.dart';
 
 /// A [NotificationService] that keeps everything in memory and records what
@@ -26,6 +28,7 @@ class FakeNotificationService implements NotificationService {
     this.grantsPermission = true,
     this.token,
     this.canHandle = true,
+    this.failure,
   }) : notifications = RxList<NotificationPayload>(List.of(notifications)) {
     _countUnread();
   }
@@ -39,6 +42,14 @@ class FakeNotificationService implements NotificationService {
   /// What [canHandleNotification] answers.
   bool canHandle;
 
+  /// While set, the actions throw it and change nothing, and [initForUser] puts
+  /// it into [lastFailure], as a `NimvelloNotify` does with a failing server.
+  NimvelloFailure? failure;
+
+  void _fail() {
+    if (failure case final failure?) throw failure;
+  }
+
   @override
   final RxList<NotificationPayload> notifications;
   @override
@@ -51,12 +62,15 @@ class FakeNotificationService implements NotificationService {
   final RxnString pushToken = RxnString();
   @override
   final Rxn<NotificationEvent> lastEvent = Rxn<NotificationEvent>();
+  @override
+  final Rxn<NotificationFailure> lastFailure = Rxn<NotificationFailure>();
 
   /// The `prompt` of each [initForUser] call.
   final initCalls = <bool>[];
   int fetches = 0;
   int disposals = 0;
   int abandons = 0;
+  int forgets = 0;
 
   /// The local notifications that are shown, as [showLocal] got them.
   final shown = <LocalNotificationRecord>[];
@@ -86,11 +100,19 @@ class FakeNotificationService implements NotificationService {
     initCalls.add(prompt);
     initialized.value = true;
     _countUnread();
-    if (prompt) await requestPermission();
+    if (failure case final failure?) {
+      lastFailure.value = NotificationFailure(
+        NotificationOperation.fetch,
+        failure,
+      );
+    } else if (prompt) {
+      await requestPermission();
+    }
   }
 
   @override
   Future<bool> requestPermission() async {
+    _fail();
     permissionGranted.value = grantsPermission;
     // Before initForUser, initForUser registers the token itself.
     if (grantsPermission && initialized.value) await registerDeviceToken();
@@ -99,12 +121,14 @@ class FakeNotificationService implements NotificationService {
 
   @override
   Future<void> registerDeviceToken() async {
+    _fail();
     if (token?.isNotEmpty ?? false) pushToken.value = token;
   }
 
   @override
   Future<void> fetch() async {
     fetches++;
+    _fail();
     _countUnread();
   }
 
@@ -116,6 +140,7 @@ class FakeNotificationService implements NotificationService {
   Future<void> markAllAsRead() async => _markRead((_) => true);
 
   void _markRead(bool Function(NotificationPayload item) matches) {
+    _fail();
     final now = DateTime.now();
     notifications.assignAll([
       for (final item in notifications)
@@ -171,6 +196,7 @@ class FakeNotificationService implements NotificationService {
     List<LocalNotificationAction> actions = const [],
     bool silent = false,
   }) async {
+    _fail();
     final recordId = id ?? 'fake-${_ids++}';
     final record = LocalNotificationRecord(
       id: recordId,
@@ -198,6 +224,7 @@ class FakeNotificationService implements NotificationService {
     required DateTime dateTime,
     Map<String, dynamic> payload = const {},
   }) async {
+    _fail();
     _stored(id, payload);
     scheduled.add(id);
     lastEvent.value = NotificationEvent(
@@ -208,12 +235,14 @@ class FakeNotificationService implements NotificationService {
 
   @override
   Future<void> cancelLocal(String id) async {
+    _fail();
     scheduled.remove(id);
     shown.removeWhere((record) => record.id == id);
   }
 
   @override
   Future<void> cancelAllLocal() async {
+    _fail();
     scheduled.clear();
     shown.clear();
   }
@@ -229,13 +258,31 @@ class FakeNotificationService implements NotificationService {
       notification: notification,
     );
     if (canHandleNotification(notification) && notification.id.isNotEmpty) {
-      await markAsRead(notification.id);
+      if (failure case final failure?) {
+        lastFailure.value = NotificationFailure(
+          NotificationOperation.markRead,
+          failure,
+        );
+      } else {
+        await markAsRead(notification.id);
+      }
     }
   }
 
   @override
   Future<void> disposeForUser() async {
     disposals++;
+    _clear();
+  }
+
+  @override
+  void forgetUser() {
+    forgets++;
+    _clear();
+  }
+
+  void _clear() {
+    lastFailure.value = null;
     _actions.clear();
     notifications.clear();
     unreadCount.value = 0;

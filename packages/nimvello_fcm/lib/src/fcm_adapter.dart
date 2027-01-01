@@ -26,8 +26,8 @@ import 'push_message_mapper.dart';
 /// );
 /// ```
 ///
-/// Without Firebase the app still starts, but gets no push messages. The debug
-/// console says why.
+/// Without Firebase the app still starts, but gets no push messages.
+/// `Nimvello.notify.lastFailure` says why.
 ///
 /// All firebase-specific types are confined to [FcmClient] (the injectable
 /// seam) and [pushMessageFromRemoteMessage] (the pure mapping function) — the
@@ -96,11 +96,13 @@ class FcmAdapter extends NimvelloPlugin
     _onMessageSub = _client.onMessage.listen(
       (message) =>
           _onMessageController.add(pushMessageFromRemoteMessage(message)),
+      onError: _onMessageController.addError,
     );
     _onMessageOpenedAppSub = _client.onMessageOpenedApp.listen(
       (message) => _onMessageOpenedAppController.add(
         pushMessageFromRemoteMessage(message),
       ),
+      onError: _onMessageOpenedAppController.addError,
     );
 
     // `onMessageOpenedApp` never fires for a notification tap that launches

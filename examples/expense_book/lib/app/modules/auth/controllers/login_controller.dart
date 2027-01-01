@@ -14,7 +14,7 @@ class LoginController extends NimvelloFormController {
       SessionExpired(:final from) => (from, null),
       final arguments => (asked?.name, arguments),
     };
-    final user = await run(
+    final result = await run(
       () => Nimvello.auth.login({
         'email': emailController.text.trim(),
         'password': passwordController.text,
@@ -22,7 +22,7 @@ class LoginController extends NimvelloFormController {
       successMessage: 'auth.welcome_back'.trans(),
     );
 
-    if (user == null) return;
+    if (result is Failed) return;
     // Clears the stack, so Back can't return to a login page.
     Nimvello.nav
         .offAll<void>(

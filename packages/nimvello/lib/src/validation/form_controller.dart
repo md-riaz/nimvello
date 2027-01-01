@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'package:nimvello_http/nimvello_http.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 
 import 'controller.dart';
 import 'validator.dart';
@@ -58,30 +58,24 @@ abstract class NimvelloFormController extends NimvelloController {
   /// Like [NimvelloController.run]. When [task] fails with field messages, as
   /// Laravel's 422 does, they also appear under the fields of the form.
   @override
-  Future<T?> run<T>(
+  Future<Result<T>> run<T>(
     Future<T> Function() task, {
     String? successMessage,
     String? errorMessage,
     bool reportError = true,
-    bool rethrowError = false,
-  }) {
+  }) async {
     clearErrors();
-    return super.run<T>(
-      () async {
-        try {
-          return await task();
-        } on ApiException catch (exception) {
-          if (exception.errors.isNotEmpty) {
-            setErrors(exception.errors);
-            formKey.currentState?.validate();
-          }
-          rethrow;
-        }
-      },
+    final result = await super.run<T>(
+      task,
       successMessage: successMessage,
       errorMessage: errorMessage,
       reportError: reportError,
-      rethrowError: rethrowError,
     );
+    if (result case Failed(failure: ValidationFailure(errors: final fields))
+        when fields.isNotEmpty) {
+      setErrors(fields);
+      formKey.currentState?.validate();
+    }
+    return result;
   }
 }

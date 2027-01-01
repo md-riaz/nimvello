@@ -5,11 +5,13 @@ import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:get/get.dart';
 
 import 'package:nimvello_auth/nimvello_auth.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 
 import '../features/feature_service.dart';
 import '../permissions/permission_service.dart';
 import '../routing/nav.dart';
 import 'local_notification_owner.dart';
+import 'notification_failure.dart';
 import 'notification_repository.dart';
 import 'notification_service.dart';
 
@@ -57,6 +59,8 @@ class NimvelloNotify implements NotificationService {
   final RxnString pushToken = RxnString();
   @override
   final Rxn<NotificationEvent> lastEvent = Rxn<NotificationEvent>();
+  @override
+  final Rxn<NotificationFailure> lastFailure = Rxn<NotificationFailure>();
 
   StreamSubscription<PushMessage>? _foregroundSubscription;
   StreamSubscription<PushMessage>? _openedSubscription;
@@ -93,9 +97,9 @@ class NimvelloNotify implements NotificationService {
     if (!config.enabled) return;
     // Before init(), which may deliver the tap that launched the app.
     _listenLocal();
-    await _start('Local notifications', localAdapter.init);
+    await _guard(NotificationOperation.start, localAdapter.init);
     // For an adapter whose stream only exists after init().
-    if (!_abandoned) _listenLocal();
+    if (!_abandoned) _listenLocal(report: true);
   }
 
   @override
@@ -103,7 +107,7 @@ class NimvelloNotify implements NotificationService {
     if (!config.enabled) return;
     if (initialized.value) {
       // Started without asking, and now the caller asks.
-      if (prompt && !permissionGranted.value) await requestPermission();
+      if (prompt && !permissionGranted.value) await _askPermission();
       return;
     }
     if (_starting case final running?) {
@@ -111,7 +115,7 @@ class NimvelloNotify implements NotificationService {
       final disposals = _disposals;
       await running;
       if (prompt && !asked && disposals == _disposals) {
-        if (!permissionGranted.value) await requestPermission();
+        if (!permissionGranted.value) await _askPermission();
       }
       return;
     }
@@ -126,6 +130,9 @@ class NimvelloNotify implements NotificationService {
     }
   }
 
+  Future<void> _askPermission() =>
+      _guard(NotificationOperation.permission, requestPermission);
+
   Future<void> _initialize(bool prompt) async {
     final disposals = _disposals;
 
@@ -135,9 +142,9 @@ class NimvelloNotify implements NotificationService {
     await adapters;
     if (disposals != _disposals) return;
     // For an adapter whose streams only exist after init().
-    _listen();
+    _listen(report: true);
 
-    await fetch();
+    await _guard(NotificationOperation.fetch, fetch);
     if (disposals != _disposals) return;
     initialized.value = true;
 
@@ -151,26 +158,64 @@ class NimvelloNotify implements NotificationService {
   Future<void> _startAdapters(bool prompt, int disposals) async {
     // A logout can come at any await, and then nothing more may be asked for.
     bool stale() => disposals != _disposals;
-    await _start('Local notifications', () async {
+    // An adapter doesn't support every platform, or isn't set up yet: go on.
+    var started = false;
+    await _guard(NotificationOperation.start, () async {
       await localAdapter.init();
-      if (prompt && !stale()) await _requestLocalPermission();
+      started = true;
     });
+    if (started && prompt && !stale()) {
+      await _guard(NotificationOperation.permission, _requestLocalPermission);
+    }
     if (stale()) return;
-    await _start('Push notifications', () async {
+    started = false;
+    await _guard(NotificationOperation.start, () async {
       await pushAdapter.init();
-      if (!prompt || stale()) return;
-      await _requestPushPermission();
-      if (!stale() && permissionGranted.value) await registerDeviceToken();
+      started = true;
     });
+    if (!started || !prompt || stale()) return;
+    await _guard(NotificationOperation.permission, _requestPushPermission);
+    if (!stale() && permissionGranted.value) {
+      await _guard(NotificationOperation.deviceToken, registerDeviceToken);
+    }
   }
 
-  /// Runs [start] and goes on without it when it fails: an adapter doesn't
-  /// support every platform, or isn't set up yet.
-  Future<void> _start(String what, Future<void> Function() start) async {
+  /// Runs work that no caller waits for, and reports what it throws. Nothing is
+  /// reported of a user who has signed out since.
+  Future<void> _guard(
+    NotificationOperation operation,
+    Future<void> Function() body,
+  ) async {
+    final disposals = _disposals;
     try {
-      await start();
-    } catch (error) {
-      debugPrint('$what did not start: $error');
+      await body();
+    } catch (error, stackTrace) {
+      if (disposals == _disposals) _report(operation, error, stackTrace);
+    }
+  }
+
+  void _report(
+    NotificationOperation operation,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    if (_abandoned) return;
+    final failure = NimvelloFailure.from(error, stackTrace);
+    // For an app that does not listen to lastFailure.
+    debugPrint('Notifications failed (${operation.name}): $error');
+    lastFailure.value = NotificationFailure(operation, failure);
+  }
+
+  /// Runs what the app asked for, and throws what fails as a
+  /// [NimvelloFailure]. An [Error] is a bug and stays one.
+  Future<T> _typed<T>(Future<T> Function() body) async {
+    try {
+      return await body();
+    } on Exception catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        NimvelloFailure.from(error, stackTrace),
+        stackTrace,
+      );
     }
   }
 
@@ -181,11 +226,12 @@ class NimvelloNotify implements NotificationService {
       return false;
     }
 
-    await _start('Local notification permission', _requestLocalPermission);
-    final granted = await _requestPushPermission();
+    // Not every platform has both: a failing local one does not stop the push.
+    await _guard(NotificationOperation.permission, _requestLocalPermission);
+    final granted = await _typed(_requestPushPermission);
     // initForUser() registers the token itself.
     if (granted && initialized.value) {
-      await _start('Push token', registerDeviceToken);
+      await _guard(NotificationOperation.deviceToken, registerDeviceToken);
     }
     return granted;
   }
@@ -208,24 +254,22 @@ class NimvelloNotify implements NotificationService {
     if (!config.enabled) return;
 
     final disposals = _disposals;
-    final token = await pushAdapter.getToken();
-    if (disposals == _disposals) await _registerToken(token);
+    await _typed(() async {
+      final token = await pushAdapter.getToken();
+      if (disposals == _disposals) await _registerToken(token);
+    });
   }
 
   Future<void> _registerToken(String? token) async {
     if (token == null || token.isEmpty) return;
 
+    // Kept when the server does not take it, so that a logout still removes it.
     pushToken.value = token;
-    try {
-      await repository.registerDeviceToken(
-        token: token,
-        provider: pushAdapter.provider,
-        platform: NimvelloPlatform.current,
-      );
-    } catch (error) {
-      // best-effort; local state still updates
-      debugPrint('The device token was not registered: $error');
-    }
+    await repository.registerDeviceToken(
+      token: token,
+      provider: pushAdapter.provider,
+      platform: NimvelloPlatform.current,
+    );
   }
 
   @override
@@ -233,14 +277,9 @@ class NimvelloNotify implements NotificationService {
     if (!config.enabled) return;
     final disposals = _disposals;
 
-    try {
-      final result = await repository.index();
-      if (disposals != _disposals) return;
-      notifications.assignAll(result);
-    } catch (error) {
-      // best-effort; local state still updates
-      debugPrint('The notifications did not load: $error');
-    }
+    final result = await _typed(repository.index);
+    if (disposals != _disposals) return;
+    notifications.assignAll(result);
     _recalculateUnread();
   }
 
@@ -248,14 +287,16 @@ class NimvelloNotify implements NotificationService {
   Future<void> markAsRead(String id) async {
     if (!config.enabled) return;
 
-    await _markRead((item) => item.id == id, () => repository.markAsRead(id));
+    await _typed(
+      () => _markRead((item) => item.id == id, () => repository.markAsRead(id)),
+    );
   }
 
   @override
   Future<void> markAllAsRead() async {
     if (!config.enabled) return;
 
-    await _markRead((_) => true, repository.markAllAsRead);
+    await _typed(() => _markRead((_) => true, repository.markAllAsRead));
   }
 
   Future<void> _markRead(
@@ -276,15 +317,16 @@ class NimvelloNotify implements NotificationService {
 
     try {
       await send();
-    } catch (error) {
-      debugPrint('Notifications were not marked as read: $error');
-      if (disposals != _disposals) return;
+    } catch (_) {
       // An item a fetch() replaced meanwhile already shows the server's state.
-      for (var i = 0; i < notifications.length; i++) {
-        final before = unread[notifications[i]];
-        if (before != null) notifications[i] = before;
+      if (disposals == _disposals) {
+        for (var i = 0; i < notifications.length; i++) {
+          final before = unread[notifications[i]];
+          if (before != null) notifications[i] = before;
+        }
+        _recalculateUnread();
       }
-      _recalculateUnread();
+      rethrow;
     }
   }
 
@@ -306,13 +348,15 @@ class NimvelloNotify implements NotificationService {
   }) async {
     if (!config.enabled) return;
 
-    await localAdapter.show(
-      id: id,
-      title: title,
-      body: body,
-      payload: _owned(payload),
-      actions: actions,
-      silent: silent,
+    await _typed(
+      () => localAdapter.show(
+        id: id,
+        title: title,
+        body: body,
+        payload: _owned(payload),
+        actions: actions,
+        silent: silent,
+      ),
     );
     lastEvent.value = NotificationEvent(
       type: NotificationEventType.localShown,
@@ -330,12 +374,14 @@ class NimvelloNotify implements NotificationService {
   }) async {
     if (!config.enabled) return;
 
-    await localAdapter.schedule(
-      id: id,
-      title: title,
-      body: body,
-      dateTime: dateTime,
-      payload: _owned(payload),
+    await _typed(
+      () => localAdapter.schedule(
+        id: id,
+        title: title,
+        body: body,
+        dateTime: dateTime,
+        payload: _owned(payload),
+      ),
     );
     lastEvent.value = NotificationEvent(
       type: NotificationEventType.localScheduled,
@@ -352,12 +398,12 @@ class NimvelloNotify implements NotificationService {
 
   @override
   Future<void> cancelLocal(String id) {
-    return localAdapter.cancel(id);
+    return _typed(() => localAdapter.cancel(id));
   }
 
   @override
   Future<void> cancelAllLocal() {
-    return localAdapter.cancelAll();
+    return _typed(localAdapter.cancelAll);
   }
 
   @override
@@ -419,7 +465,12 @@ class NimvelloNotify implements NotificationService {
 
   Future<void> _markTapped(NotificationPayload notification) async {
     // A local notification of the app has none.
-    if (notification.id.isNotEmpty) await markAsRead(notification.id);
+    if (notification.id.isEmpty) return;
+    // Failing to mark it does not keep the user from where the tap leads.
+    await _guard(
+      NotificationOperation.markRead,
+      () => markAsRead(notification.id),
+    );
   }
 
   bool get _hasWidgets => WidgetsBinding.instance.rootElement != null;
@@ -458,11 +509,7 @@ class NimvelloNotify implements NotificationService {
       if (open == null || disposals != _disposals) return;
       if (!ready()) return _openAfterFrame(ready, disposals);
       _pendingOpen = null;
-      try {
-        await open();
-      } catch (error) {
-        debugPrint('A notification tap was not opened: $error');
-      }
+      await _guard(NotificationOperation.tap, () async => await open());
     });
   }
 
@@ -491,27 +538,27 @@ class NimvelloNotify implements NotificationService {
     _startingAdapters = null;
     // Let a start in flight finish, so that it cannot undo the teardown below.
     // It may wait for a permission dialog, so not for long.
-    await starting?.timeout(_disposeTimeout, onTimeout: () {});
+    lastFailure.value = null;
+    await _guard(
+      NotificationOperation.signOut,
+      () async => await starting?.timeout(_disposeTimeout, onTimeout: () {}),
+    );
     // Deleting the token may announce a new one, which nobody wants.
     await _tokenSubscription?.cancel();
     _tokenSubscription = null;
+    Future<void> step(Future<void> Function() body) => _guard(
+      NotificationOperation.signOut,
+      () => body().timeout(_disposeTimeout),
+    );
     try {
       final token = pushToken.value;
-      try {
-        if (token != null && token.isNotEmpty) {
-          await repository
-              .unregisterDeviceToken(token: token)
-              .timeout(_disposeTimeout);
-        }
-      } finally {
-        // The server refuses the request when the session expired. Without its
-        // token the device still gets no more messages for this user.
-        try {
-          await pushAdapter.deleteToken().timeout(_disposeTimeout);
-        } finally {
-          await pushAdapter.dispose().timeout(_disposeTimeout);
-        }
+      if (token != null && token.isNotEmpty) {
+        await step(() => repository.unregisterDeviceToken(token: token));
       }
+      // The server refuses the request when the session expired. Without its
+      // token the device still gets no more messages for this user.
+      await step(pushAdapter.deleteToken);
+      await step(pushAdapter.dispose);
     } finally {
       await _foregroundSubscription?.cancel();
       await _openedSubscription?.cancel();
@@ -519,76 +566,111 @@ class NimvelloNotify implements NotificationService {
       _openedSubscription = null;
       // The local adapter is the device's, not the user's: its subscription
       // stays. What arrived while the session ended goes.
-      _actions.clear();
-      _heldTap = null;
-
-      notifications.clear();
-      unreadCount.value = 0;
-      permissionGranted.value = false;
-      initialized.value = false;
-      pushToken.value = null;
-      lastEvent.value = null;
+      _clearUserState();
     }
   }
 
-  void _listen() {
-    _attempt('Push messages', _listenToForegroundMessages);
-    _attempt('Push notification taps', _listenToNotificationOpenedApp);
-    _attempt('Push token changes', _listenToTokenRefresh);
-    _listenLocal();
+  @override
+  void forgetUser() {
+    _disposals++;
+    _pendingOpen = null;
+    _starting = null;
+    _startingAdapters = null;
+    _tokenSubscription?.cancel().ignore();
+    _foregroundSubscription?.cancel().ignore();
+    _openedSubscription?.cancel().ignore();
+    _tokenSubscription = null;
+    _foregroundSubscription = null;
+    _openedSubscription = null;
+    lastFailure.value = null;
+    _clearUserState();
   }
 
-  void _listenLocal() =>
-      _attempt('Local notification taps', _listenToLocalActivations);
+  void _clearUserState() {
+    _actions.clear();
+    _heldTap = null;
+    notifications.clear();
+    unreadCount.value = 0;
+    permissionGranted.value = false;
+    initialized.value = false;
+    pushToken.value = null;
+    lastEvent.value = null;
+  }
 
-  // A getter that needs init() throws the first time; listen to it later.
-  void _attempt(String what, void Function() listen) {
+  void _listen({bool report = false}) {
+    _attempt(_listenToForegroundMessages, report: report);
+    _attempt(_listenToNotificationOpenedApp, report: report);
+    _attempt(_listenToTokenRefresh, report: report);
+    _listenLocal(report: report);
+  }
+
+  void _listenLocal({bool report = false}) =>
+      _attempt(_listenToLocalActivations, report: report);
+
+  // A getter that needs init() throws before it; only a failure after init(),
+  // when [report] is set, is one.
+  void _attempt(void Function() listen, {required bool report}) {
     try {
       listen();
-    } catch (error) {
-      debugPrint('$what are not available: $error');
+    } catch (error, stackTrace) {
+      if (report) _report(NotificationOperation.listen, error, stackTrace);
     }
   }
 
+  void _streamFailed(Object error, StackTrace stackTrace) =>
+      _report(NotificationOperation.listen, error, stackTrace);
+
   void _listenToForegroundMessages() {
-    _foregroundSubscription ??= pushAdapter.onMessage.listen((message) async {
-      final notification = AppNotification.fromPushMessage(message);
-      lastEvent.value = NotificationEvent(
-        type: NotificationEventType.foregroundMessage,
-        notification: notification,
-        message: message,
-        data: message.data,
-      );
+    _foregroundSubscription ??= pushAdapter.onMessage.listen(
+      (message) => _guard(
+        NotificationOperation.foregroundMessage,
+        () => _receive(message),
+      ),
+      onError: _streamFailed,
+    );
+  }
 
-      if (!canHandleNotification(notification)) return;
+  Future<void> _receive(PushMessage message) async {
+    final notification = AppNotification.fromPushMessage(message);
+    lastEvent.value = NotificationEvent(
+      type: NotificationEventType.foregroundMessage,
+      notification: notification,
+      message: message,
+      data: message.data,
+    );
 
-      if (config.showForegroundRemoteAsLocal) {
-        await showLocal(
+    if (!canHandleNotification(notification)) return;
+
+    if (config.showForegroundRemoteAsLocal) {
+      await _guard(
+        NotificationOperation.foregroundMessage,
+        () => showLocal(
           title: notification.title,
           body: notification.body,
           payload: _tapPayload(notification),
-        );
-      }
+        ),
+      );
+    }
 
-      if (config.syncInAppNotificationsAfterPush) {
-        await fetch();
-      }
-    });
+    if (config.syncInAppNotificationsAfterPush) {
+      await _guard(NotificationOperation.fetch, fetch);
+    }
   }
 
   void _listenToNotificationOpenedApp() {
-    _openedSubscription ??= pushAdapter.onMessageOpenedApp.listen((
-      message,
-    ) async {
-      final notification = AppNotification.fromPushMessage(message);
-      lastEvent.value = NotificationEvent(
-        type: NotificationEventType.openedApp,
-        notification: notification,
-        message: message,
-        data: message.data,
-      );
-      await handleTap(notification);
-    });
+    _openedSubscription ??= pushAdapter.onMessageOpenedApp.listen(
+      (message) => _guard(NotificationOperation.tap, () async {
+        final notification = AppNotification.fromPushMessage(message);
+        lastEvent.value = NotificationEvent(
+          type: NotificationEventType.openedApp,
+          notification: notification,
+          message: message,
+          data: message.data,
+        );
+        await handleTap(notification);
+      }),
+      onError: _streamFailed,
+    );
   }
 
   /// What a tap on the local copy of a push message needs to route like a tap
@@ -603,20 +685,30 @@ class NimvelloNotify implements NotificationService {
 
   void _listenToTokenRefresh() {
     if (pushAdapter case final PushTokenRefreshSource source) {
-      _tokenSubscription ??= source.onTokenRefresh.listen((token) async {
-        // Without the permission no token was registered to replace.
-        if (permissionGranted.value) await _registerToken(token);
-      }, onError: (Object error) => debugPrint('No new device token: $error'));
+      _tokenSubscription ??= source.onTokenRefresh.listen(
+        (token) => _guard(NotificationOperation.deviceToken, () async {
+          // Without the permission no token was registered to replace.
+          if (permissionGranted.value) await _registerToken(token);
+        }),
+        onError: (Object error, StackTrace stackTrace) =>
+            _report(NotificationOperation.deviceToken, error, stackTrace),
+      );
     }
   }
 
   void _listenToLocalActivations() {
     if (localAdapter case final LocalNotificationActivationSource source) {
-      _localSubscription ??= source.activations.listen(_openLocal);
+      _localSubscription ??= source.activations.listen(
+        _openLocal,
+        onError: _streamFailed,
+      );
     }
   }
 
-  Future<void> _openLocal(LocalNotificationActivation activation) async {
+  Future<void> _openLocal(LocalNotificationActivation activation) =>
+      _guard(NotificationOperation.tap, () => _route(activation));
+
+  Future<void> _route(LocalNotificationActivation activation) async {
     // An action does something, so localActions checks who it belongs to.
     if (activation.actionId != null) {
       _actions.add(activation, retain: true);

@@ -55,7 +55,9 @@ await Nimvello.boot(
   config: NimvelloConfig(
     appName: 'My App',
     apiBaseUrl: 'https://api.example.com',
-    errorFormatter: (error) => error.toString().replaceFirst('Exception: ', ''),
+    // Optional: replace the translated text of some failures.
+    errorFormatter: (failure) =>
+        failure is NetworkFailure ? 'You seem to be offline.' : null,
     auth: AuthConfig(
       loginEndpoint: '/auth/login',
       logoutEndpoint: '/auth/logout',
@@ -89,8 +91,8 @@ For tests, `await Nimvello.testBoot()` resets the service locator and uses
 a `FakeStorage`, no-op feedback and disabled notifications by default. Pass
 `config`, `locales`, `storage`, `feedback`, `nav`, `api` or `plugins` to customize it, and call
 `await Nimvello.reset()` during teardown. `Nimvello.actingAs(user)` signs a user
-in without a request. Controllers expose `errorMessage` as
-null when their reactive `error` is empty.
+in without a request. A controller's `errorMessage` is `null` until one of its
+runs fails.
 
 ---
 

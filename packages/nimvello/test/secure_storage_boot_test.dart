@@ -33,6 +33,7 @@ void main() {
     (Nimvello.api as NimvelloApiService).dio.httpClientAdapter = server;
     Get.find<LifecycleRegistry>().register(
       LogoutHook(
+        id: 'test',
         onBeforeLogout: () async => hooks.add('before'),
         onLogoutDisposeHook: () async => hooks.add('dispose'),
       ),
@@ -69,7 +70,7 @@ void main() {
     expect(keyring.reads, reads);
   });
 
-  test('a keyring locked mid-run fails only the session requests', () async {
+  test('a keyring locked mid-run leaves the session its token', () async {
     await boot();
     await Nimvello.login({'email': 'ada@test'});
     keyring.locked = true;
@@ -77,36 +78,11 @@ void main() {
     server.sent.clear();
 
     await Nimvello.api.post<Object?>('/password/reset', userScoped: false);
-    expect(server.sent, [('/password/reset', null)]);
+    await Nimvello.api.get<Object?>('/posts');
+
+    expect(server.sent, [('/password/reset', null), ('/posts', 'Bearer ada')]);
     expect(keyring.reads, reads);
     expect(Nimvello.auth.secureStorageError.value, isNull);
-
-    await expectLater(
-      Nimvello.api.get<Object?>('/posts'),
-      throwsA(
-        isA<ApiException>().having(
-          (e) => e.cause,
-          'cause',
-          isA<SecureStorageException>(),
-        ),
-      ),
-    );
-    expect(
-      Nimvello.auth.secureStorageError.value?.operation,
-      SecureStorageOperation.read,
-    );
-
-    // The sign-in reaches the server, and only storing it fails.
-    await expectLater(
-      Nimvello.login({'email': 'ada@test'}),
-      throwsA(isA<SecureStorageException>()),
-    );
-    expect(server.sent.map((request) => request.$1), contains('/auth/login'));
-    expect(Nimvello.auth.check, isTrue);
-
-    keyring.locked = false;
-    await Nimvello.api.get<Object?>('/posts');
-    expect(server.sent.last, ('/posts', 'Bearer ada'));
   });
 
   test('somebody else signing in ends what the stored user left', () async {
@@ -120,7 +96,7 @@ void main() {
 
     expect(hooks, ['before', 'dispose']);
     expect(Nimvello.user?.toJson()['id'], 8);
-    expect(Nimvello.storage.getJson('velora.auth.user')?['id'], 8);
+    expect(storedUser()?['id'], 8);
   });
 
   test('the stored user signing in again keeps what is theirs', () async {
@@ -151,6 +127,11 @@ void main() {
     expect(Nimvello.storage.getJson('velora.auth.user')?['id'], 7);
   });
 }
+
+/// The user of the session record.
+Map<String, dynamic>? storedUser() =>
+    Nimvello.storage.getJson('nimvello.auth.session')?['user']
+        as Map<String, dynamic>?;
 
 /// The platform's secure storage, which can be locked.
 class _Keyring {

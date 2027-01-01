@@ -21,6 +21,7 @@ export 'src/localization/localization.dart' show NimvelloTrans;
 export 'package:nimvello_http/nimvello_http.dart';
 export 'package:nimvello_notifications/nimvello_notifications.dart';
 
+export 'src/notifications/notification_failure.dart';
 export 'src/notifications/notification_remote_datasource.dart';
 export 'src/notifications/notification_repository.dart';
 export 'src/notifications/notification_service.dart';
@@ -33,5 +34,6 @@ export 'package:nimvello_storage/nimvello_storage.dart';
 
 export 'src/support/paginated_data.dart';
 export 'src/validation/controller.dart';
+export 'src/validation/failure_message.dart';
 export 'src/validation/form_controller.dart';
 export 'src/validation/validator.dart';

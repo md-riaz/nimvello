@@ -14,7 +14,7 @@ import 'api_response.dart';
 /// read (a `parser` threw).
 ///
 /// A request belongs to the signed-in user unless it passes `userScoped:
-/// false`, as a login does. Such a request is sent without the stored token and
+/// false`, as a login does. Such a request is sent without the session's token and
 /// survives [cancelUserScope].
 abstract interface class ApiClient {
   Future<ApiResponse<T>> get<T>(
@@ -73,7 +73,7 @@ abstract interface class ApiClient {
   });
 
   /// Sends a POST outside the user scope and cancels it after [limit]. With a
-  /// [token], that one is sent instead of the stored one. A sign-out uses it.
+  /// [token], that one is sent. A sign-out uses it.
   Future<void> postWithin(Duration limit, String path, {String? token});
 
   /// Cancels the requests of the signed-in user that still run.
@@ -82,9 +82,4 @@ abstract interface class ApiClient {
   /// Runs [interceptor] on the requests from now on. Adding one that the client
   /// already has does nothing.
   void addInterceptor(ApiInterceptor interceptor);
-
-  /// Called with the token of a user-scoped request that the server answered
-  /// with a 401. Completes with whether the session is over, which becomes
-  /// `ApiException.sessionEnded`. `AuthService` sets it.
-  abstract Future<bool> Function(String token)? onUnauthorized;
 }

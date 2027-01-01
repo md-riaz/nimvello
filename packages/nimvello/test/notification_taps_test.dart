@@ -376,11 +376,11 @@ void main() {
     );
     await notify.fetch();
 
-    await notify.markAsRead('1');
+    await expectLater(notify.markAsRead('1'), throwsA(isA<NetworkFailure>()));
     expect(notify.notifications.single.isUnread, isTrue);
     expect(notify.unreadCount.value, 1);
 
-    await notify.markAllAsRead();
+    await expectLater(notify.markAllAsRead(), throwsA(isA<NetworkFailure>()));
     expect(notify.notifications.single.isUnread, isTrue);
     expect(notify.unreadCount.value, 1);
   });
@@ -484,8 +484,9 @@ class _FailingReadRepository extends FakeNotificationRepository {
   _FailingReadRepository(super.initialItems);
 
   @override
-  Future<void> markAsRead(String id) async => throw StateError('offline');
+  Future<void> markAsRead(String id) async =>
+      throw const NetworkFailure('offline');
 
   @override
-  Future<void> markAllAsRead() async => throw StateError('offline');
+  Future<void> markAllAsRead() async => throw const NetworkFailure('offline');
 }

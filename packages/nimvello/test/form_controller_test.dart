@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
@@ -100,7 +102,7 @@ void main() {
     expect(under('email', 'Already taken.'), findsOneWidget);
     expect(find.text('Already taken.'), findsOneWidget);
     expect(find.text('This field is required.'), findsNothing);
-    expect(feedback.errors, ['The given data was invalid.']);
+    expect(feedback.errors, ['Please check the information you entered.']);
 
     controller.refusal = {};
     await save();
@@ -126,11 +128,35 @@ void main() {
     );
     expect(controller.firstError('name'), isNull);
     expect(controller.firstError('email'), 'Already taken.');
-    expect(controller.error.value, 'Invalid.');
+    expect(controller.failure, isA<ValidationFailure>());
 
     await controller.run<void>(() async {});
     expect(controller.errors, isEmpty);
     expect(controller.validateForm(), isFalse);
+  });
+
+  test('a run that succeeds keeps the field errors of one beside it', () async {
+    final controller = _SignUpController();
+    final first = Completer<void>();
+    final second = Completer<void>();
+    final failing = controller.run(() => first.future, reportError: false);
+    final succeeding = controller.run(() => second.future);
+
+    first.completeError(
+      const ApiException(
+        message: 'Invalid.',
+        statusCode: 422,
+        errors: {
+          'email': ['Already taken.'],
+        },
+      ),
+    );
+    await failing;
+    second.complete();
+    await succeeding;
+
+    expect(controller.firstError('email'), 'Already taken.');
+    expect(controller.failure, isA<ValidationFailure>());
   });
 
   test('rules() fits fields of any type', () {

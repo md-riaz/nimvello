@@ -23,7 +23,7 @@ The short version:
 
 Key patterns enforced in the demo (`examples/claude_clone/`):
 - Feature flags registered once in `main()`, not in controllers.
-- All mutation methods guard local-state updates with `if (error.value.isNotEmpty) return;` after `await run(...)`.
+- All mutation methods guard local-state updates on the `Result` of the call: `if (await run(...) case Failed()) return;`.
 - Optimistic updates roll back on failure.
 - `loadEarlier` preserves scroll position via `maxScrollExtent` delta jump.
 
@@ -94,7 +94,7 @@ Flagged by the `ever_in_widget_build` lint rule.
 ```dart
 // WRONG: new listener added on every rebuild → memory leak + duplicate callbacks
 Widget build(BuildContext context) {
-  ever(controller.error, (v) => showSnackbar(v)); // BUG
+  ever(controller.items, (v) => showCount(v.length)); // BUG
   return ...;
 }
 
@@ -102,7 +102,7 @@ Widget build(BuildContext context) {
 @override
 void onInit() {
   super.onInit();
-  ever(error, (v) { if ((v as String).isNotEmpty) Nimvello.feedback.error(v); });
+  ever(items, (v) { if (v.isEmpty) Nimvello.feedback.success('All done'); });
 }
 ```
 
@@ -122,15 +122,15 @@ const Text('Static text')
 
 ### Anti-pattern 5 — optimistic update not rolled back on error
 
-Every mutation that does a local-state optimistic update must restore it if
-`error.value.isNotEmpty` after `await run(...)`:
+Every mutation that does a local-state optimistic update must restore it when
+`run()` returns a `Failed`:
 
 ```dart
 Future<void> toggleStar() async {
   final prev = conversation.value.isStarred;
   conversation.value = conversation.value.copyWith(isStarred: !prev); // optimistic
-  await run(() async { /* API call */ });
-  if (error.value.isNotEmpty) {
+  final result = await run(() async { /* API call */ });
+  if (result case Failed()) {
     conversation.value = conversation.value.copyWith(isStarred: prev); // rollback
   }
 }

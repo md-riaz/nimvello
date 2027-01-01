@@ -827,7 +827,7 @@ void main() {
         );
         expect(NimvelloOffline.queue.pending, isNotEmpty);
 
-        await lifecycle.beforeLogout();
+        await lifecycle.cleanup().beforeLogout();
         expect(NimvelloOffline.queue.pending, isEmpty);
       },
     );
@@ -1022,13 +1022,11 @@ Future<NimvelloApiService> _apiService(
   FutureOr<ResponseBody> Function(RequestOptions options) handler,
 ) async {
   SharedPreferences.setMockInitialValues({});
-  final storage = await StorageService().init();
   final api = NimvelloApiService(
     config: const NimvelloConfig(
       appName: 'Test',
       apiBaseUrl: 'https://example.test',
     ),
-    storage: storage,
   );
   api.dio.httpClientAdapter = _FakeAdapter(handler);
   return api;

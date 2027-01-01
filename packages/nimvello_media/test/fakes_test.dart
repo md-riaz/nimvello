@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 import 'package:nimvello_media/nimvello_media.dart';
 import 'package:nimvello_media/testing.dart';
 
@@ -30,6 +31,28 @@ void main() {
     ]);
   });
 
+  test('a failed upload keeps why it failed', () async {
+    const offline = _Offline();
+    final controller = _Controller(FakeMediaPicker(picks: [file]));
+    controller.uploadAdapter.failure = offline;
+    await controller.showAttachmentPicker();
+
+    final thrown = await controller.uploadAll().then<Object?>(
+      (_) => null,
+      onError: (Object error) => error,
+    );
+
+    final failure = controller.attachments.single.failure;
+    expect(failure, isA<NetworkFailure>());
+    expect(failure?.cause, offline);
+    expect(failure?.stackTrace, isNotNull);
+    expect(NimvelloFailure.from(thrown!), same(failure));
+
+    controller.uploadAdapter.failure = null;
+    await controller.retryAttachment(controller.attachments.single.id);
+    expect(controller.attachments.single.failure, isNull);
+  });
+
   test('each pick of the fake is its own attachment', () async {
     final controller = _Controller(FakeMediaPicker(picks: [file]));
 
@@ -59,13 +82,21 @@ void main() {
   });
 }
 
+class _Offline implements FailureSource {
+  const _Offline();
+
+  @override
+  NimvelloFailure toFailure([StackTrace? stackTrace]) =>
+      NetworkFailure(this, stackTrace);
+}
+
 class _Controller with AttachmentsMixin {
   _Controller(this.picker);
 
   final MediaPicker picker;
 
   @override
-  final UploadAdapter uploadAdapter = FakeUploadAdapter();
+  final FakeUploadAdapter uploadAdapter = FakeUploadAdapter();
 
   @override
   Future<List<MediaAttachment>?> presentAttachmentPicker(PickerConfig config) =>

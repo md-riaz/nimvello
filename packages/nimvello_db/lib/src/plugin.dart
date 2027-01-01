@@ -152,12 +152,11 @@ class NimvelloDbPlugin extends NimvelloPlugin {
         validateSqlIdentifier(table, argumentName: 'clearOnLogout');
       }
 
-      context.onBeforeLogout(() async {
+      context.onBeforeLogout(name, () async {
         // Run every clearOnLogout delete inside a single transaction: if a
         // later DELETE throws, earlier ones roll back too, rather than
-        // leaving some tables cleared and others not -- logout's caller
-        // swallows exceptions from this hook, so a partial failure here
-        // would otherwise complete "successfully" with residual data.
+        // leaving some tables cleared and others not. A hook that throws is
+        // recorded as pending and runs again.
         final clearedTables = <String>{};
         await db.db.transaction(() async {
           for (final table in clearOnLogout) {

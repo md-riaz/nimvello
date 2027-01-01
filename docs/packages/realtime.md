@@ -105,7 +105,7 @@ The backend contract is mandatory: `(scope, id)` is an idempotency key; committi
 The sender has a local session generation. `stop()` fences old callbacks, waits for already-queued sender/store work, and retains unacknowledged rows. `close()` also stops the sender and releases its subscriptions. Create a fresh sender and connection for the next authenticated session. To discard queued work during logout, clear the current scope after the sender has stopped:
 
 ```dart
-context.onBeforeLogout(() async {
+context.onBeforeLogout('realtime_outbox', () async {
   try {
     await sender.close();
     await realtimeStore.clearScope(sessionScope);

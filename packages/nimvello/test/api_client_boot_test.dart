@@ -34,7 +34,6 @@ void main() {
       'POST /auth/logout',
     ]);
     expect(api.requests.last.token, 'secret');
-    expect(api.onUnauthorized, isNotNull);
   });
 
   test('a supplied client is found by each type it has', () async {
@@ -49,7 +48,6 @@ void main() {
         appName: 'Test',
         apiBaseUrl: 'https://api.example.test',
       ),
-      storage: FakeStorage(),
     );
     await Nimvello.testBoot(api: service);
     expect(Get.find<NimvelloApiService>(), same(service));

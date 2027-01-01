@@ -25,7 +25,6 @@ Map<String, String> moduleTexts(String name, String className, String title) =>
       'ID': 'common.id',
       'Delete this record?': 'common.confirm_delete',
       'No records found.': 'common.no_records',
-      'Record not found.': 'common.record_not_found',
       title: '$name.title',
       'Create $title': '$name.create',
       'Edit $title': '$name.edit',
@@ -65,8 +64,10 @@ String translateSource(String source, Map<String, String> texts) {
   if (result == source) return source;
   const nimvello = "import 'package:nimvello/nimvello.dart'";
   if (result.contains('$nimvello;')) return result;
-  return result.contains('$nimvello show ')
-      ? result.replaceFirst('$nimvello show ', '$nimvello show NimvelloTrans, ')
+  final show = RegExp('${RegExp.escape(nimvello)}\\s+show\\s+')
+      .firstMatch(result);
+  return show != null
+      ? result.replaceRange(show.end, show.end, 'NimvelloTrans, ')
       : result.replaceFirst(
           _materialImport,
           '$_materialImport$nimvello show NimvelloTrans;\n',

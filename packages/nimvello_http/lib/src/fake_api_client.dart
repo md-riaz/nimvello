@@ -70,8 +70,8 @@ final class FakeUpload {
 /// ```
 ///
 /// A request without an answer set up throws a [StateError]. No file is read,
-/// no interceptor runs, no token is sent, and [onUnauthorized] is not called:
-/// to test a rejected token, [fail] with `sessionEnded: true`.
+/// no interceptor runs, no token is sent, and no session hears of a 401: to
+/// test a rejected token, [fail] with `sessionEnded: true`.
 class FakeApiClient implements ApiClient {
   FakeApiClient({this.responseConfig = const ResponseConfig()});
 
@@ -90,9 +90,6 @@ class FakeApiClient implements ApiClient {
   late final List<ApiInterceptor> interceptors = UnmodifiableListView(
     _interceptors,
   );
-
-  @override
-  Future<bool> Function(String token)? onUnauthorized;
 
   /// Answers every [method] request to [path] with [body], which must be JSON.
   /// A [statusCode] outside 200-299 makes the request throw, as a server's

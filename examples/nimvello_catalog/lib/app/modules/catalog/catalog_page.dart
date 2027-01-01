@@ -77,7 +77,7 @@ class CatalogPage extends GetView<CatalogController> {
               final items = controller.articles;
               if (items.isEmpty) {
                 final offline = !controller.isOnline.value;
-                final error = controller.error.value;
+                final error = controller.errorMessage;
                 return RefreshIndicator(
                   onRefresh: controller.reload,
                   child: ListView(
@@ -86,7 +86,7 @@ class CatalogPage extends GetView<CatalogController> {
                       SizedBox(
                         height: MediaQuery.sizeOf(context).height * 0.6,
                         child: Center(
-                          child: error.isNotEmpty
+                          child: error != null
                               ? Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [

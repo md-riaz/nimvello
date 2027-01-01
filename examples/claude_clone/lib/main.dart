@@ -1,3 +1,4 @@
+import 'app/modules/auth/demo_auth_driver.dart';
 import 'app/shared/app_theme_mode.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,7 @@ Future<void> main() async {
   await Nimvello.boot(
     feedback: const MaterialFeedbackPresenter(),
     plugins: [NimvelloMediaPlugin()],
+    authDriver: DemoAuthDriver(),
     config: const NimvelloConfig(
       appName: 'Claude Demo',
       // No real API needed — all data is mocked in controllers.

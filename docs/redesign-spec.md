@@ -102,10 +102,10 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 
 | WP | Goal | Done when |
 |---|---|---|
-| 3.1 | `sealed class NimvelloFailure` (network, timeout, unauthorized, validation, server, storage unavailable, unexpected) and `Result<T>` | Every exception maps to one failure; `cause` is kept for logs |
-| 3.2 | `NimvelloController.run` returns `Result<T>`; UI text is derived from the failure and translated | No raw Dio text on screen; the `error.value.isNotEmpty` pattern is gone from code, generators and `AGENTS.md`; concurrent runs do not clear each other |
-| 3.3 ∥ | Media throws typed failures; cancel stays `null`. Denied permission gets its own case | No swallowed error. A screen can tell a denied permission from another failed pick |
-| 3.4 ∥ | Notifications expose failures to the app | No `debugPrint`-only path |
+| 3.1 (done) | `sealed class NimvelloFailure` (network, timeout, unauthorized, validation, server, storage unavailable, unexpected) and `Result<T>` | Every exception maps to one failure; `cause` is kept for logs |
+| 3.2 (done) | `NimvelloController.run` returns `Result<T>`; UI text is derived from the failure and translated | No raw Dio text on screen; the `error.value.isNotEmpty` pattern is gone from code, generators and `AGENTS.md`; concurrent runs do not clear each other |
+| 3.3 (done) ∥ | Media throws typed failures; cancel stays `null`. Denied permission gets its own case | No swallowed error. A screen can tell a denied permission from another failed pick |
+| 3.4 (done) ∥ | Notifications expose failures to the app | No `debugPrint`-only path |
 
 ### Phase 4: core redesign
 
@@ -113,9 +113,9 @@ Each needs its design approved by the owner before code.
 
 | WP | Design | Invariants |
 |---|---|---|
-| 4.1 Auth session | [Design](design/auth-session.md) (approved). One machine: `SignedOut`, `SignedIn(session)`, `Ending(session)`; sign-in attempt tracked separately. It alone writes state and credentials; apps read | A closed session cannot write (`session.commit`). Every request carries its own session's credential. Sign-in over a live session is refused. No path leaves one user's data with another's session, including a failed logout hook, a stored user that fails to restore, and process death mid-switch. Token writes are serialized and owned by the session, so a slow or failed write cannot lose or bring back a token (Darwin deletes before it re-adds). Cleanup reports success or failure as a type, and a timed-out cleanup is still pending. See the [known gaps in PR #192](https://github.com/md-riaz/nimvello/pull/192) |
-| 4.2 Outbox | One database table owns queued writes and retries. `outbox.commit(local:, op:)`; HTTP retries safe reads only | Local change and queued operation share a transaction. One immutable ID per operation. FIFO per owner. A rejected write stays visible as `failed`. No flags passed between packages in `options.extra` |
-| 4.3 Runtime | One typed object behind the facade; notifications becomes a plugin (media is one since 2.8) | No `late` statics or manual undo list; `boot` failure leaves nothing registered |
+| 4.1 Auth session (done) | [Design](design/auth-session.md) (implemented). One machine: `SignedOut`, `SignedIn(session)`, `Ending(session)`; sign-in attempt tracked separately. It alone writes state and credentials; apps read | A closed session cannot write (`session.commit`). Every request carries its own session's credential. Sign-in over a live session is refused. No path leaves one user's data with another's session, including a failed logout hook, a stored user that fails to restore, and process death mid-switch. Token writes are serialized and owned by the session, so a slow or failed write cannot lose or bring back a token (Darwin deletes before it re-adds). Cleanup reports success or failure as a type, and a timed-out cleanup is still pending. See the [known gaps in PR #192](https://github.com/md-riaz/nimvello/pull/192) |
+| 4.2 Outbox | [Design](design/outbox.md) (approved). One database table owns queued writes and retries. `outbox.commit(local:, op:)`; HTTP retries safe reads only | Local change and queued operation share a transaction. One immutable ID per operation. FIFO per owner. A rejected write stays visible as `failed`. No flags passed between packages in `options.extra` |
+| 4.3 Runtime | [Design](design/runtime.md) (approved). One typed object behind the facade; notifications becomes a plugin (media is one since 2.8) | No `late` statics or manual undo list; `boot` failure leaves nothing registered |
 
 Keep from today: `AuthDriver`, `AuthSink`, link health, offline restore, time-limited logout hooks, and the behaviour in `docs/auth.md` for unavailable secure storage.
 

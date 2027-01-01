@@ -107,3 +107,5 @@ nav:
     - Roadmap: roadmap.md
     - Redesign spec: redesign-spec.md
     - Auth session design: design/auth-session.md
+    - Outbox design: design/outbox.md
+    - Runtime design: design/runtime.md

@@ -117,6 +117,8 @@ class OfflineRequestQueue extends GetxService {
     var assigned = false;
     // Without a session a stored user is still the one who made the writes.
     final auth = this.auth;
+    // Deprecated until WP 4.2 moves the queue's owner into the outbox.
+    // ignore_for_file: deprecated_member_use
     final stored =
         auth != null && auth.currentUser.value == null && auth.hasStoredUser;
     final owner = stored ? auth.storedUserId : currentOwner;
@@ -315,7 +317,7 @@ class OfflineRequestQueue extends GetxService {
             }
             if (auth!.driver.http?.endSessionOnUnauthorized ?? false) {
               // While the app boots, nothing can end the session yet.
-              if (api.onUnauthorized == null) return;
+              if (!auth!.canEndSession()) return;
               // The token was replaced meanwhile. Try once with the new one.
               if (retried != request) {
                 retried = request;

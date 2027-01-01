@@ -35,7 +35,7 @@ These categories live in `packages/nimvello/lib/src/` and are re-exported throug
 | **Permissions** | `PermissionService` | Evaluates app-defined permission and role strings (not operating-system permissions). See [Permissions](permissions.md). |
 | **Notifications** | `NotificationService`, `NimvelloNotify`, `PushAdapter`, `NotificationEvent` | Infrastructure for delivery channels; payload content is app-defined |
 | **Media / uploads** | `MediaPicker`, `MediaAttachment`, `AttachmentsMixin`, `UploadAdapter` | File-picking and upload normalization; apps plug in their own backend adapter. An optional plugin, `nimvello_media` |
-| **Controller bases** | `NimvelloController`, `NimvelloFormController` | Standardize `loading`/`error`/`run()` and form validation; no domain methods |
+| **Controller bases** | `NimvelloController`, `NimvelloFormController` | Standardize `loading`/`failure`/`run()` and form validation; no domain methods |
 
 **Framework rule:** If adding a method or field to a framework class requires knowing the name of any route, model, or endpoint specific to one app, the code does not belong in the framework.
 
@@ -147,16 +147,14 @@ Explicit rulings on cases that have been debated or are likely to come up again.
 
 ### Error guards added to all mutation methods
 
-**Problem:** `run()` swallows failures into `error.value` but early implementations updated local state (`conversation.value`, `items[idx]`) and showed success toasts unconditionally after `run()`, regardless of whether it caught an exception.
+**Problem:** `run()` does not throw, and early implementations updated local state (`conversation.value`, `items[idx]`) and showed success toasts unconditionally after `run()`, regardless of whether the call failed.
 
-**Decision:** Every mutation method checks `if (error.value.isNotEmpty) return;` immediately after `await run(...)`. Optimistic updates (e.g., `toggleStar`) roll back the local value on failure. `nav.back()` and success toasts are only emitted on confirmed success.
+**Decision:** Every mutation method checks the `Result` of `run()` before it touches local state. Optimistic updates (e.g., `toggleStar`) roll back the local value on failure. `nav.back()` and success toasts are only emitted on confirmed success.
 
 **Pattern to follow:**
 ```dart
-await run(() async {
-  await datasource.doSomething();
-});
-if (error.value.isNotEmpty) return; // ← always guard here
+final result = await run(() => datasource.doSomething());
+if (result case Failed()) return; // ← always guard here
 localState.update();
 Nimvello.feedback.success('Done');
 ```
@@ -187,7 +185,7 @@ WidgetsBinding.instance.addPostFrameCallback((_) {
 | **Endpoint path in a framework service** — adding `NimvelloApiService.getConversations()` | `NimvelloApiService` takes a path as a parameter; it does not know the API surface of any app. |
 | **Brand color in framework theme** — hardcoding a brand color in core | The app owns its palette. |
 | **Feature flag names in `Nimvello.boot()` config** | Feature *registration* happens in the app's `main()`; the framework provides the mechanism only. |
-| **Domain logic in `NimvelloController`** — adding `sendMessage()` to the base class | The base defines `run()`, `loading`, `error`. Domain behavior belongs in app controller subclasses. |
+| **Domain logic in `NimvelloController`** — adding `sendMessage()` to the base class | The base defines `run()`, `loading`, `failure`. Domain behavior belongs in app controller subclasses. |
 | **Premature framework extraction** — promoting single-app features before a second consumer exists | YAGNI: extraction has a real cost (surface area, versioning, test burden) and should be deferred. |
 | **Service registration in a controller** — calling `Nimvello.feature.register()` in `onInit()` | Registration runs exactly once, in `main()`. Controllers only read and toggle. |
 | **Hardcoded product copy in reusable UI** | Specific copy is an app decision. |

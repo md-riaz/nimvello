@@ -77,6 +77,34 @@ void main() {
     }
   });
 
+  test(
+    'a failed request through a Dio of its own is a typed failure',
+    () async {
+      for (final (status, failure) in [
+        (401, isA<UnauthorizedFailure>()),
+        (422, isA<ValidationFailure>()),
+        (null, isA<NetworkFailure>()),
+      ]) {
+        final dio = Dio()
+          ..httpClientAdapter = _JsonAdapter(
+            <String, Object?>{},
+            status: status,
+          );
+
+        await expectLater(
+          LaravelMediaAdapter(dio: dio).upload(attachment),
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.toFailure(),
+              'failure',
+              failure,
+            ),
+          ),
+        );
+      }
+    },
+  );
+
   test('throws a MediaUploadException for an answer without a URL', () async {
     final api = FakeApiClient()..reply('POST', '/api/media', <Object?>[]);
 
@@ -94,9 +122,12 @@ void main() {
 }
 
 class _JsonAdapter implements HttpClientAdapter {
-  _JsonAdapter(this.body);
+  _JsonAdapter(this.body, {this.status = 200});
 
   final Object? body;
+
+  /// `null` for a server that can't be reached.
+  final int? status;
 
   @override
   Future<ResponseBody> fetch(
@@ -105,9 +136,16 @@ class _JsonAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     await requestStream?.drain<void>();
+    final status = this.status;
+    if (status == null) {
+      throw DioException.connectionError(
+        requestOptions: options,
+        reason: 'Offline',
+      );
+    }
     return ResponseBody.fromString(
       jsonEncode(body),
-      200,
+      status,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
       },

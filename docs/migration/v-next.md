@@ -129,6 +129,9 @@ imports `package:nimvello_media/nimvello_media.dart` in the files that use it.
 | `package:nimvello/testing.dart` exports `FakeMediaPicker`, `FakeUploadAdapter`, `MediaPickRequest` | Import `package:nimvello_media/testing.dart` |
 | A failed pick returns `null` or `[]` | It throws a `MediaPickerException`; catch it where the pick starts, such as around `showAttachmentPicker`. A cancelled pick is still `null` or `[]` |
 | `MediaService(rethrowErrors: true)`, then `on PlatformException` | `MediaService()`, then `on MediaPickerException`; the platform's error is its `cause` |
+| A denied permission looks like any other failed pick | It throws `MediaPermissionDeniedException`, a subclass of `MediaPickerException`; catch it first |
+| `MediaAttachment.errorMessage`, the text of what was thrown | `MediaAttachment.failure`, a `NimvelloFailure`: show `failure.message`, log `failure.cause` |
+| `copyWith(errorMessage: ...)` | `copyWith(failure: ...)` |
 | `uploadAll` throws `StateError` | It throws `MediaUploadException` |
 | `LaravelMediaAdapter` throws a plain `Exception` for an answer without a URL | It throws a `MediaUploadException` |
 | `AttachmentsMixin` without an `uploadAdapter` uploads to `MockUploadAdapter` | Implement `uploadAdapter`. In tests, use `FakeUploadAdapter` from `testing.dart` |
@@ -165,7 +168,7 @@ Update your dependency to `nimvello_flutter_ui` and import `package:nimvello_flu
 
 To keep the old map: `(await api.upload(path, filePath: p, parser: (v) => Map<String, dynamic>.from(v as Map))).data!`.
 
-`LaravelMediaAdapter` reads the record from the top level of the answer when that has a URL, else from under `data`; in the second case `UploadResult.meta` is that record and not the whole body. A request that fails is an `ApiException` as before (a `DioException` when you pass your own `dio:`); see [Media](#media) for an answer without a URL.
+`LaravelMediaAdapter` reads the record from the top level of the answer when that has a URL, else from under `data`; in the second case `UploadResult.meta` is that record and not the whole body. A request that fails is an `ApiException`, also when you pass your own `dio:`, which used to throw its `DioException`: catch `ApiException` there too; see [Media](#media) for an answer without a URL.
 
 `addInterceptor` ignores an interceptor that the client already has.
 
@@ -220,6 +223,19 @@ The members that an app uses on `Nimvello.notify` are unchanged: the observable 
 | `Nimvello.notify.repository`, `pushAdapter`, `localAdapter`, `auth`, `feature`, `permission`, `nav`, `config`, `onNotificationTap` | Keep your own reference to what you passed to `boot`, or use the facade (`Nimvello.auth`, `Nimvello.feature`, ...) |
 
 `Nimvello.boot(notify:)` replaces the service. Tests can pass a `FakeNotificationService`, see [Testing notifications](../notifications.md#testing).
+
+## Notification failures
+
+Failures of notifications were only printed. See [Failures](../notifications.md#failures).
+
+| Before | After |
+|---|---|
+| `await Nimvello.notify.fetch()` completes when the load fails | It throws a `NimvelloFailure`. Call it in `run()`, or catch it. The same goes for `markAsRead`, `markAllAsRead` and `registerDeviceToken` |
+| `requestPermission`, `showLocal`, `scheduleLocal`, `cancelLocal` and `cancelAllLocal` throw the plugin's error | They throw a `NimvelloFailure` with it as the `cause`. An `Error` is thrown as it is |
+| `disposeForUser` of a `NimvelloNotify` throws when the server or the adapter fails | It completes; the failure is in `lastFailure` |
+| `implements NotificationService` | Add `Rxn<NotificationFailure> get lastFailure` |
+| An answer of the notifications endpoint that is not a list, or holds something else than objects, loads an empty or shorter list | It is a failure. Answer a list, or an object with it under `data` or `notifications` |
+| `NotificationsPage` from `nimvello make:notifications` | It keeps working, but a failed load or mark is then an unhandled error: run `nimvello make:notifications --force`, or catch it in your page |
 
 ## Local notifications
 
@@ -279,3 +295,114 @@ Fakes are exported only by the `testing.dart` library of their package. Add the 
 | `InMemoryLocalNotificationAdapter` in app code, to show nothing | `const NoopLocalNotificationAdapter()` | `package:nimvello_notifications/nimvello_notifications.dart` or `package:nimvello/nimvello.dart` |
 
 `Nimvello.boot` without a local notification adapter now uses `NoopLocalNotificationAdapter`. It records nothing, so a test that reads `shown` or `scheduled` passes `localAdapter: FakeLocalNotificationAdapter()`. It also accepts a payload that cannot be stored as JSON, which the old default rejected; a device adapter and the fake reject it.
+
+## Typed failures
+
+`NimvelloFailure` and `Result<T>` are in `nimvello_core`; see [Failures and results](../packages/core.md#failures-and-results). Nothing that an app calls throws or returns something else than before.
+
+| Before | After |
+|---|---|
+| `implements ApiException` | Add `toFailure` and `isTimeout` |
+| A class of your own named `Result`, `Success`, `Failed`, `FailureSource` or like a failure case, such as `NetworkFailure` | Your own declaration wins over the import. Where two imports clash, add `hide` to one of them or use a prefix |
+
+## Controller failures
+
+| Before | After |
+|---|---|
+| `T? value = await run(task)` | `switch (await run(task)) { case Success(:final value): ... case Failed(:final failure): ... }` |
+| `await run(task); if (error.value.isNotEmpty) return;` | `if (await run(task) case Failed()) return;` |
+| `controller.error` (`RxString`) | `controller.failure`, or `controller.errorMessage` for the text; read either in an `Obx` |
+| `ever(error, ...)` | Act on the `Result` of the run |
+| `error.value = e.toString()` | Do the work inside `run()` |
+| `clearError()` | `clearFailure()` |
+| `run(rethrowError: true)` | Read `Failed.failure`; its `cause` is what was thrown |
+| `errorFormatter: (Object error) => String` | `errorFormatter: (NimvelloFailure failure) => String?`, `null` for the default text |
+
+The text on screen no longer holds the exception, nor the server's `message`. To keep the server's words for a refusal:
+
+```dart
+errorFormatter: (failure) => switch (failure) {
+  ValidationFailure(cause: ApiException(:final message)) => message,
+  _ => null,
+},
+```
+
+Translate the other texts with the keys under `failure.` in `lang/<locale>.json`. The field messages of a 422 still show under the fields of a `NimvelloFormController`, when the status is below 500. `ApiException.message` can hold the text of Dio, so show `error.toFailure().message` where you showed it, as in `NimvelloOfflinePlugin(onRejected:)`.
+
+Pages generated earlier call the old members: change them as above. A new `make:module` returns `Result<T>` from the controller and no longer adds `common.record_not_found` to `lang/`.
+
+`make:module <name> --form` on a small module made earlier keeps its controller, and stops without writing anything until `show`, `create` and `updateRecord` return `Future<Result<...>>`, as the new form page needs.
+
+## Auth session storage
+
+| Before | Now |
+|---|---|
+| The token in `storage.getToken()`, the user in the preference `velora.auth.user` | One record under `nimvello.auth.session` and a secret per session revision under `nimvello.auth.secret.<id>.<revision>.<random>`. Moved at the first start; see [What is stored](../auth.md#what-is-stored) |
+| `storage.getToken()` to read the session's token | `Nimvello.auth.token()`; `AuthService.storedSecret(storage)` without a booted app |
+| Your own client with `readToken: storage.getToken`, or a `NimvelloApiService` without `readToken` | `session: () => Nimvello.auth.requestSession()`, see [Request sessions](#request-sessions). The old slot stays empty |
+| `AuthService(tokenStore: store)` and `auth.tokenStore` | `AuthService(secretStore: store)`. `store` implements `SessionSecretStore`; when it is a `TokenStore` too, its token is moved. Without that, users sign in again |
+| `actingAs(user)` sent the token that was in the storage | Pass it: `Nimvello.actingAs(user, token: 'test-token')` |
+| A stored user whose session the driver refused was dropped | Their id stays as the owner of the data: `hasStoredUser` is `true`, and the logout hooks run before somebody else signs in |
+| `hasStoredUser` and `storedUserId` read the storage | They are known once `init()` has run, and deprecated: they are removed with the outbox of `nimvello_offline` |
+| `storage.clear()` removed the stored user | On Linux and Windows the record is a file of its own and stays. Call `logout()` to end a session |
+
+Rolling an app back to an earlier version signs the user out there: it finds nothing of the session. If somebody else signs in there and the app is updated again, it starts signed out, and the logout hooks run before anybody signs in.
+
+Tests that seeded `velora.auth.user` and `setToken` still work, as the data is moved. Assertions on those keys read nothing anymore.
+
+## Auth sessions
+
+| Before | Now |
+|---|---|
+| `login`, `signIn` or `answer` while somebody is signed in replaced the session | They throw `AlreadySignedInException` and the driver is not called. `await logout()` first. A logout that fails because secure storage refuses to delete has still signed out |
+| `logout()` cleared at once although a session write was under way | It waits for the write |
+| `me()` without a session could sign in the user that the driver loaded | It returns `null` |
+| Code that ran a logout of its own set `auth.state` | A `LogoutHandler` only calls `remoteLogout` and `clearSession`; the service sets `state` |
+| `actingAs` wrote `currentUser` and `state` | It opens a session. Tests that set `currentUser.value` themselves don't, so `session` stays `SignedOut`; use `Nimvello.actingAs` |
+
+Treat `currentUser` and `state` as read only: `session` does not follow a value that you set.
+
+`Session`, `SignedIn`, `SignedOut`, `Ending`, `SignInAttempt`, `NoAttempt`, `Attempting`, `Challenged` and `SessionHandle` are new exports. Where one clashes with a name of your own, add `hide` to the import.
+
+## Logout cleanup results
+
+| Before | Now |
+|---|---|
+| `class Cache extends GetxService with LogoutAwareDefaults` | Add `@override String get id => 'cache';`. Keep the id in later versions |
+| `LogoutHook(onBeforeLogout: ...)` | `LogoutHook(id: 'drafts', onBeforeLogout: ...)` |
+| `context.onBeforeLogout(hook)` | `context.onBeforeLogout(name, hook)` |
+| Registering two participants that do the same | Give each its own id: a taken id throws an `ArgumentError` |
+| `lifecycle.beforeLogout()` and the other phases | `final run = lifecycle.cleanup(); await run.beforeLogout(); ...; run.finish()` |
+| `Future<void> logout()` | `Future<CleanupResult> logout()`. `await logout()` still compiles; a subclass or fake that overrides it returns a result |
+| A hook that failed did not stop the next user's sign-in | It throws `CleanupPendingException` until the hook returns, see [When a cleanup does not finish](../auth.md#when-a-cleanup-does-not-finish) |
+| `AuthService(onUserReplaced: ...)` | Attach a `LogoutHandler`; its `clean` runs instead |
+| `LogoutHandler.run(remoteLogout:, clearSession:)` | It also gets `pending` and `onRecovered`, returns a `CleanupResult`, and `clean` is new. `clearSession` no longer throws: `logout()` does, afterwards |
+
+A hook must be safe to run twice.
+
+`CleanupResult`, `Clean`, `Pending` and `LogoutCleanup` are new exports. Where one clashes with a name of your own, add `hide` to the import.
+
+## Replaced sessions and shared stores
+
+| Before | Now |
+|---|---|
+| A class of your own that implements `LogoutHandler` | Implement `leave`: leave the user's pages and forget what is in memory, without logout hooks, see [A replaced session](../auth.md#a-replaced-session) |
+| A class of your own that implements `NimvelloStorage` | Implement `fetchString`: the stored string now, also from another isolate, without changing what `get` answers |
+| A class of your own that implements `NotificationService` | Implement `forgetUser`: clear the user's state in memory and keep the device token |
+| A `SessionRecordStore` of your own that answers from a cache | `read` answers what is stored now |
+| `SharedPreferences.setPrefix('x.')` | Also pass `StorageService(preferencesPrefix: 'x.')` to `boot(storage:)` |
+| `await auth.logout()` in a logout hook gave the result of the run | It is answered at once with `Pending`; the caller of the run gets its result |
+
+## Request sessions
+
+| Before | Now |
+|---|---|
+| `ApiHttpClient(readToken: read)` | `ApiHttpClient(session: () => session)`, where `session` implements `RequestSession`; see [Session](../packages/http.md#session) |
+| `NimvelloApiService(config: c, storage: s)` | `NimvelloApiService(config: c, session: () => Nimvello.auth.requestSession())` |
+| `api.onUnauthorized = ...` | `RequestSession.reject`. A `FakeApiClient` has no such member either |
+| A class of your own that implements `ApiClient` | Remove `onUnauthorized` |
+| A request made before a logout and sent after it went out without a token | It fails with `sessionEnded` |
+| The token was read from storage for each request | It is kept in memory. A token written to storage from outside is not seen; an interceptor that refreshes hands it to the driver's `AuthSink.update` |
+| A token that another isolate stored was sent at once | One request fails with a 401, and the next one carries it |
+| A locked keyring failed the requests of the session | They are sent with the token in memory |
+| A late 401 of an earlier session had `sessionEnded` false | It is `true` |

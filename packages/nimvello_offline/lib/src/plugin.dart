@@ -40,7 +40,7 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
   /// 422. The write is dropped, so tell the user:
   ///
   /// ```dart
-  /// onRejected: (request, error) => Nimvello.feedback.error(error.message),
+  /// onRejected: (request, error) => Nimvello.feedback.error(error.toFailure().message),
   /// ```
   final void Function(OfflineRequest request, ApiException error)? onRejected;
 
@@ -103,7 +103,7 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
 
     connectivity.onOnline(() => queue.flush());
 
-    context.onBeforeLogout(() async {
+    context.onBeforeLogout(name, () async {
       // Nobody chose to leave when the session expired.
       await (session?.sessionExpired ?? false
           ? queue.keepForNextLogin()

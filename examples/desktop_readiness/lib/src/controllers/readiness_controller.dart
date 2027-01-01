@@ -165,7 +165,7 @@ class ReadinessController extends NimvelloController {
     final title = wizardTitle.value.trim();
     if (itemId == null || title.isEmpty) return;
 
-    await run(() async {
+    final result = await run(() async {
       final saved = await store.enqueueMutation(
         itemId: itemId,
         title: title,
@@ -174,7 +174,7 @@ class ReadinessController extends NimvelloController {
       selectedItem.value = saved;
       await coordinator.reconcileAndFlush();
     }, reportError: false);
-    if (error.value.isNotEmpty) return;
+    if (result case Failed()) return;
 
     wizardStep.value = 0;
     wizardItemId.value = null;
@@ -185,14 +185,12 @@ class ReadinessController extends NimvelloController {
       await store.resolveConflictKeepLocal(itemId);
       await coordinator.reconcileAndFlush();
     }, reportError: false);
-    if (error.value.isNotEmpty) return;
   }
 
   Future<void> resolveConflictAcceptServer(String itemId) async {
     await run(() async {
       await store.resolveConflictAcceptServer(itemId);
     }, reportError: false);
-    if (error.value.isNotEmpty) return;
   }
 
   Future<void> retrySyncNow() async {

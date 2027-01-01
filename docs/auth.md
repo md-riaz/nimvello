@@ -41,16 +41,18 @@ Pass credentials to `Nimvello.auth.login()`. It POSTs to your login endpoint, an
 ```dart
 class LoginController extends NimvelloController {
   Future<void> submit(String email, String password) async {
-    await run(() async {
-      await Nimvello.auth.login({'email': email, 'password': password});
-    });
-    if (error.value.isNotEmpty) return; // UI shows error.value reactively
+    final result = await run(
+      () => Nimvello.auth.login({'email': email, 'password': password}),
+    );
+    if (result case Failed()) return; // already reported
     Nimvello.nav.offAll('/home');
   }
 }
 ```
 
-`run()` catches exceptions and writes them to `error.value` — your login form reads `controller.error` reactively and displays the message without any try/catch in the controller.
+Signing in is for a guest. While somebody is signed in, `login()`, `signIn()` and `answer()` throw an `AlreadySignedInException` without calling the driver: call `logout()` first.
+
+`run()` catches exceptions. It reports the failure through `Nimvello.feedback`, and a login form that shows it in place reads `controller.errorMessage` in an `Obx`. See [Controller state](architecture.md#controllers-own-their-own-rx-state).
 
 ## Reading session state
 
@@ -60,7 +62,32 @@ Once logged in, session state is available from anywhere:
 Nimvello.auth.check;         // bool — true when authenticated
 Nimvello.auth.user;          // AuthUser? — current user
 Nimvello.auth.state;         // Rx<SessionState>
+Nimvello.auth.session;       // Session: SignedOut, SignedIn or Ending
+Nimvello.auth.attempt;       // SignInAttempt: NoAttempt, Attempting or Challenged
 ```
+
+`session` and `attempt` say the same as `state` in types that carry what belongs to each case, and an `Obx` that reads them rebuilds:
+
+```dart
+switch (Nimvello.auth.session) {
+  case SignedOut(:final reason): // the AuthEnd when the server ended it
+  case SignedIn(:final handle): // this session
+  case Ending(): // a logout runs
+}
+```
+
+The service writes `currentUser` and `state`. Treat them as read only: `session` does not follow a value that you set.
+
+A `SessionHandle` stands for one session. Use it for work that must not outlive the session that started it, such as writing what a request answered:
+
+```dart
+if (Nimvello.auth.session case SignedIn(:final handle)) {
+  final invoices = await repository.invoices();
+  await handle.commit(() => cache.save(invoices)); // false after a logout
+}
+```
+
+`commit` runs the write only while that session is open, and a logout waits for it. Changes to the session run one after another, so the write must be short and must not await `logout`, `signIn`, `me` or another `commit`: they would wait for it.
 
 `Nimvello.auth.user` carries the roles and permissions that power the [Permissions](permissions.md) system.
 
@@ -108,15 +135,19 @@ The coordinator runs in order:
 8. Clears token, user, permissions, and private user cache.
 9. Disposes user-scope and feature-scope dependencies.
 
+The credential is deleted and the app is signed out whatever the hooks do. `logout()` answers a [`CleanupResult`](#when-a-cleanup-does-not-finish) that says whether they cleared the user's data.
+
 A logout cancels a sign-in that still runs or waits for an answer, see [Cancel a sign-in](#cancel-a-sign-in).
 
-A login that starts while a logout runs waits for it, so the new session is not cleared. Don't sign in from a logout hook: the login would wait for the logout that runs the hook.
+A logout waits for a write of the session that is under way. A login that starts while a logout runs waits for it, so the new session is not cleared. `logout()` while one runs gets the running future. A `logout()` that a logout hook makes, also while the hooks run for a sign-in or at start, is answered at once and cancels nothing: the run waits for the hook, so the answer can't wait for the run. It is `Pending` with the hooks recorded earlier, which can be none, and says only that the cleanup is not done. Don't sign in from a hook: that would wait for the run that waits for the hook.
 
 **Never** call `Nimvello.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
 
 ### When the token expires
 
-A 401 answer to a request that carried the current token ends the session: the same teardown runs without a call to the logout endpoint, and the app opens the login route. The route's arguments are a `SessionExpired` with the page that was open, so the login page can say what happened and continue there. The login page from `nimvello make:auth` does both.
+A request belongs to the session that is open when you make it. It is sent with that session's token, also when it is retried, and once that session has ended it isn't sent at all: it fails with `sessionEnded`.
+
+The token is kept in memory. A 401 answer to a request that carried the current token reads the storage once more, in case a background isolate stored a newer one. That request still fails, and the next one carries the new token. Without a newer one the 401 ends the session: the same teardown runs without a call to the logout endpoint, and the app opens the login route. The route's arguments are a `SessionExpired` with the page that was open, so the login page can say what happened and continue there. The login page from `nimvello make:auth` does both.
 
 `SessionExpired.from` is `null` for a page that was opened with arguments. They can hold data of the last user, and somebody else may sign in next. Put what a page needs in its path, for example `/posts/7`.
 
@@ -125,7 +156,8 @@ These don't end a session:
 - a wrong password, because a guest's request carries no token
 - a request with `userScoped: false`, or to another server
 - a late answer to a request from an earlier session
-- a 401 that an interceptor recovers from, for example by refreshing the token
+- a 401 that an interceptor recovers from, for example by refreshing the token. Hand the new token to the session with the driver's `AuthSink.update`, which requests then carry
+- a 401 while the token was replaced, by the driver or by another isolate
 - an answer during `Nimvello.boot()`; the next request ends the session
 - a request sent with `ApiHttpClient.dio` directly
 
@@ -139,7 +171,59 @@ If your API answers 401 for other reasons, set `AuthConfig(endSessionOnUnauthori
 
 `Nimvello.auth.me()` loads the signed-in user anew and applies their feature flags. When the session ends while the server answers, or another user signs in, the late answer is dropped and `me()` returns `null`.
 
-A session is restored at start when both the token and the user are stored. A token without its user is deleted: an iOS keychain can keep it over a reinstall.
+A session is restored at start when its record and secret are stored, see [What is stored](#what-is-stored). A session that the driver refuses to restore, or whose user can't be read, is ended: its secret is deleted and the app starts signed out.
+
+### What is stored
+
+| What | Where |
+|---|---|
+| One session record: phase, session id, user, expiry, whose data is on the device and which hooks have not cleared it | The preferences of the storage. With `StorageService` on Linux and Windows it is the file `nimvello_session.json` in the application support directory, replaced by renaming a complete temporary file over it |
+| The secret, such as the token | Secure storage, under `nimvello.auth.secret.<session id>.<revision>.<random>` |
+
+A secret is never overwritten. A new one gets a new key, the record is pointed at it, and then the old one is deleted, so a write that fails or hangs leaves the stored session as it was. A logout records that it runs, and why, before it ends anything. When the app is killed during it, the next start deletes the secret and runs the [logout hooks](#lifecycle-hooks) again, without navigation, and records the ones that don't finish. `sessionExpired` and `endReason` are as they were, so the hooks can tell an expired session from a logout.
+
+A background isolate can use the same stores. The record is read again before it is written, so an isolate doesn't write over what another one stored since:
+
+- a token that both refresh is stored under two keys, and the record points to the later one
+- a token that the driver refreshes for a session that has ended is not stored
+- ending a session that somebody else's sign-in replaced, by `logout()`, the driver or a 401, leaves it without touching what is stored, see [A replaced session](#a-replaced-session)
+
+- a cleanup records nothing over a session that another one stored while the hooks ran; a sign-in then throws `AlreadySignedInException`
+
+This is a check and then a write, not a lock: two isolates that change the session within the same moment can still overwrite each other.
+
+The record is read with `NimvelloStorage.fetchString`, which leaves the cache of the other preferences as it is. An app that calls `SharedPreferences.setPrefix` passes the same `preferencesPrefix` to `StorageService`.
+
+### A replaced session
+
+An instance learns that its session was replaced when it ends it: on `logout()`, when the driver ends it, or on a 401. Until then it goes on as it was. It then
+
+- cancels the requests of the user and signs the session out with the driver
+- opens the logout redirect route, with `SessionExpired` arguments after a 401
+- forgets what Nimvello holds of the user in memory: the user, permissions, the [feature flags](permissions.md#feature-flags) except those kept on logout, and the state of the notifications
+
+No [logout hook](#lifecycle-hooks) and no feature disposer runs, and the device token is kept: the stored data belongs to the other session. What your app caches in memory for the whole app has to react to the session itself:
+
+```dart
+ever(Nimvello.auth.state, (_) {
+  if (Nimvello.auth.session is SignedOut) cart.items.clear();
+});
+```
+
+Clear only memory there. Stored data is what the logout hooks clear.
+
+While the record can't be read, nothing is written over it. A `logout()` then signs out, runs the hooks and throws a `StorageException`, and a later start can restore the session.
+
+The first start after an update moves the session that an earlier version stored, and deletes the old `velora.auth.*` keys. An app rolled back to an earlier version has to sign in again. When it did, the next start of this version takes the session of the earlier one if it is the same user's or no data was left. If it is somebody else's, the app starts signed out and the [logout hooks](#lifecycle-hooks) run before anybody signs in.
+
+Code without `Nimvello.boot()`, such as a background isolate, reads the token with `AuthService.storedSecret(storage)`. It answers `null` when no session is stored and changes nothing:
+
+```dart
+final storage = await StorageService.initialize();
+final token = await AuthService.storedSecret(storage);
+```
+
+A client of your own that you pass to `boot(api: ...)` takes `session: () => Nimvello.auth.requestSession()`, so that its requests carry the session's token and a 401 reaches the session.
 
 ### Session states
 
@@ -164,6 +248,14 @@ Services that need to clean up user data implement logout-aware hooks:
 // onLogoutDispose — clear private user data before DI disposal
 ```
 
+Each participant has an `id`, which must be the same in every run and version of the app, and its methods must be safe to run again. Registering a second participant with an id that is taken throws an `ArgumentError`.
+
+```dart
+Get.find<LifecycleRegistry>().register(
+  LogoutHook(id: 'drafts', onBeforeLogout: drafts.clear),
+);
+```
+
 A logout waits 20 seconds for each hook, then goes on without it. What a hook throws, or a `TimeoutException`, goes to `LifecycleRegistry.onHookError`, which prints by default:
 
 ```dart
@@ -171,6 +263,30 @@ Get.find<LifecycleRegistry>().onHookError = (error, stack) {
   // send it to your crash reporter
 };
 ```
+
+### When a cleanup does not finish
+
+A hook that throws or times out is pending. Its id is recorded with the [session](#what-is-stored), and `logout()` answers `Pending`:
+
+```dart
+switch (await Nimvello.logout()) {
+  case Clean():
+    break;
+  case Pending(:final hooks):
+    // What these hooks clear may still be on the device.
+    report(hooks);
+}
+```
+
+- A hook that timed out and succeeds later is removed from the record.
+- The same user can sign in again.
+- Somebody else's sign-in runs the logout hooks first, without navigation. While one stays pending, it throws a `CleanupPendingException` with the ids, and the new session is signed out on the server.
+- `logout()` while signed out runs the hooks again too.
+- A recorded id without a registered hook stays pending. When you rename or remove a hook, keep one registered under the old id until every install has run it.
+
+A hook that always fails blocks switching accounts until the app fixes it or its data is wiped. A user without an id (see `AuthConfig.userIdExtractor`) can't be told from somebody else, so they are refused too.
+
+The same rules apply when somebody else signs in while a user's data is still there without a logout, for example after a session that could not be restored.
 
 ### Dependency scopes
 
@@ -180,16 +296,16 @@ Get.find<LifecycleRegistry>().onHookError = (error, stack) {
 
 ## When secure storage is unavailable
 
-The token is kept in the Keychain, the Keystore or, on Linux, a Secret Service such as GNOME Keyring. That can be missing, locked or unable to decrypt what it holds. Every operation of `StorageService` on it then throws a `SecureStorageException`, with the `operation` that failed and what the platform reported as `cause`. It never means that there is no value.
+The secret of the session is kept in the Keychain, the Keystore or, on Linux, a Secret Service such as GNOME Keyring. That can be missing, locked or unable to decrypt what it holds. Every operation of `StorageService` on it then throws a `SecureStorageException`, with the `operation` that failed and what the platform reported as `cause`. It never means that there is no value.
 
 | When | What happens |
 |---|---|
-| The app starts | It boots signed out. The stored token and user are left as they are, so a later start restores the session. The token is not sent with requests meanwhile |
-| Signing in | `login()` throws the exception, and the new session is signed out on the server. What was stored before stays, a current session included |
-| Logging out | The app is signed out and `logout()` throws, because the token could not be deleted. It is not sent anymore, and the next start deletes it |
-| Somebody else signs in while a user is still stored | The [logout hooks](#lifecycle-hooks) run first, without navigation, so that the app's data of the stored user is cleared. A hook that fails or times out does not stop the sign-in, so the new user can then see what it left |
-| The driver updates the session, for example with a new token | The change is not saved. The app keeps reading the token that is stored, so once the server refuses the old one the user has to sign in again |
-| A request of the session can't read the token | It fails with an `ApiException` whose `cause` is the exception. It is not sent without the token |
+| The app starts | It boots signed out. The stored record and secret are left as they are, so a later start restores the session. No token is sent with requests meanwhile |
+| Signing in | `login()` throws the exception, and the new session is signed out on the server. What was stored before stays |
+| Logging out | The app is signed out and `logout()` throws, because the secret could not be deleted. It is not sent anymore, and a later start deletes it |
+| Somebody else signs in while a user is still stored | The [logout hooks](#lifecycle-hooks) run first, without navigation, so that the app's data of the stored user is cleared. While a hook fails or times out, the sign-in throws a `CleanupPendingException` |
+| The driver updates the session, for example with a new token | The change is not saved. Requests keep the token of before, so once the server refuses it the user has to sign in again |
+| The store is locked while somebody is signed in | Requests are sent with the token in memory. After a 401 the store is read once more; while that fails, the session stays and `secureStorageError` says why |
 | A request with `userScoped: false`, or without a session | It is sent without a token, and secure storage is not read |
 
 `Nimvello.auth.secureStorageError` holds the last such failure, so a page can say why the user is signed out:
@@ -348,9 +464,9 @@ switch (await Nimvello.auth.signIn(credentials)) {
 
 ### Cancel a sign-in
 
-`logout()` and a newer `signIn()` cancel the sign-in that runs and the challenge that waits. The cancelled call throws an `AuthCancelledException`, which `run()` doesn't report, and `AuthDriver.cancel` is told. A session that the driver returns anyway is signed out.
+`logout()` and a newer `signIn()` cancel the sign-in that runs and the challenge that waits. The cancelled call throws an `AuthCancelledException`, which `run()` doesn't report, and `AuthDriver.cancel` is told. A session that the driver returns anyway is signed out. A session that is already being stored is past that: a `logout()` ends it, and a newer `signIn()` waits and then throws `AlreadySignedInException`.
 
-A sign-in also fails when its session can't be stored. The driver then signs the new session out, and the session from before stays.
+A sign-in also fails when its session can't be stored. The driver then signs the new session out.
 
 ### Sign in again in the background
 
@@ -372,7 +488,7 @@ await Nimvello.boot(
 );
 ```
 
-The secret still can't be read between a restart and the first unlock. One that was stored before keeps its old protection until the next sign-in. Pass `tokenKey` too if your config sets `tokenStorageKey`.
+The secret still can't be read between a restart and the first unlock. One that was stored before keeps its old protection until the session is updated or the user signs in again. Pass `tokenKey` too if your config sets `tokenStorageKey`, so that the token of an earlier version is found.
 
 ### Test a sign-in
 
@@ -399,6 +515,8 @@ Nimvello.actingAs(
   const AuthUser(id: 1, name: 'Ada', roles: ['admin'], permissions: ['posts.edit']),
 );
 ```
+
+Nothing is stored. Requests carry no token unless you pass one: `Nimvello.actingAs(user, token: 'test-token')`.
 
 ---
 

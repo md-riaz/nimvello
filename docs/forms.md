@@ -41,7 +41,7 @@ Form(
 )
 ```
 
-`validateForm()` checks every field, shows the messages, and returns whether the form can be sent. `NimvelloFormController` is a `NimvelloController`, so `run()`, `loading` and `error` work as usual.
+`validateForm()` checks every field, shows the messages, and returns whether the form can be sent. `NimvelloFormController` is a `NimvelloController`, so `run()`, `loading` and `errorMessage` work as usual.
 
 `nimvello make:auth` and `nimvello make:module <name> --crud` generate forms that work this way.
 
@@ -56,7 +56,7 @@ When the server refuses the data and names the fields, as Laravel's 422 answer d
 }
 ```
 
-The `message` is also reported through `Nimvello.feedback`; pass `reportError: false` to `run()` to show it only under the fields. The next `validateForm()` or `run()` removes the server's messages.
+`Nimvello.feedback` also gets the translated text of a `ValidationFailure`, not the server's `message`; pass `reportError: false` to `run()` to show only the field messages. The next `validateForm()` or `run()` removes the server's messages.
 
 For a field that only the server checks, leave the rules out: `controller.rules('coupon')`. To show a message elsewhere, read `controller.firstError('coupon')` in an `Obx`.
 

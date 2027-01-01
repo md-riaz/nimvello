@@ -179,13 +179,13 @@ class _ConnectivityStatusBanner extends StatelessWidget {
       final rt = controller.realtimeState.value;
       final hidden = controller.isHiddenToTray.value;
       final activated = controller.lastActivatedItemId.value;
-      final error = controller.error.value;
+      final error = controller.errorMessage;
 
       final Color bg;
       final Color fg;
       final String label;
 
-      if (error.isNotEmpty) {
+      if (error != null) {
         bg = scheme.errorContainer;
         fg = scheme.onErrorContainer;
         label = 'Action failed: $error';

@@ -154,8 +154,8 @@ class HomePage extends GetView<HomeController> {
 
           // Error banner
           Obx(() {
-            final err = controller.error.value;
-            if (err.isEmpty) {
+            final err = controller.errorMessage;
+            if (err == null) {
               return const SliverToBoxAdapter(child: SizedBox.shrink());
             }
             return SliverToBoxAdapter(

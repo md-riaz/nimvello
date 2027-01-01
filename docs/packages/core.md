@@ -1,12 +1,33 @@
 # nimvello_core
 
-Shared plugin, configuration extension, and logout lifecycle contracts for
+Shared plugin, configuration extension, logout lifecycle, and failure contracts for
 Nimvello packages. The Nimvello umbrella re-exports these APIs and provides the
 composed application configuration and HTTP interceptor integration.
 
 Plugins implement `NimvelloPlugin` and register services through
-`NimvelloContext`. Logout participants implement `LogoutAware` and
-register with `LifecycleRegistry`.
+`NimvelloContext`. Logout participants implement `LogoutAware`, with a stable
+`id`, and register with `LifecycleRegistry`. `LifecycleRegistry.cleanup()` runs
+them once; its `finish()` answers a `CleanupResult`: `Clean`, or `Pending` with
+the ids of the hooks that did not finish. See
+[When a cleanup does not finish](../auth.md#when-a-cleanup-does-not-finish).
+
+## Failures and results
+
+`NimvelloFailure` is a sealed class that says why an operation failed. `NimvelloFailure.from(error, stackTrace)` turns anything thrown into exactly one case. `cause` is what was thrown and `stackTrace` is where, both for logs; neither belongs on screen.
+
+| Failure | What maps to it |
+|---|---|
+| `NetworkFailure` | An `ApiException` with `isConnectionError` that is not a timeout |
+| `TimeoutFailure` | An `ApiException` with `isTimeout` or status 408, and a `TimeoutException` |
+| `UnauthorizedFailure` (`statusCode`) | An `ApiException` with `sessionEnded` or status 401 or 403, and an `AuthSessionEndedException` |
+| `ValidationFailure` (`errors`) | An `ApiException` with status 422, or with field errors and no status of 500 or more |
+| `ServerFailure` (`statusCode`) | An `ApiException` with any other status of 400 or more |
+| `StorageUnavailableFailure` | A `SecureStorageException`, a `StorageException` that is not about a malformed value, and an `ApiException` caused by one of them |
+| `UnexpectedFailure` | Everything else, including a `DioException` from a `Dio` of your own and an answer that could not be read |
+
+The first row of the table that fits an `ApiException` wins, in this order: unauthorized, timeout, network, validation, server. An exception of your own implements `FailureSource` to be something other than unexpected.
+
+`Result<T>` is a `Success<T>` with a `value` or a `Failed<T>` with a `failure`. `NimvelloController.run()` returns it; [architecture](../architecture.md#controllers-own-their-own-rx-state) says what a controller and the screen get from it.
 
 ## Measure startup
 
