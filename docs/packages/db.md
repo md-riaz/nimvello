@@ -333,7 +333,7 @@ Every stream returned by `watchAll`/`watchQuery`/`watchFind` is broadcast (each 
 
 `nimvello_offline` handles offline **writes** — it stores them with the local change and sends them when there is a connection. It does not cache reads. `CachedRepository` is the read counterpart: a **network-first** `Repository` that tries your remote data source first and falls back to a local `DbTable` cache when (and only when) the request looks like it never reached the server.
 
-The two packages compose but don't depend on each other — `CachedRepository` never imports `nimvello_offline`; it decides "offline" purely via a pluggable error predicate.
+`nimvello_offline` depends on `nimvello_db`, not the other way round: `CachedRepository` never imports `nimvello_offline`; it decides "offline" purely via a pluggable error predicate.
 
 ```dart
 import 'package:nimvello/nimvello.dart';

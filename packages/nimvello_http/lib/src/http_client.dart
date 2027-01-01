@@ -36,6 +36,11 @@ class ApiHttpClient extends GetxService implements ApiClient {
   /// request.
   static const userScopedExtra = 'nimvello_user_scoped';
 
+  /// A `bool Function()` in `RequestOptions.extra`, asked once the token of the
+  /// session is read. `false` cancels the request. A caller that sends for one
+  /// user uses it, as a session can change its user while a request is made.
+  static const sendIfExtra = 'nimvello_send_if';
+
   /// The path that a request was made with, in `RequestOptions.extra`, before
   /// any interceptor changed it.
   static const requestPathExtra = 'nimvello_request_path';
@@ -106,8 +111,10 @@ class ApiHttpClient extends GetxService implements ApiClient {
                   () => _session?.call(),
                 ) as RequestSession?;
                 token = await captured?.credential();
-                if (captured?.hasEnded ?? false) {
-                  // It must not go out as a guest's or the next user's.
+                final sendIf = options.extra[sendIfExtra] as bool Function()?;
+                // It must not go out as a guest's or the next user's.
+                if ((captured?.hasEnded ?? false) ||
+                    !(sendIf?.call() ?? true)) {
                   return handler.reject(
                     DioException(
                       requestOptions: options,

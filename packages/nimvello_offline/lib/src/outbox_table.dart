@@ -17,20 +17,30 @@ class OutboxTable {
 
   final SqlDatabase db;
 
-  Future<void> create() => db.customStatement(
-    'CREATE TABLE IF NOT EXISTS $name ('
-    'id TEXT PRIMARY KEY, '
-    'seq INTEGER NOT NULL, '
-    'owner TEXT, '
-    'record TEXT, '
-    'method TEXT NOT NULL, '
-    'path TEXT NOT NULL, '
-    'body TEXT, '
-    'user_scoped INTEGER NOT NULL, '
-    'state TEXT NOT NULL, '
-    'failure TEXT, '
-    'created_at INTEGER NOT NULL)',
-  );
+  Future<void> create() async {
+    await db.customStatement(
+      'CREATE TABLE IF NOT EXISTS $name ('
+      'id TEXT PRIMARY KEY, '
+      'seq INTEGER NOT NULL, '
+      'owner TEXT, '
+      'record TEXT, '
+      'method TEXT NOT NULL, '
+      'path TEXT NOT NULL, '
+      'body TEXT, '
+      'user_scoped INTEGER NOT NULL, '
+      'state TEXT NOT NULL, '
+      'failure TEXT, '
+      'created_at INTEGER NOT NULL)',
+    );
+    // [next] walks by seq and looks for a failed row of the same record.
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS ${name}_seq ON $name (seq)',
+    );
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS ${name}_record '
+      'ON $name (record, state, seq)',
+    );
+  }
 
   /// Adds a pending row behind all others. A row with [id] stays as it is.
   /// [body] is JSON already.
@@ -98,12 +108,6 @@ class OutboxTable {
 
   Future<void> discard(String id, String? owner) =>
       _write('DELETE FROM $name WHERE id = ? AND $_visible', [id, owner]);
-
-  /// Deletes the rows of [record] that [owner] sees.
-  Future<void> discardRecord(String record, String? owner) => _write(
-    'DELETE FROM $name WHERE record = ? AND $_visible',
-    [record, owner],
-  );
 
   /// Deletes the rows of every user but [keep]. Rows of guests stay.
   Future<void> deleteOwned({String? keep}) => _write(

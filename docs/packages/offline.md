@@ -14,7 +14,7 @@ keeps its writes in the database of [`nimvello_db`](db.md).
 - **`ConnectivityService`** — a reactive `isOnline` flag backed by `connectivity_plus`, plus an `onOnline` hook that fires exactly once per offline → online transition.
 - **`Outbox`** — writes (`POST`/`PUT`/`PATCH`/`DELETE`) that are stored in the app's database together with the local change they belong to, and sent when there is a connection.
 
-A write goes through the outbox only when you put it there, with `outbox.commit` or an [`OfflineFirstRepository`](#offline-first-reactive-local-store--write-sync). A plain `api.post` made offline fails with a `NetworkFailure`, like without the plugin.
+A write goes through the outbox only when you put it there, with `outbox.commit` or an [`OfflineFirstRepository`](#offline-first-reactive-local-store--write-sync). A plain `api.post` made offline throws an `ApiException` with `isConnectionError`, like without the plugin; `run()` turns it into a `NetworkFailure`.
 
 ## Install
 
@@ -78,7 +78,7 @@ The outbox sends one write at a time, oldest first, and never throws. What the s
 | `401` | stays pending and sending stops; see [the session](#sessions-and-logout) |
 | another `4xx`, or `success: false` | kept as failed until you call `retry` or `discard` |
 
-A failed write holds back the later writes of the same `record`, so that they don't reach the server out of order. Writes of other records go on. A write waits up to 2 minutes for the answer, or `receiveTimeout` if that is longer.
+A failed write holds back the later writes of the same `record`, so that they don't reach the server out of order. Writes of other records go on. With an `ApiHttpClient`, a receive timeout shorter than 2 minutes (`receiveTimeout` of the outbox) is raised to that for its writes; a longer or disabled one stays as it is. Another `ApiClient` keeps its own timeouts.
 
 ### Tell the user about a refused write
 
@@ -98,7 +98,7 @@ listenStream(NimvelloOffline.outbox.watch(state: OutboxState.failed), (failed) {
 
 - `outbox.retry(entry.id)` sends it again.
 - `outbox.discard(entry.id)` deletes this write only. The writes that it held back are sent next, and the local change stays until the next `pull()` brings the server's version back.
-- `outbox.discardRecord(record)` deletes every write of a record without sending one in between.
+- `outbox.discardWhere((op) => op.record == record)` deletes every write of a record without sending one in between.
 - `OfflineFirstRepository.discard(id)` does that and then pulls. Use it for a refused create, whose later writes must not reach a server that never had the record: it also removes the local row, without a connection too.
 
 `OfflineFirstRepository.watchRefused()` gives the refused write of each record of a repository by its id. A later save of such a record waits behind the refused write, so don't offer to edit it before the user has chosen. Without any listener, a refused write stays in the database and nothing is shown.

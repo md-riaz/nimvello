@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:get/get.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_core/nimvello_core.dart';
@@ -83,27 +85,19 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   /// The refused write of each record that has one, by the record's id as text,
   /// now and after every change. The writes that it holds back are not in it.
   Stream<Map<String, OutboxEntry>> watchRefused() {
-    final prefix = '${table.table}/';
     return outbox
         .watch(state: OutboxState.failed)
-        .map(
-          (failed) => {
-            for (final entry in failed)
-              if (entry.op.record case final record?
-                  when record.startsWith(prefix))
-                record.substring(prefix.length): entry,
-          },
-        );
+        .map((failed) => {for (final entry in failed) ?_idOf(entry.op): entry});
   }
 
   /// Gives up on the writes of the record with [id], see
-  /// [Outbox.discardRecord], then [pull]s the server's version. A record whose
+  /// [Outbox.discardWhere], then [pull]s the server's version. A record whose
   /// create is among them never reached the server, so it is removed here, also
   /// without a connection.
   Future<void> discard(ID id) async {
     await outbox.open();
     await table.db.transaction(() async {
-      final removed = await outbox.discardRecord(record(id));
+      final removed = await outbox.discardWhere((op) => _idOf(op) == '$id');
       if (removed.any(
         (entry) => entry.op.method == 'POST' && entry.op.path == endpoint,
       )) {
@@ -150,20 +144,26 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
   }
 
   /// The ids of the records of this repository that have a write in [outbox].
-  Future<Set<String>> _held() async {
+  Future<Set<String>> _held() async => {
+    for (final entry in await outbox.entries()) ?_idOf(entry.op),
+  };
+
+  /// The id, as text, of the record of this repository that [op] changes, or
+  /// `null`.
+  String? _idOf(OutboxOp op) {
+    final OutboxOp(:record, :path, :body) = op;
     final prefix = '${table.table}/';
-    return {
-      for (final OutboxEntry(op: OutboxOp(:record, :path, :body))
-          in await outbox.entries())
-        if (record != null && record.startsWith(prefix))
-          record.substring(prefix.length)
-        // A write without a record, as one of an earlier version.
-        else if (record == null && path == endpoint && body is Map)
-          '${body[table.primaryKey]}'
-        else if (record == null && path.startsWith('$endpoint/'))
-          // The id comes first: `{endpoint}/{id}/complete` names it too.
-          path.substring(endpoint.length + 1).split(RegExp('[/?]')).first,
-    };
+    if (record != null) {
+      return record.startsWith(prefix) ? record.substring(prefix.length) : null;
+    }
+    // A write without a record, as one of an earlier version.
+    if (path == endpoint && body is Map) {
+      return body[table.primaryKey]?.toString();
+    }
+    // The id comes first: `{endpoint}/{id}/complete` names it too.
+    return path.startsWith('$endpoint/')
+        ? path.substring(endpoint.length + 1).split(RegExp('[/?]')).first
+        : null;
   }
 
   /// The records that [pull] stores: all that `GET {endpoint}` answers, with or
@@ -199,7 +199,7 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
 
   @override
   Future<T> store(Map<String, dynamic> data) async {
-    data = _withId(data);
+    data = _withId(_snapshot(data));
     final id = data[table.primaryKey] as ID;
     await outbox.commit(
       local: () => table.upsert(data),
@@ -210,6 +210,7 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
 
   @override
   Future<T> update(ID id, Map<String, dynamic> data) async {
+    data = _snapshot(data);
     await outbox.commit(
       local: () => table.update(id, data),
       op: OutboxOp.put('$endpoint/$id', body: data, record: record(id)),
@@ -222,6 +223,21 @@ class OfflineFirstRepository<T, ID> implements Repository<T, ID> {
     local: () => table.delete(id),
     op: OutboxOp.delete('$endpoint/$id', record: record(id)),
   );
+
+  /// A copy of [data], so that the row and the request get the same values
+  /// although the caller changes its map before the row is written.
+  static Map<String, dynamic> _snapshot(Map<String, dynamic> data) {
+    Object? copy(Object? value) => switch (value) {
+      TypedData() => value,
+      Map() => <String, dynamic>{
+        for (final MapEntry(:key, :value) in value.entries)
+          key as String: copy(value),
+      },
+      List() => [for (final item in value) copy(item)],
+      _ => value,
+    };
+    return copy(data)! as Map<String, dynamic>;
+  }
 
   /// [data] with an id: a new UUID when it has none and [ID] is `String`.
   Map<String, dynamic> _withId(Map<String, dynamic> data) {

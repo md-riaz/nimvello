@@ -51,6 +51,23 @@ void main() {
       }
     });
 
+    test(
+      'install nimvello_offline wires a database declared with --no-wire',
+      () async {
+        expect((await run(['new', 'late', ..._appFilesOnly])).exitCode, 0);
+        final root = app;
+        app = Directory('${root.path}/late');
+        addTearDown(() => app = root);
+        final install = ['install', 'nimvello_offline', '--no-pub-get'];
+        expect((await run([...install, '--no-wire'])).exitCode, 0);
+        expect((await run(install)).exitCode, 0);
+
+        final main = file('lib/main.dart').readAsStringSync();
+        expect(main, contains('NimvelloDbPlugin'));
+        expect(main, contains('NimvelloOfflinePlugin'));
+      },
+    );
+
     test('generated pages navigate and confirm through Nimvello', () async {
       expect((await run(['new', 'demo', ..._appFilesOnly])).exitCode, 0);
       final root = app;

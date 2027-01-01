@@ -2154,16 +2154,21 @@ void _install(List<String> args, {bool notes = true}) {
   }
 
   // The outbox of nimvello_offline is in the database of nimvello_db.
-  if (name == 'nimvello_offline' &&
-      !pubspecDeclaresDependency(
-        pubspecFile.readAsStringSync(),
-        'nimvello_db',
-      )) {
-    _install([
+  if (name == 'nimvello_offline') {
+    if (!pubspecDeclaresDependency(
+      pubspecFile.readAsStringSync(),
       'nimvello_db',
-      '--no-pub-get',
-      if (noWire) '--no-wire',
-    ], notes: false);
+    )) {
+      _install([
+        'nimvello_db',
+        '--no-pub-get',
+        if (noWire) '--no-wire',
+      ], notes: false);
+    } else if (!noWire && !_libMentions('NimvelloDbPlugin')) {
+      // Declared and not wired, as after --no-wire. An app that creates the
+      // plugin somewhere keeps its own wiring.
+      _wirePlugin(nimvelloPackageCatalog['nimvello_db']!);
+    }
   }
 
   final pubspec = pubspecFile.readAsStringSync();
@@ -2194,39 +2199,7 @@ void _install(List<String> args, {bool notes = true}) {
   // NimvelloPackageInstall.wiresPlugin) have nothing for wirePluginIntoBoot to
   // splice in, so skip the wiring step entirely for them; their setup notes
   // (printed below) carry the manual wiring instructions instead.
-  if (!noWire && package.wiresPlugin) {
-    final mainFile = File(p.join(Directory.current.path, 'lib', 'main.dart'));
-    if (!mainFile.existsSync()) {
-      stdout.writeln(
-        'Could not find lib/main.dart. Wire it manually: add '
-        '${package.importLine} and pass plugins: [${package.pluginExpr}] '
-        'to Nimvello.boot(...).',
-      );
-    } else {
-      final result = wirePluginIntoBoot(
-        mainFile.readAsStringSync(),
-        importLine: package.importLine!,
-        pluginExpr: package.pluginExpr!,
-      );
-      mainFile.writeAsStringSync(result.content);
-      if (result.alreadyWired) {
-        final plugin = package.pluginExpr!.split('(').first;
-        stdout.writeln(
-          'lib/main.dart already creates $plugin, so it was left as it is.',
-        );
-        if (!bootWiresPlugin(result.content, package.pluginExpr!)) {
-          stdout.writeln('Check that it is passed to Nimvello.boot().');
-        }
-      } else if (result.wired) {
-        stdout.writeln('Wired ${package.pluginExpr} into Nimvello.boot().');
-      } else {
-        stdout.writeln(
-          'Could not find Nimvello.boot(...) in lib/main.dart. Wire it '
-          'manually: add plugins: [${package.pluginExpr}] to Nimvello.boot(...).',
-        );
-      }
-    }
-  }
+  if (!noWire && package.wiresPlugin) _wirePlugin(package);
 
   if (!noPubGet) {
     var success = false;
@@ -2291,6 +2264,54 @@ void _install(List<String> args, {bool notes = true}) {
   }
   stdout.writeln('Installed ${package.name}.');
 }
+
+/// Passes the plugin of [package] to `Nimvello.boot()` in `lib/main.dart`, or
+/// says how to.
+void _wirePlugin(NimvelloPackageInstall package) {
+  final mainFile = File(p.join(Directory.current.path, 'lib', 'main.dart'));
+  if (!mainFile.existsSync()) {
+    stdout.writeln(
+      'Could not find lib/main.dart. Wire it manually: add '
+      '${package.importLine} and pass plugins: [${package.pluginExpr}] '
+      'to Nimvello.boot(...).',
+    );
+  } else {
+    final result = wirePluginIntoBoot(
+      mainFile.readAsStringSync(),
+      importLine: package.importLine!,
+      pluginExpr: package.pluginExpr!,
+    );
+    mainFile.writeAsStringSync(result.content);
+    if (result.alreadyWired) {
+      final plugin = package.pluginExpr!.split('(').first;
+      stdout.writeln(
+        'lib/main.dart already creates $plugin, so it was left as it is.',
+      );
+      if (!bootWiresPlugin(result.content, package.pluginExpr!)) {
+        stdout.writeln('Check that it is passed to Nimvello.boot().');
+      }
+    } else if (result.wired) {
+      stdout.writeln('Wired ${package.pluginExpr} into Nimvello.boot().');
+    } else {
+      stdout.writeln(
+        'Could not find Nimvello.boot(...) in lib/main.dart. Wire it '
+        'manually: add plugins: [${package.pluginExpr}] to Nimvello.boot(...).',
+      );
+    }
+  }
+}
+
+/// Whether a Dart file under `lib/` has [text].
+bool _libMentions(String text) =>
+    Directory('lib').existsSync() &&
+    Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .any(
+          (file) =>
+              file.path.endsWith('.dart') &&
+              file.readAsStringSync().contains(text),
+        );
 
 /// Turns the notifications of a new app on, which `nimvello new` leaves off.
 void _enableNotifications() {

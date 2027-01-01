@@ -47,6 +47,7 @@ flutter:
 $ nimvello install nimvello_offline --no-pub-get
 exit: 0
 --- stdout
+Could not find lib/main.dart. Wire it manually: add import 'package:nimvello_db/nimvello_db.dart'; and pass plugins: [NimvelloDbPlugin(location: DbLocation.applicationSupport)] to Nimvello.boot(...).
 Added nimvello_offline to pubspec.yaml.
 Could not find lib/main.dart. Wire it manually: add import 'package:nimvello_offline/nimvello_offline.dart'; and pass plugins: [NimvelloOfflinePlugin()] to Nimvello.boot(...).
 Use it anywhere: `if (NimvelloOffline.isOnline) { ... }`.

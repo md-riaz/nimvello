@@ -151,6 +151,7 @@ class Outbox extends GetxService {
   }) async {
     // The write belongs to who is signed in now, not after an await.
     final session = auth?.session;
+    final signedInAs = session is SignedIn ? session.handle.userId : null;
     final lastUser = _userId;
     // Throws before anything changes.
     final body = op.body == null ? null : jsonEncode(op.body);
@@ -169,13 +170,19 @@ class Outbox extends GetxService {
 
     switch (session) {
       case SignedIn(:final handle):
-        final owner = handle.userId;
+        final owner = signedInAs;
         if (owner == null) {
           throw StateError(
             'The signed-in user has no id. See AuthConfig.userIdExtractor.',
           );
         }
-        if (!await handle.commit(() => write(owner))) {
+        Future<void> writeAsOwner() async {
+          // A driver can give the session to another user.
+          if (handle.userId != owner) throw const OutboxClosedException();
+          await write(owner);
+        }
+
+        if (!await handle.commit(writeAsOwner)) {
           throw const OutboxClosedException();
         }
       case Ending():
@@ -252,18 +259,22 @@ class Outbox extends GetxService {
     if (_online) unawaited(flush());
   }
 
-  /// Gives up on every write of [record]: the refused one and those that it
-  /// holds back. Nothing is sent in between, so a held write can't reach the
-  /// server without the one before it. Answers the writes it deleted.
-  Future<List<OutboxEntry>> discardRecord(String record) async {
+  /// Gives up on every write that [test] is true for, such as all of one
+  /// record. Nothing is sent in between, so a held write can't reach the server
+  /// without the one before it. Answers the writes it deleted.
+  Future<List<OutboxEntry>> discardWhere(
+    bool Function(OutboxOp op) test,
+  ) async {
     final table = await _open();
     final owner = _owner;
     return table.db.transaction(() async {
       final removed = [
         for (final entry in await table.entries(owner))
-          if (entry.op.record == record) entry,
+          if (test(entry.op)) entry,
       ];
-      await table.discardRecord(record, owner);
+      for (final entry in removed) {
+        await table.discard(entry.id, owner);
+      }
       return removed;
     });
   }
@@ -315,17 +326,21 @@ class Outbox extends GetxService {
       final session = auth?.session;
       // Its logout hooks decide what happens to the writes.
       if (session is Ending) return false;
-      final entry = await table.next(_owner);
-      // The request must be made in the session whose rows were read.
-      if (!identical(session, auth?.session)) continue;
+      final owner = _owner;
+      final entry = await table.next(owner);
+      // The request must be made in the session, and for the user, whose rows
+      // were read.
+      if (!identical(session, auth?.session) || owner != _owner) continue;
       if (entry == null) return true;
       final sessionId = session is SignedIn ? session.handle.id : null;
 
       final ApiResponse<Object?> response;
       try {
-        response = await _send(entry);
+        response = await _send(entry, () => owner == _owner);
       } on ApiException catch (error) {
         final status = error.statusCode;
+        // The user changed before the token was read, so nothing was sent.
+        if (status == null && owner != _owner) continue;
         if (status == 401) {
           if (!entry.op.userScoped) {
             // No token of a session can change the answer.
@@ -391,7 +406,10 @@ class Outbox extends GetxService {
     errors: error.errors,
   );
 
-  Future<ApiResponse<Object?>> _send(OutboxEntry entry) {
+  Future<ApiResponse<Object?>> _send(
+    OutboxEntry entry,
+    bool Function() sendIf,
+  ) {
     final op = entry.op;
     final method = switch (op.method.toUpperCase()) {
       'PUT' => api.put<Object?>,
@@ -413,6 +431,7 @@ class Outbox extends GetxService {
             ? receiveTimeout
             : null,
         headers: {?header: entry.id},
+        extra: {ApiHttpClient.sendIfExtra: sendIf},
       ),
       request,
     );

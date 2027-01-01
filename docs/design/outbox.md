@@ -39,7 +39,7 @@ await outbox.commit(
 Stream<List<OutboxEntry>> outbox.watch({OutboxState? state});
 Future<void> outbox.retry(String id);
 Future<void> outbox.discard(String id);
-Future<List<OutboxEntry>> outbox.discardRecord(String record);
+Future<List<OutboxEntry>> outbox.discardWhere(bool Function(OutboxOp op) test);
 bool outbox.markReported(String id);
 
 Stream<Map<String, OutboxEntry>> repository.watchRefused(); // by record id
@@ -65,10 +65,12 @@ One flush at a time, oldest `seq` first, only rows of the signed-in owner (or gu
 - `pull()` does not overwrite a record that has any row, pending or failed. `discard` deletes the row only; the next `pull()` restores the server's version.
 - A refused write is never discarded by itself, as that would lose the input of a refused create. `repository.discard` deletes all rows of the record in one statement, so a held write is not sent against a record that was never created, removes the local row if the create was among them, and pulls.
 - `markReported` answers once per refusal of an app run, and again after `retry`.
+- A write without a `record`, as migrated ones, belongs to the record that its path or body names, for `watchRefused` and `discard` as for `pull()`.
+- A driver can give a session to another user. `commit` then throws instead of storing the write for either, and a write that was chosen for the user before is not sent: `ApiHttpClient.sendIfExtra` asks when the token is read, and `AuthService` takes another user over together with their token.
 - A 401 that ends the session, answering the first write of the sending that follows an online sign-in, marks it `failed`, so it cannot end every new session.
 - A 401 that did not end the session because its token was replaced meanwhile is tried once more at once.
 - A 401 for a `userScoped: false` write marks it `failed`: no session token can change the answer.
-- A write waits at least 2 minutes for its answer, so that a slow server is not sent it again and again.
+- A receive timeout of the `ApiHttpClient` that is shorter than 2 minutes is raised to that for a write, so that a slow server is not sent it again and again. A longer or disabled one stays.
 - The `Idempotency-Key` header is added only when the client is an `ApiHttpClient`, because `ApiClient` takes no headers.
 - `pull()` also leaves alone the records of writes without a `record` whose path names them, which is what migrated writes are.
 - The owner of a write is fixed when `commit` is called. After the server ended a session (expired or rejected), and until the next login, a write with `userScoped: true` belongs to that user, so that a page that saves while it closes does not make a guest's row. When that user is unknown, as after a restart before the cleanup finished, such a `commit` throws `OutboxClosedException`; `userScoped: false` still writes a guest's row. After `logout()` it is a guest's: the outbox cannot tell a late save from a write of the signed-out app, so pages must stop saving before they log out.
@@ -95,7 +97,7 @@ When the outbox is first used, the items of `velora.offline.queue` are inserted 
 ## Breaking changes
 
 - `nimvello_offline` requires `nimvello_db`, on web too (SQLite WASM assets).
-- A plain `api.post` made offline is no longer queued. It fails with `NetworkFailure`; queued writes go through `outbox.commit` or `OfflineFirstRepository`.
+- A plain `api.post` made offline is no longer queued. It throws an `ApiException` with `isConnectionError` (a `NetworkFailure` as a failure); queued writes go through `outbox.commit` or `OfflineFirstRepository`.
 - Writes are no longer retried inside one request, and neither is `TRACE` or a request with a multipart body.
 - `OfflineRequestQueue`, `OfflineRequest`, `onRejected`, `excludedPaths`, `shouldQueue`, `unscopedPathsToQueue` are removed.
 - `commit` while signed in as a user without an id throws.

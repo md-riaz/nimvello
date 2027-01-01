@@ -217,28 +217,31 @@ void main() {
 
     Future<Map<String, OutboxEntry>> refused() => todos.watchRefused().first;
 
-    test('of a create stays until it is discarded, with the later ones', () async {
-      server.answer = refuse;
-      await todos.store({'id': 'a', 'title': 'Typed'});
-      await todos.update('a', {'title': 'Typed more'});
-      await pumpEventQueue();
+    test(
+      'of a create stays until it is discarded, with the later ones',
+      () async {
+        server.answer = refuse;
+        await todos.store({'id': 'a', 'title': 'Typed'});
+        await todos.update('a', {'title': 'Typed more'});
+        await pumpEventQueue();
 
-      final entry = (await refused())['a']!;
-      expect(entry.failure!.status, 422);
-      expect(await titles(), ['Typed more']);
-      expect(await todos.outbox.entries(), hasLength(2));
-      expect(todos.outbox.markReported(entry.id), isTrue);
-      expect(todos.outbox.markReported(entry.id), isFalse);
+        final entry = (await refused())['a']!;
+        expect(entry.failure!.status, 422);
+        expect(await titles(), ['Typed more']);
+        expect(await todos.outbox.entries(), hasLength(2));
+        expect(todos.outbox.markReported(entry.id), isTrue);
+        expect(todos.outbox.markReported(entry.id), isFalse);
 
-      server.sent.clear();
-      server.answer = (_) => <Object?>[];
-      await todos.discard('a');
+        server.sent.clear();
+        server.answer = (_) => <Object?>[];
+        await todos.discard('a');
 
-      expect(await todos.outbox.entries(), isEmpty);
-      expect(await titles(), isEmpty);
-      // The held update was never sent.
-      expect(server.lines, ['GET /todos']);
-    });
+        expect(await todos.outbox.entries(), isEmpty);
+        expect(await titles(), isEmpty);
+        // The held update was never sent.
+        expect(server.lines, ['GET /todos']);
+      },
+    );
 
     test('of a create is removed without a connection too', () async {
       server.answer = refuse;
@@ -266,6 +269,28 @@ void main() {
 
       expect(await titles(), ['Server']);
     });
+
+    test(
+      'without a record, as of an earlier version, is listed and discarded',
+      () async {
+        server.answer = refuse;
+        await todos.outbox.commit(
+          local: () => todos.table.upsert({'id': 'a', 'title': 'Typed'}),
+          op: const OutboxOp.post(
+            '/todos',
+            body: {'id': 'a', 'title': 'Typed'},
+          ),
+        );
+        await pumpEventQueue();
+        expect(await refused(), contains('a'));
+
+        await setOnline(false);
+        await todos.discard('a');
+
+        expect(await todos.outbox.entries(), isEmpty);
+        expect(await titles(), isEmpty);
+      },
+    );
 
     test('is to be told again after a retry', () async {
       server.answer = refuse;

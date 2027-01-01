@@ -8,6 +8,27 @@ import 'package:nimvello_offline/nimvello_offline.dart';
 
 import 'support/server.dart';
 
+/// The session of [auth], which gets another user between the outbox's choice of
+/// a write and the reading of the token.
+class _Switching implements RequestSession {
+  _Switching(this.session, this.change);
+
+  final RequestSession session;
+  final Future<void> Function() change;
+
+  @override
+  bool get hasEnded => session.hasEnded;
+
+  @override
+  Future<String?> credential() async {
+    await change();
+    return session.credential();
+  }
+
+  @override
+  Future<bool> reject(String credential) => session.reject(credential);
+}
+
 void main() {
   late Server server;
   late ToggleConnectivitySource connection;
@@ -147,31 +168,34 @@ void main() {
     expect(await rows(), 0);
   });
 
-  test('a restart during the cleanup of an expiry makes no guest write', () async {
-    // The process dies while a logout hook still runs.
-    Get.find<LifecycleRegistry>().register(
-      LogoutHook(id: 'hangs', onBeforeLogout: () => Completer<void>().future),
-    );
-    await writeOffline();
-    await expire();
-    await setOnline(false);
-    await start();
-    expect(Nimvello.auth.sessionExpired, isTrue);
-    server
-      ..sent.clear()
-      ..expired.clear();
+  test(
+    'a restart during the cleanup of an expiry makes no guest write',
+    () async {
+      // The process dies while a logout hook still runs.
+      Get.find<LifecycleRegistry>().register(
+        LogoutHook(id: 'hangs', onBeforeLogout: () => Completer<void>().future),
+      );
+      await writeOffline();
+      await expire();
+      await setOnline(false);
+      await start();
+      expect(Nimvello.auth.sessionExpired, isTrue);
+      server
+        ..sent.clear()
+        ..expired.clear();
 
-    await expectLater(write('/late'), throwsA(isA<OutboxClosedException>()));
-    await outbox().commit(
-      local: () async {},
-      op: const OutboxOp.post('/feedback', userScoped: false),
-    );
-    await setOnline(true);
-    await signIn(2);
+      await expectLater(write('/late'), throwsA(isA<OutboxClosedException>()));
+      await outbox().commit(
+        local: () async {},
+        op: const OutboxOp.post('/feedback', userScoped: false),
+      );
+      await setOnline(true);
+      await signIn(2);
 
-    expect(server.lines, ['POST /feedback']);
-    expect(await rows(), 0);
-  });
+      expect(server.lines, ['POST /feedback']);
+      expect(await rows(), 0);
+    },
+  );
 
   test('a write refused with 401 right after a sign-in fails', () async {
     await writeOffline();
@@ -302,5 +326,76 @@ void main() {
     await pumpEventQueue();
     expect(seen.last, 1);
     await watching.cancel();
+  });
+
+  group('a driver that gives the session to another user', () {
+    late FakeAuthDriver driver;
+
+    Future<void> change() => driver.sink!.update(
+      const AuthSession(
+        principal: AuthUser(id: 2, name: 'Other'),
+        secret: 'token-2',
+      ),
+    );
+
+    setUp(() async {
+      driver = FakeAuthDriver(secret: 'token-1', http: const HttpAuth());
+      await Nimvello.testBoot(
+        authDriver: driver,
+        storage: FakeStorage(),
+        plugins: [
+          database = NimvelloDbPlugin.inMemory(schema),
+          NimvelloOfflinePlugin(
+            source: ToggleConnectivitySource(online: false),
+          ),
+        ],
+      );
+      await Nimvello.login('me');
+      await pumpEventQueue();
+    });
+
+    test('does not get a write of the user before sent as theirs', () async {
+      var changed = false;
+      final client = ApiHttpClient(
+        baseUrl: 'http://localhost',
+        session: () => _Switching(Nimvello.auth.requestSession()!, () async {
+          if (changed) return;
+          changed = true;
+          await change();
+        }),
+      )..dio.httpClientAdapter = server;
+      final sending = Outbox(
+        database: () => NimvelloDb.instance,
+        api: client,
+        auth: Nimvello.auth,
+      );
+      addTearDown(sending.dispose);
+
+      await write();
+      await sending.flush();
+
+      expect(changed, isTrue);
+      expect(server.writes, isEmpty);
+    });
+
+    test('a write that is being committed is not made theirs', () async {
+      final sending = Outbox(
+        database: () => NimvelloDb.instance,
+        api: Nimvello.api,
+        auth: Nimvello.auth,
+      );
+      addTearDown(sending.dispose);
+
+      // The first use opens the table, so the change comes in between.
+      final committed = sending.commit(
+        local: () async {},
+        op: const OutboxOp.post('/notes'),
+      );
+      final changed = change();
+
+      await expectLater(committed, throwsA(isA<OutboxClosedException>()));
+      await changed;
+      expect(await rows(), 0);
+    });
   });
 }

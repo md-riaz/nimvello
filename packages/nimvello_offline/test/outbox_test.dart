@@ -185,6 +185,7 @@ void main() {
     await outbox.flush();
 
     expect(await outbox.entries(), isEmpty);
+    expect(sentPaths(), ['/1', '/2']);
   });
 
   test('success: false is a refusal', () async {

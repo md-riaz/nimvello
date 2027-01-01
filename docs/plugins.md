@@ -117,7 +117,7 @@ An adapter that isn't a plugin goes in `pushAdapter:` or `localAdapter:` of `Nim
 
 ```dart
 Nimvello.plugins;                    // List<NimvelloPlugin> — all registered, in order
-Nimvello.plugin<OfflinePlugin>();    // OfflinePlugin? — typed lookup, or null if absent
+Nimvello.plugin<UploadsPlugin>();    // UploadsPlugin? — typed lookup, or null if absent
 ```
 
 This lets shared UI (e.g. a settings screen) conditionally show plugin-specific sections without a hard dependency on the plugin package.

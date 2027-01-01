@@ -907,18 +907,23 @@ class SessionMachine {
       // Nothing gets written over a record that can't be read, see save().
       debugPrint('The session record was not read: $error');
     }
-    // Requests carry the stored secret until the new one is written.
-    handle.session = AuthSession(
-      principal: session.principal,
-      secret: handle.session.secret,
-      expiresAt: session.expiresAt,
-    );
-    currentUser.value = session.principal;
+    // Requests carry the stored secret until the new one is written. Another
+    // user is only taken over with their secret, so that nothing of theirs is
+    // sent with the one before it.
+    if (idOf(session.principal) == handle.userId) {
+      handle.session = AuthSession(
+        principal: session.principal,
+        secret: handle.session.secret,
+        expiresAt: session.expiresAt,
+      );
+      currentUser.value = session.principal;
+    }
     final rev = vault.record.rev + 1;
     final key = SessionRecord.newSecretKey(handle.id, rev);
     try {
       await vault.writeSecret(key, session.secret);
       handle.session = session;
+      currentUser.value = session.principal;
       secureStorageError.value = null;
     } catch (error) {
       if (error is SecureStorageException) secureStorageError.value = error;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_auth/testing.dart';
@@ -60,6 +62,29 @@ void main() {
     // The answer to a request that was sent before.
     expect(await session.reject('fake-secret'), isFalse);
     expect(auth.check, isTrue);
+  });
+
+  test('another user is taken over together with their token', () async {
+    final (auth, driver) = await boot();
+    await auth.login('me');
+    final held = secrets.gate = Completer<void>();
+
+    final update = driver.sink!.update(
+      const AuthSession(
+        principal: AuthUser(id: 2, name: 'Grace'),
+        secret: 'theirs',
+      ),
+    );
+    await settle();
+
+    // Their token isn't stored yet, so the session is still the first user's.
+    expect(auth.userId, '1');
+    expect(await auth.requestSession()!.credential(), 'fake-secret');
+
+    held.complete();
+    await update;
+    expect(auth.userId, '2');
+    expect(await auth.requestSession()!.credential(), 'theirs');
   });
 
   test(

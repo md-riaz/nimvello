@@ -64,6 +64,19 @@ void main() {
     },
   );
 
+  test('the row and the request keep what the caller passed', () async {
+    final data = <String, dynamic>{'id': '1', 'title': 'Milk'};
+    final stored = todos.store(data);
+    data['title'] = 'Changed';
+    expect((await stored)['title'], 'Milk');
+    expect(((await ops()).single.body as Map)['title'], 'Milk');
+
+    final update = <String, dynamic>{'title': 'Oat milk'};
+    final updated = todos.update('1', update);
+    update['title'] = 'Changed';
+    expect((await updated)['title'], 'Oat milk');
+  });
+
   test('watchAll emits the new row after store', () async {
     final seen = <List<_Row>>[];
     final watching = todos.watchAll().listen(seen.add);
