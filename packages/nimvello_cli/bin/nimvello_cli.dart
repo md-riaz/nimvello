@@ -1067,6 +1067,24 @@ void _makeModule(List<String> raw) {
     );
     return;
   }
+  // A small module's form page needs the results of its controller. One from an
+  // earlier version returns the values themselves.
+  if (form &&
+      !full &&
+      controllerFile.existsSync() &&
+      !File(p.join(base, 'pages', '${name}_form_page.dart')).existsSync() &&
+      !_returnsResults(controllerFile.readAsStringSync(), const [
+        'show',
+        'create',
+        'updateRecord',
+      ])) {
+    stdout.writeln(
+      'Kept existing module $name. The form page needs show, create and '
+      'updateRecord of ${controllerFile.path} to return Future<Result<...>>. '
+      'Change them, then run the command again.',
+    );
+    return;
+  }
   final routesPath = full ? '${name}_routes.dart' : '${name}_module.dart';
   String routesTemplate(String name, String className, bool crud) => full
       ? _moduleRoutes(name, className, crud)
@@ -1280,6 +1298,13 @@ List<ModuleField> _moduleFields(List<String> args, String base) {
     _fail(error.message);
   }
 }
+
+/// Whether [source] declares each of [methods] to return a `Future<Result>`.
+bool _returnsResults(String source, List<String> methods) => methods.every(
+  (method) =>
+      RegExp('Future<\\s*Result\\s*<[^;{}()]*>\\s*>\\s+$method\\s*\\(')
+          .hasMatch(source),
+);
 
 /// Installs the packages that an offline module uses, if the app lacks them.
 void _installForOffline() {

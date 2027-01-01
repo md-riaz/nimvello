@@ -408,32 +408,10 @@ class ApiHttpClient extends GetxService implements ApiClient {
     DioException error, {
     bool sessionEnded = false,
     bool timedOut = false,
-  }) {
-    return errorFromResponse(
-      error.response?.data,
-      config: responseConfig,
-      statusCode: error.response?.statusCode,
-      fallbackMessage: error.message,
-      isConnectionError: _connectionErrorTypes.contains(error.type),
-      isTimeout: timedOut || _timeoutTypes.contains(error.type),
-      sessionEnded: sessionEnded,
-      cause: error.error,
-    );
-  }
+  }) => ApiException.fromDio(
+    error,
+    config: responseConfig,
+    sessionEnded: sessionEnded,
+    timedOut: timedOut,
+  );
 }
-
-/// [DioExceptionType]s that mean "the request never reached the server" --
-/// mirrored by [ApiException.isConnectionError] so callers can recognize a
-/// connection-level failure even after it's been normalized away from the
-/// original [DioException].
-const _connectionErrorTypes = {
-  DioExceptionType.connectionError,
-  ..._timeoutTypes,
-};
-
-/// Those of them that mean "no answer came in time".
-const _timeoutTypes = {
-  DioExceptionType.connectionTimeout,
-  DioExceptionType.receiveTimeout,
-  DioExceptionType.sendTimeout,
-};

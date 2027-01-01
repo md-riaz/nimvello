@@ -1,4 +1,8 @@
+import 'package:dio/dio.dart';
 import 'package:nimvello_core/nimvello_core.dart';
+
+import 'decoding.dart';
+import 'response_config.dart';
 
 class ApiException implements FailureSource {
   final String message;
@@ -44,6 +48,34 @@ class ApiException implements FailureSource {
     this.sessionEnded = false,
     this.cause,
   });
+
+  /// The exception of a request that a [Dio] failed, as `ApiHttpClient` throws
+  /// it. Use it for a request that you send with a [Dio] of your own.
+  factory ApiException.fromDio(
+    DioException error, {
+    ResponseConfig config = const ResponseConfig(),
+    bool sessionEnded = false,
+    bool timedOut = false,
+  }) {
+    // The request never reached the server, or no answer came in time.
+    const timeouts = {
+      DioExceptionType.connectionTimeout,
+      DioExceptionType.receiveTimeout,
+      DioExceptionType.sendTimeout,
+    };
+    return errorFromResponse(
+      error.response?.data,
+      config: config,
+      statusCode: error.response?.statusCode,
+      fallbackMessage: error.message,
+      isConnectionError:
+          error.type == DioExceptionType.connectionError ||
+          timeouts.contains(error.type),
+      isTimeout: timedOut || timeouts.contains(error.type),
+      sessionEnded: sessionEnded,
+      cause: error.error,
+    );
+  }
 
   @override
   NimvelloFailure toFailure([StackTrace? stackTrace]) {

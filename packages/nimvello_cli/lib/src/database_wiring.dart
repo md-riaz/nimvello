@@ -88,11 +88,35 @@ int nextMigrationVersion(Iterable<String> migrations) {
 
 /// Has the plain `NimvelloOfflinePlugin()` in [main] tell the user when the
 /// server refuses a change that was made offline.
-String reportRejectedWrites(String main) => main.replaceFirst(
-  'NimvelloOfflinePlugin()',
-  'NimvelloOfflinePlugin(onRejected: (request, error) => '
-      'Nimvello.feedback.error(error.toFailure().message))',
-);
+String reportRejectedWrites(String main) {
+  const plain = 'NimvelloOfflinePlugin()';
+  if (!main.contains(plain)) return main;
+  return _showFailureMessage(main).replaceFirst(
+    plain,
+    'NimvelloOfflinePlugin(onRejected: (request, error) => '
+    'Nimvello.feedback.error(error.toFailure().message))',
+  );
+}
+
+/// Adds `NimvelloFailureMessage`, the extension that has `message`, to the
+/// `show` list of the nimvello import, when [main] sees only what it lists.
+String _showFailureMessage(String main) {
+  const extension = 'NimvelloFailureMessage';
+  final imports = RegExp(
+    r'''^import\s+['"]package:nimvello/nimvello\.dart['"]([^;]*);''',
+    multiLine: true,
+  ).allMatches(main).toList();
+  final shown = RegExp(r'\bshow\b');
+  if (imports.isEmpty ||
+      imports.any((match) {
+        final combinators = match[1]!;
+        return !shown.hasMatch(combinators) || combinators.contains(extension);
+      })) {
+    return main;
+  }
+  final end = imports.first.end - 1;
+  return main.replaceRange(end, end, ', $extension');
+}
 
 /// Words that SQLite doesn't take as the name of a table.
 const sqlKeywords = {

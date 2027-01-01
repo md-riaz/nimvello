@@ -12,6 +12,26 @@ const _appFilesOnly = ['--no-platforms', '--no-pub-get'];
 const _appPubspec = 'name: sample\ndependencies:\n  nimvello: any\n';
 
 void main() {
+  test('the onRejected wiring imports the extension it uses', () {
+    const package = "'package:nimvello/nimvello.dart'";
+    const body = 'final plugin = NimvelloOfflinePlugin();\n';
+    const shown = 'show Nimvello, NimvelloConfig';
+    expect(
+      reportRejectedWrites('import $package $shown;\n$body'),
+      startsWith('import $package $shown, NimvelloFailureMessage;\n'),
+    );
+    for (final imports in [
+      'import $package;\n',
+      'import $package hide Obx;\n',
+      'import $package show NimvelloFailureMessage;\n',
+      'import $package show Nimvello;\nimport $package;\n',
+    ]) {
+      expect(reportRejectedWrites('$imports$body'), startsWith(imports));
+    }
+    const unwired = 'import $package $shown;\n';
+    expect(reportRejectedWrites(unwired), unwired);
+  });
+
   group('the CLI tells the truth:', () {
     late Directory app;
     Future<ProcessResult> run(List<String> args) => Process.run(
@@ -135,6 +155,30 @@ void main() {
           reason: '$main',
         );
       }
+    });
+
+    test('make:module --form keeps a module without results', () async {
+      file('pubspec.yaml', _appPubspec);
+      file(
+        'lib/app/modules/posts/posts_controller.dart',
+        'Future<PostsModel?> show(int id) {}\n',
+      );
+      final before = snapshot();
+      final result = await run(['make:module', 'posts', '--form']);
+      expect(result.stdout, contains('Kept existing module posts'));
+      expect(snapshot(), before);
+
+      file(
+        'lib/app/modules/posts/posts_controller.dart',
+        'Future<Result<PostsModel>> show(int id) {}\n'
+            'Future<Result<PostsModel>> create(Map data) {}\n'
+            'Future<Result<PostsModel>> updateRecord(int id, Map data) {}\n',
+      );
+      expect((await run(['make:module', 'posts', '--form'])).exitCode, 0);
+      expect(
+        file('lib/app/modules/posts/pages/posts_form_page.dart').existsSync(),
+        isTrue,
+      );
     });
 
     test('make:module --crud keeping a module leaves lang/ alone', () async {

@@ -46,7 +46,8 @@ import 'upload_adapter.dart';
 /// By default the adapter uploads through the app's [ApiClient], the one
 /// `Nimvello.api` returns, which is authenticated and error-normalized. Pass
 /// [api] to use another one, which an app without `Nimvello.boot` has to. Pass your own
-/// [Dio] only if you need a separate HTTP client that bypasses both:
+/// [Dio] only if you need a separate HTTP client that bypasses both. A failed
+/// request is an `ApiException` with it too:
 /// ```dart
 /// LaravelMediaAdapter(dio: myCustomDio, endpoint: '/api/v2/media')
 /// ```
@@ -85,23 +86,30 @@ class LaravelMediaAdapter implements UploadAdapter {
       final contentType = attachment.mimeType != null
           ? DioMediaType.parse(attachment.mimeType!)
           : null;
-      final response = await customDio.post<Object?>(
-        endpoint,
-        data: FormData.fromMap({
-          'file': bytes != null
-              ? MultipartFile.fromBytes(
-                  bytes,
-                  filename: attachment.name,
-                  contentType: contentType,
-                )
-              : await MultipartFile.fromFile(
-                  localPath!,
-                  filename: attachment.name,
-                  contentType: contentType,
-                ),
-        }),
-        onSendProgress: reportProgress,
-      );
+      final form = FormData.fromMap({
+        'file': bytes != null
+            ? MultipartFile.fromBytes(
+                bytes,
+                filename: attachment.name,
+                contentType: contentType,
+              )
+            : await MultipartFile.fromFile(
+                localPath!,
+                filename: attachment.name,
+                contentType: contentType,
+              ),
+      });
+      final Response<Object?> response;
+      try {
+        response = await customDio.post<Object?>(
+          endpoint,
+          data: form,
+          onSendProgress: reportProgress,
+        );
+      } on DioException catch (error, stackTrace) {
+        // A `DioException` says nothing of its failure; the client's type does.
+        Error.throwWithStackTrace(ApiException.fromDio(error), stackTrace);
+      }
       final body = response.data;
       return _result(body, body is Map ? body['data'] : null);
     }

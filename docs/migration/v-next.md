@@ -168,7 +168,7 @@ Update your dependency to `nimvello_flutter_ui` and import `package:nimvello_flu
 
 To keep the old map: `(await api.upload(path, filePath: p, parser: (v) => Map<String, dynamic>.from(v as Map))).data!`.
 
-`LaravelMediaAdapter` reads the record from the top level of the answer when that has a URL, else from under `data`; in the second case `UploadResult.meta` is that record and not the whole body. A request that fails is an `ApiException` as before (a `DioException` when you pass your own `dio:`); see [Media](#media) for an answer without a URL.
+`LaravelMediaAdapter` reads the record from the top level of the answer when that has a URL, else from under `data`; in the second case `UploadResult.meta` is that record and not the whole body. A request that fails is an `ApiException`, also when you pass your own `dio:`, which used to throw its `DioException`: catch `ApiException` there too; see [Media](#media) for an answer without a URL.
 
 `addInterceptor` ignores an interceptor that the client already has.
 
@@ -330,3 +330,5 @@ errorFormatter: (failure) => switch (failure) {
 Translate the other texts with the keys under `failure.` in `lang/<locale>.json`. The field messages of a 422 still show under the fields of a `NimvelloFormController`, when the status is below 500. `ApiException.message` can hold the text of Dio, so show `error.toFailure().message` where you showed it, as in `NimvelloOfflinePlugin(onRejected:)`.
 
 Pages generated earlier call the old members: change them as above. A new `make:module` returns `Result<T>` from the controller and no longer adds `common.record_not_found` to `lang/`.
+
+`make:module <name> --form` on a small module made earlier keeps its controller, and stops without writing anything until `show`, `create` and `updateRecord` return `Future<Result<...>>`, as the new form page needs.

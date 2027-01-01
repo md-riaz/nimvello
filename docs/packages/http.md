@@ -139,6 +139,10 @@ A request that ran out of time has `isTimeout` set, next to `isConnectionError`.
 `NimvelloFailure.from` turns an `ApiException` into a
 [typed failure](core.md#failures-and-results).
 
+A request that you send with a `Dio` of your own fails with a `DioException`,
+which says nothing of its failure. `ApiException.fromDio(error)` is the
+exception that the client would have thrown.
+
 Apps using the umbrella can keep importing `package:nimvello/nimvello.dart`.
 `Nimvello.boot()` registers a `NimvelloApiService` that wires the HTTP client to the
 umbrella configuration and token store, and returns it from `Nimvello.api` as an
