@@ -220,8 +220,7 @@ class Nimvello {
     if (!isBooted || !Get.testMode) {
       throw StateError('Call Nimvello.testBoot() before Nimvello.actingAs().');
     }
-    auth.currentUser.value = user;
-    auth.state.value = SessionState.authenticated;
+    auth.actAs(user);
     feature.syncFromUserFeatures(user.features);
   }
 

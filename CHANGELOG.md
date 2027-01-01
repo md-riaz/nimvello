@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Breaking: signing in over a live session throws `AlreadySignedInException`; call `logout()` first. Changes to the session run one after another, so `logout()` waits for a write of the session that is under way, and `me()` returns `null` for a guest. `LogoutCoordinator` no longer sets `AuthService.state`. `nimvello` and `nimvello_auth` now export `Session`, `SignedOut`, `SignedIn`, `Ending`, `SignInAttempt`, `NoAttempt`, `Attempting`, `Challenged` and `SessionHandle`, names that can clash with your own. See [migration](docs/migration/v-next.md#auth-sessions).
 - Breaking: notification failures reach the app. `Nimvello.notify.fetch`, `markAsRead`, `markAllAsRead`, `registerDeviceToken`, `requestPermission` and the local notification actions throw a `NimvelloFailure`; `initForUser`, `initLocal` and `disposeForUser` complete and put what failed into the new `NotificationService.lastFailure`. A notification list answer that is not a list is a failure, no longer an empty list. Errors of the local notification plugin's permission request are no longer swallowed. The page of `make:notifications` reports a failed load. See [migration](docs/migration/v-next.md#notification-failures).
 - Breaking: `NimvelloController.run` returns a `Result<T>` and no longer `T?`, and `rethrowError` is removed. `error` and `clearError` are replaced by `failure` (a `NimvelloFailure`) and `clearFailure`, and `errorMessage` and the reported text are the translated text of the failure's kind, never what was thrown. `NimvelloConfig.errorFormatter` takes the failure and may return `null`. Controllers from `nimvello new` and `make:module` return the `Result`. See [migration](docs/migration/v-next.md#controller-failures).
 - Breaking: `MediaAttachment.errorMessage` is replaced by `failure`, a `NimvelloFailure`. Denied access to the camera or the photos throws `MediaPermissionDeniedException`, a `MediaPickerException`. `MediaUploadException` implements `FailureSource`, so `run(uploadAll)` reports the kind of the first failed upload. See [Media](docs/migration/v-next.md#media).
@@ -30,6 +31,7 @@
 
 ### Added
 
+- `AuthService.session` and `attempt`, and `SessionHandle.commit`, which runs a write only while its session is open. See [Reading session state](docs/auth.md#reading-session-state).
 - `NimvelloFailure`, a sealed class that says why an operation failed, `FailureSource`, and `Result<T>` in `nimvello_core`, exported by `nimvello` too. `ApiException.isTimeout`. See [Failures and results](docs/packages/core.md#failures-and-results).
 - `nimvello_desktop`: the user can pin the window above other windows, with `DesktopService.setAlwaysOnTop`, `alwaysOnTop`, `AlwaysOnTopButton` and `TitleBarFrame(showAlwaysOnTopButton: true)`. The choice is restored at the next launch. See [Always on top](docs/packages/desktop.md#always-on-top).
 - `nimvello_media`: on Windows, the file dialog is owned by the window in front when it opens. After a click in the app that is the app window, so the dialog opens above it, also when it is always on top.

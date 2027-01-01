@@ -44,7 +44,6 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
     required Future<void> Function() clearSession,
   }) async {
     isRunning.value = true;
-    auth.state.value = SessionState.loggingOut;
 
     try {
       await lifecycle.beforeLogout();
@@ -64,7 +63,6 @@ class LogoutCoordinator extends GetxService implements LogoutHandler {
         await lifecycle.onLogoutDispose();
       }
     } finally {
-      auth.state.value = SessionState.guest;
       isRunning.value = false;
     }
   }

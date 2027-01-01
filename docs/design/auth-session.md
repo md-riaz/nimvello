@@ -1,6 +1,6 @@
 # Design: auth session (WP 4.1)
 
-Status: approved by the owner on 2026-12-27, including the three recommendations at the end. Not implemented.
+Status: approved by the owner on 2026-12-27, including the three recommendations at the end. Delivery PR 1 is implemented; the record, cleanup results and request sessions are not.
 
 ## Problem
 
@@ -20,7 +20,7 @@ Status: approved by the owner on 2026-12-27, including the three recommendations
 sealed class Session {}
 final class SignedOut extends Session { final AuthEnd? reason; }
 final class SignedIn  extends Session { final SessionHandle handle; }
-final class Ending    extends Session { final SessionHandle handle; final AuthEnd? reason; }
+final class Ending    extends Session { final SessionHandle? handle; final AuthEnd? reason; }
 
 sealed class SignInAttempt {}
 final class NoAttempt  extends SignInAttempt {}
@@ -48,6 +48,7 @@ One `SessionMachine` owns `Session` and `SignInAttempt` and is the only writer o
 | SignedIn | `logout`, driver `end`, rejected token | Ending |
 | Ending | cleanup returns (clean or pending) | SignedOut |
 | Ending | `signIn` | waits, then signs in |
+| SignedOut | `logout` | Ending without a handle: the teardown still runs |
 | any | `update` or `end` from a closed handle | ignored |
 
 ## Storage

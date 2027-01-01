@@ -50,6 +50,8 @@ class LoginController extends NimvelloController {
 }
 ```
 
+Signing in is for a guest. While somebody is signed in, `login()`, `signIn()` and `answer()` throw an `AlreadySignedInException` without calling the driver: call `logout()` first.
+
 `run()` catches exceptions. It reports the failure through `Nimvello.feedback`, and a login form that shows it in place reads `controller.errorMessage` in an `Obx`. See [Controller state](architecture.md#controllers-own-their-own-rx-state).
 
 ## Reading session state
@@ -60,7 +62,32 @@ Once logged in, session state is available from anywhere:
 Nimvello.auth.check;         // bool — true when authenticated
 Nimvello.auth.user;          // AuthUser? — current user
 Nimvello.auth.state;         // Rx<SessionState>
+Nimvello.auth.session;       // Session: SignedOut, SignedIn or Ending
+Nimvello.auth.attempt;       // SignInAttempt: NoAttempt, Attempting or Challenged
 ```
+
+`session` and `attempt` say the same as `state` in types that carry what belongs to each case, and an `Obx` that reads them rebuilds:
+
+```dart
+switch (Nimvello.auth.session) {
+  case SignedOut(:final reason): // the AuthEnd when the server ended it
+  case SignedIn(:final handle): // this session
+  case Ending(): // a logout runs
+}
+```
+
+The service writes `currentUser` and `state`. Treat them as read only: `session` does not follow a value that you set.
+
+A `SessionHandle` stands for one session. Use it for work that must not outlive the session that started it, such as writing what a request answered:
+
+```dart
+if (Nimvello.auth.session case SignedIn(:final handle)) {
+  final invoices = await repository.invoices();
+  await handle.commit(() => cache.save(invoices)); // false after a logout
+}
+```
+
+`commit` runs the write only while that session is open, and a logout waits for it. Changes to the session run one after another, so the write must be short and must not await `logout`, `signIn`, `me` or another `commit`: they would wait for it.
 
 `Nimvello.auth.user` carries the roles and permissions that power the [Permissions](permissions.md) system.
 
@@ -110,7 +137,7 @@ The coordinator runs in order:
 
 A logout cancels a sign-in that still runs or waits for an answer, see [Cancel a sign-in](#cancel-a-sign-in).
 
-A login that starts while a logout runs waits for it, so the new session is not cleared. Don't sign in from a logout hook: the login would wait for the logout that runs the hook.
+A logout waits for a write of the session that is under way. A login that starts while a logout runs waits for it, so the new session is not cleared. `logout()` while one runs, from a logout hook for example, gets the running future. Don't sign in from a logout hook: the login would wait for the logout that runs the hook.
 
 **Never** call `Nimvello.storage.clearToken()` before the logout endpoint — the coordinator handles ordering.
 
@@ -185,7 +212,7 @@ The token is kept in the Keychain, the Keystore or, on Linux, a Secret Service s
 | When | What happens |
 |---|---|
 | The app starts | It boots signed out. The stored token and user are left as they are, so a later start restores the session. The token is not sent with requests meanwhile |
-| Signing in | `login()` throws the exception, and the new session is signed out on the server. What was stored before stays, a current session included |
+| Signing in | `login()` throws the exception, and the new session is signed out on the server. What was stored before stays |
 | Logging out | The app is signed out and `logout()` throws, because the token could not be deleted. It is not sent anymore, and the next start deletes it |
 | Somebody else signs in while a user is still stored | The [logout hooks](#lifecycle-hooks) run first, without navigation, so that the app's data of the stored user is cleared. A hook that fails or times out does not stop the sign-in, so the new user can then see what it left |
 | The driver updates the session, for example with a new token | The change is not saved. The app keeps reading the token that is stored, so once the server refuses the old one the user has to sign in again |
@@ -348,9 +375,9 @@ switch (await Nimvello.auth.signIn(credentials)) {
 
 ### Cancel a sign-in
 
-`logout()` and a newer `signIn()` cancel the sign-in that runs and the challenge that waits. The cancelled call throws an `AuthCancelledException`, which `run()` doesn't report, and `AuthDriver.cancel` is told. A session that the driver returns anyway is signed out.
+`logout()` and a newer `signIn()` cancel the sign-in that runs and the challenge that waits. The cancelled call throws an `AuthCancelledException`, which `run()` doesn't report, and `AuthDriver.cancel` is told. A session that the driver returns anyway is signed out. A session that is already being stored is past that: a `logout()` ends it, and a newer `signIn()` waits and then throws `AlreadySignedInException`.
 
-A sign-in also fails when its session can't be stored. The driver then signs the new session out, and the session from before stays.
+A sign-in also fails when its session can't be stored. The driver then signs the new session out.
 
 ### Sign in again in the background
 

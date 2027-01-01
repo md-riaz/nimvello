@@ -96,12 +96,15 @@ void main() {
       SecureStorageOperation.read,
     );
 
-    // The sign-in reaches the server, and only storing it fails.
+    // The session stays: nobody can sign in over it.
     await expectLater(
       Nimvello.login({'email': 'ada@test'}),
-      throwsA(isA<SecureStorageException>()),
+      throwsA(isA<AlreadySignedInException>()),
     );
-    expect(server.sent.map((request) => request.$1), contains('/auth/login'));
+    expect(
+      server.sent.map((request) => request.$1),
+      isNot(contains('/auth/login')),
+    );
     expect(Nimvello.auth.check, isTrue);
 
     keyring.locked = false;

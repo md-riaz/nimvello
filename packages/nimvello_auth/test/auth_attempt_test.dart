@@ -132,55 +132,15 @@ void main() {
     expect(storage.getJson('velora.auth.user')?['id'], 2);
   });
 
-  test('a session ends while another sign-in runs', () async {
-    final driver = _Held();
-    final auth = await _service(driver);
-    final first = auth.login('ada');
-    await _settle();
-    driver.succeed();
-    await first;
-    final adaSink = driver.sink!;
-    final second = expectLater(auth.login('bob'), throwsStateError);
-    await _settle();
-
-    adaSink.end(AuthEnd.rejected);
-    await _settle();
-
-    expect(auth.currentUser.value, isNull);
-    expect(await auth.token(), isNull);
-    expect(auth.endReason, AuthEnd.rejected);
-    driver.held.completeError(StateError('wrong password'));
-    await second;
-    expect(auth.state.value, SessionState.guest);
-  });
-
-  test('a rejected token ends the session while a sign-in runs', () async {
-    final driver = _Held(http: const HttpAuth());
-    final auth = await _service(driver);
-    final first = auth.login('ada');
-    await _settle();
-    driver.succeed();
-    await first;
-    final second = auth.login('bob');
-    await _settle();
-
-    expect(await auth.api.onUnauthorized!('fake-secret'), isTrue);
-    await _settle();
-    expect(auth.currentUser.value, isNull);
-
-    driver.principal = _bob;
-    driver.succeed();
-    await second;
-    expect(auth.userId, '2');
-    expect(auth.sessionExpired, isFalse);
-  });
-
   test('a sign-in that cannot be stored is undone', () async {
-    final storage = _Storage()..broken = true;
+    final storage = FakeStorage()..failure = 'disk full';
     final tokens = _Tokens();
     final driver = _Held();
     final auth = await _service(driver, storage: storage, tokens: tokens);
-    final login = expectLater(auth.login('me'), throwsStateError);
+    final login = expectLater(
+      auth.login('me'),
+      throwsA(isA<StorageException>()),
+    );
     await _settle();
     driver.succeed();
     await login;
@@ -188,27 +148,6 @@ void main() {
     expect(auth.check, isFalse);
     expect(tokens.value, isNull);
     expect(driver.signOuts, [true]);
-  });
-
-  test('a failed switch of users keeps the last session', () async {
-    final storage = _Storage();
-    final tokens = _Tokens();
-    final driver = FakeAuthDriver();
-    final auth = await _service(driver, storage: storage, tokens: tokens);
-    await auth.login('ada');
-    driver
-      ..principal = _bob
-      ..secret = 'bob-secret';
-    storage.broken = true;
-    storage.failures = 1;
-
-    await expectLater(auth.login('bob'), throwsStateError);
-
-    expect(auth.userId, '1');
-    expect(tokens.value, 'fake-secret');
-    expect(storage.getJson('velora.auth.user')?['id'], 1);
-    expect(driver.signOuts, [true]);
-    expect(driver.resumes, 1);
   });
 
   test('a logout while the session is stored ends that session', () async {
@@ -256,23 +195,34 @@ void main() {
     driver.succeed();
     await first;
     final sink = driver.sink!;
-    final second = expectLater(
-      auth.login('again'),
-      throwsA(isA<AuthCancelledException>()),
-    );
-    await _settle();
 
     auth.abandon();
     sink.end(AuthEnd.rejected);
     sink.link(AuthLink.degraded);
-    driver.succeed();
-    await second;
     await _settle();
 
     expect(auth.api.onUnauthorized, isNull);
     expect(auth.link.value, isNull);
     expect(storage.getJson('velora.auth.user'), isNotNull);
     expect(await auth.token(), 'fake-secret');
+  });
+
+  test('abandoning cancels a sign-in that runs', () async {
+    final storage = FakeStorage();
+    final driver = _Held();
+    final auth = await _service(driver, storage: storage);
+    final login = expectLater(
+      auth.login('me'),
+      throwsA(isA<AuthCancelledException>()),
+    );
+    await _settle();
+
+    auth.abandon();
+    driver.succeed();
+    await login;
+
+    expect(driver.cancelled, [driver.sink]);
+    expect(storage.getJson('velora.auth.user'), isNull);
   });
 
   test('the token API revokes an unused token with that token', () async {
@@ -339,22 +289,6 @@ class _Tokens implements TokenStore {
 
   @override
   Future<void> clearToken() async => value = null;
-}
-
-class _Storage extends FakeStorage {
-  bool broken = false;
-
-  /// How many writes fail while [broken]; all of them when `null`.
-  int? failures;
-
-  @override
-  Future<void> setJson(String key, Object? value) async {
-    if (broken && failures != 0) {
-      if (failures != null) failures = failures! - 1;
-      throw StateError('disk full');
-    }
-    await super.setJson(key, value);
-  }
 }
 
 class _Server implements HttpClientAdapter {

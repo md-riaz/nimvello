@@ -81,14 +81,14 @@ void main() {
     expect(storage.getJson('velora.auth.user'), _ada);
   });
 
-  test('a refused sign-in keeps the session that was there', () async {
+  test('a sign-in over a restored session touches nothing', () async {
     await storeSession();
     final auth = await boot();
     keyring.locked = true;
 
     await expectLater(
       auth.login({'email': 'bob@example.test'}),
-      throwsA(isA<SecureStorageException>()),
+      throwsA(isA<AlreadySignedInException>()),
     );
 
     expect(auth.check, isTrue);

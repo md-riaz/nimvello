@@ -332,3 +332,17 @@ Translate the other texts with the keys under `failure.` in `lang/<locale>.json`
 Pages generated earlier call the old members: change them as above. A new `make:module` returns `Result<T>` from the controller and no longer adds `common.record_not_found` to `lang/`.
 
 `make:module <name> --form` on a small module made earlier keeps its controller, and stops without writing anything until `show`, `create` and `updateRecord` return `Future<Result<...>>`, as the new form page needs.
+
+## Auth sessions
+
+| Before | Now |
+|---|---|
+| `login`, `signIn` or `answer` while somebody is signed in replaced the session | They throw `AlreadySignedInException` and the driver is not called. `await logout()` first. A logout that fails because secure storage refuses to delete has still signed out |
+| `logout()` cleared at once although a session write was under way | It waits for the write |
+| `me()` without a session could sign in the user that the driver loaded | It returns `null` |
+| Code that ran a logout of its own set `auth.state` | A `LogoutHandler` only calls `remoteLogout` and `clearSession`; the service sets `state` |
+| `actingAs` wrote `currentUser` and `state` | It opens a session. Tests that set `currentUser.value` themselves don't, so `session` stays `SignedOut`; use `Nimvello.actingAs` |
+
+Treat `currentUser` and `state` as read only: `session` does not follow a value that you set.
+
+`Session`, `SignedIn`, `SignedOut`, `Ending`, `SignInAttempt`, `NoAttempt`, `Attempting`, `Challenged` and `SessionHandle` are new exports. Where one clashes with a name of your own, add `hide` to the import.

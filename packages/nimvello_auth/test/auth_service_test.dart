@@ -132,7 +132,7 @@ void main() {
         await api.onUnauthorized!('token-1');
       },
     ).init();
-    auth.attachLogoutCoordinator(_CountingLogout(auth));
+    auth.attachLogoutCoordinator(_CountingLogout());
     await expectLater(
       auth.login({'email': 'first'}),
       throwsA(
@@ -220,8 +220,10 @@ void main() {
     final me = auth.me();
     answer.complete({'id': 1, 'name': 'User 1'});
     await Future<void>.delayed(Duration.zero);
-    await auth.logout();
+    // The logout waits for the write that is under way.
+    final logout = auth.logout();
     write.complete();
+    await logout;
 
     expect(await me, isNull);
     expect(refreshed, isEmpty);
@@ -279,7 +281,7 @@ Future<(ApiHttpClient, AuthService, _CountingLogout)> _signedIn({
     tokenStore: tokenStore,
     config: config,
   ).init();
-  final logout = _CountingLogout(auth);
+  final logout = _CountingLogout();
   auth.attachLogoutCoordinator(logout);
   await auth.login({'email': 'first'});
   return (api, auth, logout);
@@ -301,9 +303,6 @@ class _PhoneUser implements Authenticatable {
 
 /// Ends the session like the coordinator of `nimvello`, without pages.
 class _CountingLogout implements LogoutHandler {
-  _CountingLogout(this.auth);
-
-  final AuthService auth;
   int runs = 0;
 
   @override
@@ -313,7 +312,6 @@ class _CountingLogout implements LogoutHandler {
   }) async {
     runs++;
     await clearSession();
-    auth.state.value = SessionState.guest;
   }
 }
 
