@@ -22,7 +22,7 @@ void main() {
         socket.add('connection-${sockets.length}');
       });
       var token = 'synthetic-first';
-      final connection = RealtimeConnection(
+      final connection = const WebSocketRealtime().connection(
         endpoint: Uri.parse('ws://${server.address.address}:${server.port}'),
         tokenProvider: () => token,
       );

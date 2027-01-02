@@ -98,9 +98,13 @@ extension ListObs<E> on List<E> {
 
   final nimvelloLib = Directory.fromUri(workspace.uri.resolve('nimvello/lib/'))
     ..createSync(recursive: true);
-  File.fromUri(
-    nimvelloLib.uri.resolve('nimvello.dart'),
-  ).writeAsStringSync("export 'package:nimvello_core/nimvello_core.dart';\n");
+  File.fromUri(nimvelloLib.uri.resolve('nimvello.dart')).writeAsStringSync('''
+export 'package:nimvello_core/nimvello_core.dart';
+
+abstract interface class NimvelloTheme {
+  Object get mode;
+}
+''');
   final coreLib = Directory.fromUri(workspace.uri.resolve('nimvello_core/lib/'))
     ..createSync(recursive: true);
   File.fromUri(coreLib.uri.resolve('nimvello_core.dart')).writeAsStringSync('''

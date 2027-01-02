@@ -27,6 +27,7 @@ export 'src/routing/route_guard.dart';
 export 'package:nimvello_storage/nimvello_storage.dart';
 
 export 'src/support/paginated_data.dart';
+export 'src/theme/theme.dart' show NimvelloTheme;
 export 'src/validation/controller.dart';
 export 'src/validation/failure_message.dart';
 export 'src/validation/form_controller.dart';

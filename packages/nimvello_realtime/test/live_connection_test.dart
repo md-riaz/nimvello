@@ -57,9 +57,11 @@ void main() {
     },
   );
 
-  test('public factory validates endpoint without leaking it', () {
+  test('a connection validates endpoint without leaking it', () {
     expect(
-      () => RealtimeConnection(endpoint: Uri.parse('https://secret.test')),
+      () => const WebSocketRealtime().connection(
+        endpoint: Uri.parse('https://secret.test'),
+      ),
       throwsA(
         isA<ArgumentError>().having(
           (e) => e.toString(),
@@ -69,7 +71,7 @@ void main() {
       ),
     );
     expect(
-      () => RealtimeConnection(
+      () => const WebSocketRealtime().connection(
         endpoint: Uri.parse('ws://localhost'),
         maxAttempts: 0,
       ),
@@ -91,7 +93,10 @@ void main() {
       connection.states.listen(states.add, onDone: () => done++);
       connection.messages.listen(messages.add, onDone: () => done++);
       connection.errors.listen(errors.add, onDone: () => done++);
-      expect(() => connection.send('early'), throwsStateError);
+      expect(
+        () => connection.send('early'),
+        _sendFailure(RealtimeFailure.connection),
+      );
       connection.connect();
       connection.connect();
       clock.flushMicrotasks();
@@ -107,17 +112,14 @@ void main() {
       expect(errors, [RealtimeFailure.protocol]);
       connection.send('outgoing');
       expect(channel.sink.sent, ['outgoing']);
-      expect(() => connection.send([256]), throwsFormatException);
+      expect(
+        () => connection.send([256]),
+        _sendFailure(RealtimeFailure.protocol),
+      );
       channel.sink.failSend = true;
       expect(
         () => connection.send('payload'),
-        throwsA(
-          isA<StateError>().having(
-            (e) => e.toString(),
-            'redacted',
-            isNot(contains('secret')),
-          ),
-        ),
+        _sendFailure(RealtimeFailure.connection),
       );
       final closing = connection.close();
       expect(identical(closing, connection.close()), isTrue);
@@ -203,7 +205,10 @@ void main() {
         connection.offline();
         clock.flushMicrotasks();
         expect(connection.state, RealtimeState.paused);
-        expect(() => connection.send('offline'), throwsStateError);
+        expect(
+          () => connection.send('offline'),
+          _sendFailure(RealtimeFailure.connection),
+        );
         connection.online();
         clock.flushMicrotasks();
         expect(attempts, 2);
@@ -443,6 +448,12 @@ void main() {
     );
   });
 }
+
+Matcher _sendFailure(RealtimeFailure failure) => throwsA(
+  isA<RealtimeException>()
+      .having((e) => e.failure, 'failure', failure)
+      .having((e) => '$e', 'redacted', isNot(contains('secret'))),
+);
 
 final endpoint = Uri.parse('ws://localhost/unused');
 

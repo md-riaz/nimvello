@@ -245,6 +245,7 @@ void main() {
 
   test('rejects a page that does not advance the initial cursor', () async {
     var accepts = 0, checkpoints = 0;
+    final errors = <Object>[];
     final poller = RealtimePoller<int>(
       transport: RealtimeTransport.polling,
       fetch: (_) async =>
@@ -252,9 +253,11 @@ void main() {
       accept: (_) async => accepts++,
       readCursor: () async => null,
       writeCursor: (_) async => checkpoints++,
+      onError: (error, _) => errors.add(error),
     );
     await poller.poll();
     poller.close();
+    expect(errors.single, isA<RealtimeException>());
     expect(accepts, 0);
     expect(checkpoints, 0);
   });

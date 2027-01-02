@@ -13,6 +13,7 @@ import '../feedback/feedback_presenter.dart';
 import '../http/api_service.dart';
 import '../localization/localization.dart';
 import '../permissions/permission_service.dart';
+import '../theme/theme.dart';
 import 'plugin.dart';
 
 /// `nimvello.locale` in storage holds the locale the user chose.
@@ -31,6 +32,7 @@ final class NimvelloRuntime {
     required this.feedback,
     required this.permission,
     required this.feature,
+    required this.theme,
     required this.logoutCoordinator,
     required List<NimvelloPlugin> plugins,
   }) : _scope = scope, // ignore: prefer_initializing_formals
@@ -44,6 +46,7 @@ final class NimvelloRuntime {
   final FeedbackPresenter feedback;
   final PermissionService permission;
   final FeatureService feature;
+  final NimvelloTheme theme;
   final LogoutCoordinator logoutCoordinator;
 
   /// In registration order.
@@ -84,6 +87,7 @@ Future<BuiltRuntime> buildRuntime({
   required FeedbackPresenter? feedback,
   required NimvelloNav? nav,
   required PermissionService? permission,
+  required NimvelloTheme? theme,
   required List<ApiInterceptor> interceptors,
   required List<NimvelloPlugin> plugins,
   required BootTimer? timer,
@@ -113,6 +117,8 @@ Future<BuiltRuntime> buildRuntime({
         await StorageService(tokenKey: config.auth.tokenStorageKey).init(),
   );
   scope.put<NimvelloStorage>(store);
+  final themeMode = theme ?? NimvelloTheme(store);
+  scope.put<NimvelloTheme>(themeMode);
 
   // Read while the session is restored below; neither needs the other.
   var locales = Future<void>.value();
@@ -235,6 +241,7 @@ Future<BuiltRuntime> buildRuntime({
     feedback: feedback ?? const NoopFeedbackPresenter(),
     permission: permissions,
     feature: feature,
+    theme: themeMode,
     logoutCoordinator: logoutCoordinator,
     plugins: registered,
   );

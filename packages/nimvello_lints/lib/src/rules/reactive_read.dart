@@ -36,11 +36,15 @@ bool isGetxRxType(DartType? type) {
 /// observable. It is an interface, so no GetX base class marks it.
 bool _isObservableContract(DartType? type) {
   if (type is! InterfaceType) return false;
-  return [type, ...type.allSupertypes].any(
-    (t) =>
-        t.element.name == 'PermissionService' &&
-        t.element.library.uri.toString().startsWith('package:nimvello_core/'),
-  );
+  const contracts = {
+    'PermissionService': 'package:nimvello_core/',
+    'NimvelloTheme': 'package:nimvello/',
+  };
+  return [type, ...type.allSupertypes].any((t) {
+    final library = contracts[t.element.name];
+    return library != null &&
+        t.element.library.uri.toString().startsWith(library);
+  });
 }
 
 bool _isGetxController(DartType? type) {

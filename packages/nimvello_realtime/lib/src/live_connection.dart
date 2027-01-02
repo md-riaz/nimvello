@@ -157,13 +157,17 @@ final class LiveConnection implements RealtimeConnection {
   @override
   void send(Object frame) {
     if (_terminal || !_online || _socket.state != ws.ConnectionStatus.open) {
-      throw StateError('Realtime connection is not connected.');
+      throw const RealtimeException(RealtimeFailure.connection);
     }
-    const _Frames().encode(frame);
+    try {
+      const _Frames().encode(frame);
+    } on FormatException {
+      throw const RealtimeException(RealtimeFailure.protocol);
+    }
     try {
       _socket.send(frame);
     } on Object {
-      throw StateError('Realtime send failed.');
+      throw const RealtimeException(RealtimeFailure.connection);
     }
   }
 

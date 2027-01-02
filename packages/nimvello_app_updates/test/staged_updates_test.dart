@@ -13,13 +13,18 @@ const _offer = (
   status: UpdateStatus.available,
   version: null,
   canUpdateInApp: true,
-  error: null,
+);
+
+Matcher _failure(UpdateOperation operation) => isA<AppUpdateException>().having(
+  (error) => error.operation,
+  'operation',
+  operation,
 );
 
 TestDefaultBinaryMessenger get _messenger =>
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
-UpdatePhase _phase(NimvelloAppUpdates updates) => updates.state.value.phase;
+UpdatePhase _phase(StoreAppUpdates updates) => updates.state.value.phase;
 
 class _Marker implements UpdateMarkerStore {
   String? value;
@@ -79,12 +84,12 @@ class _Store {
   }
 }
 
-NimvelloAppUpdates _windows({
+StoreAppUpdates _windows({
   UpdateMarkerStore? marker,
   bool Function()? shouldDefer,
 }) {
   debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-  final updates = NimvelloAppUpdates.official(
+  final updates = StoreAppUpdates.official(
     markerStore: marker,
     shouldDefer: shouldDefer,
   );
@@ -117,7 +122,6 @@ class _StagedAdapter extends _PlainAdapter implements StagedUpdateAdapter {
     status: checking == null ? status : await checking!.future,
     version: null,
     canUpdateInApp: true,
-    error: null,
   );
 
   @override
@@ -130,7 +134,8 @@ class _StagedAdapter extends _PlainAdapter implements StagedUpdateAdapter {
   }
 
   @override
-  Future<UpdateAction> install(UpdateCheck offer) async => UpdateAction.failed;
+  Future<UpdateAction> install(UpdateCheck offer) async =>
+      throw StateError('Install refused');
 }
 
 void main() {
@@ -197,7 +202,6 @@ void main() {
     ('cancelled', UpdateAction.cancelled, UpdatePhase.cancelled),
     ('unsupported', UpdateAction.unsupported, UpdatePhase.idle),
     ('upToDate', UpdateAction.unsupported, UpdatePhase.idle),
-    ('other', UpdateAction.failed, UpdatePhase.failed),
   ]) {
     test('a Windows download ending in $outcome', () async {
       final store = _Store();
@@ -211,6 +215,38 @@ void main() {
       expect(marker.value, isNull);
     });
   }
+
+  test('a refused Windows download throws and stays failed', () async {
+    final store = _Store();
+    final marker = _Marker();
+    final updates = _windows(marker: marker);
+    final download = expectLater(
+      updates.download(_offer),
+      throwsA(_failure(UpdateOperation.download)),
+    );
+    await pumpEventQueue();
+    await store.finish('other');
+    await download;
+    expect(_phase(updates), UpdatePhase.failed);
+    expect(marker.value, isNull);
+  });
+
+  test('a failed installation throws and keeps the download', () async {
+    final store = _Store();
+    final updates = _windows();
+    final download = updates.download(_offer);
+    await pumpEventQueue();
+    await store.finish('downloaded');
+    await download;
+    final install = expectLater(
+      updates.install(_offer),
+      throwsA(_failure(UpdateOperation.install)),
+    );
+    await pumpEventQueue();
+    await store.finish('other');
+    await install;
+    expect(_phase(updates), UpdatePhase.downloaded);
+  });
 
   test('reports a failure after the download started', () async {
     final store = _Store();
@@ -329,7 +365,7 @@ void main() {
       _playEvents,
       MockStreamHandler.inline(onListen: (_, events) => sink = events),
     );
-    final updates = NimvelloAppUpdates.official();
+    final updates = StoreAppUpdates.official();
     addTearDown(() {
       updates.dispose();
       _messenger.setMockMethodCallHandler(_play, null);
@@ -377,7 +413,7 @@ void main() {
   });
 
   test('an adapter with only check and update still works', () async {
-    final updates = NimvelloAppUpdates(adapter: _PlainAdapter());
+    final updates = StoreAppUpdates(adapter: _PlainAdapter());
     addTearDown(updates.dispose);
     final offer = await updates.check();
     expect(await updates.update(offer), UpdateAction.installationRequested);
@@ -388,9 +424,9 @@ void main() {
   });
 
   /// An adapter whose download was seen to start, with nothing heard after.
-  Future<(NimvelloAppUpdates, _StagedAdapter)> downloading() async {
+  Future<(StoreAppUpdates, _StagedAdapter)> downloading() async {
     final adapter = _StagedAdapter()..status = UpdateStatus.downloading;
-    final updates = NimvelloAppUpdates(adapter: adapter);
+    final updates = StoreAppUpdates(adapter: adapter);
     addTearDown(updates.dispose);
     await updates.check();
     expect(_phase(updates), UpdatePhase.downloading);
@@ -421,7 +457,7 @@ void main() {
 
   test('a check does not end a request in flight', () async {
     final adapter = _StagedAdapter();
-    final updates = NimvelloAppUpdates(adapter: adapter);
+    final updates = StoreAppUpdates(adapter: adapter);
     addTearDown(updates.dispose);
     final download = updates.download(_offer);
 
@@ -439,7 +475,7 @@ void main() {
 
   test('a check older than the latest state does not replace it', () async {
     final adapter = _StagedAdapter()..checking = Completer<UpdateStatus>();
-    final updates = NimvelloAppUpdates(adapter: adapter);
+    final updates = StoreAppUpdates(adapter: adapter);
     addTearDown(updates.dispose);
     final check = updates.check();
     adapter.pending.complete(UpdateAction.downloadStarted);
@@ -471,12 +507,16 @@ void main() {
 
   test('a second call does not reach a custom adapter', () async {
     final adapter = _StagedAdapter();
-    final updates = NimvelloAppUpdates(adapter: adapter);
+    final updates = StoreAppUpdates(adapter: adapter);
     addTearDown(updates.dispose);
     final first = updates.download(_offer);
     expect(await updates.download(_offer), UpdateAction.deferred);
-    adapter.pending.complete(UpdateAction.failed);
-    expect(await first, UpdateAction.failed);
+    final refused = expectLater(
+      first,
+      throwsA(_failure(UpdateOperation.download)),
+    );
+    adapter.pending.completeError(StateError('Download refused'));
+    await refused;
     expect(_phase(updates), UpdatePhase.failed);
     expect(adapter.downloads, 1);
   });

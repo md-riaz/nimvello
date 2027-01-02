@@ -5,7 +5,7 @@ Core is UI-agnostic. Register a `FeedbackPresenter` (the shipped `MaterialFeedba
 | Removed or renamed | Replacement |
 |---|---|
 | `NimvelloApp` | App-owned `GetMaterialApp` or another root |
-| `ThemeService`, core `NimvelloTheme` | App-owned `ThemeMode` and `ThemeData`; see [theme mode recipe](../packages/ui.md#persist-theme-mode) |
+| `ThemeService`, the earlier core `NimvelloTheme` | `Nimvello.theme` for the mode and app-owned `ThemeData`; see [theme mode](#theme-mode). The core `NimvelloTheme` of today is the contract of `Nimvello.theme` |
 | `Nimvello.toast`, `Nimvello.dialog`, `Nimvello.loader`, `NimvelloToast`, `NimvelloDialog`, `NimvelloLoader` | `Nimvello.feedback` with an app presenter; render loading from controller `loading` |
 | `run(showLoader: ...)` | Bind the page to `loading` |
 | `run(showErrorToast: ...)` | `run(reportError: ...)` |
@@ -474,3 +474,37 @@ The queue of `nimvello_offline`, one value in storage, is replaced by a table in
 
 At the first start, the writes of the earlier queue move into the outbox and keep their `Idempotency-Key`. A write without a recorded user goes to the user whose data is on the device, else it is a guest's. It is dropped when there is data on the device whose user is unknown. Rolling an app back to an earlier version doesn't bring them back.
 
+## Theme mode
+
+`Nimvello.theme` replaces the theme mode code of an app, see [theme mode](../architecture.md#theme-mode).
+
+| Before | Now |
+|---|---|
+| Your own `Rx<ThemeMode>` with `Nimvello.storage`, as in the earlier recipe | `Nimvello.theme.mode` and `Nimvello.theme.setMode(mode)` |
+| The mode stored under `themeMode` or a key of your own | `nimvello.theme.mode`. To keep the users' choice, once after boot: `final old = Nimvello.storage.get<String>('themeMode');` then `await Nimvello.theme.setMode(ThemeMode.values.byName(old)); await Nimvello.storage.remove('themeMode');` when `old` is not `null` |
+
+## App updates
+
+`nimvello_app_updates` now depends on `nimvello_core` and `get`, and is registered by `boot`, see [nimvello_app_updates](../packages/app-updates.md).
+
+| Before | Now |
+|---|---|
+| `NimvelloAppUpdates.official(...)`, kept by the app | `NimvelloAppUpdatesPlugin(...)` in `boot`, then `NimvelloAppUpdates.updates` |
+| `official(...)` in a background isolate | `StoreAppUpdates.official(...)` |
+| `NimvelloAppUpdates(adapter: ...)` | `StoreAppUpdates(adapter: ...)`, given to the plugin as `updates:` |
+| The type `NimvelloAppUpdates` in your classes and in `showNimvelloUpdateDialog` | `AppUpdates` |
+| `check()` answering `UpdateStatus.failed` with `error` | `check()` throws `AppUpdateException` with the `cause` |
+| `UpdateCheck` with an `error` field | Remove `error:` where you build one |
+| `update`, `download`, `install` and `openStore` answering `UpdateAction.failed` | They throw `AppUpdateException`, as does `showNimvelloUpdateDialog`. A download that fails after it started still shows as `UpdatePhase.failed` |
+| A custom `StoreUpdateAdapter` returning `failed` | It throws |
+
+## Realtime
+
+`nimvello_realtime` now depends on `nimvello_core` and `get`, so it needs Flutter, see [nimvello_realtime](../packages/realtime.md).
+
+| Before | Now |
+|---|---|
+| `RealtimeConnection(endpoint: ...)` | `NimvelloRealtimePlugin()` in `boot`, then `NimvelloRealtime.realtime.connection(endpoint: ...)` |
+| `RealtimeConnection(...)` in a background isolate | `const WebSocketRealtime().connection(...)` |
+| `send` throwing `StateError` or `FormatException` | It throws `RealtimeException`, with `connection` or `protocol` |
+| `RealtimePoller.onError` receiving a `StateError` for a cursor that did not advance | A `RealtimeException` with `protocol` |

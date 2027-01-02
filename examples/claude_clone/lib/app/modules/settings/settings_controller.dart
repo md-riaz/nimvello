@@ -1,5 +1,3 @@
-import '../../shared/app_theme_mode.dart';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
@@ -15,11 +13,8 @@ class SettingsController extends NimvelloController {
   // Theme
   // ---------------------------------------------------------------------------
 
-  ThemeMode get currentTheme => AppThemeMode.mode.value;
-
-  void setTheme(ThemeMode mode) {
-    AppThemeMode.setMode(mode);
-  }
+  Future<void> setTheme(ThemeMode mode) =>
+      run(() => Nimvello.theme.setMode(mode));
 
   // ---------------------------------------------------------------------------
   // Feature flags

@@ -1,5 +1,4 @@
 import '../../shared/empty_state.dart';
-import '../../shared/app_theme_mode.dart';
 
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
@@ -92,7 +91,7 @@ class HomePage extends GetView<HomeController> {
                 );
               }),
               Obx(() {
-                final isDark = AppThemeMode.mode.value == ThemeMode.dark;
+                final isDark = Nimvello.theme.mode == ThemeMode.dark;
                 return IconButton(
                   tooltip: isDark
                       ? 'Switch to light mode'
@@ -106,7 +105,7 @@ class HomePage extends GetView<HomeController> {
                       key: ValueKey(isDark),
                     ),
                   ),
-                  onPressed: AppThemeMode.toggle,
+                  onPressed: controller.toggleTheme,
                 );
               }),
               SizedBox(width: DesignTokens.of(context).spacingXs),

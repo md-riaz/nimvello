@@ -2,10 +2,84 @@ $ nimvello install nimvello_app_updates --no-pub-get
 exit: 0
 --- stdout
 Added nimvello_app_updates to pubspec.yaml.
-Construct NimvelloAppUpdates.official() with the store listing identifiers.
-Call check() on launch, resume, or from your update settings.
+Wired NimvelloAppUpdatesPlugin() into Nimvello.boot().
+Give NimvelloAppUpdatesPlugin() your store listing identifiers: androidPackageName and microsoftProductId.
+Call NimvelloAppUpdates.updates.check() on launch, resume, or from your update settings.
 See docs/packages/app-updates.md for prompts, installation, and background checks.
 Installed nimvello_app_updates.
+--- changed lib/main.dart
+import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/material.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_app_updates/nimvello_app_updates.dart';
+
+import 'app/routes/app_router.dart';
+import 'app/routes/app_routes.dart';
+import 'resources/theme/app_theme.dart';
+
+// Everything awaited before runApp delays the first frame. Don't add awaits
+// here: put slow work in boot's `afterFirstFrame`, or in the
+// `afterFirstFrame` of a NimvelloPlugin.
+Future<void> main() async {
+  // Prints startup timings in debug and profile builds.
+  final timer = kReleaseMode ? null : BootTimer(observer: const PrintStartup());
+  WidgetsFlutterBinding.ensureInitialized();
+  await Nimvello.boot(
+    timer: timer,
+    feedback: const MaterialFeedbackPresenter(),
+    config: const NimvelloConfig(
+      appName: 'App',
+      apiBaseUrl: String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'https://api.example.com/api',
+      ),
+      locales: ['en'],
+    ),
+   plugins: [NimvelloAppUpdatesPlugin()]);
+  runApp(const AppApp());
+  if (timer != null) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => timer.mark('first_frame'),
+    );
+  }
+}
+
+class PrintStartup extends BootObserver {
+  const PrintStartup();
+
+  @override
+  void onMeasurement(BootMeasurement measurement) =>
+      debugPrint('$measurement');
+}
+
+class AppApp extends StatelessWidget {
+  const AppApp({this.initialRoute = AppRoutes.dashboard, super.key});
+
+  final String initialRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      navigatorKey: Get.key,
+      // Feeds Get.currentRoute and Get.arguments, so that Nimvello.nav
+      // doesn't push the route that is already open.
+      navigatorObservers: [GetObserver(null, Get.routing)],
+      title: 'App',
+      debugShowCheckedModeBanner: false,
+      locale: Nimvello.locale,
+      supportedLocales: Nimvello.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      initialRoute: initialRoute,
+      onGenerateInitialRoutes: (name) => [
+        AppRouter.onGenerateRoute(RouteSettings(name: name)),
+      ],
+      onGenerateRoute: AppRouter.onGenerateRoute,
+    );
+  }
+}
 --- changed pubspec.yaml
 name: app
 description: Nimvello generated app.
@@ -41,8 +115,9 @@ $ nimvello install nimvello_app_updates --no-pub-get
 exit: 0
 --- stdout
 Added nimvello_app_updates to pubspec.yaml.
-Construct NimvelloAppUpdates.official() with the store listing identifiers.
-Call check() on launch, resume, or from your update settings.
+lib/main.dart already creates NimvelloAppUpdatesPlugin, so it was left as it is.
+Give NimvelloAppUpdatesPlugin() your store listing identifiers: androidPackageName and microsoftProductId.
+Call NimvelloAppUpdates.updates.check() on launch, resume, or from your update settings.
 See docs/packages/app-updates.md for prompts, installation, and background checks.
 Installed nimvello_app_updates.
 
@@ -64,7 +139,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-bb7f7ef4af489cbd  lib/main.dart
+d526522f039f3118  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 bfc4de085db5b8a3  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart

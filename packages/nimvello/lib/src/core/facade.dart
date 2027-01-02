@@ -18,6 +18,7 @@ import '../feedback/feedback_presenter.dart';
 import '../localization/localization.dart';
 import '../permissions/permission_service.dart';
 import '../routing/route_guard.dart';
+import '../theme/theme.dart';
 import '../validation/validator.dart';
 import 'plugin.dart';
 import 'runtime.dart';
@@ -83,6 +84,7 @@ class Nimvello {
   static FeedbackPresenter get feedback => runtime.feedback;
   static PermissionService get permission => runtime.permission;
   static FeatureService get feature => runtime.feature;
+  static NimvelloTheme get theme => runtime.theme;
   static const NimvelloValidator validator = NimvelloValidator();
 
   /// The currently authenticated user, or null when no session is active.
@@ -169,6 +171,7 @@ class Nimvello {
     FeedbackPresenter? feedback,
     NimvelloNav? nav,
     PermissionService? permission,
+    NimvelloTheme? theme,
     List<NimvelloPlugin> plugins = const [],
     BootTimer? timer,
     AuthDriver? authDriver,
@@ -187,6 +190,7 @@ class Nimvello {
       feedback: feedback ?? const NoopFeedbackPresenter(),
       nav: nav,
       permission: permission,
+      theme: theme,
       plugins: plugins,
       storage: storage ?? FakeStorage(),
       timer: timer,
@@ -260,6 +264,10 @@ class Nimvello {
     /// Defaults to an [AuthPermissionService], which reads the signed-in user.
     PermissionService? permission,
 
+    /// What [Nimvello.theme] returns. Defaults to [NimvelloTheme.new], which
+    /// keeps the chosen mode in the storage.
+    NimvelloTheme? theme,
+
     /// HTTP interceptors applied (in order) after the built-in auth injector.
     List<ApiInterceptor> interceptors = const [],
 
@@ -308,6 +316,7 @@ class Nimvello {
         feedback: feedback,
         nav: nav,
         permission: permission,
+        theme: theme,
         interceptors: interceptors,
         plugins: plugins,
         timer: timer,

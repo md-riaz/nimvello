@@ -18,7 +18,7 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 |---|---|---|---|---|
 | `auth` | 2 | 2 | flutter, get, nimvello_auth, nimvello_core | — |
 | `config` | 1 | 1 | nimvello_auth, nimvello_core, nimvello_http | — |
-| `core` | 4 | 4 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_storage | auth, config, features, feedback, http, localization, permissions, routing, validation |
+| `core` | 4 | 4 | flutter, get, nimvello_auth, nimvello_core, nimvello_http, nimvello_storage | auth, config, features, feedback, http, localization, permissions, routing, theme, validation |
 | `data` | 3 | 3 | get, nimvello_core, nimvello_http | core, support, validation |
 | `features` | 1 | 1 | flutter, get, nimvello_core | — |
 | `feedback` | 3 | 1 | get, material_ui | — |
@@ -27,6 +27,7 @@ The tables below are generated from the source tree by `tool/check_docs.sh --wri
 | `permissions` | 2 | 1 | get, nimvello_auth, nimvello_core | — |
 | `routing` | 2 | 1 | flutter, get, nimvello_auth, nimvello_core | config |
 | `support` | 1 | 1 | — | — |
+| `theme` | 2 | 1 | get, material_ui, nimvello_storage | — |
 | `validation` | 4 | 4 | flutter, get, nimvello_auth, nimvello_core, nimvello_http | core, localization |
 
 Bold pub packages ship native code. Folder pairs that import each other (1): core ↔ validation.
@@ -40,7 +41,7 @@ Bold pub packages ship native code. Folder pairs that import each other (1): cor
 | Package | Depends on (local) | Depends on (pub) |
 |---|---|---|
 | `nimvello` | `nimvello_auth`, `nimvello_core`, `nimvello_http`, `nimvello_storage` | `get`, `material_ui` |
-| `nimvello_app_updates` | — | `in_app_update_flutter`, `material_ui`, `url_launcher` |
+| `nimvello_app_updates` | `nimvello_core` | `get`, `in_app_update_flutter`, `material_ui`, `url_launcher` |
 | `nimvello_auth` | `nimvello_core`, `nimvello_http`, `nimvello_storage` | `get`, `path_provider` |
 | `nimvello_cli` | — | `path`, `pub_semver`, `yaml` |
 | `nimvello_core` | — | `get` |
@@ -55,7 +56,7 @@ Bold pub packages ship native code. Folder pairs that import each other (1): cor
 | `nimvello_media` | `nimvello_core`, `nimvello_http` | `dio`, `file_picker`, `get`, `image_picker` |
 | `nimvello_notifications` | `nimvello_auth`, `nimvello_core`, `nimvello_http` | `get` |
 | `nimvello_offline` | `nimvello_auth`, `nimvello_core`, `nimvello_db`, `nimvello_http`, `nimvello_storage` | `connectivity_plus`, `dio`, `drift`, `get` |
-| `nimvello_realtime` | — | `resilient_ws` |
+| `nimvello_realtime` | `nimvello_core` | `get`, `resilient_ws` |
 | `nimvello_storage` | `nimvello_core` | `flutter_secure_storage`, `get`, `shared_preferences`, `shared_preferences_platform_interface` |
 <!-- /generated:package-graph -->
 
@@ -106,7 +107,7 @@ nimvello                 umbrella: the `Nimvello` facade, `NimvelloConfig` compo
                        `Nimvello.boot`, GetX-based controllers, guards, permissions,
                        and features; re-exports the focused core packages
 nimvello_flutter_ui              Flutter SDK + material_ui; no Nimvello package dependencies
-nimvello_realtime        standalone Dart runtime; see the realtime dependency ADR
+nimvello_realtime        optional plugin: polling and live connections   (→ nimvello_core)
 ```
 
 Rules:
@@ -122,7 +123,7 @@ Rules 1, 2, and 3 all hold and are enforced by `tool/check_docs.sh`, along with 
 
 Extracting GetX is not part of this plan. Controllers, routing, guards, and service registration are built on it, and `docs/architecture.md` documents that as deliberate. `nimvello_core` will depend on `get` and `flutter`.
 
-`nimvello_realtime` ships as a standalone Dart package. The app owns lifecycle wiring. See the [realtime dependency decision](../decisions/realtime-package.md) and [integration guide](../packages/realtime.md#app-integration).
+`nimvello_realtime` is an optional plugin that depends on `nimvello_core`. The app owns lifecycle wiring. See the [realtime dependency decision](../decisions/realtime-package.md) and [integration guide](../packages/realtime.md#app-integration).
 
 ### Extraction order
 
@@ -137,7 +138,7 @@ Each step keeps a compatibility re-export in `nimvello`, so app imports do not c
 ### Compatibility exports and deprecation timeline
 
 - **`0.x` series (current):** `package:nimvello/nimvello.dart` re-exports `nimvello_core`, `nimvello_storage`, `nimvello_http`, `nimvello_auth`, and `nimvello_notifications`. `nimvello_media` was re-exported until it became an optional plugin.
-- **`0.x` → `1.0.0`:** Capability packages depend on `nimvello_core` and sibling focused packages where needed. `nimvello_realtime` and `nimvello_flutter_ui` remain independent of the Nimvello runtime.
+- **`0.x` → `1.0.0`:** Capability packages depend on `nimvello_core` and sibling focused packages where needed. `nimvello_flutter_ui` remains independent of the Nimvello runtime.
 - **`1.0.0` (planned):** Standalone consumers import the focused packages directly; umbrella convenience re-exports remain documented in [v-next migration](../migration/v-next.md) before any removal.
 
 ### Contracts to define before moving code

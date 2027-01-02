@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_updates.dart';
 import 'store_updates.dart';
 
 /// Shows an optional Material prompt with app-supplied, localizable copy.
+///
+/// Returns `null` when nothing was chosen. Throws an `AppUpdateException` when
+/// what was chosen fails.
 Future<UpdateAction?> showNimvelloUpdateDialog(
   BuildContext context, {
-  required NimvelloAppUpdates updates,
+  required AppUpdates updates,
   required UpdateCheck offer,
   required String title,
   required String updateLabel,

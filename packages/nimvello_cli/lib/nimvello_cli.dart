@@ -291,12 +291,12 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
   'nimvello_realtime': NimvelloPackageInstall(
     name: 'nimvello_realtime',
     summary: 'Cursor polling, raw WebSockets, and missed-event recovery.',
-    wiring: 'Explicit host construction and lifecycle hooks',
+    wiring: '`plugins: [NimvelloRealtimePlugin()]` (automatic)',
     docs: 'docs/packages/realtime.md',
     importLine: "import 'package:nimvello_realtime/nimvello_realtime.dart';",
-    pluginExpr: null,
+    pluginExpr: 'NimvelloRealtimePlugin()',
     notes: [
-      'Select `RealtimeTransport.polling` for cursor polling, or construct `RealtimeConnection` for raw WebSockets. `RealtimeClient` adds missed-event recovery to a live connection.',
+      'Open raw WebSockets with `NimvelloRealtime.realtime.connection()`, or select `RealtimeTransport.polling` for cursor polling. `RealtimeClient` adds missed-event recovery to a live connection.',
       'The app owns lifecycle wiring, backend requests and protocols, event acceptance, and checkpoint persistence.',
       'The installer uses the same dependency source as your Nimvello runtime.',
     ],
@@ -447,13 +447,14 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
   'nimvello_app_updates': NimvelloPackageInstall(
     name: 'nimvello_app_updates',
     summary: 'Official-store update checks and installation for Android and Windows.',
-    wiring: 'Manual — construct `NimvelloAppUpdates.official()`',
+    wiring: '`plugins: [NimvelloAppUpdatesPlugin()]` (automatic)',
     docs: 'docs/packages/app-updates.md',
-    importLine: null,
-    pluginExpr: null,
+    importLine:
+        "import 'package:nimvello_app_updates/nimvello_app_updates.dart';",
+    pluginExpr: 'NimvelloAppUpdatesPlugin()',
     notes: [
-      'Construct NimvelloAppUpdates.official() with the store listing identifiers.',
-      'Call check() on launch, resume, or from your update settings.',
+      'Give NimvelloAppUpdatesPlugin() your store listing identifiers: androidPackageName and microsoftProductId.',
+      'Call NimvelloAppUpdates.updates.check() on launch, resume, or from your update settings.',
       'See docs/packages/app-updates.md for prompts, installation, and background checks.',
     ],
   ),

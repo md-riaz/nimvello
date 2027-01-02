@@ -1,31 +1,42 @@
 # nimvello_app_updates
 
 `nimvello_app_updates` is an optional Flutter plugin for applications shipped through
-Google Play or the Microsoft Store. It works without `Nimvello.boot()`.
+Google Play or the Microsoft Store.
 
 ## Set up
 
-Add the package from this repository as a Git or path dependency, then construct
-one instance for the foreground app. Provide listing identifiers for the native
-Store links and their web fallbacks. Availability comes from the installed app's
-identity in the store.
+Run `nimvello install nimvello_app_updates`, which adds the package and passes
+`NimvelloAppUpdatesPlugin()` to `Nimvello.boot()`. Give the plugin the listing
+identifiers for the native Store links and their web fallbacks. Availability
+comes from the installed app's identity in the store.
 
 ```dart
 import 'package:nimvello_app_updates/nimvello_app_updates.dart';
 
-final updates = NimvelloAppUpdates.official(
-  androidPackageName: 'com.example.app',
-  microsoftProductId: 'YOUR_STORE_PRODUCT_ID',
-  shouldDefer: () => busy(),
+await Nimvello.boot(
+  config: config,
+  plugins: [
+    NimvelloAppUpdatesPlugin(
+      androidPackageName: 'com.example.app',
+      microsoftProductId: 'YOUR_STORE_PRODUCT_ID',
+      shouldDefer: () => busy(),
+    ),
+  ],
 );
+
+final updates = NimvelloAppUpdates.updates;
 ```
+
+`NimvelloAppUpdates.updates` returns `AppUpdates`. A class you test takes
+`AppUpdates` in its constructor. Where there is no booted app, such as a
+background isolate, construct `StoreAppUpdates.official(...)`.
 
 ## Check and install
 
 Call `check()` after the app starts, on resume, or from a settings action. Concurrent
 checks on the same instance share one request. Use the result's status to
 distinguish an available update, an active download, a download ready to
-install, an up-to-date install, an unsupported install, and a failed check.
+install, an up-to-date install, and an unsupported install.
 Android reports Play's available version code when present. The Microsoft Store
 check uses package applicability and may leave the version empty.
 
@@ -40,6 +51,15 @@ before displaying it.
 download, or completes one that is ready. On Windows the Store downloads and
 installs in one step for an eligible Store-signed MSIX package, and may close the
 app to finish, so call it only when the app can be interrupted.
+
+## Failures
+
+`check`, `update`, `download`, `install` and `openStore` throw an
+`AppUpdateException` when the store or the platform cannot do it. It names the
+`operation`, keeps the `cause` for logs, and maps to a
+[`NimvelloFailure`](core.md#failures-and-results), so `run()` handles it like any
+other failure. The dialog throws it too. What is expected is an `UpdateAction`:
+`cancelled`, `deferred` and `unsupported` are not failures.
 
 ## Download first, install later
 
@@ -84,15 +104,16 @@ Both calls honour `shouldDefer`, and return `deferred` while another operation i
 running, without sending a second Store request.
 
 `download` returns `downloadStarted` once the Store has accepted the request, or
-`cancelled`, `failed` or `unsupported`. Completion arrives through `state`. On
+`cancelled` or `unsupported`. Completion arrives through `state`, and so does a
+failure after the call returned. On
 Windows the call returns when the first bytes arrive, so keep the UI driven by
 `state` while it is waiting. `unsupported` covers both an install that is not from
 a store and, on Windows, a Store that no longer lists an update; call `check()` to
 tell them apart (`unsupported` or `upToDate`).
 
 `install` accepts the offer that was downloaded, or one whose status is
-`readyToInstall`. A cancelled or failed install returns `cancelled` or `failed`
-and leaves the phase at `downloaded`, so the user can try again. Call `check()` on
+`readyToInstall`. A cancelled install returns `cancelled`, and a failed one
+throws; both leave the phase at `downloaded`, so the user can try again. Call `check()` on
 resume to find a download that finished while the app was away. Its answer also
 replaces a `pending` or `downloading` phase whose end was missed: `readyToInstall`
 makes it `downloaded`, and `available` makes it `idle`. A request that is still
@@ -118,10 +139,10 @@ class PreferencesMarkerStore implements UpdateMarkerStore {
       : _prefs.setString(_key, marker);
 }
 
-final updates = NimvelloAppUpdates.official(
+NimvelloAppUpdatesPlugin(
   microsoftProductId: 'YOUR_STORE_PRODUCT_ID',
   markerStore: PreferencesMarkerStore(),
-);
+)
 ```
 
 While the same package is still installed and an update is listed, `check()`
@@ -130,13 +151,27 @@ or no update is listed. If the Store has dropped the downloaded files, `install`
 downloads them again. Without a `markerStore` the marker lasts only as long as the
 instance. Play reports downloaded updates itself and does not use the marker.
 
-A custom `StoreUpdateAdapter` with only `check` and `update` keeps working;
+A custom `StoreUpdateAdapter`, given to `StoreAppUpdates(adapter: ...)`, with only
+`check` and `update` keeps working;
 `download` and `install` return `unsupported` for it. Implement
 `StagedUpdateAdapter` to support them.
 
 `openStore()` remains available when the check or in-app installation fails.
 It tries the store client and then the HTTPS listing if the client cannot
 open. An update cancellation can be handled as a normal user choice.
+
+## Test
+
+`FakeAppUpdates` from `package:nimvello_app_updates/testing.dart` asks no store:
+
+```dart
+final updates = FakeAppUpdates()..offer = FakeAppUpdates.available;
+await Nimvello.testBoot(
+  plugins: [NimvelloAppUpdatesPlugin(updates: updates)],
+);
+```
+
+Set `action` or `failure` to answer something else, and `emit` to move `state`.
 
 ## Background checks
 
@@ -179,8 +214,13 @@ void updateCheckCallbackDispatcher() {
       ),
     );
     if (await notifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.areNotificationsEnabled() != true) return true;
-    final updates = NimvelloAppUpdates.official(androidPackageName: 'com.example.app');
-    final offer = await updates.check();
+    final updates = StoreAppUpdates.official(androidPackageName: 'com.example.app');
+    final UpdateCheck offer;
+    try {
+      offer = await updates.check();
+    } on AppUpdateException {
+      return true; // The next periodic run asks again.
+    }
     final version = offer.version;
     if (offer.status != UpdateStatus.available || version == null || version.isEmpty || await prefs.getString(_notifiedVersionKey) == version) return true;
     await notifications.show(
@@ -271,7 +311,7 @@ Future<void> setWindowsUpdateChecksEnabled(bool enabled) =>
 
 class DailyWindowsUpdateChecks {
   DailyWindowsUpdateChecks({required this.updates, required this.onAvailable});
-  final NimvelloAppUpdates updates;
+  final AppUpdates updates;
   final Future<bool> Function(UpdateCheck offer) onAvailable;
   Timer? _timer;
   bool _checking = false;
@@ -314,6 +354,8 @@ class DailyWindowsUpdateChecks {
       } else {
         await prefs.setBool(_windowsAvailabilityKey, true);
       }
+    } on AppUpdateException catch (error) {
+      debugPrint('$error'); // The next check asks again.
     } finally {
       _checking = false;
       if (_pendingCheck && !_disposed) {
@@ -330,7 +372,21 @@ class DailyWindowsUpdateChecks {
 }
 ```
 
-Wrap the Windows app page in this owner (pass the app's call-state `ValueListenable<bool>`). It starts checks after the first frame, prompts only while the app is resumed, retries when a call ends or the app resumes, and cancels the timer/listener when removed:
+Give the plugin the product ID, and let it defer while a call is active. `callActive` is the app's call-state `ValueNotifier<bool>`:
+
+```dart
+await Nimvello.boot(
+  config: config,
+  plugins: [
+    NimvelloAppUpdatesPlugin(
+      microsoftProductId: 'YOUR_STORE_PRODUCT_ID',
+      shouldDefer: () => callActive.value,
+    ),
+  ],
+);
+```
+
+Wrap the Windows app page in this owner (pass it the same `callActive`). It starts checks after the first frame, prompts only while the app is resumed, retries when a call ends or the app resumes, and cancels the timer/listener when removed:
 
 ```dart
 class WindowsUpdateCheckOwner extends StatefulWidget {
@@ -343,17 +399,13 @@ class WindowsUpdateCheckOwner extends StatefulWidget {
 }
 
 class _WindowsUpdateCheckOwnerState extends State<WindowsUpdateCheckOwner> with WidgetsBindingObserver {
-  late final NimvelloAppUpdates updates;
+  final AppUpdates updates = NimvelloAppUpdates.updates;
   late final DailyWindowsUpdateChecks checks;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    updates = NimvelloAppUpdates.official(
-      microsoftProductId: 'YOUR_STORE_PRODUCT_ID',
-      shouldDefer: () => widget.callActive.value,
-    );
     checks = DailyWindowsUpdateChecks(updates: updates, onAvailable: _showOffer);
     widget.callActive.addListener(_onCallStateChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {

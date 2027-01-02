@@ -1,5 +1,3 @@
-import '../../shared/app_theme_mode.dart';
-
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
@@ -71,7 +69,7 @@ class _AppearanceSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final current = AppThemeMode.mode.value;
+      final current = Nimvello.theme.mode;
       return Column(
         children: [
           _ThemeOption(

@@ -1,6 +1,6 @@
 # nimvello_realtime
 
-`nimvello_realtime` is a standalone Dart runtime with cursor polling and raw live WebSocket connections. It has no Nimvello framework or backend-protocol dependency. Live connections use the exactly pinned `resilient_ws 0.1.0` recovery package; see the [dependency decision](../decisions/realtime-package.md). The polling implementation is unchanged.
+`nimvello_realtime` has cursor polling and raw live WebSocket connections. It depends on `nimvello_core` for its plugin and has no backend-protocol dependency. Live connections use the exactly pinned `resilient_ws 0.1.0` recovery package; see the [dependency decision](../decisions/realtime-package.md). The polling implementation is unchanged.
 
 ## Install
 
@@ -24,9 +24,17 @@ Run `flutter pub get` after adding the source. Pin a reviewed commit when deploy
 
 ## App integration
 
-Realtime deliberately ships as a standalone Dart package with explicit host wiring. `nimvello install nimvello_realtime` adds the dependency. There is no `NimvelloPlugin` or automatic `Nimvello.boot()` registration.
+`nimvello install nimvello_realtime` adds the dependency and passes `NimvelloRealtimePlugin()` to `Nimvello.boot()`. `NimvelloRealtime.realtime` returns `Realtime`, which opens live connections:
 
-Import `package:nimvello_realtime/nimvello_realtime.dart`, construct the poller, connection, or client in the app, and inject it where needed through [constructor injection](../architecture.md). The app forwards connectivity and resume signals and calls `close()` on logout or quit. Await `close()` for the live connection or client. An app-owned plugin can register this teardown with `context.onBeforeLogout(...)`. See the [plugin lifecycle API](../plugins.md#nimvellocontext-api).
+```dart
+final connection = NimvelloRealtime.realtime.connection(
+  endpoint: Uri.parse('wss://example.com/events'),
+);
+```
+
+A class you test takes `Realtime`, or the `RealtimeConnection` it uses, in its constructor. Where there is no booted app, such as a background isolate, use `const WebSocketRealtime()`.
+
+The poller, the recovery client and the durable sender are not registered: each belongs to one scope and takes the app's callbacks, so construct it in the app and inject it through [constructor injection](../architecture.md). The poller opens no connection of its own and needs no plugin. The app forwards connectivity and resume signals and calls `close()` on logout or quit. Await `close()` for the live connection or client. An app-owned plugin can register this teardown with `context.onBeforeLogout(...)`. See the [plugin lifecycle API](../plugins.md#nimvellocontext-api).
 
 ## Cursor polling
 
@@ -43,7 +51,7 @@ Package integration tests exercise real `ApiHttpClient` GET and POST requests ag
 ## Live connection contract
 
 ```dart
-final connection = RealtimeConnection(
+final connection = NimvelloRealtime.realtime.connection(
   endpoint: Uri.parse('wss://example.com/events'),
   tokenProvider: readCurrentToken, // FutureOr<String?>; called for every attempt
 );
@@ -59,7 +67,7 @@ connection.connect();
 
 Hiding a window does not call `offline()` or close the connection.
 
-The factory is lazy. `connect()` starts once; control methods return immediately, so observe `state`/`states` for completion. Streams are broadcast and do not replay prior values. States are `disconnected`, `connecting`, `connected`, `reconnecting`, `paused`, `unauthorized`, and `closed`. `connected` means the WebSocket upgrade succeeded, not that an application session or subscription has been accepted. `messages` carries `String` or immutable `List<int>` frames, without JSON decoding or vendor types. `send(frame)` throws if disconnected or the frame is invalid, never queues, and provides no delivery acknowledgement. There is no automatic switch between polling and live transport.
+`connection()` is lazy. `connect()` starts once; control methods return immediately, so observe `state`/`states` for completion. Streams are broadcast and do not replay prior values. States are `disconnected`, `connecting`, `connected`, `reconnecting`, `paused`, `unauthorized`, and `closed`. `connected` means the WebSocket upgrade succeeded, not that an application session or subscription has been accepted. `messages` carries `String` or immutable `List<int>` frames, without JSON decoding or vendor types. `send(frame)` throws a [`RealtimeException`](#failures) if disconnected or the frame is invalid, never queues, and provides no delivery acknowledgement. There is no automatic switch between polling and live transport.
 
 `offline()` immediately invalidates the old socket and any pending credential/handshake result, and pauses the dependency's retries. Repeated offline/online signals are harmless. `online()` permits an immediate attempt if started; it does not prove reachability. `resume()` forces a new socket and new credentials when started and online; duplicate resume signals coalesce until that attempt opens or fails. Resume does not override offline state. `reconnect()` does nothing until the first explicit `connect()`; after startup it explicitly replaces even an in-flight attempt and is the credential-replacement seam. Resolve endpoint changes by closing the old instance and constructing a new one.
 
@@ -68,6 +76,23 @@ The dependency owns jittered exponential retry (default 1 second, doubling to a 
 Credentials are optional native bearer headers. Use `wss` for authenticated remote services; browsers do not support these headers. Return `null` only when anonymous connection is intended, or throw `const RealtimeUnauthorized()` to terminally reject a session. Post-upgrade close codes 4401/4403 yield `unauthorized`; policy close 1008 and an exhausted `maxAttempts` yield `closed`. Unknown upgrade errors, including HTTP 401/403, are indistinguishable from network errors and are retried like them, so reject a dead session through the token provider or a 4401/4403 close, or set `maxAttempts`. No exception-string parsing is used. Terminal states cannot be revived by connectivity or lifecycle signals; create a new instance after session recovery. `close()` is idempotent and terminal, and closes the streams; an unauthorized outcome remains visible.
 
 `errors` exposes only `RealtimeFailure.connection`, `.unauthorized`, `.retryLimit`, or `.protocol`. Endpoint, token, raw error, stack trace and close reason are never included. Application frames deliberately contain application data; do not log them as diagnostics.
+
+## Failures
+
+`send` and a poll whose cursor does not advance throw or report a `RealtimeException`. Its `failure` is a `RealtimeFailure`, and it maps to a [`NimvelloFailure`](core.md#failures-and-results) without carrying a cause, so no endpoint or credential reaches a log. Errors of your own callbacks reach `RealtimePoller.onError` as they were thrown. Background failures of a connection, client or sender arrive on their `errors` stream.
+
+## Test
+
+`FakeRealtime` from `package:nimvello_realtime/testing.dart` opens no socket:
+
+```dart
+final realtime = FakeRealtime();
+await Nimvello.testBoot(
+  plugins: [NimvelloRealtimePlugin(realtime: realtime)],
+);
+```
+
+Each connection it returns is a `FakeRealtimeConnection`, listed in `realtime.connections`: `open()` accepts the attempt, `receive(frame)` delivers a frame, `fail(failure)` reports one (`unauthorized` and `retryLimit` end the connection, as on a real one), and `sent` holds what was sent. The client and the sender work over it as over a real one.
 
 ## Durable outgoing mutations
 
@@ -146,7 +171,7 @@ Do not share the connection or checkpoint scope with another active client.
 
 ```dart
 final client = RealtimeClient(
-  connection: RealtimeConnection(endpoint: endpoint),
+  connection: NimvelloRealtime.realtime.connection(endpoint: endpoint),
   scope: sessionScope,
   checkpoints: checkpointStore, // implements RealtimeCheckpointStore
   reconciler: historyAdapter, // implements RealtimeReconciler
@@ -220,7 +245,7 @@ live decode/accept failure, or inbound backlog exceeding `maxPendingFrames`
 failed event. Fix the host failure, then explicitly `reconnect()` to retry from
 the durable checkpoint, or let the next transport connection trigger recovery.
 There is no client retry timer or outgoing mutation queue. Pass an optional
-`RealtimeHeartbeat` to `RealtimeConnection(...)` to enable
+`RealtimeHeartbeat` to `connection(...)` to enable
 application-level ping/pong idle-dead-connection detection (defaulting to
 `{"type":"ping"}` every 25s and a 10s timeout; any inbound frame proves
 liveness and `isPong` frames are consumed without reaching `messages`).

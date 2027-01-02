@@ -64,9 +64,12 @@ void examples() {
   Obx(() => Text('r:\${supertypeCount.value}'));
 
   Obx(() => Text('r:\${permission.can('users.view')}'));
+
+  Obx(() => Text('r:\${theme.mode}'));
 }
 
 late final PermissionService permission;
+late final NimvelloTheme theme;
 
 class ItemList {
   ItemList(List<String> items, [Object? other]);

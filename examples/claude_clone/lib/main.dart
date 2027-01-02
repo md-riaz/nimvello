@@ -1,5 +1,4 @@
 import 'app/modules/auth/demo_auth_driver.dart';
-import 'app/shared/app_theme_mode.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/material.dart';
@@ -35,8 +34,6 @@ Future<void> main() async {
     ),
   );
 
-  AppThemeMode.init();
-
   // Register feature flags once at startup so FeatureService state persists
   // across SettingsController lifecycles.
   _registerAppFeatures();
@@ -56,7 +53,7 @@ class ClaudeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final mode = AppThemeMode.mode.value;
+      final mode = Nimvello.theme.mode;
       return GetMaterialApp(
         title: 'Claude',
         initialRoute: Nimvello.auth.check ? AppRoutes.home : AppRoutes.login,

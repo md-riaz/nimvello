@@ -10,7 +10,6 @@ const _offer = (
   status: UpdateStatus.available,
   version: '132',
   canUpdateInApp: true,
-  error: null,
 );
 
 class _Adapter implements StoreUpdateAdapter {
@@ -34,23 +33,26 @@ class _Adapter implements StoreUpdateAdapter {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test(
-    'shares concurrent checks and returns a store failure distinctly',
-    () async {
-      final adapter = _Adapter();
-      final updates = NimvelloAppUpdates(adapter: adapter);
-      final first = updates.check();
-      final second = updates.check();
-      expect(first, same(second));
-      final error = StateError('Store unavailable');
-      adapter.pending.completeError(error);
-      final result = await first;
-      expect(result.status, UpdateStatus.failed);
-      expect(result.error, same(error));
-      await updates.check();
-      expect(adapter.checks, 2);
-    },
-  );
+  test('shares concurrent checks and throws a store failure to each', () async {
+    final adapter = _Adapter();
+    final updates = StoreAppUpdates(adapter: adapter);
+    final first = updates.check();
+    final second = updates.check();
+    expect(first, same(second));
+    final error = StateError('Store unavailable');
+    final failed = expectLater(
+      first,
+      throwsA(
+        isA<AppUpdateException>()
+            .having((e) => e.operation, 'operation', UpdateOperation.check)
+            .having((e) => e.cause, 'cause', same(error)),
+      ),
+    );
+    adapter.pending.completeError(error);
+    await failed;
+    await expectLater(updates.check(), throwsA(isA<AppUpdateException>()));
+    expect(adapter.checks, 2);
+  });
 
   test('maps the Android headless channel result and listing links', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -67,7 +69,7 @@ void main() {
       };
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final updates = NimvelloAppUpdates.official(
+    final updates = StoreAppUpdates.official(
       androidPackageName: 'com.example.app',
     );
     final result = await updates.check();
@@ -80,7 +82,7 @@ void main() {
   test('reports unsupported independently of an up-to-date check', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final updates = NimvelloAppUpdates.official();
+    final updates = StoreAppUpdates.official();
     expect((await updates.check()).status, UpdateStatus.unsupported);
   });
 
@@ -105,8 +107,8 @@ void main() {
       messenger.setMockMethodCallHandler(launcher, null);
     });
 
-    final updates = NimvelloAppUpdates.official(microsoftProductId: '9EXAMPLE');
-    expect((await updates.check()).status, UpdateStatus.failed);
+    final updates = StoreAppUpdates.official(microsoftProductId: '9EXAMPLE');
+    await expectLater(updates.check(), throwsA(isA<AppUpdateException>()));
     expect(await updates.openStore(), UpdateAction.storeOpened);
     expect(launched, [
       Uri.parse('ms-windows-store://pdp/?productid=9EXAMPLE'),
@@ -119,10 +121,7 @@ void main() {
   ) async {
     final adapter = _Adapter();
     var busy = false;
-    final updates = NimvelloAppUpdates(
-      adapter: adapter,
-      shouldDefer: () => busy,
-    );
+    final updates = StoreAppUpdates(adapter: adapter, shouldDefer: () => busy);
     Future<UpdateAction?>? result;
     await tester.pumpWidget(
       MaterialApp(

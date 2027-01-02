@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import 'conversation_model.dart';
@@ -40,6 +40,20 @@ class HomeController extends NimvelloPaginatedController<ConversationModel> {
     final position = scrollController.position;
     if (position.pixels >= position.maxScrollExtent - _loadMoreThreshold) {
       loadMore();
+    }
+  }
+
+  /// Switches between the light and the dark theme.
+  ///
+  /// Not a [run]: [failure] is what the list shows, with a Retry that reloads.
+  Future<void> toggleTheme() async {
+    final next = Nimvello.theme.mode == ThemeMode.dark
+        ? ThemeMode.light
+        : ThemeMode.dark;
+    try {
+      await Nimvello.theme.setMode(next);
+    } on StorageException catch (error) {
+      Nimvello.feedback.error(NimvelloFailure.from(error).message);
     }
   }
 

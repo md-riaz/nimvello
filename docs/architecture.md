@@ -27,6 +27,17 @@ expect(nav.calls, [const NavCall.to('/pick')]);
 
 Route guards are `Nimvello.authOnly`, `guestOnly()` and `guard()`; see [Protect routes](auth.md#protect-routes).
 
+## Theme mode
+
+`Nimvello.theme` returns `NimvelloTheme`: `mode`, the `ThemeMode` of `material_ui`, and `setMode`. The mode is `system` until one was chosen, is read at boot from `nimvello.theme.mode` in storage, and is reactive, so put your `MaterialApp` in an `Obx` and pass `themeMode: Nimvello.theme.mode`. Nothing else applies it, and the `MaterialApp` that `nimvello new` generates doesn't pass it until you do.
+
+`setMode` applies the mode at once. When it can't be stored it goes back to the stored mode and throws a `StorageException`, so call it through `run()` or catch it. A class you test takes `NimvelloTheme` in its constructor; `Nimvello.boot(theme: ...)` replaces the default, and `FakeTheme` from `package:nimvello/testing.dart` stands in for it in tests:
+
+```dart
+final theme = FakeTheme(mode: ThemeMode.dark);
+await Nimvello.testBoot(theme: theme);
+```
+
 ## UI boundary
 
 Core is UI-agnostic. The app owns its root, theme, widgets, and FeedbackPresenter passed to Nimvello.boot. Without a presenter, messages are no-ops and confirmation throws. `package:nimvello/material.dart` has `MaterialFeedbackPresenter`, a library apart from `nimvello.dart` so that the main export stays UI-free. It shows snack bars and dialogs on the navigator of `Get.key`, or of the `navigatorKey` you pass; before that navigator is mounted it drops messages and `confirm` throws. Above the navigator it needs the `ScaffoldMessenger` and `MaterialLocalizations` of `material_ui`. A `material_ui` `MaterialApp` has both. `GetMaterialApp` builds the `MaterialApp` of `package:flutter`, so add `localizationsDelegates: [DefaultMaterialLocalizations.delegate]` and `builder: (context, child) => ScaffoldMessenger(child: child!)` from `material_ui`, or messages are dropped and `confirm` fails. In tests, `FakeFeedback` from `package:nimvello/testing.dart` records them: `Nimvello.testBoot(feedback: FakeFeedback(confirms: true))`. nimvello_flutter_ui is an optional Material theme foundation; see [nimvello_flutter_ui](packages/ui.md).
