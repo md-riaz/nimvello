@@ -1,0 +1,24 @@
+import 'package:nimvello/nimvello.dart';
+
+import '../models/{{name}}_model.dart';
+
+class {{className}}Repository implements Repository<{{className}}Model, int> {
+  final RemoteDataSource<{{className}}Model, int> remoteDataSource;
+
+  const {{className}}Repository(this.remoteDataSource);
+
+  @override
+  Future<List<{{className}}Model>> index() => remoteDataSource.index();
+
+  @override
+  Future<{{className}}Model> show(int id) => remoteDataSource.show(id);
+
+  @override
+  Future<{{className}}Model> store(Map<String, dynamic> data) => remoteDataSource.store(data);
+
+  @override
+  Future<{{className}}Model> update(int id, Map<String, dynamic> data) => remoteDataSource.update(id, data);
+
+  @override
+  Future<void> destroy(int id) => remoteDataSource.destroy(id);
+}

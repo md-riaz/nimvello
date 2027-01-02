@@ -46,6 +46,10 @@ jobs:
       - name: Check docs match shipped code
         run: tool/check_docs.sh
 
+      - name: Check the embedded CLI templates are current
+        working-directory: packages/nimvello_cli
+        run: dart run tool/embed_templates.dart --check
+
       - name: Stage pub.dev packages
         run: python3 tool/stage_pub_release.py "$RUNNER_TEMP/nimvello-pub-release"
 

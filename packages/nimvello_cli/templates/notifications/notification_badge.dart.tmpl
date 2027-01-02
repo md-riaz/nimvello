@@ -1,0 +1,22 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
+
+/// [child] with the number of unread notifications on it.
+class NotificationBadge extends StatelessWidget {
+  final Widget child;
+
+  const NotificationBadge({required this.child, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final count = NimvelloNotifications.notify.unreadCount.value;
+      return Badge(
+        isLabelVisible: count > 0,
+        label: Text(count > 99 ? '99+' : '$count'),
+        child: child,
+      );
+    });
+  }
+}

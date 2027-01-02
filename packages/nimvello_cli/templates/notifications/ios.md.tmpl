@@ -1,0 +1,8 @@
+# iOS Notification Setup Reminder
+
+- Add `ios/Runner/GoogleService-Info.plist` when using FCM.
+- Enable Push Notifications capability if FCM is enabled: {{includeFcm}}.
+- Enable Background Modes -> Remote notifications for remote push.
+- Upload APNs key to Firebase Console for FCM delivery.
+- Request notification permission after login or at a clear user action.
+- Push does nothing until `nimvello_fcm` is installed and APNs/FCM is set up.

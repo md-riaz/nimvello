@@ -1,0 +1,69 @@
+import 'package:nimvello/nimvello.dart';
+
+import '../models/{{name}}_model.dart';
+
+class {{className}}RemoteDataSource implements RemoteDataSource<{{className}}Model, int> {
+  final String endpoint;
+
+  const {{className}}RemoteDataSource({this.endpoint = '/{{name}}'});
+
+  @override
+  Future<List<{{className}}Model>> index() async {
+    final response = await Nimvello.api.get<List<{{className}}Model>>(
+      endpoint,
+      parser: (value) {
+        final data = _unwrapData(value);
+        final items = data is List ? data : const <Object?>[];
+        return items.map(_modelFromJson).toList(growable: false);
+      },
+    );
+    return response.data ?? <{{className}}Model>[];
+  }
+
+  @override
+  Future<{{className}}Model> show(int id) async {
+    final response = await Nimvello.api.get<{{className}}Model>(
+      '$endpoint/$id',
+      parser: _modelFromJson,
+    );
+    return response.data ?? {{className}}Model.fromJson(const <String, dynamic>{});
+  }
+
+  @override
+  Future<{{className}}Model> store(Map<String, dynamic> data) async {
+    final response = await Nimvello.api.post<{{className}}Model>(
+      endpoint,
+      data: data,
+      parser: _modelFromJson,
+    );
+    return response.data ?? {{className}}Model.fromJson(data);
+  }
+
+  @override
+  Future<{{className}}Model> update(int id, Map<String, dynamic> data) async {
+    final response = await Nimvello.api.put<{{className}}Model>(
+      '$endpoint/$id',
+      data: data,
+      parser: _modelFromJson,
+    );
+    return response.data ?? {{className}}Model.fromJson(<String, dynamic>{...data, 'id': id});
+  }
+
+  @override
+  Future<void> destroy(int id) async {
+    await Nimvello.api.delete<Object?>('$endpoint/$id');
+  }
+
+  Object? _unwrapData(Object? value) {
+    if (value is Map && value.containsKey('data')) return value['data'];
+    return value;
+  }
+
+  {{className}}Model _modelFromJson(Object? value) {
+    final data = _unwrapData(value);
+    if (data is Map) {
+      return {{className}}Model.fromJson(Map<String, dynamic>.from(data));
+    }
+    return {{className}}Model.fromJson(const <String, dynamic>{});
+  }
+}

@@ -1,3 +1,5 @@
+import 'generators/templates.g.dart';
+
 /// The `NimvelloDbPlugin` that `nimvello install nimvello_db` puts in
 /// `Nimvello.boot()`.
 const emptyDbPlugin =
@@ -8,24 +10,11 @@ const _migrations = '    // nimvello:migrations';
 const _clearOnLogout = '    // nimvello:clear-on-logout';
 
 /// `lib/database/schema.dart` before its first migration.
-const emptySchema =
-    '''import 'package:nimvello_db/nimvello_db.dart';
-
-$_imports
-
-/// The app's database. `nimvello make:migration` and
-/// `nimvello make:module --offline` add to it.
-final appSchema = DbSchema.fromMigrations(
-  location: DbLocation.applicationSupport,
-  migrations: [
-$_migrations
-  ],
-  // Emptied when the user signs out.
-  clearOnLogout: [
-$_clearOnLogout
-  ],
-);
-''';
+final emptySchema = databaseSchemaDart.render({
+  'imports': _imports,
+  'migrations': _migrations,
+  'clearOnLogout': _clearOnLogout,
+});
 
 /// Makes [main] open the database of `lib/database/schema.dart`. Returns `null`
 /// when it doesn't open the empty one that `nimvello install` wired.

@@ -1,0 +1,95 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart'
+    show {{confirmationShow}}Failed, Nimvello, NimvelloFailureMessage, Obx, Result, Success;
+{{offlineImport}}
+import '../{{name}}_controller.dart';
+import '../{{name}}_model.dart';
+import '../{{name}}_module.dart';
+
+/// Creates a record, or edits the one with [id].
+class {{className}}FormPage extends StatefulWidget {
+  final {{className}}Controller controller;
+  final int? id;
+
+  const {{className}}FormPage({required this.controller, this.id, super.key});
+
+  @override
+  State<{{className}}FormPage> createState() => _{{className}}FormPageState();
+}
+
+class _{{className}}FormPageState extends State<{{className}}FormPage> {
+  final _data = <String, dynamic>{};
+  Future<Result<{{className}}Model>>? _item;{{refusedField}}
+
+  @override
+  void initState() {
+    super.initState();{{watchRefused}}
+    final id = widget.id;
+    if (id != null) _item = widget.controller.show(id);
+  }
+
+  Future<void> _save({{className}}Model? item) async {
+    final controller = widget.controller;
+    if (controller.loading.value) return;
+    if (!controller.validateForm()) return;
+    controller.formKey.currentState!.save();
+    final id = widget.id;
+    final data = <String, dynamic>{...?item?.toJson(), ..._data};
+    final saved = id == null
+        ? await controller.create(data)
+        : await controller.updateRecord(id, data);
+    if (saved is Failed || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
+    } else {
+      Nimvello.nav.off<void>({{className}}Routes.index);
+    }
+  }
+{{refused}}
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final editing = widget.id != null;
+    return Scaffold(
+      appBar: AppBar(title: Text(editing ? 'Edit {{title}}' : 'Create {{title}}')),
+      body: {{unlessRefusedOpen}}FutureBuilder<Result<{{className}}Model>>(
+        future: _item,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final {{className}}Model? item;
+          switch (snapshot.data) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              item = value;
+            case null:
+              item = null;
+          }
+          return Form(
+            key: controller.formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: <Widget>[
+                TextFormField(
+                  initialValue: item?.name,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  validator: controller.rules('name', 'required|max:255'),
+                  onSaved: (value) => _data['name'] = value?.trim(),
+                ),
+                const SizedBox(height: 16),
+                Obx(() => FilledButton(
+                  onPressed: controller.loading.value ? null : () => _save(item),
+                  child: const Text('Save'),
+                )),
+              ],
+            ),
+          );
+        },
+      ){{unlessRefusedClose}},
+    );
+  }
+}

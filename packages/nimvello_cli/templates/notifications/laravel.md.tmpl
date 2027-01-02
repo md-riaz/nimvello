@@ -1,0 +1,7 @@
+# Laravel Notification Setup Reminder
+
+- Laravel remains notification source of truth.
+- Provide endpoints for `/notifications`, `/notifications/{id}/read`, `/notifications/read-all`, and `/devices`.
+- Store `type`, `feature`, `permission`, `title`, `body`, `route`, `data`, `read_at`, and timestamps.
+- Register device tokens only when FCM is enabled: {{includeFcm}}.
+- A local-only install does not need FCM server credentials: {{includeLocal}}.

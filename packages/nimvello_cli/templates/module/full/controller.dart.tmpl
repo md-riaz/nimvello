@@ -1,0 +1,37 @@
+import 'package:nimvello/nimvello.dart';
+
+import '../models/{{name}}_model.dart';
+import '../services/{{name}}_service.dart';
+
+class {{className}}Controller extends NimvelloFormController {
+  final {{className}}Service service;
+
+  {{className}}Controller(this.service);
+
+  Future<Result<List<{{className}}Model>>> load() => run(service.index);
+
+  Future<Result<{{className}}Model>> show(int id) {
+    return run(() => service.show(id));
+  }
+
+  Future<Result<{{className}}Model>> create(Map<String, dynamic> data) {
+    return run(
+      () => service.store(data),
+      successMessage: '{{className}} created',
+    );
+  }
+
+  Future<Result<{{className}}Model>> updateRecord(int id, Map<String, dynamic> data) {
+    return run(
+      () => service.update(id, data),
+      successMessage: '{{className}} updated',
+    );
+  }
+
+  Future<Result<void>> destroy(int id) {
+    return run(
+      () => service.destroy(id),
+      successMessage: '{{className}} deleted',
+    );
+  }
+}

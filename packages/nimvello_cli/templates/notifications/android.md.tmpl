@@ -1,0 +1,7 @@
+# Android Notification Setup Reminder
+
+- Add `android/app/google-services.json` when using FCM.
+- Confirm Android Gradle plugin and Google Services plugin setup if FCM is enabled: {{includeFcm}}.
+- Add Android 13 notification permission: `<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>`.
+- Create a default notification channel before showing local/foreground notifications.
+- Push does nothing until `nimvello_fcm` is installed and Firebase is configured.

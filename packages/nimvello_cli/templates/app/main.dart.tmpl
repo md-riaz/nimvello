@@ -1,0 +1,71 @@
+import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/material.dart';
+import 'package:nimvello/nimvello.dart';
+
+import 'app/routes/app_router.dart';
+import 'app/routes/app_routes.dart';
+import 'resources/theme/app_theme.dart';
+
+// Everything awaited before runApp delays the first frame. Don't add awaits
+// here: put slow work in boot's `afterFirstFrame`, or in the
+// `afterFirstFrame` of a NimvelloPlugin.
+Future<void> main() async {
+  // Prints startup timings in debug and profile builds.
+  final timer = kReleaseMode ? null : BootTimer(observer: const PrintStartup());
+  WidgetsFlutterBinding.ensureInitialized();
+  await Nimvello.boot(
+    timer: timer,
+    feedback: const MaterialFeedbackPresenter(),
+    config: const NimvelloConfig(
+      appName: '{{title}}',
+      apiBaseUrl: String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'https://api.example.com/api',
+      ),
+      locales: ['en'],
+    ),
+  );
+  runApp(const {{appClass}}());
+  if (timer != null) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => timer.mark('first_frame'),
+    );
+  }
+}
+
+class PrintStartup extends BootObserver {
+  const PrintStartup();
+
+  @override
+  void onMeasurement(BootMeasurement measurement) =>
+      debugPrint('$measurement');
+}
+
+class {{appClass}} extends StatelessWidget {
+  const {{appClass}}({this.initialRoute = AppRoutes.{{initialRoute}}, super.key});
+
+  final String initialRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      navigatorKey: Get.key,
+      // Feeds Get.currentRoute and Get.arguments, so that Nimvello.nav
+      // doesn't push the route that is already open.
+      navigatorObservers: [GetObserver(null, Get.routing)],
+      title: '{{title}}',
+      debugShowCheckedModeBanner: false,
+      locale: Nimvello.locale,
+      supportedLocales: Nimvello.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      initialRoute: initialRoute,
+      onGenerateInitialRoutes: (name) => [
+        AppRouter.onGenerateRoute(RouteSettings(name: name)),
+      ],
+      onGenerateRoute: AppRouter.onGenerateRoute,
+    );
+  }
+}

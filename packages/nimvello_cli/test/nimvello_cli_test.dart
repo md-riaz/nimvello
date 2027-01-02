@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:nimvello_cli/nimvello_cli.dart';
+import 'package:nimvello_cli/src/generators/app_project.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -2967,10 +2968,9 @@ Future<void> main() async {
     });
 
     test('generated apps declare the baseline SDK constraints', () {
-      final source = File('lib/src/generators/app_project.dart')
-          .readAsStringSync();
-      expect(source, contains(r'sdk: ^$nimvelloMinDartVersion'));
-      expect(source, contains(r"flutter: '>=$nimvelloMinFlutterVersion'"));
+      final pubspec = generatePubspec('app', null, null);
+      expect(pubspec, contains('sdk: ^$nimvelloMinDartVersion'));
+      expect(pubspec, contains("flutter: '>=$nimvelloMinFlutterVersion'"));
     });
   });
 

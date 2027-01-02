@@ -1,25 +1,12 @@
 import '../shared/naming.dart';
 import 'module_fields.dart';
+import 'templates.g.dart';
 
-String generateMigration(String className, int version) =>
-    '''import 'package:nimvello_db/nimvello_db.dart';
-
-class ${className}Migration extends DbMigration {
-  @override
-  int get version => $version;
-
-  @override
-  Future<void> up(DbMigrationContext context) async {
-    // await context.execute('ALTER TABLE posts ADD COLUMN body TEXT');
-  }
-}
-''';
+String generateMigration(String className, int version) => databaseMigrationDart
+    .render({'className': className, 'version': '$version'});
 
 String generateRepositoryClass(String className) =>
-    '''class ${className}Repository {
-  // Add data access methods here.
-}
-''';
+    databaseRepositoryDart.render({'className': className});
 
 /// The migration that creates the table of the offline module [name].
 String generateOfflineMigration(
@@ -27,21 +14,9 @@ String generateOfflineMigration(
   int version,
   String name,
   List<ModuleField> fields,
-) =>
-    """import 'package:nimvello_db/nimvello_db.dart';
-
-class ${pascalCase(migration)}Migration extends DbMigration {
-  @override
-  int get version => $version;
-
-  @override
-  Future<void> up(DbMigrationContext context) async {
-    await context.execute('''
-      CREATE TABLE $name (
-        id TEXT PRIMARY KEY,
-        ${tableColumns(fields)}
-      )
-    ''');
-  }
-}
-""";
+) => databaseOfflineMigrationDart.render({
+  'className': pascalCase(migration),
+  'version': '$version',
+  'name': name,
+  'columns': tableColumns(fields),
+});

@@ -5,6 +5,8 @@
 /// wrote, which is then left alone.
 library;
 
+import 'generators/templates.g.dart';
+
 /// `ColorScheme.fromSeed(seedColor: Colors.indigo).surface`, the scaffold
 /// background of the generated `AppTheme`, light and dark.
 const launchColorLight = 'FBF8FF';
@@ -22,12 +24,7 @@ bool definesAndroidLaunchColor(String xml) =>
     xml.contains('name="nimvello_launch_background"');
 
 String androidLaunchColors(String hex) =>
-    '''<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- The scaffold background of lib/resources/theme/app_theme.dart. -->
-    <color name="nimvello_launch_background">#$hex</color>
-</resources>
-''';
+    launchAndroidColorsXml.render({'hex': hex});
 
 /// `res/drawable[-v21]/launch_background.xml`.
 String? androidLaunchBackground(String xml) => _replaceOnce(

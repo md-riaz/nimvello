@@ -1,0 +1,56 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart'
+    show Failed, NimvelloFailureMessage, Result, Success;
+
+import '../controllers/{{name}}_controller.dart';
+import '../models/{{name}}_model.dart';
+
+class {{className}}IndexPage extends StatefulWidget {
+  final {{className}}Controller controller;
+
+  const {{className}}IndexPage({required this.controller, super.key});
+
+  @override
+  State<{{className}}IndexPage> createState() => _{{className}}IndexPageState();
+}
+
+class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
+  late Future<Result<List<{{className}}Model>>> _items;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = widget.controller.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('{{title}}')),
+      body: FutureBuilder<Result<List<{{className}}Model>>>(
+        future: _items,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final List<{{className}}Model> items;
+          switch (snapshot.requireData) {
+            case Failed(:final failure):
+              return Center(child: Text(failure.message));
+            case Success(:final value):
+              items = value;
+          }
+          if (items.isEmpty) return const Center(child: Text('No records found.'));
+          return ListView.separated(
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return ListTile(title: Text(item.name.isEmpty ? 'Untitled' : item.name));
+            },
+          );
+        },
+      ),
+    );
+  }
+}

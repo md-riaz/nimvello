@@ -1,0 +1,7 @@
+# Web Notification Setup Reminder
+
+- `web/firebase-messaging-sw.js` is generated for FCM installs: {{includeFcm}}.
+- Replace placeholder Firebase config values before production use.
+- Add Firebase config to `web/index.html` if your app initializes Firebase on web.
+- Configure a Web Push certificate / VAPID key in Firebase Console.
+- No push arrives without an installed push adapter: Nimvello uses `NoopPushAdapter` then.

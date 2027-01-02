@@ -1,0 +1,64 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart' show Failed, Nimvello, Obx;
+
+import '../controllers/{{name}}_controller.dart';
+import '../{{name}}_routes.dart';
+
+class {{className}}CreatePage extends StatefulWidget {
+  final {{className}}Controller controller;
+
+  const {{className}}CreatePage({required this.controller, super.key});
+
+  @override
+  State<{{className}}CreatePage> createState() => _{{className}}CreatePageState();
+}
+
+class _{{className}}CreatePageState extends State<{{className}}CreatePage> {
+  final _nameController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (widget.controller.loading.value || !widget.controller.validateForm()) return;
+    final created = await widget.controller.create(<String, dynamic>{
+      'name': _nameController.text.trim(),
+    });
+    if (created is Failed || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (route.canPop) {
+      Nimvello.nav.back<void>();
+    } else {
+      Nimvello.nav.off<void>({{className}}Routes.index);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Create {{title}}')),
+      body: Form(
+        key: widget.controller.formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: <Widget>[
+            TextFormField(
+              controller: _nameController,
+              decoration: const InputDecoration(labelText: 'Name'),
+              validator: widget.controller.rules('name', 'required'),
+            ),
+            const SizedBox(height: 16),
+            Obx(() => FilledButton(
+              onPressed: widget.controller.loading.value ? null : _save,
+              child: const Text('Save'),
+            )),
+          ],
+        ),
+      ),
+    );
+  }
+}

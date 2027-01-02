@@ -1,0 +1,29 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+import '{{libImport}}/app/modules/{{name}}/{{name}}_module.dart';
+import '{{libImport}}/database/schema.dart';
+
+void main() {
+  setUp(
+    () => Nimvello.testBoot(
+      plugins: [
+        NimvelloDbPlugin.inMemory(appSchema),
+        NimvelloOfflinePlugin(source: ToggleConnectivitySource(online: false)),
+      ],
+    ),
+  );
+  tearDown(Nimvello.reset);
+
+  test('a record made offline is in the list and waits for the server', () async {
+    final controller = {{className}}Module.controller();
+
+    await controller.create({'name': 'First'});
+
+    expect((await controller.watch().first).single.name, 'First');
+    final waiting = await NimvelloOffline.outbox.entries();
+    expect(waiting.single.op.path, '/{{name}}');
+    controller.onClose();
+  });
+}

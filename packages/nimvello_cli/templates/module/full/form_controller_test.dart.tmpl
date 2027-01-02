@@ -1,0 +1,13 @@
+import 'package:flutter_test/flutter_test.dart';
+import '{{importBase}}/controllers/{{name}}_form_controller.dart';
+
+void main() {
+  test('validates the name field', () {
+    final controller = {{className}}FormController();
+    expect(controller.validate('  '), isFalse);
+    expect(controller.firstError('name'), isNotNull);
+    expect(controller.validate('Example'), isTrue);
+    expect(controller.firstError('name'), isNull);
+    controller.onClose();
+  });
+}

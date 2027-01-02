@@ -1,0 +1,14 @@
+import '../data/{{name}}_repository.dart';
+import '../models/{{name}}_model.dart';
+
+class {{className}}Service {
+  final {{className}}Repository repository;
+
+  const {{className}}Service(this.repository);
+
+  Future<List<{{className}}Model>> index() => repository.index();
+  Future<{{className}}Model> show(int id) => repository.show(id);
+  Future<{{className}}Model> store(Map<String, dynamic> data) => repository.store(data);
+  Future<{{className}}Model> update(int id, Map<String, dynamic> data) => repository.update(id, data);
+  Future<void> destroy(int id) => repository.destroy(id);
+}
