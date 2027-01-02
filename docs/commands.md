@@ -132,7 +132,7 @@ Installable packages:
 | Package | What it is | Wiring | Docs |
 |---|---|---|---|
 | `nimvello_core` | Shared plugin and logout lifecycle contracts. | Re-exported by the Nimvello umbrella | [core](packages/core.md) |
-| `nimvello_realtime` | Cursor polling, raw WebSockets, and missed-event recovery. | Explicit host construction and lifecycle hooks | [realtime](packages/realtime.md) |
+| `nimvello_realtime` | Cursor polling, raw WebSockets, and missed-event recovery. | `plugins: [NimvelloRealtimePlugin()]` (automatic) | [realtime](packages/realtime.md) |
 | `nimvello_auth` | Authentication service, user/session types, and auth settings. | Composed by Nimvello.boot() (automatic) | [auth](packages/auth.md) |
 | `nimvello_offline` | Offline-first data layer: connectivity, write outbox, optimistic repository over nimvello_db. | `plugins: [NimvelloOfflinePlugin()]` (automatic) | [offline](packages/offline.md) |
 | `nimvello_db` | Reactive local database on drift (native and web WASM SQLite). | `plugins: [NimvelloDbPlugin(...)]` (automatic) | [db](packages/db.md) |

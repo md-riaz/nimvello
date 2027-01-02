@@ -44,7 +44,7 @@ Requires Flutter 3.50.0+ / Dart 3.14.0+ — see [Toolchain baseline](docs/toolch
 | Package | What it is | Wiring | Docs |
 |---|---|---|---|
 | `nimvello_core` | Shared plugin and logout lifecycle contracts. | Re-exported by the Nimvello umbrella | [core](docs/packages/core.md) |
-| `nimvello_realtime` | Cursor polling, raw WebSockets, and missed-event recovery. | Explicit host construction and lifecycle hooks | [realtime](docs/packages/realtime.md) |
+| `nimvello_realtime` | Cursor polling, raw WebSockets, and missed-event recovery. | `plugins: [NimvelloRealtimePlugin()]` (automatic) | [realtime](docs/packages/realtime.md) |
 | `nimvello_auth` | Authentication service, user/session types, and auth settings. | Composed by Nimvello.boot() (automatic) | [auth](docs/packages/auth.md) |
 | `nimvello_offline` | Offline-first data layer: connectivity, write outbox, optimistic repository over nimvello_db. | `plugins: [NimvelloOfflinePlugin()]` (automatic) | [offline](docs/packages/offline.md) |
 | `nimvello_db` | Reactive local database on drift (native and web WASM SQLite). | `plugins: [NimvelloDbPlugin(...)]` (automatic) | [db](docs/packages/db.md) |

@@ -2,10 +2,84 @@ $ nimvello install nimvello_realtime --no-pub-get
 exit: 0
 --- stdout
 Added nimvello_realtime to pubspec.yaml.
-Select `RealtimeTransport.polling` for cursor polling, or construct `RealtimeConnection` for raw WebSockets. `RealtimeClient` adds missed-event recovery to a live connection.
+Wired NimvelloRealtimePlugin() into Nimvello.boot().
+Open raw WebSockets with `NimvelloRealtime.realtime.connection()`, or select `RealtimeTransport.polling` for cursor polling. `RealtimeClient` adds missed-event recovery to a live connection.
 The app owns lifecycle wiring, backend requests and protocols, event acceptance, and checkpoint persistence.
 The installer uses the same dependency source as your Nimvello runtime.
 Installed nimvello_realtime.
+--- changed lib/main.dart
+import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/material.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_realtime/nimvello_realtime.dart';
+
+import 'app/routes/app_router.dart';
+import 'app/routes/app_routes.dart';
+import 'resources/theme/app_theme.dart';
+
+// Everything awaited before runApp delays the first frame. Don't add awaits
+// here: put slow work in boot's `afterFirstFrame`, or in the
+// `afterFirstFrame` of a NimvelloPlugin.
+Future<void> main() async {
+  // Prints startup timings in debug and profile builds.
+  final timer = kReleaseMode ? null : BootTimer(observer: const PrintStartup());
+  WidgetsFlutterBinding.ensureInitialized();
+  await Nimvello.boot(
+    timer: timer,
+    feedback: const MaterialFeedbackPresenter(),
+    config: const NimvelloConfig(
+      appName: 'App',
+      apiBaseUrl: String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'https://api.example.com/api',
+      ),
+      locales: ['en'],
+    ),
+   plugins: [NimvelloRealtimePlugin()]);
+  runApp(const AppApp());
+  if (timer != null) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => timer.mark('first_frame'),
+    );
+  }
+}
+
+class PrintStartup extends BootObserver {
+  const PrintStartup();
+
+  @override
+  void onMeasurement(BootMeasurement measurement) =>
+      debugPrint('$measurement');
+}
+
+class AppApp extends StatelessWidget {
+  const AppApp({this.initialRoute = AppRoutes.dashboard, super.key});
+
+  final String initialRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      navigatorKey: Get.key,
+      // Feeds Get.currentRoute and Get.arguments, so that Nimvello.nav
+      // doesn't push the route that is already open.
+      navigatorObservers: [GetObserver(null, Get.routing)],
+      title: 'App',
+      debugShowCheckedModeBanner: false,
+      locale: Nimvello.locale,
+      supportedLocales: Nimvello.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      initialRoute: initialRoute,
+      onGenerateInitialRoutes: (name) => [
+        AppRouter.onGenerateRoute(RouteSettings(name: name)),
+      ],
+      onGenerateRoute: AppRouter.onGenerateRoute,
+    );
+  }
+}
 --- changed pubspec.yaml
 name: app
 description: Nimvello generated app.
@@ -41,7 +115,8 @@ $ nimvello install nimvello_realtime --no-pub-get
 exit: 0
 --- stdout
 Added nimvello_realtime to pubspec.yaml.
-Select `RealtimeTransport.polling` for cursor polling, or construct `RealtimeConnection` for raw WebSockets. `RealtimeClient` adds missed-event recovery to a live connection.
+lib/main.dart already creates NimvelloRealtimePlugin, so it was left as it is.
+Open raw WebSockets with `NimvelloRealtime.realtime.connection()`, or select `RealtimeTransport.polling` for cursor polling. `RealtimeClient` adds missed-event recovery to a live connection.
 The app owns lifecycle wiring, backend requests and protocols, event acceptance, and checkpoint persistence.
 The installer uses the same dependency source as your Nimvello runtime.
 Installed nimvello_realtime.
@@ -64,7 +139,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-bb7f7ef4af489cbd  lib/main.dart
+5714ac22e2faa22a  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 6aa98b2d7f37ab77  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart

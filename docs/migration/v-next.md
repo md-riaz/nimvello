@@ -497,3 +497,14 @@ At the first start, the writes of the earlier queue move into the outbox and kee
 | `UpdateCheck` with an `error` field | Remove `error:` where you build one |
 | `update`, `download`, `install` and `openStore` answering `UpdateAction.failed` | They throw `AppUpdateException`, as does `showNimvelloUpdateDialog`. A download that fails after it started still shows as `UpdatePhase.failed` |
 | A custom `StoreUpdateAdapter` returning `failed` | It throws |
+
+## Realtime
+
+`nimvello_realtime` now depends on `nimvello_core` and `get`, so it needs Flutter, see [nimvello_realtime](../packages/realtime.md).
+
+| Before | Now |
+|---|---|
+| `RealtimeConnection(endpoint: ...)` | `NimvelloRealtimePlugin()` in `boot`, then `NimvelloRealtime.realtime.connection(endpoint: ...)` |
+| `RealtimeConnection(...)` in a background isolate | `const WebSocketRealtime().connection(...)` |
+| `send` throwing `StateError` or `FormatException` | It throws `RealtimeException`, with `connection` or `protocol` |
+| `RealtimePoller.onError` receiving a `StateError` for a cursor that did not advance | A `RealtimeException` with `protocol` |

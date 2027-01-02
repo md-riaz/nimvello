@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'realtime_connection.dart';
+
 enum RealtimeTransport { polling }
 
 final class RealtimePage<T> {
@@ -104,7 +106,8 @@ final class RealtimePoller<T> {
         if ((page.hasMore || page.events.isNotEmpty) &&
             (page.nextCursor == cursor ||
                 seenCursors.contains(page.nextCursor))) {
-          throw StateError('Polling page did not advance its cursor.');
+          // The server did not advance its cursor.
+          throw const RealtimeException(RealtimeFailure.protocol);
         }
         for (final event in page.events) {
           if (_closed || !_online) return;

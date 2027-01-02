@@ -120,6 +120,7 @@ Future<void> _start(List<String> args) async {
       NimvelloDbPlugin.fromSchema(readinessDbSchema),
       NimvelloDesktopPlugin(config: desktopConfig),
       NimvelloAppUpdatesPlugin(),
+      const NimvelloRealtimePlugin(),
     ],
   );
   await _simulateStartup(args);

@@ -120,7 +120,7 @@ class SimulatedPackageConnection implements RealtimeConnection {
   @override
   void send(Object frame) {
     if (_state != RealtimeState.connected) {
-      throw StateError('Disconnected');
+      throw const RealtimeException(RealtimeFailure.connection);
     }
   }
 

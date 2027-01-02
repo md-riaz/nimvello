@@ -291,12 +291,12 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
   'nimvello_realtime': NimvelloPackageInstall(
     name: 'nimvello_realtime',
     summary: 'Cursor polling, raw WebSockets, and missed-event recovery.',
-    wiring: 'Explicit host construction and lifecycle hooks',
+    wiring: '`plugins: [NimvelloRealtimePlugin()]` (automatic)',
     docs: 'docs/packages/realtime.md',
     importLine: "import 'package:nimvello_realtime/nimvello_realtime.dart';",
-    pluginExpr: null,
+    pluginExpr: 'NimvelloRealtimePlugin()',
     notes: [
-      'Select `RealtimeTransport.polling` for cursor polling, or construct `RealtimeConnection` for raw WebSockets. `RealtimeClient` adds missed-event recovery to a live connection.',
+      'Open raw WebSockets with `NimvelloRealtime.realtime.connection()`, or select `RealtimeTransport.polling` for cursor polling. `RealtimeClient` adds missed-event recovery to a live connection.',
       'The app owns lifecycle wiring, backend requests and protocols, event acceptance, and checkpoint persistence.',
       'The installer uses the same dependency source as your Nimvello runtime.',
     ],
