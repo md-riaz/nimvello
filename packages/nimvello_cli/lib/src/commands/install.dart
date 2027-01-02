@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../shared/args.dart';
 import '../shared/failure.dart';
+import '../shared/flutter_tool.dart';
 import '../shared/project_plan.dart';
 import '../shared/pubspec_yaml.dart';
 
@@ -111,48 +112,20 @@ void planInstall(ProjectPlan plan, List<String> args, {bool notes = true}) {
 
 /// Fetches the packages after [name] was added. Reports a failure.
 bool pubGet(String name) {
-  var success = false;
-  String? lastError;
-  try {
-    // `flutter` and `dart` are batch files on Windows, so they need a shell.
-    final flutterResult = Process.runSync(
-      'flutter',
-      <String>['pub', 'get'],
-      workingDirectory: Directory.current.path,
-      runInShell: Platform.isWindows,
-    );
-    success = flutterResult.exitCode == 0;
-    if (!success) lastError = flutterResult.stderr.toString();
-  } catch (_) {
-    // flutter not on PATH — fall through to dart.
+  String? error;
+  for (final tool in ['flutter', 'dart']) {
+    final result = runTool(tool, ['pub', 'get'], Directory.current.path);
+    if (result == null) continue;
+    if (result.exitCode == 0) return true;
+    error = processError(result);
   }
-  if (!success) {
-    try {
-      final dartResult = Process.runSync(
-        'dart',
-        <String>['pub', 'get'],
-        workingDirectory: Directory.current.path,
-        runInShell: Platform.isWindows,
-      );
-      success = dartResult.exitCode == 0;
-      if (!success) lastError = dartResult.stderr.toString();
-    } catch (_) {
-      // dart not on PATH either — leave `lastError` as whatever the
-      // flutter attempt captured (or null, if that one threw too).
-    }
-  }
-  if (!success) {
-    exitCode = 1;
-    stderr.writeln(
-      '$name is in pubspec.yaml, but `flutter pub get` failed. '
-      'Run it again to fetch the package.',
-    );
-    if (lastError != null && lastError.trim().isNotEmpty) {
-      stderr.writeln(lastError.trim());
-    }
-    return false;
-  }
-  return true;
+  exitCode = 1;
+  stderr.writeln(
+    '$name is in pubspec.yaml, but `flutter pub get` failed. '
+    'Run it again to fetch the package.',
+  );
+  if (error != null && error.isNotEmpty) stderr.writeln(error);
+  return false;
 }
 
 /// Installs [name] if the app lacks it. One that is declared and not wired, as
@@ -249,6 +222,14 @@ void copyWebDatabaseFiles(ProjectPlan plan) {
       final from = File(p.join(drift, source));
       final to = p.join('web', target);
       if (File(to).existsSync() || !from.existsSync()) continue;
+      // A web/ that cannot be written must not stop the rest of the command.
+      if (plan.blocker(to) case final reason?) {
+        plan.say(
+          'Did not create $to, because $reason. '
+          'Copy ${from.path} there yourself.',
+        );
+        continue;
+      }
       plan
         ..copy(from.path, to)
         ..say('Created $to.');

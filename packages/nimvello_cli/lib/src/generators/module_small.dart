@@ -1,6 +1,9 @@
-import '../commands/make_module.dart';
 import 'module_full.dart';
 import 'module_pages.dart';
+
+/// The ids of an offline module are texts, because the app makes them.
+String withIds(bool text, String source) =>
+    text ? source.replaceAll(RegExp(r'\bint(?=\??\s+id\b)'), 'String') : source;
 
 String generateSmallModule(
   String name,

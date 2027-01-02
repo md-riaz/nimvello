@@ -1,10 +1,15 @@
 import 'dart:io';
 
 /// Runs `flutter` in [directory], or returns `null` when it isn't on PATH.
-ProcessResult? runFlutter(List<String> args, String directory) {
+ProcessResult? runFlutter(List<String> args, String directory) =>
+    runTool('flutter', args, directory);
+
+/// Runs [tool] in [directory], or returns `null` when it isn't on PATH.
+ProcessResult? runTool(String tool, List<String> args, String directory) {
   try {
+    // `flutter` and `dart` are batch files on Windows, so they need a shell.
     return Process.runSync(
-      'flutter',
+      tool,
       args,
       workingDirectory: directory,
       runInShell: Platform.isWindows,

@@ -6,15 +6,6 @@ import 'package:path/path.dart' as p;
 import '../generators/routes.dart';
 import 'project_plan.dart';
 
-const destinationsGetter =
-    'static Map<String, ShellDestination> get _destinations => {';
-
-const crudImportsMarker = '// nimvello:crud-imports';
-
-const crudRoutesMarker = '      // nimvello:crud-routes';
-
-const crudDestinationsMarker = '    // nimvello:crud-destinations';
-
 void wireCrudRoutes(
   ProjectPlan plan,
   String name,

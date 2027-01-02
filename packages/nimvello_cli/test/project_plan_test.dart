@@ -109,6 +109,50 @@ void main() {
     });
   });
 
+  test('a web/ that cannot take the database files stops nothing', () async {
+    final made = await run([
+      'new',
+      'app',
+      '--no-platforms',
+      '--no-pub-get',
+    ], directory: temp.path);
+    expect(made.exitCode, 0, reason: '${made.stderr}');
+    // A drift package as `pub get` would leave it, and a `flutter` that works.
+    final drift = p.join(temp.path, 'drift');
+    File(p.join(drift, 'drift_worker.js'))
+      ..createSync(recursive: true)
+      ..writeAsStringSync('worker');
+    write(
+      '.dart_tool/package_config.json',
+      jsonEncode({
+        'packages': [
+          {'name': 'drift', 'rootUri': Uri.directory(drift).toString()},
+        ],
+      }),
+    );
+    final flutter = p.join(temp.path, 'bin', 'flutter');
+    File(flutter)
+      ..createSync(recursive: true)
+      ..writeAsStringSync('#!/bin/sh\n');
+    Process.runSync('chmod', ['+x', flutter]);
+    final shared = Directory(p.join(temp.path, 'shared'))..createSync();
+    Link(path('web')).createSync(shared.path);
+
+    final result = await Process.run(
+      Platform.resolvedExecutable,
+      [_cli, 'make:module', 'notes', '--offline'],
+      workingDirectory: app,
+      environment: {
+        'PATH': '${p.dirname(flutter)}:${Platform.environment['PATH']}',
+      },
+    );
+
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(result.stdout, contains('Did not create web/drift_worker.dart.js'));
+    expect(result.stdout, contains('Created CRUD module: notes'));
+    expect(shared.listSync(), isEmpty);
+  }, testOn: '!windows');
+
   group('ProjectPlan', () {
     setUp(() => Directory(app).createSync());
 
@@ -142,6 +186,22 @@ void main() {
       Directory(path('web')).createSync();
       expectRefused(planned()..write(path('web'), ''));
     });
+
+    test('refuses a new file in a directory that cannot be written', () {
+      final locked = Directory(path('locked'))..createSync();
+      Process.runSync('chmod', ['555', locked.path]);
+      addTearDown(() => Process.runSync('chmod', ['755', locked.path]));
+      try {
+        File(p.join(locked.path, 'probe'))
+          ..createSync()
+          ..deleteSync();
+        markTestSkipped('This user writes into read-only directories.');
+        return;
+      } on FileSystemException {
+        // The directory is read-only for this user, as the test needs.
+      }
+      expectRefused(planned()..write(path('locked/deeper/a'), ''));
+    }, testOn: '!windows');
 
     test('refuses a file that create finds taken', () {
       write('mine', 'mine');

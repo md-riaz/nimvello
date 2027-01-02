@@ -96,37 +96,53 @@ class ProjectPlan {
     }
   }
 
+  /// Why a file cannot be written at [path], or `null` when it can. For a file
+  /// that a command can do without: it says so instead of being refused.
+  String? blocker(String path) => _blocker(path, isDirectory: false);
+
   void _validate() {
-    final project = _realPath(root);
     for (final (:path, :isDirectory, :taken) in _targets) {
       if (taken != null &&
           FileSystemEntity.typeSync(path, followLinks: false) !=
               FileSystemEntityType.notFound) {
         taken();
       }
-      var parent = p.dirname(p.absolute(path));
-      while (FileSystemEntity.typeSync(parent) ==
-          FileSystemEntityType.notFound) {
-        if (parent == p.dirname(parent)) break;
-        parent = p.dirname(parent);
-      }
-      if (!FileSystemEntity.isDirectorySync(parent)) {
-        _refuse('$parent is not a directory', path);
-      }
+      final reason = _blocker(path, isDirectory: isDirectory);
+      if (reason != null) _refuse(reason, path);
+    }
+  }
+
+  String? _blocker(String path, {required bool isDirectory}) {
+    var parent = p.dirname(p.absolute(path));
+    while (FileSystemEntity.typeSync(parent) == FileSystemEntityType.notFound) {
+      if (parent == p.dirname(parent)) break;
+      parent = p.dirname(parent);
+    }
+    if (!FileSystemEntity.isDirectorySync(parent)) {
+      return '$parent is not a directory';
+    }
+    try {
+      final project = _realPath(root);
       final target = _realPath(path);
       if (!p.equals(project, target) && !p.isWithin(project, target)) {
-        _refuse('it leads outside the project, to $target', path);
+        return 'it leads outside the project, to $target';
       }
       final type = FileSystemEntity.typeSync(path);
-      if (type == FileSystemEntityType.notFound) continue;
+      if (type == FileSystemEntityType.notFound) {
+        // Only creating something tells whether the directory allows it.
+        Directory(parent).createTempSync('.nimvello_').deleteSync();
+        return null;
+      }
       if (isDirectory != (type == FileSystemEntityType.directory)) {
-        _refuse(
-          isDirectory ? 'a file is in the way' : 'a directory is in the way',
-          path,
-        );
+        return isDirectory
+            ? 'a file is in the way'
+            : 'a directory is in the way';
       }
       // Opening to append changes nothing, and fails on a read-only file.
       if (!isDirectory) File(path).openSync(mode: FileMode.append).closeSync();
+      return null;
+    } on FileSystemException catch (error) {
+      return 'it cannot be written (${error.osError?.message ?? error.message})';
     }
   }
 

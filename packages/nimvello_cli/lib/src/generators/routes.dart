@@ -1,3 +1,12 @@
+const destinationsGetter =
+    'static Map<String, ShellDestination> get _destinations => {';
+
+const crudImportsMarker = '// nimvello:crud-imports';
+
+const crudRoutesMarker = '      // nimvello:crud-routes';
+
+const crudDestinationsMarker = '    // nimvello:crud-destinations';
+
 /// The route of the page that `make:module --form` adds, with what
 /// `app_router.dart` needs to open it.
 class FormRoute {

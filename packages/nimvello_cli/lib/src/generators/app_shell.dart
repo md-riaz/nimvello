@@ -1,4 +1,4 @@
-import '../shared/router_wiring.dart';
+import 'routes.dart';
 import 'users_starter.dart';
 
 String generateAppRoutes(bool withUsers) =>

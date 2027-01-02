@@ -393,10 +393,6 @@ void addOfflineTable(ProjectPlan plan, String name, List<ModuleField> fields) {
   registerMigration(plan, migration, version, table: name);
 }
 
-/// The ids of an offline module are texts, because the app makes them.
-String withIds(bool text, String source) =>
-    text ? source.replaceAll(RegExp(r'\bint(?=\??\s+id\b)'), 'String') : source;
-
 void ensureCrudUiDependency(ProjectPlan plan, String source, YamlMap? doc) {
   const name = 'nimvello_flutter_ui';
   if (doc?['dependencies'] case final Map dependencies) {
