@@ -350,7 +350,7 @@ void _checkCommands(List<String> markdown) {
 
   // Any `nimvello <word>` / `nimvello_cli <word>` that looks like a command
   // (new, doctor, help, or anything with make/install) must be registered.
-  // The CLI source is included because it holds the generated-app templates,
+  // The CLI sources are included because they hold the generated-app templates,
   // including the `.ai/` context files.
   final mention = RegExp(
     r'\bnimvello(?:_cli)? ((?:make|install)(?::[a-z_]+)?|new|doctor)\b',
@@ -359,6 +359,7 @@ void _checkCommands(List<String> markdown) {
     ...markdown,
     bin,
     'packages/nimvello_cli/lib/nimvello_cli.dart',
+    ..._dartFiles('packages/nimvello_cli/lib/src'),
   ]) {
     for (final match in mention.allMatches(_read(file))) {
       if (!registered.contains(match.group(1))) {

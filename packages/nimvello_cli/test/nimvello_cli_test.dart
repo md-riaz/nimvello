@@ -458,15 +458,7 @@ void main() {
     addTearDown(() => temp.deleteSync(recursive: true));
     final cli = Directory('${temp.path}/nimvello_cli/bin')
       ..createSync(recursive: true);
-    for (final file in [
-      'nimvello_cli.dart',
-      'auth_starter.dart',
-      'module_fields.dart',
-      'offline_module.dart',
-      'users_starter.dart',
-    ]) {
-      File('bin/$file').copySync('${cli.path}/$file');
-    }
+    File('bin/nimvello_cli.dart').copySync('${cli.path}/nimvello_cli.dart');
     final result = await Process.run(Platform.resolvedExecutable, [
       '--packages=${File('.dart_tool/package_config.json').absolute.path}',
       '${cli.path}/nimvello_cli.dart',
@@ -2975,7 +2967,8 @@ Future<void> main() async {
     });
 
     test('generated apps declare the baseline SDK constraints', () {
-      final source = File('bin/nimvello_cli.dart').readAsStringSync();
+      final source = File('lib/src/generators/app_project.dart')
+          .readAsStringSync();
       expect(source, contains(r'sdk: ^$nimvelloMinDartVersion'));
       expect(source, contains(r"flutter: '>=$nimvelloMinFlutterVersion'"));
     });
