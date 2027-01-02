@@ -1,0 +1,34 @@
+import 'package:nimvello/nimvello.dart';
+{{offlineImport}}
+import '{{name}}_model.dart';
+import '{{name}}_repository.dart';
+
+class {{className}}Controller extends NimvelloFormController {
+  final {{className}}Repository repository;
+
+  {{className}}Controller(this.repository);{{reads}}
+  Future<Result<{{className}}Model>> show(int id) {
+    return run(() => repository.show(id){{showOptions}});
+  }
+
+  Future<Result<{{className}}Model>> create(Map<String, dynamic> data) {
+    return run(
+      () => repository.store(data),
+      successMessage: '{{className}} created',
+    );
+  }
+
+  Future<Result<{{className}}Model>> updateRecord(int id, Map<String, dynamic> data) {
+    return run(
+      () => repository.update(id, data),
+      successMessage: '{{className}} updated',
+    );
+  }
+
+  Future<Result<void>> destroy(int id) {
+    return run(
+      () => repository.destroy(id),
+      successMessage: '{{className}} deleted',
+    );
+  }
+}

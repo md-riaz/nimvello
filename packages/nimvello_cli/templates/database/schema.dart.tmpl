@@ -1,0 +1,16 @@
+import 'package:nimvello_db/nimvello_db.dart';
+
+{{imports}}
+
+/// The app's database. `nimvello make:migration` and
+/// `nimvello make:module --offline` add to it.
+final appSchema = DbSchema.fromMigrations(
+  location: DbLocation.applicationSupport,
+  migrations: [
+{{migrations}}
+  ],
+  // Emptied when the user signs out.
+  clearOnLogout: [
+{{clearOnLogout}}
+  ],
+);

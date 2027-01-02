@@ -1,0 +1,11 @@
+import '{{name}}_controller.dart';
+import '{{name}}_repository.dart';
+
+class {{className}}Module {
+  const {{className}}Module._();
+
+  static {{className}}Controller controller() =>
+      {{className}}Controller({{constness}}{{className}}Repository());
+}
+
+{{routes}}

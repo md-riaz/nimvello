@@ -1,0 +1,18 @@
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+
+import '{{name}}_model.dart';
+
+/// Reads and writes the records on this device, and sends the writes to the
+/// server when there is a connection.
+class {{className}}Repository extends OfflineFirstRepository<{{className}}Model, String> {
+  {{className}}Repository()
+    : super(
+        table: NimvelloDb.table(
+          table: '{{name}}',
+          fromMap: {{className}}Model.fromJson,
+          toMap: (item) => item.toJson(),
+        ),
+        endpoint: '/{{name}}',
+      );
+}

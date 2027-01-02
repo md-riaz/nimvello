@@ -8,6 +8,8 @@ On a pull request, CI analyzes and tests only the packages the change touches an
 
 Maintainers can stage packages and check their publishing order with the [pub.dev release guide](publishing.md).
 
+The files that `nimvello` generates start as files in `packages/nimvello_cli/templates/`. After you change one, regenerate the embedded copy and commit both; CI fails when it is stale. See [the templates README](https://github.com/md-riaz/nimvello/blob/main/packages/nimvello_cli/templates/README.md).
+
 - Prefer conventions over configuration.
 - Keep runtime work in `packages/nimvello` unless CLI or starter code is required.
 - Follow the architecture in [`architecture.md`](architecture.md) — it is the canonical layering guide. (`nimvello.part2.md` is a superseded design deliberation, kept only for history.)

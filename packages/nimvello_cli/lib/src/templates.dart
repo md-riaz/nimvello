@@ -1,3 +1,5 @@
+import 'generators/templates.g.dart';
+
 /// Metadata and source for a source-owned application template.
 class NimvelloTemplate {
   final String id;
@@ -57,28 +59,13 @@ class NimvelloTemplate {
     final parameters = slots.map((slot) => 'required this.$slot').join(', ');
     final fields = slots.map((slot) => '  final Widget $slot;').join('\n');
     final children = slots.join(', ');
-    return '''import 'package:material_ui/material_ui.dart';
-
-class ${name}Page extends StatelessWidget {
-  const ${name}Page({super.key, $parameters});
-
-$fields
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('$title')),
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 960),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [$children],
-        ),
-      ),
-    ),
-  );
-}
-''';
+    return pagePageShellDart.render({
+      'name': name,
+      'parameters': parameters,
+      'fields': fields,
+      'title': title,
+      'children': children,
+    });
   }
 }
 

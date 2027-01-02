@@ -1,0 +1,13 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import '{{importBase}}/{{name}}_module.dart';
+
+void main() {
+  test('{{className}} controller starts idle without an error', () {
+    final controller = {{className}}Module.controller();
+
+    expect(controller.loading.value, isFalse);
+    expect(controller.failure, isNull);
+    controller.onClose();
+  });
+}

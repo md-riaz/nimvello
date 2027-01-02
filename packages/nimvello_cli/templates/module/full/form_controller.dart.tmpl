@@ -1,0 +1,9 @@
+import 'package:nimvello/nimvello.dart';
+
+class {{className}}FormController extends NimvelloFormController {
+  bool validate(String name) {
+    final error = const NimvelloValidator().required(name);
+    setErrors(error == null ? {} : {'name': [error]});
+    return error == null;
+  }
+}

@@ -1,0 +1,25 @@
+# Notification Architecture
+
+`NimvelloNotifications.notify` (a `NotificationService`, registered by
+`NimvelloNotificationsPlugin` of `nimvello_notifications`) is the single source
+of truth: the notification list, the unread count, the push token, and what a
+tap opens. Your API is reached through its `NotificationRepository`, with the
+endpoints of the `NotificationConfig` of the plugin.
+
+Adapters come from packages: `nimvello_fcm` for push and
+`nimvello_local_notifications` for local display. Without them both do nothing.
+
+A class that uses notifications takes a `NotificationService` in its
+constructor. Its tests pass a `FakeNotificationService` from
+`package:nimvello_notifications/testing.dart`.
+
+Actions such as `fetch` and `markAllAsRead` throw a `NimvelloFailure`: call them
+in `run()`. What fails with no caller is in
+`NimvelloNotifications.notify.lastFailure`.
+
+Rules:
+
+- Do not store notification state in controllers.
+- Do not copy the notification service, repository, or model into the app.
+- Do not use FirebaseMessaging or FlutterLocalNotificationsPlugin in views or
+  controllers.

@@ -1,0 +1,149 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart'
+    show
+        ConfirmationRequest,
+        Failed,
+        Nimvello,
+        NimvelloFailureMessage,
+        Obx,
+        Result,
+        Success;
+import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart'
+    show DesignTokens, ResponsiveDataColumn, ResponsiveDataTable;
+
+import '../controllers/{{name}}_controller.dart';
+import '../models/{{name}}_model.dart';
+import '../{{name}}_routes.dart';
+
+class {{className}}IndexPage extends StatefulWidget {
+  final {{className}}Controller controller;
+
+  const {{className}}IndexPage({required this.controller, super.key});
+
+  @override
+  State<{{className}}IndexPage> createState() => _{{className}}IndexPageState();
+}
+
+class _{{className}}IndexPageState extends State<{{className}}IndexPage> {
+  late Future<Result<List<{{className}}Model>>> _items;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = widget.controller.load();
+  }
+
+  void _refresh() {
+    if (widget.controller.loading.value) return;
+    setState(() {
+      _items = widget.controller.load();
+    });
+  }
+
+  Future<void> _open(String route) async {
+    if (widget.controller.loading.value) return;
+    await Nimvello.nav.to<void>(route);
+    if (mounted) _refresh();
+  }
+
+  Future<void> _delete(int id) async {
+    final confirmed = await Nimvello.feedback.confirm(
+      ConfirmationRequest(
+        title: 'Delete',
+        message: 'Delete this record?',
+        confirmLabel: 'Delete',
+        cancelLabel: 'Cancel',
+        destructive: true,
+      ),
+    );
+    if (!confirmed || !mounted || widget.controller.loading.value) return;
+    final deleted = await widget.controller.destroy(id);
+    if (deleted is Success && mounted) _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tableTheme = theme.extension<DesignTokens>() == null
+        ? theme.copyWith(extensions: [
+            ...theme.extensions.values,
+            theme.brightness == Brightness.dark ? DesignTokens.dark : DesignTokens.light,
+          ])
+        : theme;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('{{title}}'),
+        actions: <Widget>[
+          IconButton(tooltip: 'Refresh', onPressed: _refresh, icon: const Icon(Icons.refresh)),
+          Obx(() => IconButton(
+            tooltip: 'Create',
+            onPressed: widget.controller.loading.value
+                ? null
+                : () => _open({{className}}Routes.create),
+            icon: const Icon(Icons.add),
+          )),
+        ],
+      ),
+      body: FutureBuilder<Result<List<{{className}}Model>>>(
+        future: _items,
+        builder: (context, snapshot) {
+          final waiting = snapshot.connectionState == ConnectionState.waiting;
+          final error = switch (snapshot.data) {
+            Failed(:final failure) when !waiting => failure.message,
+            _ => null,
+          };
+          final table = ResponsiveDataTable<{{className}}Model>(
+            rows: switch (snapshot.data) {
+              Success(:final value) => value,
+              _ => const [],
+            },
+            columns: [
+              ResponsiveDataColumn(
+                id: 'name',
+                label: 'Name',
+                cell: (item) => Text(item.name.isEmpty ? 'Untitled' : item.name),
+              ),
+              ResponsiveDataColumn(
+                id: 'id',
+                label: 'ID',
+                numeric: true,
+                cell: (item) => Text(item.id?.toString() ?? '—'),
+              ),
+            ],
+            loading: waiting,
+            error: error == null ? null : Text(error),
+            empty: const Text('No records found.'),
+            rowLabel: (item) => item.name,
+            onRowTap: (item) {
+              final id = item.id;
+              if (id != null) _open({{className}}Routes.show(id));
+            },
+            rowActions: (item) {
+              final id = item.id;
+              if (id == null) return const SizedBox.shrink();
+              return Wrap(
+                spacing: 4,
+                children: <Widget>[
+                  IconButton(
+                    tooltip: 'Edit',
+                    onPressed: () => _open({{className}}Routes.edit(id)),
+                    icon: const Icon(Icons.edit),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete',
+                    onPressed: () => _delete(id),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ],
+              );
+            },
+          );
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Theme(data: tableTheme, child: table),
+          );
+        },
+      ),
+    );
+  }
+}

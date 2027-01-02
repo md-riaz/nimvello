@@ -1,0 +1,33 @@
+class {{className}}Model {
+  final int? id;
+  final String name;
+  final Map<String, dynamic> attributes;
+
+  const {{className}}Model({
+    this.id,
+    required this.name,
+    this.attributes = const <String, dynamic>{},
+  });
+
+  factory {{className}}Model.fromJson(Map<String, dynamic> json) {
+    return {{className}}Model(
+      id: _toInt(json['id']),
+      name: json['name']?.toString() ?? '',
+      attributes: Map<String, dynamic>.unmodifiable(json),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      ...attributes,
+      'id': id,
+      'name': name,
+    };
+  }
+
+  static int? _toInt(Object? value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    return int.tryParse(value.toString());
+  }
+}

@@ -1,0 +1,13 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nimvello/nimvello.dart';
+{{dashboardImport}}import 'package:{{package}}/main.dart';
+
+void main() {
+  setUp(() async => Nimvello.testBoot(locales: ['en']));
+  tearDown(() async => Nimvello.reset());
+  testWidgets('app starts', (tester) async {
+    await tester.pumpWidget(const {{appClass}}());
+    await tester.pumpAndSettle();
+    expect({{firstPage}}, findsOneWidget);
+  });
+}

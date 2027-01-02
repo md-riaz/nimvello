@@ -13,7 +13,7 @@
 | `.ai/tasks.md` | `nimvello new` | Suggested next tasks. |
 | `.ai/notifications.md` | `nimvello new`, added by `make:notifications` if missing | Notification architecture around `NimvelloNotifications.notify`, and the rule that Firebase/local-notification plugins stay out of views and controllers. |
 
-The templates live in `packages/nimvello_cli/lib/src/generators/`. They describe the generated app, not the framework: the architecture they summarize is the one in [Architecture](architecture.md), with plain constructor-injected services.
+The templates are the files in `packages/nimvello_cli/templates/ai/` (see [Contributing](contributing.md)). They describe the generated app, not the framework: the architecture they summarize is the one in [Architecture](architecture.md), with plain constructor-injected services.
 
 `nimvello new` also writes an `AGENTS.md` with a short managed section that tells an assistant to look components, docs, and commands up with the CLI instead of guessing. `nimvello make:agents` adds or refreshes that section in an existing app. See [Agent Tooling](agent-tooling.md). The managed instructions direct agents to read installed keyboard, label, and theme override guidance when available; missing guidance does not mean no accessibility work is needed.
 

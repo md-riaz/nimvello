@@ -1,0 +1,83 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
+
+import '../widgets/notification_badge.dart';
+
+/// The notifications of the signed-in user. `NimvelloNotifications.notify` loads them,
+/// marks them as read and opens their route.
+class NotificationsPage extends StatefulWidget {
+  static const route = '/notifications';
+
+  const NotificationsPage({super.key});
+
+  @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends State<NotificationsPage> {
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() => _report(NimvelloNotifications.notify.fetch);
+
+  /// Tells the user when [action] fails.
+  Future<void> _report(Future<void> Function() action) async {
+    try {
+      await action();
+    } on NimvelloFailure catch (failure) {
+      Nimvello.feedback.error(failure.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Notifications'),
+        actions: [
+          const NotificationBadge(child: Icon(Icons.notifications)),
+          IconButton(
+            tooltip: 'Mark all read',
+            onPressed: () => _report(NimvelloNotifications.notify.markAllAsRead),
+            icon: const Icon(Icons.done_all),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _fetch,
+        child: Obx(() {
+          final items = NimvelloNotifications.notify.notifications.toList();
+          if (items.isEmpty) {
+            return ListView(
+              children: const [
+                SizedBox(height: 160),
+                Center(child: Text('No notifications yet.')),
+              ],
+            );
+          }
+          return ListView.separated(
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return ListTile(
+                leading: Icon(
+                  item.isRead
+                      ? Icons.notifications_none
+                      : Icons.notifications_active,
+                ),
+                title: Text(item.title),
+                subtitle: Text(item.body),
+                onTap: () => NimvelloNotifications.notify.handleTap(item),
+              );
+            },
+          );
+        }),
+      ),
+    );
+  }
+}

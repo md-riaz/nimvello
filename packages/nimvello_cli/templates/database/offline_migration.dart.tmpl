@@ -1,0 +1,16 @@
+import 'package:nimvello_db/nimvello_db.dart';
+
+class {{className}}Migration extends DbMigration {
+  @override
+  int get version => {{version}};
+
+  @override
+  Future<void> up(DbMigrationContext context) async {
+    await context.execute('''
+      CREATE TABLE {{name}} (
+        id TEXT PRIMARY KEY,
+        {{columns}}
+      )
+    ''');
+  }
+}

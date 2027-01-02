@@ -1,0 +1,35 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/nimvello.dart' show Obx;
+import '../controllers/{{name}}_form_controller.dart';
+
+class {{className}}FormPage extends StatefulWidget {
+  const {{className}}FormPage({super.key});
+  @override
+  State<{{className}}FormPage> createState() => _{{className}}FormPageState();
+}
+
+class _{{className}}FormPageState extends State<{{className}}FormPage> {
+  final controller = {{className}}FormController();
+  final name = TextEditingController();
+
+  @override
+  void dispose() {
+    name.dispose();
+    controller.onClose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('{{title}} form')),
+    body: SingleChildScrollView(child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(children: [
+        Obx(() => TextField(controller: name, decoration: InputDecoration(
+          labelText: 'Name', errorText: controller.firstError('name'),
+        ))),
+        FilledButton(onPressed: () => controller.validate(name.text), child: const Text('Validate')),
+      ]),
+    )),
+  );
+}

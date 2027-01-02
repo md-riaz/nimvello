@@ -1,0 +1,28 @@
+
+
+  /// The records on this device, again after every change.
+  Stream<List<{{className}}Model>> watch() => repository.watchAll();
+
+  /// Sends the changes that wait, and brings the server's records.
+  Future<Result<void>> pull() => run(repository.pull);
+
+  /// The refused change of each record that has one, by the record's id.
+  Stream<Map<String, OutboxEntry>> watchRefused() => repository.watchRefused();
+
+  /// Says that the server refused a change, once for each. The change stays
+  /// until the user retries or discards it.
+  void reportRefused() {
+    listenStream(watchRefused(), (refused) {
+      for (final entry in refused.values) {
+        if (!repository.outbox.markReported(entry.id)) continue;
+        Nimvello.feedback.error(entry.failure!.message);
+      }
+    });
+  }
+
+  Future<Result<void>> retry(OutboxEntry entry) {
+    return run(() => repository.outbox.retry(entry.id));
+  }
+
+  /// Gives up on the refused change of a record, and on those made after it.
+  Future<Result<void>> discard(String id) => run(() => repository.discard(id));

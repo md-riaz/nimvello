@@ -1,0 +1,15 @@
+import 'controllers/{{name}}_controller.dart';
+import 'data/{{name}}_remote_data_source.dart';
+import 'data/{{name}}_repository.dart';
+import 'services/{{name}}_service.dart';
+
+class {{className}}Module {
+  const {{className}}Module._();
+
+  static {{className}}Controller controller() {
+    final dataSource = const {{className}}RemoteDataSource();
+    final repository = {{className}}Repository(dataSource);
+    final service = {{className}}Service(repository);
+    return {{className}}Controller(service);
+  }
+}
