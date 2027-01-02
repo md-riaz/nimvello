@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
 
 import 'conversation_model.dart';
@@ -42,6 +42,13 @@ class HomeController extends NimvelloPaginatedController<ConversationModel> {
       loadMore();
     }
   }
+
+  /// Switches between the light and the dark theme.
+  Future<void> toggleTheme() => run(
+    () => Nimvello.theme.setMode(
+      Nimvello.theme.mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
+    ),
+  );
 
   @override
   Future<PaginatedData<ConversationModel>> fetchPage(int page) =>

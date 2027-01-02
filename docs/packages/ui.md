@@ -143,25 +143,13 @@ A copy keeps its preset's `dynamicSchemeVariant` and `denseListTiles`, so a copy
 
 ## Persist theme mode
 
-After `Nimvello.boot`, store the mode name in `StorageService` and bind it to the app root. Missing or unknown values fall back to system mode.
+`Nimvello.theme` keeps the chosen light, dark or system mode; see [theme mode](../architecture.md#theme-mode). Bind it to the app root in an `Obx`:
 
 ```dart
-final storage = Nimvello.storage;
-final saved = storage.get<String>('themeMode');
-final mode = ThemeMode.values.firstWhere(
-  (value) => value.name == saved,
-  orElse: () => ThemeMode.system,
-).obs;
-
-Future<void> setThemeMode(ThemeMode value) async {
-  mode.value = value;
-  await storage.set('themeMode', value.name);
-}
-
-Obx(() => GetMaterialApp(
+Obx(() => MaterialApp(
   theme: ThemePreset.aurora.light(),
   darkTheme: ThemePreset.aurora.dark(),
-  themeMode: mode.value,
+  themeMode: Nimvello.theme.mode,
 ));
 ```
 

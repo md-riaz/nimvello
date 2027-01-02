@@ -474,3 +474,11 @@ The queue of `nimvello_offline`, one value in storage, is replaced by a table in
 
 At the first start, the writes of the earlier queue move into the outbox and keep their `Idempotency-Key`. A write without a recorded user goes to the user whose data is on the device, else it is a guest's. It is dropped when there is data on the device whose user is unknown. Rolling an app back to an earlier version doesn't bring them back.
 
+## Theme mode
+
+`Nimvello.theme` replaces the theme mode code of an app, see [theme mode](../architecture.md#theme-mode).
+
+| Before | Now |
+|---|---|
+| Your own `Rx<ThemeMode>` with `Nimvello.storage`, as in the earlier recipe | `Nimvello.theme.mode` and `Nimvello.theme.setMode(mode)` |
+| The mode stored under `themeMode` or a key of your own | `nimvello.theme.mode`. To keep the users' choice, once after boot: `final old = Nimvello.storage.get<String>('themeMode');` then `await Nimvello.theme.setMode(ThemeMode.values.byName(old)); await Nimvello.storage.remove('themeMode');` when `old` is not `null` |
