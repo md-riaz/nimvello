@@ -40,14 +40,29 @@ class _StoredTheme implements NimvelloTheme {
   late final Rx<ThemeMode> _mode;
   late ThemeMode _stored;
   int _changes = 0;
+  // The last write. Writes run one at a time, so [_stored] is what the storage
+  // holds when a failed one goes back to it.
+  Future<void>? _writing;
 
   @override
   ThemeMode get mode => _mode.value;
 
   @override
-  Future<void> setMode(ThemeMode mode) async {
+  Future<void> setMode(ThemeMode mode) {
     final change = ++_changes;
     _mode.value = mode;
+    final write = _store(mode, change, after: _writing);
+    // The caller gets the failure; the next write only waits.
+    _writing = write.then((_) {}, onError: (_) {});
+    return write;
+  }
+
+  Future<void> _store(
+    ThemeMode mode,
+    int change, {
+    required Future<void>? after,
+  }) async {
+    if (after != null) await after;
     try {
       await _storage.set(themeModeStorageKey, mode.name);
       _stored = mode;
