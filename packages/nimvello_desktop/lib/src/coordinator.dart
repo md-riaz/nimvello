@@ -100,14 +100,10 @@ class DesktopCoordinator implements DesktopService {
     window: _initializeWindow,
     services: _initializeServices,
   );
-  late final CapabilityBoard _board = CapabilityBoard(
-    captionMode: () => _titleBar.captionMode,
-    hotkeysAvailable: () => _hotkeyController.isAvailable,
-    hotkeyConflicts: () => _hotkeyController.conflicts,
-  );
+  final CapabilityBoard _board = CapabilityBoard();
 
-  /// Orders the title bar and always-on-top changes, which both rewrite
-  /// [DesktopCapabilities.problems].
+  /// Runs title bar and always-on-top changes one at a time, since both
+  /// restyle the window.
   final SerialQueue _windowUpdates = SerialQueue();
 
   late final WindowController _windowController = WindowController(
@@ -271,7 +267,7 @@ class DesktopCoordinator implements DesktopService {
     if (!(capabilities.window && config.startHidden)) {
       await _trayController.setUp(report);
     }
-    final autoStart = await _autoStartController.setUp(report);
+    await _autoStartController.setUp(report);
     final power = await _session.startPower(
       report,
       onTransition: _onPowerTransition,
@@ -285,7 +281,7 @@ class DesktopCoordinator implements DesktopService {
       DesktopCapabilities(
         window: current.window,
         tray: _trayController.isReady,
-        autoStart: autoStart,
+        autoStart: _autoStartController.isReady,
         singleInstance: current.singleInstance,
         protocolLinks: links,
         powerEvents: power,
@@ -484,8 +480,9 @@ class DesktopCoordinator implements DesktopService {
     await _hotkeyController.dispose();
     await _overlayController.dispose();
     await _session.dispose();
-    await ignoreErrors(_trayController.dispose);
+    await ignoreErrors(_trayController.removeIcon);
     await ignoreErrors(_windowController.detach);
+    _trayController.dispose();
     _titleBar.dispose();
     _windowController.dispose();
     await _events.close();

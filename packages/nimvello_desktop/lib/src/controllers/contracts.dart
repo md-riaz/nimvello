@@ -41,9 +41,16 @@ abstract interface class SessionConditions {
 abstract interface class CapabilityReporter {
   DesktopCapabilities get capabilities;
 
-  /// Publishes what changed at runtime, with [problems] replacing the reported
-  /// ones when given.
-  void refresh({Map<String, String>? problems});
+  /// Reports why [name] is unavailable, or with `null` that it no longer is.
+  /// Every other problem is left as it is.
+  void setProblem(String name, String? problem);
+
+  void setCaptionMode(TitleBarCaptionMode mode);
+
+  void setHotkeys({
+    required bool available,
+    required Map<String, String> conflicts,
+  });
 }
 
 /// Where lifecycle events are reported.

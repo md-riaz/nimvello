@@ -17,9 +17,14 @@ final class AutoStartController {
   final StartupReadiness _startup;
   final CapabilityReporter _capabilities;
 
-  Future<bool> setUp(StartupReport report) async {
+  bool _ready = false;
+
+  bool get isReady => _ready;
+
+  Future<void> setUp(StartupReport report) async {
     final port = _port;
-    return port != null &&
+    _ready =
+        port != null &&
         await report.attempt(
           'autoStart',
           () => port.setup(
@@ -33,9 +38,8 @@ final class AutoStartController {
   Future<void> setEnabled(bool enabled) async {
     await _startup.startedReady();
     final port = _port;
-    final capabilities = _capabilities.capabilities;
-    if (port == null || !capabilities.autoStart) {
-      final problem = capabilities.problems['autoStart'];
+    if (port == null || !_ready) {
+      final problem = _capabilities.capabilities.problems['autoStart'];
       throw UnsupportedError(
         'Auto-start is not available${problem == null ? '' : ': $problem'}',
       );
@@ -46,7 +50,7 @@ final class AutoStartController {
   Future<bool> isEnabled() async {
     await _startup.startedReady();
     final port = _port;
-    if (port == null || !_capabilities.capabilities.autoStart) return false;
+    if (port == null || !_ready) return false;
     return port.isEnabled();
   }
 }

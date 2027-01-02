@@ -104,7 +104,7 @@ final class HotkeyController {
     _releaseAllHeld(reason: 'suspending');
     _registered.clear();
     await ignoreErrors(() => port.unregisterAll());
-    _capabilities.refresh();
+    _publish();
   });
 
   Future<void> resume() => _updates.add(() async {
@@ -115,10 +115,13 @@ final class HotkeyController {
     for (final hotkey in List<HotkeyDefinition>.of(_desired.values)) {
       await _registerSingle(hotkey);
     }
-    _capabilities.refresh();
+    _publish();
   });
 
   Future<void> cancelSubscriptions() async => _signals?.cancel();
+
+  void _publish() =>
+      _capabilities.setHotkeys(available: _available, conflicts: _conflicts);
 
   Future<void> dispose() async {
     _desired.clear();
@@ -145,11 +148,11 @@ final class HotkeyController {
       _releaseHeld(hotkey.id, reason: 'replaced');
       _registered.remove(hotkey.id);
       _conflicts.remove(hotkey.id);
-      _capabilities.refresh();
+      _publish();
       return _accepted(hotkey);
     }
     final result = await _registerSingle(hotkey);
-    _capabilities.refresh();
+    _publish();
     return result;
   }
 
@@ -163,7 +166,7 @@ final class HotkeyController {
     if (_registered.remove(id) != null && _available && port != null) {
       await ignoreErrors(() => port.unregister(id));
     }
-    _capabilities.refresh();
+    _publish();
   }
 
   Future<Map<String, HotkeyRegistrationResult>> _performSetAll(
@@ -219,7 +222,7 @@ final class HotkeyController {
       results[hotkey.id] = await _registerSingle(hotkey);
     }
 
-    _capabilities.refresh();
+    _publish();
     return Map.unmodifiable(results);
   }
 
@@ -238,7 +241,7 @@ final class HotkeyController {
     if (_available && port != null) {
       await ignoreErrors(() => port.unregisterAll());
     }
-    _capabilities.refresh();
+    _publish();
   }
 
   Future<HotkeyRegistrationResult> _registerSingle(

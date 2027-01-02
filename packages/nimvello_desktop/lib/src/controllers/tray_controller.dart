@@ -91,13 +91,11 @@ final class TrayController {
     );
   }
 
-  Future<void> dispose() async {
-    try {
-      await _port?.dispose();
-    } finally {
-      _ready = false;
-    }
-  }
+  /// Takes the icon down. [isReady] stays as it was until [dispose], so a close
+  /// request that arrives while the window detaches still hides it.
+  Future<void> removeIcon() async => _port?.dispose();
+
+  void dispose() => _ready = false;
 
   Future<TrayPort> _requirePort() async {
     await _startup.startedReady();

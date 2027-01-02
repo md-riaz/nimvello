@@ -21,7 +21,7 @@ final class TitleBarController {
   final DesktopConfig _config;
   final WindowPort _window;
 
-  /// Shared with the window, which rewrites the same reported problems.
+  /// Shared with the window: both restyle it, one change at a time.
   final SerialQueue _updates;
   final DisposalState _disposal;
   final StartupReadiness _startup;
@@ -62,11 +62,8 @@ final class TitleBarController {
   }) async {
     final theme = _config.titleBarTheme;
     if (theme == null) return;
-    await _resolveTheme(
-      theme,
-      windowAttached: windowAttached,
-      problems: report.problems,
-    );
+    final problem = await _resolveTheme(theme, windowAttached: windowAttached);
+    if (problem != null) report.problems['titleBarTheme'] = problem;
   }
 
   void notifyListeners() {
@@ -93,7 +90,7 @@ final class TitleBarController {
     if (_captionMode == TitleBarCaptionMode.flutterFallback &&
         style != TitleBarStyle.hidden) {
       _captionMode = TitleBarCaptionMode.system;
-      _publish(Map.of(_capabilities.capabilities.problems));
+      _publish();
     }
   });
 
@@ -103,30 +100,27 @@ final class TitleBarController {
   Future<void> _applyTheme(TitleBarTheme? theme) async {
     await _startup.windowReady();
     if (_disposal.isDisposed) return;
-    final current = _capabilities.capabilities;
-    final problems = Map.of(current.problems);
-    await _resolveTheme(
+    final problem = await _resolveTheme(
       theme,
-      windowAttached: current.window,
-      problems: problems,
+      windowAttached: _capabilities.capabilities.window,
     );
-    _publish(problems);
+    _capabilities.setProblem('titleBarTheme', problem);
+    _publish();
   }
 
-  void _publish(Map<String, String> problems) {
-    _capabilities.refresh(problems: problems);
+  void _publish() {
+    _capabilities.setCaptionMode(_captionMode);
     notifyListeners();
   }
 
-  Future<void> _resolveTheme(
+  /// Applies [theme] and returns why it could not be, or `null`.
+  Future<String?> _resolveTheme(
     TitleBarTheme? theme, {
     required bool windowAttached,
-    required Map<String, String> problems,
   }) async {
     if (!windowAttached) {
-      problems['titleBarTheme'] = 'No desktop window is attached.';
       _captionMode = TitleBarCaptionMode.system;
-      return;
+      return 'No desktop window is attached.';
     }
 
     if (theme == null) {
@@ -137,21 +131,19 @@ final class TitleBarController {
           }
           _theme = null;
           _captionMode = TitleBarCaptionMode.system;
-          problems.remove('titleBarTheme');
+          return null;
         } on Object catch (error) {
-          problems['titleBarTheme'] = '$error';
+          return '$error';
         }
-        return;
       }
       try {
         await _window.setTitleBarTheme(null);
         _theme = null;
         _captionMode = TitleBarCaptionMode.system;
-        problems.remove('titleBarTheme');
+        return null;
       } on Object catch (error) {
-        problems['titleBarTheme'] = '$error';
+        return '$error';
       }
-      return;
     }
 
     try {
@@ -162,12 +154,11 @@ final class TitleBarController {
       }
       _theme = theme;
       _captionMode = TitleBarCaptionMode.native;
-      problems.remove('titleBarTheme');
+      return null;
     } on Object catch (error) {
       if (!_config.titleBarFallback) {
-        problems['titleBarTheme'] = '$error';
         _captionMode = TitleBarCaptionMode.system;
-        return;
+        return '$error';
       }
       try {
         if (_captionMode != TitleBarCaptionMode.flutterFallback &&
@@ -176,10 +167,10 @@ final class TitleBarController {
         }
         _theme = theme;
         _captionMode = TitleBarCaptionMode.flutterFallback;
-        problems.remove('titleBarTheme');
+        return null;
       } on Object catch (fallbackError) {
-        problems['titleBarTheme'] = '$fallbackError';
         _captionMode = TitleBarCaptionMode.system;
+        return '$fallbackError';
       }
     }
   }

@@ -33,7 +33,7 @@ final class WindowController {
   final WindowPort _window;
   final DesktopStoragePort? _storage;
 
-  /// Shared with the title bar, which rewrites the same reported problems.
+  /// Shared with the title bar: both restyle the window, one change at a time.
   final SerialQueue _updates;
   final DisposalState _disposal;
   final StartupReadiness _startup;
@@ -178,14 +178,13 @@ final class WindowController {
 
   Future<void> _commitAlwaysOnTop(bool value) async {
     _alwaysOnTop.value = value;
-    final problems = Map.of(_capabilities.capabilities.problems)
-      ..remove('alwaysOnTop');
+    String? problem;
     try {
       await _storage?.set(alwaysOnTopKey, '$value');
     } on Object catch (error) {
-      problems['alwaysOnTop'] = 'The choice was not saved: $error';
+      problem = 'The choice was not saved: $error';
     }
-    _capabilities.refresh(problems: problems);
+    _capabilities.setProblem('alwaysOnTop', problem);
   }
 
   AlwaysOnTopPort? get _alwaysOnTopPort {

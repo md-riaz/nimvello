@@ -2,19 +2,8 @@ import '../service.dart';
 import 'contracts.dart';
 
 /// Holds the published [DesktopCapabilities]. The startup phases publish whole
-/// snapshots; [refresh] republishes the values that change at runtime, which it
-/// reads from their owners.
+/// snapshots; at runtime each owner pushes the value that changed.
 final class CapabilityBoard implements CapabilityReporter {
-  CapabilityBoard({
-    required this._captionMode,
-    required this._hotkeysAvailable,
-    required this._hotkeyConflicts,
-  });
-
-  final TitleBarCaptionMode Function() _captionMode;
-  final bool Function() _hotkeysAvailable;
-  final Map<String, String> Function() _hotkeyConflicts;
-
   DesktopCapabilities _capabilities = const DesktopCapabilities();
 
   @override
@@ -24,7 +13,35 @@ final class CapabilityBoard implements CapabilityReporter {
       _capabilities = capabilities;
 
   @override
-  void refresh({Map<String, String>? problems}) {
+  void setProblem(String name, String? problem) {
+    final problems = Map.of(_capabilities.problems);
+    if (problem == null) {
+      problems.remove(name);
+    } else {
+      problems[name] = problem;
+    }
+    _update(problems: Map.unmodifiable(problems));
+  }
+
+  @override
+  void setCaptionMode(TitleBarCaptionMode mode) =>
+      _update(titleBarCaptionMode: mode);
+
+  @override
+  void setHotkeys({
+    required bool available,
+    required Map<String, String> conflicts,
+  }) => _update(
+    hotkeysAvailable: available,
+    hotkeyConflicts: Map.unmodifiable(conflicts),
+  );
+
+  void _update({
+    bool? hotkeysAvailable,
+    TitleBarCaptionMode? titleBarCaptionMode,
+    Map<String, String>? problems,
+    Map<String, String>? hotkeyConflicts,
+  }) {
     final current = _capabilities;
     _capabilities = DesktopCapabilities(
       window: current.window,
@@ -33,18 +50,16 @@ final class CapabilityBoard implements CapabilityReporter {
       singleInstance: current.singleInstance,
       protocolLinks: current.protocolLinks,
       powerEvents: current.powerEvents,
-      hotkeysAvailable: _hotkeysAvailable(),
+      hotkeysAvailable: hotkeysAvailable ?? current.hotkeysAvailable,
       foregroundDetection: current.foregroundDetection,
       clipboardPaste: current.clipboardPaste,
       textInjection: current.textInjection,
       secureFieldGuard: current.secureFieldGuard,
       overlay: current.overlay,
       alwaysOnTop: current.alwaysOnTop,
-      titleBarCaptionMode: _captionMode(),
-      problems: problems == null
-          ? current.problems
-          : Map.unmodifiable(problems),
-      hotkeyConflicts: Map.unmodifiable(_hotkeyConflicts()),
+      titleBarCaptionMode: titleBarCaptionMode ?? current.titleBarCaptionMode,
+      problems: problems ?? current.problems,
+      hotkeyConflicts: hotkeyConflicts ?? current.hotkeyConflicts,
     );
   }
 }
