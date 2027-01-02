@@ -69,17 +69,26 @@ Future<void> _exitSmoke(List<String> args) async {
   final previous = NimvelloDesktop.previousSession;
   record('previous=${previous.outcome.name},${previous.exitIntent?.name}');
   NimvelloDesktop.events.listen((event) => record(event.type.name));
-  final updates = NimvelloAppUpdates.official();
-  final update = await updates.check();
+  final updates = NimvelloAppUpdates.updates;
+  Future<String> answer(Future<Enum> Function() call) async {
+    try {
+      return (await call()).name;
+    } on AppUpdateException {
+      return 'failed';
+    }
+  }
+
+  final check = await answer(() async => (await updates.check()).status);
   // An offer the Store never made, so that the call reaches the native code.
-  final download = await updates.download((
-    status: UpdateStatus.available,
-    version: null,
-    canUpdateInApp: true,
-    error: null,
-  ));
-  record('download=${download.name}');
-  record('check=${update.status.name}');
+  final download = await answer(
+    () => updates.download((
+      status: UpdateStatus.available,
+      version: null,
+      canUpdateInApp: true,
+    )),
+  );
+  record('download=$download');
+  record('check=$check');
   if (!args.contains('--quit')) return;
   await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
   await Future<void>.delayed(const Duration(seconds: 2));
@@ -110,6 +119,7 @@ Future<void> _start(List<String> args) async {
     plugins: [
       NimvelloDbPlugin.fromSchema(readinessDbSchema),
       NimvelloDesktopPlugin(config: desktopConfig),
+      NimvelloAppUpdatesPlugin(),
     ],
   );
   await _simulateStartup(args);

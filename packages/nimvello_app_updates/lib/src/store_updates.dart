@@ -5,13 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:in_app_update_flutter/in_app_update_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_updates.dart';
+
 enum UpdateStatus {
   available,
   downloading,
   readyToInstall,
   upToDate,
   unsupported,
-  failed,
 }
 
 enum UpdateAction {
@@ -21,16 +22,15 @@ enum UpdateAction {
   cancelled,
   deferred,
   unsupported,
-  failed,
 }
 
 typedef UpdateCheck = ({
   UpdateStatus status,
   String? version,
   bool canUpdateInApp,
-  Object? error,
 });
 
+/// A store behind [StoreAppUpdates]. A method that fails throws.
 abstract interface class StoreUpdateAdapter {
   Future<UpdateCheck> check();
   Future<UpdateAction> update(UpdateCheck offer);
@@ -91,7 +91,7 @@ abstract interface class _RequestTracking {
 ///
 /// The Microsoft Store does not say whether an offered update is already on the
 /// device, so the installed package full name is saved after a download. Without
-/// a store the marker lasts only as long as the [NimvelloAppUpdates] instance.
+/// a store the marker lasts only as long as the [StoreAppUpdates] instance.
 abstract interface class UpdateMarkerStore {
   Future<String?> read();
 
@@ -99,15 +99,19 @@ abstract interface class UpdateMarkerStore {
   Future<void> write(String? marker);
 }
 
-/// Official-store updates. The host owns scheduling and interruption policy.
-class NimvelloAppUpdates {
-  NimvelloAppUpdates({
+/// The [AppUpdates] of the official stores. The host owns scheduling and
+/// interruption policy.
+///
+/// [NimvelloAppUpdatesPlugin] registers one. Construct it yourself only where
+/// there is no booted app, such as a background isolate.
+class StoreAppUpdates implements AppUpdates {
+  StoreAppUpdates({
     required this.adapter,
     this.storeLinks = const [],
     this.shouldDefer,
   });
 
-  factory NimvelloAppUpdates.official({
+  factory StoreAppUpdates.official({
     String? androidPackageName,
     String? microsoftProductId,
     bool Function()? shouldDefer,
@@ -145,7 +149,7 @@ class NimvelloAppUpdates {
       ),
       _ => (null, <Uri>[]),
     };
-    return NimvelloAppUpdates(
+    return StoreAppUpdates(
       adapter: adapter,
       storeLinks: links,
       shouldDefer: shouldDefer,
@@ -153,6 +157,7 @@ class NimvelloAppUpdates {
   }
 
   final StoreUpdateAdapter? adapter;
+  @override
   final List<Uri> storeLinks;
   final bool Function()? shouldDefer;
   Future<UpdateCheck>? _checking;
@@ -165,17 +170,18 @@ class NimvelloAppUpdates {
   /// Counts the states, to tell whether a check is older than the latest one.
   int _revision = 0;
 
+  @override
   bool get isDeferred => shouldDefer?.call() ?? false;
 
-  /// The current download or install state. It stays [UpdatePhase.idle] for an
-  /// adapter that is not a [StagedUpdateAdapter].
+  /// Stays [UpdatePhase.idle] for an adapter that is not a
+  /// [StagedUpdateAdapter].
+  @override
   ValueListenable<UpdateState> get state {
     _watch();
     return _state;
   }
 
-  /// Emits when [state] becomes [UpdatePhase.downloaded]. A late listener should
-  /// read [state] or call [check] instead.
+  @override
   Stream<void> get downloadReady {
     if (adapter is! StagedUpdateAdapter) return const Stream.empty();
     _watch();
@@ -207,6 +213,7 @@ class NimvelloAppUpdates {
   }
 
   /// Android checks can also run from a headless Workmanager callback.
+  @override
   Future<UpdateCheck> check() =>
       _checking ??= _check().whenComplete(() => _checking = null);
 
@@ -217,8 +224,8 @@ class NimvelloAppUpdates {
           await adapter?.check() ?? _result(UpdateStatus.unsupported);
       _observe(result.status, current: revision == _revision);
       return result;
-    } catch (error) {
-      return _result(UpdateStatus.failed, error: error);
+    } catch (error, stackTrace) {
+      _fail(UpdateOperation.check, error, stackTrace);
     }
   }
 
@@ -249,7 +256,8 @@ class NimvelloAppUpdates {
     }
   }
 
-  /// Call from the foreground. Re-evaluates the host's policy before acting.
+  /// Re-evaluates the host's policy before acting.
+  @override
   Future<UpdateAction> update(UpdateCheck offer) async {
     if (isDeferred || _updating || _active) return UpdateAction.deferred;
     if (offer.status != UpdateStatus.available &&
@@ -260,16 +268,14 @@ class NimvelloAppUpdates {
     _updating = true;
     try {
       return await adapter?.update(offer) ?? UpdateAction.unsupported;
-    } catch (_) {
-      return UpdateAction.failed;
+    } catch (error, stackTrace) {
+      _fail(UpdateOperation.update, error, stackTrace);
     } finally {
       _updating = false;
     }
   }
 
-  /// Downloads an available update without installing it. Call from the
-  /// foreground. [UpdateAction.downloadStarted] means the Store accepted the
-  /// request; [state] reports progress and completion.
+  @override
   Future<UpdateAction> download(UpdateCheck offer) async {
     final store = adapter;
     _watch();
@@ -282,11 +288,12 @@ class NimvelloAppUpdates {
     _updating = true;
     final previous = _state.value;
     _setState(const UpdateState(UpdatePhase.pending));
-    var action = UpdateAction.failed;
+    final UpdateAction action;
     try {
       action = await store.download(offer);
-    } catch (_) {
-      // Reported as failed.
+    } catch (error, stackTrace) {
+      if (_active) _setState(const UpdateState(UpdatePhase.failed));
+      _fail(UpdateOperation.download, error, stackTrace);
     } finally {
       _updating = false;
     }
@@ -295,8 +302,6 @@ class NimvelloAppUpdates {
       switch (action) {
         case UpdateAction.cancelled:
           _setState(const UpdateState(UpdatePhase.cancelled));
-        case UpdateAction.failed:
-          _setState(const UpdateState(UpdatePhase.failed));
         case UpdateAction.unsupported:
           _setState(const UpdateState(UpdatePhase.idle));
         case UpdateAction.deferred:
@@ -310,8 +315,7 @@ class NimvelloAppUpdates {
     return action;
   }
 
-  /// Installs a downloaded update, which can close or restart the app. Accepts
-  /// the offer that was downloaded, or one with [UpdateStatus.readyToInstall].
+  @override
   Future<UpdateAction> install(UpdateCheck offer) async {
     final store = adapter;
     _watch();
@@ -325,20 +329,22 @@ class NimvelloAppUpdates {
     }
     _updating = true;
     _setState(const UpdateState(UpdatePhase.installing));
-    var action = UpdateAction.failed;
+    // The download is still there after a failure, so the user can try again.
+    const downloadedAgain = UpdateState(UpdatePhase.downloaded, progress: 1);
+    final UpdateAction action;
     try {
       action = await store.install(offer);
-    } catch (_) {
-      // Reported as failed.
+    } catch (error, stackTrace) {
+      if (_active) _setState(downloadedAgain, announce: false);
+      _fail(UpdateOperation.install, error, stackTrace);
     } finally {
       _updating = false;
     }
     if (action != UpdateAction.installationRequested && _active) {
-      // The download is still there, so the user can try again.
       _setState(
         action == UpdateAction.unsupported
             ? const UpdateState(UpdatePhase.idle)
-            : const UpdateState(UpdatePhase.downloaded, progress: 1),
+            : downloadedAgain,
         announce: false,
       );
     }
@@ -355,34 +361,43 @@ class NimvelloAppUpdates {
   }
 
   /// Tries the native Store client first, followed by the web listing.
+  @override
   Future<UpdateAction> openStore() async {
     if (isDeferred) return UpdateAction.deferred;
     if (storeLinks.isEmpty) return UpdateAction.unsupported;
+    Object cause = StateError('No store listing could be opened');
+    var trace = StackTrace.current;
     for (final uri in storeLinks) {
       try {
         if (await launchUrl(uri, mode: LaunchMode.externalApplication)) {
           return UpdateAction.storeOpened;
         }
-      } catch (_) {
+      } catch (error, stackTrace) {
         // The next URI can still work if the Store client is unavailable.
+        cause = error;
+        trace = stackTrace;
       }
       if (isDeferred) return UpdateAction.deferred;
     }
-    return UpdateAction.failed;
+    _fail(UpdateOperation.openStore, cause, trace);
   }
+
+  /// An [AppUpdateException] of [openStore] passes through [update] as it is.
+  static Never _fail(
+    UpdateOperation operation,
+    Object error,
+    StackTrace stackTrace,
+  ) => Error.throwWithStackTrace(
+    error is AppUpdateException ? error : AppUpdateException(operation, error),
+    stackTrace,
+  );
 }
 
 UpdateCheck _result(
   UpdateStatus status, {
   String? version,
   bool canUpdateInApp = false,
-  Object? error,
-}) => (
-  status: status,
-  version: version,
-  canUpdateInApp: canUpdateInApp,
-  error: error,
-);
+}) => (status: status, version: version, canUpdateInApp: canUpdateInApp);
 
 class _OfficialStoreAdapter implements StagedUpdateAdapter, _RequestTracking {
   _OfficialStoreAdapter({required this.android, this.markerStore});
@@ -516,7 +531,7 @@ class _OfficialStoreAdapter implements StagedUpdateAdapter, _RequestTracking {
         'installationRequested' => UpdateAction.installationRequested,
         'cancelled' => UpdateAction.cancelled,
         'unsupported' => UpdateAction.unsupported,
-        _ => UpdateAction.failed,
+        final other => throw StateError('The Store update failed: $other'),
       };
     } on PlatformException catch (error) {
       if (error.code == 'store_busy') return UpdateAction.deferred;
@@ -532,7 +547,9 @@ class _OfficialStoreAdapter implements StagedUpdateAdapter, _RequestTracking {
             .startFlexibleUpdateAndroid()) {
           UpdateResultAndroid.success => UpdateAction.downloadStarted,
           UpdateResultAndroid.userCanceled => UpdateAction.cancelled,
-          UpdateResultAndroid.inAppUpdateFailed => UpdateAction.failed,
+          UpdateResultAndroid.inAppUpdateFailed => throw StateError(
+            'Play could not start the update',
+          ),
         };
       } on PlatformException catch (error) {
         if (error.code == 'ALREADY_RUNNING') return UpdateAction.deferred;
@@ -548,10 +565,17 @@ class _OfficialStoreAdapter implements StagedUpdateAdapter, _RequestTracking {
       }
     });
     unawaited(
-      _invokeWindows('download').then((action) {
-        unawaited(progress.cancel());
-        if (!started.isCompleted) started.complete(action);
-      }),
+      _invokeWindows('download').then(
+        (action) {
+          unawaited(progress.cancel());
+          if (!started.isCompleted) started.complete(action);
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          unawaited(progress.cancel());
+          // Once the download started, its state reports the failure.
+          if (!started.isCompleted) started.completeError(error, stackTrace);
+        },
+      ),
     );
     return started.future;
   }
@@ -591,14 +615,15 @@ class _OfficialStoreAdapter implements StagedUpdateAdapter, _RequestTracking {
           _windows.add(const UpdateState(UpdatePhase.idle));
           return UpdateAction.unsupported;
       }
-    } on PlatformException catch (error) {
-      if (error.code == 'store_busy') return UpdateAction.deferred;
-    } catch (_) {
-      // Reported as failed.
+      throw StateError('The Store $method failed: $reply');
+    } catch (error) {
+      if (error is PlatformException && error.code == 'store_busy') {
+        return UpdateAction.deferred;
+      }
+      if (downloading) _windows.add(const UpdateState(UpdatePhase.failed));
+      rethrow;
     } finally {
       _requests--;
     }
-    if (downloading) _windows.add(const UpdateState(UpdatePhase.failed));
-    return UpdateAction.failed;
   }
 }

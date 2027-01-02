@@ -447,13 +447,14 @@ const nimvelloPackageCatalog = <String, NimvelloPackageInstall>{
   'nimvello_app_updates': NimvelloPackageInstall(
     name: 'nimvello_app_updates',
     summary: 'Official-store update checks and installation for Android and Windows.',
-    wiring: 'Manual — construct `NimvelloAppUpdates.official()`',
+    wiring: '`plugins: [NimvelloAppUpdatesPlugin()]` (automatic)',
     docs: 'docs/packages/app-updates.md',
-    importLine: null,
-    pluginExpr: null,
+    importLine:
+        "import 'package:nimvello_app_updates/nimvello_app_updates.dart';",
+    pluginExpr: 'NimvelloAppUpdatesPlugin()',
     notes: [
-      'Construct NimvelloAppUpdates.official() with the store listing identifiers.',
-      'Call check() on launch, resume, or from your update settings.',
+      'Give NimvelloAppUpdatesPlugin() your store listing identifiers: androidPackageName and microsoftProductId.',
+      'Call NimvelloAppUpdates.updates.check() on launch, resume, or from your update settings.',
       'See docs/packages/app-updates.md for prompts, installation, and background checks.',
     ],
   ),

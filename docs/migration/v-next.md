@@ -482,3 +482,18 @@ At the first start, the writes of the earlier queue move into the outbox and kee
 |---|---|
 | Your own `Rx<ThemeMode>` with `Nimvello.storage`, as in the earlier recipe | `Nimvello.theme.mode` and `Nimvello.theme.setMode(mode)` |
 | The mode stored under `themeMode` or a key of your own | `nimvello.theme.mode`. To keep the users' choice, once after boot: `final old = Nimvello.storage.get<String>('themeMode');` then `await Nimvello.theme.setMode(ThemeMode.values.byName(old)); await Nimvello.storage.remove('themeMode');` when `old` is not `null` |
+
+## App updates
+
+`nimvello_app_updates` now depends on `nimvello_core` and `get`, and is registered by `boot`, see [nimvello_app_updates](../packages/app-updates.md).
+
+| Before | Now |
+|---|---|
+| `NimvelloAppUpdates.official(...)`, kept by the app | `NimvelloAppUpdatesPlugin(...)` in `boot`, then `NimvelloAppUpdates.updates` |
+| `official(...)` in a background isolate | `StoreAppUpdates.official(...)` |
+| `NimvelloAppUpdates(adapter: ...)` | `StoreAppUpdates(adapter: ...)`, given to the plugin as `updates:` |
+| The type `NimvelloAppUpdates` in your classes and in `showNimvelloUpdateDialog` | `AppUpdates` |
+| `check()` answering `UpdateStatus.failed` with `error` | `check()` throws `AppUpdateException` with the `cause` |
+| `UpdateCheck` with an `error` field | Remove `error:` where you build one |
+| `update`, `download`, `install` and `openStore` answering `UpdateAction.failed` | They throw `AppUpdateException`, as does `showNimvelloUpdateDialog`. A download that fails after it started still shows as `UpdatePhase.failed` |
+| A custom `StoreUpdateAdapter` returning `failed` | It throws |

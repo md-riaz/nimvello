@@ -10,13 +10,18 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  get: ^4.7.2
   in_app_update_flutter: ^4.1.3
   material_ui: ^1.11.1
+  nimvello_core:
+    path: ../nimvello_core
   url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  nimvello:
+    path: ../nimvello
   flutter_lints: ^6.0.0
 
 flutter:
