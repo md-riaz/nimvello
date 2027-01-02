@@ -17,12 +17,19 @@ import '../shared/files.dart';
 import '../shared/migrations.dart';
 import '../shared/module_map.dart';
 import '../shared/naming.dart';
+import '../shared/project_plan.dart';
 import '../shared/pubspec_yaml.dart';
 import '../shared/router_wiring.dart';
 import '../shared/translator.dart';
 import 'install.dart';
 
 void runMakeModule(List<String> raw) {
+  final plan = ProjectPlan();
+  _planModule(plan, raw);
+  plan.apply();
+}
+
+void _planModule(ProjectPlan plan, List<String> raw) {
   final parsed = CliArgs(raw)
     ..parse(
       flags: {'crud', 'form', 'full', 'offline'},
@@ -49,9 +56,9 @@ void runMakeModule(List<String> raw) {
   final fields = moduleFields(args, base);
   // An existing module keeps the layout it was made with.
   final small = File(p.join(base, '${name}_controller.dart')).existsSync();
-  final hasOfflineRepository = readIfExists(
-    File(p.join(base, '${name}_repository.dart')),
-  ).contains('extends OfflineFirstRepository<');
+  final hasOfflineRepository = plan
+      .readIfExists(p.join(base, '${name}_repository.dart'))
+      .contains('extends OfflineFirstRepository<');
   final offline = args.contains('--offline') || hasOfflineRepository;
   if (args.contains('--offline')) {
     if (args.contains('--full')) fail('Use --offline or --full, not both.');
@@ -88,9 +95,7 @@ void runMakeModule(List<String> raw) {
     controllerFile,
     fieldTexts(name, moduleTexts(name, className, title), fields),
   );
-  // Only after the language files were read, so a malformed one stops the
-  // command before anything changes.
-  if (args.contains('--offline')) installForOffline();
+  if (args.contains('--offline')) installForOffline(plan);
   final plainController = full
       ? generateController(name, className)
       : generateSmallController(name, className, offline: offline);
@@ -108,7 +113,7 @@ void runMakeModule(List<String> raw) {
             !File(p.join(base, 'pages', '${name}_${page}_page.dart'))
                 .existsSync(),
       )) {
-    stdout.writeln(
+    plan.say(
       'Kept existing module $name. Generate a CRUD scaffold under '
       'a different name, or adapt the CRUD pages to your existing controller '
       'and register them manually.',
@@ -126,7 +131,7 @@ void runMakeModule(List<String> raw) {
         'create',
         'updateRecord',
       ])) {
-    stdout.writeln(
+    plan.say(
       'Kept existing module $name. The form page needs show, create and '
       'updateRecord of ${controllerFile.path} to return Future<Result<...>>. '
       'Change them, then run the command again.',
@@ -146,11 +151,12 @@ void runMakeModule(List<String> raw) {
       FileSystemEntity.typeSync(routesFile, followLinks: false) !=
           FileSystemEntityType.notFound &&
       !writeModuleFile(
+        plan,
         routesFile,
         routesSource,
         replaceExact: routesTemplate(name, className, false),
       )) {
-    stdout.writeln(
+    plan.say(
       'Skipped CRUD scaffolding for $name because the CLI could not verify '
       'the existing route helpers. The new index needs '
       '${className}Routes.create (a static String), show(int id) and '
@@ -160,8 +166,7 @@ void runMakeModule(List<String> raw) {
     );
     return;
   }
-  final pubspec = File('pubspec.yaml');
-  final pubspecSource = pubspec.existsSync() ? pubspec.readAsStringSync() : '';
+  final pubspecSource = plan.readIfExists('pubspec.yaml');
   final pubspecDoc = parseModulePubspec(pubspecSource);
   final appName = pubspecDoc?['name'];
   final libImport =
@@ -240,14 +245,15 @@ void runMakeModule(List<String> raw) {
   };
   // A rerun that adds no file keeps the module, so also its language files.
   if (sources.keys.any((path) => !File(p.join(base, path)).existsSync())) {
-    translator.addTextsOf(plain);
+    translator.addTextsOf(plan, plain);
   }
   final files = translator.translate(plain);
   final testBase = p.join('test', 'modules', name);
-  if (offline) addOfflineTable(name, fields);
+  if (offline) addOfflineTable(plan, name, fields);
   // The test of an offline module opens the database of that file.
-  if (!offline || File(p.join('lib', 'database', 'schema.dart')).existsSync()) {
+  if (!offline || plan.exists(p.join('lib', 'database', 'schema.dart'))) {
     writeModuleFile(
+      plan,
       p.join(testBase, '${name}_controller_test.dart'),
       offline
           ? withFields(
@@ -259,6 +265,7 @@ void runMakeModule(List<String> raw) {
   }
   if (form && full) {
     writeModuleFile(
+      plan,
       p.join(testBase, '${name}_form_controller_test.dart'),
       generateFormControllerTest(name, className, testImportBase),
     );
@@ -268,6 +275,7 @@ void runMakeModule(List<String> raw) {
     final path = p.join(base, entry.key);
     final wireForm = form && entry.key == indexPath;
     if (!writeModuleFile(
+      plan,
       path,
       entry.value,
       replaceExact: wireForm
@@ -278,7 +286,7 @@ void runMakeModule(List<String> raw) {
     )) {
       kept.add(entry.key);
       if (wireForm) {
-        stdout.writeln(
+        plan.say(
           'If the form is not already linked, add an Open form button to '
           'AppBar.actions in $path and use this as its onPressed callback, '
           'with Nimvello imported from package:nimvello/nimvello.dart:\n'
@@ -288,8 +296,9 @@ void runMakeModule(List<String> raw) {
     }
   }
   if (crud) {
-    ensureCrudUiDependency(pubspec, pubspecSource, pubspecDoc);
+    ensureCrudUiDependency(plan, pubspecSource, pubspecDoc);
     wireCrudRoutes(
+      plan,
       name,
       className,
       title,
@@ -301,15 +310,16 @@ void runMakeModule(List<String> raw) {
   if (form) {
     // The route builds the page, and in a small module its controller.
     wireFormRoute(
+      plan,
       formRoute,
       compatible:
           !kept.contains('pages/${name}_form_page.dart') &&
           (full || !kept.contains(routesPath)),
     );
   }
-  addToModuleMap(name, '/$name');
-  stdout.writeln('Created ${crud ? 'CRUD ' : ''}module: $name');
-  if (args.contains('--offline')) stdout.writeln(offlineServerContract(name));
+  addToModuleMap(plan, name, '/$name');
+  plan.say('Created ${crud ? 'CRUD ' : ''}module: $name');
+  if (args.contains('--offline')) plan.say(offlineServerContract(name));
 }
 
 /// The fields among the arguments of `make:module`, or only `name`.
@@ -341,15 +351,14 @@ bool returnsResults(String source, List<String> methods) => methods.every(
 );
 
 /// Installs the packages that an offline module uses, if the app lacks them.
-void installForOffline() {
-  final pubspec = File('pubspec.yaml');
+void installForOffline(ProjectPlan plan) {
+  final pubspec = plan.read('pubspec.yaml');
   final missing = [
     for (final package in ['nimvello_db', 'nimvello_offline'])
-      if (!pubspecDeclaresDependency(pubspec.readAsStringSync(), package))
-        package,
+      if (!pubspecDeclaresDependency(pubspec, package)) package,
   ];
   for (final package in missing) {
-    runInstall([
+    planInstall(plan, [
       package,
       if (package != missing.last) '--no-pub-get',
     ], notes: false);
@@ -357,16 +366,19 @@ void installForOffline() {
 }
 
 /// Writes the migration that creates the table of the offline module [name].
-void addOfflineTable(String name, List<ModuleField> fields) {
+void addOfflineTable(ProjectPlan plan, String name, List<ModuleField> fields) {
   final migration = 'create_$name';
-  final file = File(
-    p.join('lib', 'database', 'migrations', '${migration}_migration.dart'),
+  final path = p.join(
+    'lib',
+    'database',
+    'migrations',
+    '${migration}_migration.dart',
   );
-  if (file.existsSync()) {
-    final schema = readIfExists(File(p.join('lib', 'database', 'schema.dart')));
+  if (plan.exists(path)) {
+    final schema = plan.readIfExists(p.join('lib', 'database', 'schema.dart'));
     if (!schema.contains("'$name'")) {
-      stdout.writeln(
-        'Kept existing ${file.path}. It has to create the table $name with '
+      plan.say(
+        'Kept existing $path. It has to create the table $name with '
         'the columns id TEXT PRIMARY KEY, ${tableColumns(fields)}. '
         'Add \'$name\' to '
         'clearOnLogout, so that the next user does not see the records.',
@@ -375,19 +387,17 @@ void addOfflineTable(String name, List<ModuleField> fields) {
     return;
   }
   final version = nextAppMigrationVersion();
-  writeFile(
-    file.path,
-    generateOfflineMigration(migration, version, name, fields),
-  );
-  stdout.writeln('Created ${file.path}');
-  registerMigration(migration, version, table: name);
+  plan
+    ..write(path, generateOfflineMigration(migration, version, name, fields))
+    ..say('Created $path');
+  registerMigration(plan, migration, version, table: name);
 }
 
 /// The ids of an offline module are texts, because the app makes them.
 String withIds(bool text, String source) =>
     text ? source.replaceAll(RegExp(r'\bint(?=\??\s+id\b)'), 'String') : source;
 
-void ensureCrudUiDependency(File file, String source, YamlMap? doc) {
+void ensureCrudUiDependency(ProjectPlan plan, String source, YamlMap? doc) {
   const name = 'nimvello_flutter_ui';
   if (doc?['dependencies'] case final Map dependencies) {
     if (dependencies.containsKey(name)) return;
@@ -401,13 +411,14 @@ void ensureCrudUiDependency(File file, String source, YamlMap? doc) {
       );
       final updated = addDependencyToPubspec(source, name, constraint);
       if (parseModulePubspec(updated)?['dependencies'] case {name: _}) {
-        file.writeAsStringSync(updated);
-        stdout.writeln('Added $name to pubspec.yaml. Run flutter pub get.');
+        plan
+          ..write('pubspec.yaml', updated)
+          ..say('Added $name to pubspec.yaml. Run flutter pub get.');
         return;
       }
     }
   }
-  stdout.writeln(
+  plan.say(
     'Declare $name under dependencies in pubspec.yaml and run '
     'flutter pub get. Use the same path or Git source as nimvello if applicable.',
   );

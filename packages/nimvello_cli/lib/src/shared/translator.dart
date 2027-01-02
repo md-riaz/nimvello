@@ -5,13 +5,11 @@ import 'package:nimvello_cli/nimvello_cli.dart';
 import 'package:path/path.dart' as p;
 
 import 'failure.dart';
-import 'files.dart';
+import 'project_plan.dart';
 
 /// Moves the [texts] of generated sources into `lang/`, in an app that has
 /// `lang/en.json`. Files that were made with plain texts keep them: [made] is
 /// one of those that a second run finds.
-///
-/// The language files are read here, before the command changes anything.
 class Translator {
   Translator(File made, this.texts)
     : _files =
@@ -41,10 +39,10 @@ class Translator {
   }
 
   /// Adds the texts that the plain [sources] have to every language file.
-  void addTextsOf(Map<String, String> sources) {
+  void addTextsOf(ProjectPlan plan, Map<String, String> sources) {
     final used = usedTexts(sources.values, texts);
     for (final MapEntry(key: path, value: lang) in (_files ?? {}).entries) {
-      writeFile(
+      plan.write(
         path,
         '${const JsonEncoder.withIndent('  ').convert(addTexts(lang, used))}\n',
       );

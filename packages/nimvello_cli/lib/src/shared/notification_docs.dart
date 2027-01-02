@@ -2,12 +2,15 @@ import 'package:path/path.dart' as p;
 
 import '../generators/notifications.dart';
 import 'files.dart';
+import 'project_plan.dart';
 
-void writeNotificationsAi({required bool force}) {
-  writeKept(p.join('.ai', 'notifications.md'), notificationsAi, force: force);
+void writeNotificationsAi(ProjectPlan plan, {required bool force}) {
+  final path = p.join('.ai', 'notifications.md');
+  writeKept(plan, path, notificationsAi, force: force);
 }
 
-void writePushReminderDocs({
+void writePushReminderDocs(
+  ProjectPlan plan, {
   required bool includeFcm,
   required bool includeLocal,
   required bool force,
@@ -21,6 +24,11 @@ void writePushReminderDocs({
       includeLocal: includeLocal,
     ),
   }.entries) {
-    writeKept(p.join('docs', 'reminders', '$key.md'), value, force: force);
+    writeKept(
+      plan,
+      p.join('docs', 'reminders', '$key.md'),
+      value,
+      force: force,
+    );
   }
 }

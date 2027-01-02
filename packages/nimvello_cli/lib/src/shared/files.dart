@@ -1,47 +1,53 @@
 import 'dart:convert';
 import 'dart:io';
 
-bool writeModuleFile(String path, String content, {String? replaceExact}) {
-  final type = FileSystemEntity.typeSync(path, followLinks: false);
+import 'project_plan.dart';
+
+/// Plans a file of a module, unless the app already has a different one there.
+/// A file with exactly [replaceExact] is one that nobody changed, and is
+/// replaced. Returns whether the file will have [content].
+bool writeModuleFile(
+  ProjectPlan plan,
+  String path,
+  String content, {
+  String? replaceExact,
+}) {
+  final type = plan.typeOf(path);
   if (type == FileSystemEntityType.notFound) {
-    writeFile(path, content);
+    plan.write(path, content);
     return true;
   }
   if (type == FileSystemEntityType.file) {
-    final file = File(path);
-    if (file.readAsStringSync().replaceAll('\r\n', '\n') == content) {
+    if (plan.read(path).replaceAll('\r\n', '\n') == content) {
       return true;
     }
     if (replaceExact != null) {
       final expected = utf8.encode(replaceExact);
-      final actual = file.readAsBytesSync();
+      final actual = plan.readBytes(path);
       if (actual.length == expected.length &&
           expected.indexed.every((entry) => actual[entry.$1] == entry.$2)) {
-        file.writeAsStringSync(content);
-        stdout.writeln('Updated $path.');
+        plan
+          ..write(path, content)
+          ..say('Updated $path.');
         return true;
       }
     }
   }
-  stdout.writeln('Kept existing $path.');
+  plan.say('Kept existing $path.');
   return false;
 }
 
-String readIfExists(File file) =>
-    file.existsSync() ? file.readAsStringSync() : '';
-
-/// Writes [content] to [path], unless the app already has a different file
+/// Plans [content] at [path], unless the app already has a different file
 /// there and [force] is false.
-void writeKept(String path, String content, {required bool force}) {
+void writeKept(
+  ProjectPlan plan,
+  String path,
+  String content, {
+  required bool force,
+}) {
   if (force) {
-    writeFile(path, content);
+    plan.write(path, content);
   } else {
-    writeModuleFile(path, content);
+    writeModuleFile(plan, path, content);
   }
-}
-
-void writeFile(String path, String content) {
-  final file = File(path);
-  file.parent.createSync(recursive: true);
-  file.writeAsStringSync(content);
 }

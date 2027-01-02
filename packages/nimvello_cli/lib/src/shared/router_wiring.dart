@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../generators/routes.dart';
-import 'files.dart';
+import 'project_plan.dart';
 
 const destinationsGetter =
     'static Map<String, ShellDestination> get _destinations => {';
@@ -16,6 +16,7 @@ const crudRoutesMarker = '      // nimvello:crud-routes';
 const crudDestinationsMarker = '    // nimvello:crud-destinations';
 
 void wireCrudRoutes(
+  ProjectPlan plan,
   String name,
   String className,
   String title, {
@@ -24,8 +25,7 @@ void wireCrudRoutes(
   required bool retainedSource,
 }) {
   final path = p.join('lib', 'app', 'routes', 'app_router.dart');
-  final file = File(path);
-  var source = readRouter(path);
+  var source = readRouter(plan, path);
   // A small module that had only `--form` has the create route already, in the
   // exact words of the CLI. The CRUD routes replace it.
   if (!full) {
@@ -89,12 +89,12 @@ void wireCrudRoutes(
   // The map of an app from an earlier version is const.
   // Only looks for the name. A module with plain texts does not read lang/, so
   // a file that is not UTF-8 must not stop it here.
-  final english = File(p.join('lang', 'en.json'));
+  final english = p.join('lang', 'en.json');
   final translated =
       source.contains(destinationsGetter) &&
-      english.existsSync() &&
+      plan.exists(english) &&
       utf8
-          .decode(english.readAsBytesSync(), allowMalformed: true)
+          .decode(plan.readBytes(english), allowMalformed: true)
           .contains('"$name"');
   final destination =
       '''    $indexRoute: ShellDestination(
@@ -104,11 +104,11 @@ void wireCrudRoutes(
   if (source.contains(moduleImport) &&
       [indexCase, createCase, showCase, editCase].every(source.contains) &&
       source.contains('$indexRoute: ShellDestination(')) {
-    stdout.writeln('CRUD routes for /$name are already registered.');
+    plan.say('CRUD routes for /$name are already registered.');
     return;
   }
 
-  final appRoutes = File(p.join('lib', 'app', 'routes', 'app_routes.dart'));
+  final appRoutes = p.join('lib', 'app', 'routes', 'app_routes.dart');
   final reservedPath = RegExp('''["']/$name(?:["'/])''');
   final updated = insertAtMarkers(source, {
     crudImportsMarker: imports,
@@ -123,31 +123,32 @@ void wireCrudRoutes(
           source.contains('static const _destinations = {')) ||
       !source.contains('static Widget _shell(String route, Widget body)') ||
       reservedPath.hasMatch(source) ||
-      (appRoutes.existsSync() &&
-          reservedPath.hasMatch(appRoutes.readAsStringSync())) ||
+      reservedPath.hasMatch(plan.readIfExists(appRoutes)) ||
       updated == null) {
-    stdout.writeln(
+    plan.say(
       'Register /$name, /$name/create, /$name/<id> and '
       '/$name/<id>/edit in your app router using ${className}Module.controller. '
       'See the manual routing steps in the Nimvello scaffolding docs.',
     );
     return;
   }
-  file.writeAsStringSync(updated);
-  stdout.writeln('Registered /$name in $path and the app navigation.');
+  plan
+    ..write(path, updated)
+    ..say('Registered /$name in $path and the app navigation.');
 }
 
-String readRouter(String path) =>
-    FileSystemEntity.typeSync(path, followLinks: false) ==
-        FileSystemEntityType.file
-    ? File(path).readAsStringSync()
-    : '';
+String readRouter(ProjectPlan plan, String path) =>
+    plan.typeOf(path) == FileSystemEntityType.file ? plan.read(path) : '';
 
-void wireFormRoute(FormRoute route, {required bool compatible}) {
+void wireFormRoute(
+  ProjectPlan plan,
+  FormRoute route, {
+  required bool compatible,
+}) {
   final path = p.join('lib', 'app', 'routes', 'app_router.dart');
-  final source = readRouter(path);
+  final source = readRouter(plan, path);
   if (source.contains(route.pattern) && source.contains(route.page)) {
-    stdout.writeln('The route ${route.path} is already registered.');
+    plan.say('The route ${route.path} is already registered.');
     return;
   }
   final updated = insertAtMarkers(source, {
@@ -162,9 +163,9 @@ void wireFormRoute(FormRoute route, {required bool compatible}) {
       !source.contains('return switch ((segments, id)) {') ||
       taken.hasMatch(source) ||
       taken.hasMatch(
-        readIfExists(File(p.join('lib', 'app', 'routes', 'app_routes.dart'))),
+        plan.readIfExists(p.join('lib', 'app', 'routes', 'app_routes.dart')),
       )) {
-    stdout.writeln(
+    plan.say(
       'Register ${route.path} in your app router. A newly generated index '
       'page opens the form there. In a generated router, this case does it:\n'
       '${route.routeCase}\n'
@@ -172,6 +173,7 @@ void wireFormRoute(FormRoute route, {required bool compatible}) {
     );
     return;
   }
-  File(path).writeAsStringSync(updated);
-  stdout.writeln('Registered ${route.path} in $path.');
+  plan
+    ..write(path, updated)
+    ..say('Registered ${route.path} in $path.');
 }

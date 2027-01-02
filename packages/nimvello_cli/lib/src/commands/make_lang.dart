@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../shared/args.dart';
 import '../shared/failure.dart';
-import '../shared/files.dart';
+import '../shared/project_plan.dart';
 import '../shared/translator.dart';
 
 void runMakeLang(List<String> arguments) {
@@ -23,24 +23,28 @@ void runMakeLang(List<String> arguments) {
   }
   final target = p.join('lang', '$locale.json');
   readLanguageFile(source);
+  final plan = ProjectPlan();
   if (File(target).existsSync()) {
     readLanguageFile(File(target));
-    stdout.writeln('Kept existing $target.');
+    plan.say('Kept existing $target.');
   } else {
-    source.copySync(target);
-    stdout.writeln('Created $target. Translate its texts.');
+    plan
+      ..copy(source.path, target)
+      ..say('Created $target. Translate its texts.');
   }
 
-  final mainFile = File(p.join('lib', 'main.dart'));
-  final main = readIfExists(mainFile);
+  final mainPath = p.join('lib', 'main.dart');
+  final main = plan.readIfExists(mainPath);
   final updated = addLocaleToConfig(main, locale);
   if (updated == null) {
-    stdout.writeln(
+    plan.say(
       "Add '$locale' to `locales` in the NimvelloConfig of your app, for "
       "example `locales: ['en', '$locale'],`.",
     );
   } else if (updated != main) {
-    mainFile.writeAsStringSync(updated);
-    stdout.writeln("Added '$locale' to `locales` in ${mainFile.path}.");
+    plan
+      ..write(mainPath, updated)
+      ..say("Added '$locale' to `locales` in $mainPath.");
   }
+  plan.apply();
 }

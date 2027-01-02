@@ -1,9 +1,9 @@
 import 'dart:io';
 
 /// Runs `flutter` in [directory], or returns `null` when it isn't on PATH.
-Future<ProcessResult?> runFlutter(List<String> args, String directory) async {
+ProcessResult? runFlutter(List<String> args, String directory) {
   try {
-    return await Process.run(
+    return Process.runSync(
       'flutter',
       args,
       workingDirectory: directory,

@@ -7,17 +7,23 @@ import '../generators/auth_starter.dart';
 import '../shared/args.dart';
 import '../shared/files.dart';
 import '../shared/module_map.dart';
+import '../shared/project_plan.dart';
 import '../shared/pubspec_yaml.dart';
 import '../shared/translator.dart';
 
 void runMakeAuth(List<String> arguments) {
   CliArgs(arguments).parse(flags: {'sanctum'}, maxPositional: 0);
-  final routesFile = File(p.join('lib', 'app', 'routes', 'app_routes.dart'));
-  final routerFile = File(p.join('lib', 'app', 'routes', 'app_router.dart'));
-  final mainFile = File(p.join('lib', 'main.dart'));
-  final routes = readIfExists(routesFile);
-  final router = readIfExists(routerFile);
-  final main = readIfExists(mainFile);
+  final plan = ProjectPlan();
+  _planAuth(plan);
+  plan.apply();
+}
+
+void _planAuth(ProjectPlan plan) {
+  final routesPath = p.join('lib', 'app', 'routes', 'app_routes.dart');
+  final routerPath = p.join('lib', 'app', 'routes', 'app_router.dart');
+  final routes = plan.readIfExists(routesPath);
+  final router = plan.readIfExists(routerPath);
+  final main = plan.readIfExists(p.join('lib', 'main.dart'));
   final startRoute = startRouteName(main) ?? 'dashboard';
 
   final base = p.join('lib', 'app', 'modules', 'auth');
@@ -32,17 +38,18 @@ void runMakeAuth(List<String> arguments) {
     'pages/login_page.dart': loginPage,
     'widgets/logout_button.dart': logoutButton,
   };
-  translator.addTextsOf(sources);
+  translator.addTextsOf(plan, sources);
   for (final entry in translator.translate(sources).entries) {
-    if (!writeModuleFile(p.join(base, entry.key), entry.value)) kept = true;
+    final path = p.join(base, entry.key);
+    if (!writeModuleFile(plan, path, entry.value)) kept = true;
   }
-  addToModuleMap('auth', '/login');
-  stdout.writeln('Created auth module.');
+  addToModuleMap(plan, 'auth', '/login');
+  plan.say('Created auth module.');
 
   if (routerOpensLogin(router)) {
-    stdout.writeln('${routerFile.path} already opens the login page.');
+    plan.say('$routerPath already opens the login page.');
     if (!routerGuardsRoutes(router)) {
-      stdout.writeln(
+      plan.say(
         'Check that it sends guests there from every other route. This case, '
         'first in the switch, does it:\n${loginRouteCases(startRoute)}',
       );
@@ -55,13 +62,13 @@ void runMakeAuth(List<String> arguments) {
       newRouter == null ||
       !hasRouteName(routes, startRoute) ||
       !authModuleFitsRoute(
-        module: readIfExists(File(p.join(base, 'auth_module.dart'))),
-        controller: readIfExists(
-          File(p.join(base, 'controllers', 'login_controller.dart')),
+        module: plan.readIfExists(p.join(base, 'auth_module.dart')),
+        controller: plan.readIfExists(
+          p.join(base, 'controllers', 'login_controller.dart'),
         ),
-        page: readIfExists(File(p.join(base, 'pages', 'login_page.dart'))),
+        page: plan.readIfExists(p.join(base, 'pages', 'login_page.dart')),
       )) {
-    stdout.writeln(
+    plan.say(
       'This app has its own router or login, so finish these steps '
       'yourself:\n'
       "1. Add `static const login = '/login';` to AppRoutes.\n"
@@ -75,9 +82,10 @@ void runMakeAuth(List<String> arguments) {
     );
     return;
   }
-  routesFile.writeAsStringSync(newRoutes);
-  routerFile.writeAsStringSync(newRouter);
-  stdout.writeln(
+  plan
+    ..write(routesPath, newRoutes)
+    ..write(routerPath, newRouter);
+  plan.say(
     kept
         ? 'Registered /login. Guests see it first. The kept files decide what '
               'happens after signing in.'
@@ -85,9 +93,9 @@ void runMakeAuth(List<String> arguments) {
   );
 
   // A kept button can need arguments that only the app knows.
-  final fitsAppBar = readIfExists(
-    File(p.join(base, 'widgets', 'logout_button.dart')),
-  ).contains('const LogoutButton({super.key});');
+  final fitsAppBar = plan
+      .readIfExists(p.join(base, 'widgets', 'logout_button.dart'))
+      .contains('const LogoutButton({super.key});');
   var hasLogout = false;
   for (final (path, title, importPath) in [
     (
@@ -101,39 +109,40 @@ void runMakeAuth(List<String> arguments) {
       '../auth/widgets/logout_button.dart',
     ),
   ]) {
-    final file = File(p.join('lib', 'app', 'modules', path));
+    final file = p.join('lib', 'app', 'modules', path);
     final page = fitsAppBar
         ? addLogoutButton(
-            readIfExists(file),
+            plan.readIfExists(file),
             title: title,
             importPath: importPath,
           )
         : null;
     if (page == null) continue;
-    file.writeAsStringSync(page);
+    plan.write(file, page);
     hasLogout = true;
-    stdout.writeln('Added a logout button to $title.');
+    plan.say('Added a logout button to $title.');
   }
-  if (!hasLogout) stdout.writeln('Put LogoutButton() in an app bar.');
+  if (!hasLogout) plan.say('Put LogoutButton() in an app bar.');
 
-  final startTest = File(p.join('test', 'widget_test.dart'));
-  if (startTest.existsSync()) {
-    final signedIn = signInForStartTest(startTest.readAsStringSync());
+  final startTest = p.join('test', 'widget_test.dart');
+  if (plan.exists(startTest)) {
+    final signedIn = signInForStartTest(plan.read(startTest));
     if (signedIn == null) {
-      stdout.writeln(
+      plan.say(
         'Guests now start on the login page. Call Nimvello.actingAs(user) in '
         'tests that need a signed-in user.',
       );
     } else {
-      startTest.writeAsStringSync(signedIn);
+      plan.write(startTest, signedIn);
     }
   }
   final package = parseModulePubspec(
-    readIfExists(File('pubspec.yaml')),
+    plan.readIfExists('pubspec.yaml'),
   )?['name'];
   final app = RegExp(r'runApp\(const (\w+)\(\)\)').firstMatch(main)?.group(1);
   if (package is String && app != null) {
     writeModuleFile(
+      plan,
       p.join('test', 'modules', 'auth', 'auth_flow_test.dart'),
       authFlowTest(package, app),
     );

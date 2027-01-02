@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:nimvello_cli/nimvello_cli.dart';
 
 import '../shared/args.dart';
-import '../shared/files.dart';
 import '../shared/output.dart';
+import '../shared/project_plan.dart';
 
 void runTemplate(CliArgs args) {
   args.parse(flags: {'dry-run', 'force'});
@@ -33,15 +33,20 @@ void runTemplate(CliArgs args) {
   final template = matches.single;
   final dryRun = args.flag('dry-run');
   if (!dryRun) {
-    if (FileSystemEntity.typeSync(template.file, followLinks: false) !=
-            FileSystemEntityType.notFound &&
-        !args.flag('force')) {
-      throw NimvelloCliError(
-        NimvelloErrorCode.templateConflict,
-        '${template.file} already exists. Use --force to overwrite it.',
+    final plan = ProjectPlan();
+    if (args.flag('force')) {
+      plan.write(template.file, template.source);
+    } else {
+      plan.create(
+        template.file,
+        template.source,
+        taken: () => throw NimvelloCliError(
+          NimvelloErrorCode.templateConflict,
+          '${template.file} already exists. Use --force to overwrite it.',
+        ),
       );
     }
-    writeFile(template.file, template.source);
+    plan.apply();
   }
   if (args.json) {
     printJson(

@@ -1,12 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
 import '../generators/app_shell.dart';
 import '../shared/args.dart';
 import '../shared/failure.dart';
-import '../shared/files.dart';
+import '../shared/project_plan.dart';
 
 void runMakeTheme(List<String> arguments) {
   final args = CliArgs(arguments)
@@ -18,13 +17,22 @@ void runMakeTheme(List<String> arguments) {
     );
   }
   final path = p.join('lib', 'resources', 'theme', 'app_theme.dart');
-  if (File(path).existsSync() && !args.flag('force')) {
-    fail('$path already exists. Use --force to overwrite it.');
-  }
   final font = args.option('font');
   final fontArgument = font == null
       ? ''
       : 'textTheme: ThemeData(fontFamily: ${jsonEncode(font).replaceAll(r'$', r'\$')}).textTheme';
-  writeFile(path, generatePresetTheme(preset, fontArgument));
-  stdout.writeln('Created $path');
+  final theme = generatePresetTheme(preset, fontArgument);
+  final plan = ProjectPlan();
+  if (args.flag('force')) {
+    plan.write(path, theme);
+  } else {
+    plan.create(
+      path,
+      theme,
+      taken: () => fail('$path already exists. Use --force to overwrite it.'),
+    );
+  }
+  plan
+    ..say('Created $path')
+    ..apply();
 }

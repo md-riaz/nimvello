@@ -5,9 +5,9 @@ import 'package:path/path.dart' as p;
 
 import '../generators/database.dart';
 import '../shared/failure.dart';
-import '../shared/files.dart';
 import '../shared/migrations.dart';
 import '../shared/naming.dart';
+import '../shared/project_plan.dart';
 
 void runMakeMigration(List<String> args) {
   if (args.length != 1 || args.first.startsWith('-')) fail('Expected a name.');
@@ -27,9 +27,14 @@ void runMakeMigration(List<String> args) {
     'migrations',
     '${name}_migration.dart',
   );
-  if (File(path).existsSync()) fail('File already exists: $path');
   final version = nextAppMigrationVersion();
-  writeFile(path, generateMigration(className, version));
-  stdout.writeln('Created $path');
-  registerMigration(name, version);
+  final plan = ProjectPlan()
+    ..create(
+      path,
+      generateMigration(className, version),
+      taken: () => fail('File already exists: $path'),
+    )
+    ..say('Created $path');
+  registerMigration(plan, name, version);
+  plan.apply();
 }

@@ -123,7 +123,7 @@ Keep from today: `AuthDriver`, `AuthSink`, link health, offline restore, time-li
 
 | WP | Goal | Done when |
 |---|---|---|
-| 5.1 | Split `bin/nimvello_cli.dart`: one file per command, pure generators, one writer that validates before changing anything | Goldens unchanged in pure moves |
+| 5.1 (done) | Split `bin/nimvello_cli.dart`: one file per command, pure generators, one writer that validates before changing anything | Goldens unchanged in pure moves |
 | 5.2 | Templates as files, embedded at build time | CI checks the generated file is current |
 | 5.3 | Split `DesktopCoordinator` into window, tray and session controllers | Existing desktop tests and the Windows exit check pass |
 | 5.4 | Facades for realtime, updates and theme mode | Convention holds; no new features |

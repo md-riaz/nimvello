@@ -52,7 +52,7 @@ Future<void> main(List<String> arguments) async {
       case 'make:repository':
         runMakeRepository(arguments.skip(1).toList());
       case 'new':
-        await runNew(arguments.skip(1).toList());
+        runNew(arguments.skip(1).toList());
       case 'make:module':
         runMakeModule(arguments.skip(1).toList());
       case 'make:auth':

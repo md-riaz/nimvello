@@ -3,23 +3,19 @@ import 'dart:io';
 import 'package:nimvello_cli/src/launch_screen.dart';
 import 'package:path/path.dart' as p;
 
+import 'project_plan.dart';
+
 /// Paints the launch screens that `flutter create` wrote in [root] like the
 /// theme of the app. See `launch_screen.dart`.
-void colorLaunchScreens(String root) {
+void colorLaunchScreens(ProjectPlan plan, String root) {
   void edit(String path, String? Function(String) change) {
-    final file = File(path);
-    if (!file.existsSync()) return;
-    final changed = change(file.readAsStringSync());
-    if (changed != null) file.writeAsStringSync(changed);
+    if (!plan.exists(path)) return;
+    final changed = change(plan.read(path));
+    if (changed != null) plan.write(path, changed);
   }
 
   void add(String path, String content) {
-    final file = File(path);
-    if (!file.existsSync()) {
-      file
-        ..createSync(recursive: true)
-        ..writeAsStringSync(content);
-    }
+    if (!plan.exists(path)) plan.write(path, content);
   }
 
   void addColor(String folder, String hex) {
@@ -49,20 +45,18 @@ void colorLaunchScreens(String root) {
     for (final folder in ['values', 'values-night']) {
       final styles = p.join(res, folder, 'styles.xml');
       edit(styles, androidStyles);
-      if (!File(styles).existsSync()) continue;
-      final v31 = androidStylesV31(File(styles).readAsStringSync());
+      if (!plan.exists(styles)) continue;
+      final v31 = androidStylesV31(plan.read(styles));
       if (v31 != null) add(p.join(res, '$folder-v31', 'styles.xml'), v31);
     }
   }
 
   final runner = p.join(root, 'ios', 'Runner');
-  final storyboard = File(
-    p.join(runner, 'Base.lproj', 'LaunchScreen.storyboard'),
-  );
-  if (storyboard.existsSync()) {
-    final changed = iosLaunchStoryboard(storyboard.readAsStringSync());
+  final storyboard = p.join(runner, 'Base.lproj', 'LaunchScreen.storyboard');
+  if (plan.exists(storyboard)) {
+    final changed = iosLaunchStoryboard(plan.read(storyboard));
     if (changed != null) {
-      storyboard.writeAsStringSync(changed);
+      plan.write(storyboard, changed);
       add(
         p.join(
           runner,

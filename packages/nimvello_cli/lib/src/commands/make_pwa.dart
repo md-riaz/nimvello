@@ -8,6 +8,7 @@ import '../shared/args.dart';
 import '../shared/failure.dart';
 import '../shared/files.dart';
 import '../shared/naming.dart';
+import '../shared/project_plan.dart';
 
 void runMakePwa(List<String> args) {
   final parsed = CliArgs(args)..parse(flags: {'force'}, maxPositional: 0);
@@ -44,34 +45,37 @@ void runMakePwa(List<String> args) {
     );
   }
 
+  final plan = ProjectPlan();
   final manifestPath = p.join('web', 'manifest.json');
   writeKept(
+    plan,
     manifestPath,
     generatePwaManifest(title: title, description: description),
     force: force || isFlutterManifest(File(manifestPath), name),
   );
   writeKept(
+    plan,
     p.join('web', 'service_worker.js'),
     generateServiceWorker(),
     force: force,
   );
 
-  final indexHtmlFile = File(p.join('web', 'index.html'));
-  if (!indexHtmlFile.existsSync()) {
-    stdout.writeln(
+  final indexPath = p.join('web', 'index.html');
+  if (!plan.exists(indexPath)) {
+    plan.say(
       'web/index.html not found -- add the service worker registration '
       'snippet from docs/pwa.md yourself.',
     );
   } else {
-    final indexHtml = indexHtmlFile.readAsStringSync();
+    final indexHtml = plan.read(indexPath);
     if (indexHtml.contains('service_worker.js')) {
-      stdout.writeln(
+      plan.say(
         'web/index.html already registers service_worker.js -- left as-is.',
       );
     } else {
       final bodyClose = indexHtml.lastIndexOf('</body>');
       if (bodyClose == -1) {
-        stdout.writeln(
+        plan.say(
           'web/index.html has no </body> tag -- add the service worker '
           'registration snippet from docs/pwa.md yourself.',
         );
@@ -81,8 +85,8 @@ void runMakePwa(List<String> args) {
           bodyClose,
           generateServiceWorkerRegistration(),
         );
-        indexHtmlFile.writeAsStringSync(patched);
-        stdout.writeln(
+        plan.write(indexPath, patched);
+        plan.say(
           'Registered web/service_worker.js in web/index.html (caches the app '
           'shell + nimvello_db WASM assets for offline use).',
         );
@@ -90,18 +94,19 @@ void runMakePwa(List<String> args) {
     }
   }
 
-  stdout.writeln(
+  plan.say(
     "Place nimvello_db's sqlite3.wasm and drift_worker.dart.js in web/ so the "
     'service worker caches them too -- see docs/packages/db.md.',
   );
-  stdout.writeln(
+  plan.say(
     'Customize the manifest colors/icons and bump CACHE in '
     'service_worker.js when you want to force-refresh a deploy.',
   );
-  stdout.writeln(
+  plan.say(
     'Build and serve over HTTPS to test offline: flutter build web && '
     '(serve build/web). Full guide: docs/pwa.md.',
   );
+  plan.apply();
 }
 
 /// Whether [file] is the manifest that `flutter create` wrote for the app
