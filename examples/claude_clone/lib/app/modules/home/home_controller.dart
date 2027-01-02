@@ -44,11 +44,18 @@ class HomeController extends NimvelloPaginatedController<ConversationModel> {
   }
 
   /// Switches between the light and the dark theme.
-  Future<void> toggleTheme() => run(
-    () => Nimvello.theme.setMode(
-      Nimvello.theme.mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
-    ),
-  );
+  ///
+  /// Not a [run]: [failure] is what the list shows, with a Retry that reloads.
+  Future<void> toggleTheme() async {
+    final next = Nimvello.theme.mode == ThemeMode.dark
+        ? ThemeMode.light
+        : ThemeMode.dark;
+    try {
+      await Nimvello.theme.setMode(next);
+    } on StorageException catch (error) {
+      Nimvello.feedback.error(NimvelloFailure.from(error).message);
+    }
+  }
 
   @override
   Future<PaginatedData<ConversationModel>> fetchPage(int page) =>

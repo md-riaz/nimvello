@@ -372,7 +372,21 @@ class DailyWindowsUpdateChecks {
 }
 ```
 
-Wrap the Windows app page in this owner (pass the app's call-state `ValueListenable<bool>`). It starts checks after the first frame, prompts only while the app is resumed, retries when a call ends or the app resumes, and cancels the timer/listener when removed:
+Give the plugin the product ID, and let it defer while a call is active. `callActive` is the app's call-state `ValueNotifier<bool>`:
+
+```dart
+await Nimvello.boot(
+  config: config,
+  plugins: [
+    NimvelloAppUpdatesPlugin(
+      microsoftProductId: 'YOUR_STORE_PRODUCT_ID',
+      shouldDefer: () => callActive.value,
+    ),
+  ],
+);
+```
+
+Wrap the Windows app page in this owner (pass it the same `callActive`). It starts checks after the first frame, prompts only while the app is resumed, retries when a call ends or the app resumes, and cancels the timer/listener when removed:
 
 ```dart
 class WindowsUpdateCheckOwner extends StatefulWidget {
@@ -385,17 +399,13 @@ class WindowsUpdateCheckOwner extends StatefulWidget {
 }
 
 class _WindowsUpdateCheckOwnerState extends State<WindowsUpdateCheckOwner> with WidgetsBindingObserver {
-  late final StoreAppUpdates updates;
+  final AppUpdates updates = NimvelloAppUpdates.updates;
   late final DailyWindowsUpdateChecks checks;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    updates = StoreAppUpdates.official(
-      microsoftProductId: 'YOUR_STORE_PRODUCT_ID',
-      shouldDefer: () => widget.callActive.value,
-    );
     checks = DailyWindowsUpdateChecks(updates: updates, onAvailable: _showOffer);
     widget.callActive.addListener(_onCallStateChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {

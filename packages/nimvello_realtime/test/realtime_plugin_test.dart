@@ -56,4 +56,22 @@ void main() {
     connection.open();
     expect(connection.state, RealtimeState.unauthorized);
   });
+
+  test('a fake that gave up retrying is closed for good', () async {
+    final connection = FakeRealtimeConnection();
+    final errors = <RealtimeFailure>[];
+    connection.errors.listen(errors.add);
+    connection.connect();
+    connection.open();
+
+    connection.fail(RealtimeFailure.retryLimit);
+    connection.reconnect();
+    connection.open();
+    await pumpEventQueue();
+
+    expect(connection.state, RealtimeState.closed);
+    expect(errors, [RealtimeFailure.retryLimit]);
+    expect(() => connection.send('x'), throwsA(isA<RealtimeException>()));
+    expect(connection.sent, isEmpty);
+  });
 }

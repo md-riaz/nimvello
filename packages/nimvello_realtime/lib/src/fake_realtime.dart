@@ -70,11 +70,17 @@ class FakeRealtimeConnection implements RealtimeConnection {
     if (_state == RealtimeState.connected) _messages.add(frame);
   }
 
-  /// Reports [failure]. [RealtimeFailure.unauthorized] ends the connection.
+  /// Reports [failure]. [RealtimeFailure.unauthorized] and
+  /// [RealtimeFailure.retryLimit] end the connection, as they do a real one.
   void fail(RealtimeFailure failure) {
     if (_terminal) return;
-    if (failure == RealtimeFailure.unauthorized) {
-      _setState(RealtimeState.unauthorized);
+    final end = switch (failure) {
+      RealtimeFailure.unauthorized => RealtimeState.unauthorized,
+      RealtimeFailure.retryLimit => RealtimeState.closed,
+      RealtimeFailure.connection || RealtimeFailure.protocol => null,
+    };
+    if (end != null) {
+      _setState(end);
       _terminal = true;
     }
     _errors.add(failure);

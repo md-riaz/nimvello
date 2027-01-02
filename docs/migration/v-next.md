@@ -5,7 +5,7 @@ Core is UI-agnostic. Register a `FeedbackPresenter` (the shipped `MaterialFeedba
 | Removed or renamed | Replacement |
 |---|---|
 | `NimvelloApp` | App-owned `GetMaterialApp` or another root |
-| `ThemeService`, core `NimvelloTheme` | App-owned `ThemeMode` and `ThemeData`; see [theme mode recipe](../packages/ui.md#persist-theme-mode) |
+| `ThemeService`, the earlier core `NimvelloTheme` | `Nimvello.theme` for the mode and app-owned `ThemeData`; see [theme mode](#theme-mode). The core `NimvelloTheme` of today is the contract of `Nimvello.theme` |
 | `Nimvello.toast`, `Nimvello.dialog`, `Nimvello.loader`, `NimvelloToast`, `NimvelloDialog`, `NimvelloLoader` | `Nimvello.feedback` with an app presenter; render loading from controller `loading` |
 | `run(showLoader: ...)` | Bind the page to `loading` |
 | `run(showErrorToast: ...)` | `run(reportError: ...)` |

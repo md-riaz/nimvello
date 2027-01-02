@@ -92,7 +92,7 @@ await Nimvello.testBoot(
 );
 ```
 
-Each connection it returns is a `FakeRealtimeConnection`, listed in `realtime.connections`: `open()` accepts the attempt, `receive(frame)` delivers a frame, `fail(failure)` reports one, and `sent` holds what was sent. The client and the sender work over it as over a real one.
+Each connection it returns is a `FakeRealtimeConnection`, listed in `realtime.connections`: `open()` accepts the attempt, `receive(frame)` delivers a frame, `fail(failure)` reports one (`unauthorized` and `retryLimit` end the connection, as on a real one), and `sent` holds what was sent. The client and the sender work over it as over a real one.
 
 ## Durable outgoing mutations
 
