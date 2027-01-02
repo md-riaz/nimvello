@@ -38,6 +38,17 @@ class _FailingTrayMenuPort extends FakeTrayPort {
   }
 }
 
+class _ClosingDuringDetachWindowPort extends FakeWindowPort {
+  bool? mayClose;
+
+  @override
+  Future<void> detach() async {
+    mayClose = onCloseRequested!();
+    await Future<void>.delayed(Duration.zero);
+    await super.detach();
+  }
+}
+
 void main() {
   late FakeWindowPort window;
   late FakeTrayPort tray;
@@ -803,6 +814,19 @@ void main() {
   });
 
   group('close-to-tray', () {
+    test('a close request during teardown still hides the window', () async {
+      final closing = _ClosingDuringDetachWindowPort();
+      window = closing;
+      final coordinator = buildCoordinator();
+      await coordinator.initialize();
+
+      await coordinator.dispose();
+
+      expect(closing.mayClose, isFalse);
+      expect(closing.visible, isFalse);
+      expect(closing.closed, isFalse);
+    });
+
     test('hides window when close-to-tray is on and tray is ready', () async {
       final coordinator = buildCoordinator();
       await coordinator.initialize();

@@ -86,7 +86,7 @@ A plain `-lgcc_s` is not enough: a linker that defaults to `--as-needed` drops i
  (one per package)      (in-memory)
 ```
 
-Each native capability has a **port interface** in `ports.dart`, implemented once over a real desktop package and once as an in-memory fake. The coordinator owns all policy:
+Each native capability has a **port interface** in `ports.dart`, implemented once over a real desktop package and once as an in-memory fake. The Dart side owns all policy:
 
 - Close-to-tray when the tray icon is ready
 - Tray activation / Show / Quit menu wiring
@@ -95,6 +95,8 @@ Each native capability has a **port interface** in `ports.dart`, implemented onc
 - Sleep/wake once-per-cycle reporting
 - Cold-start event buffering until the first listener attaches
 - Graceful degradation — a port that fails is listed in `capabilities.problems`
+
+Inside the package, each piece of state belongs to one controller under `lib/src/controllers/`: window and title bar, tray, session (ledger, sleep, session end), hotkeys, activations, overlay and auto-start. Controllers see each other only through small interfaces. `DesktopCoordinator` composes them and orders startup, quitting, close requests and teardown.
 
 ## Startup order
 
