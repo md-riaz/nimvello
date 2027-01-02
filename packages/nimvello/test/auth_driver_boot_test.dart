@@ -6,10 +6,7 @@ import 'package:nimvello/testing.dart';
 void main() {
   tearDown(Nimvello.reset);
 
-  const config = NimvelloConfig(
-    appName: 'Phone',
-    notifications: NotificationConfig(enabled: false),
-  );
+  const config = NimvelloConfig(appName: 'Phone');
 
   test('an app without an API keeps its secret out of requests', () async {
     final storage = FakeStorage();

@@ -109,6 +109,8 @@ class NimvelloDesktopPlugin extends NimvelloPlugin {
       permissions = osPermissions ?? const UnsupportedOsPermissions();
     }
 
+    // Also takes the tray and the window listeners down after a failed boot.
+    context.onDispose(service.dispose);
     context.put<DesktopService>(service);
     context.put<OsPermissions>(permissions);
     // The desktop service is app-wide (tray, window, protocol links), not

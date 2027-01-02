@@ -1,18 +1,24 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
 import 'package:sample/app/modules/notifications/pages/notifications_page.dart';
 
 void main() {
-  setUp(() async => Nimvello.testBoot(locales: ['en']));
+  setUp(
+    () async => Nimvello.testBoot(
+      locales: ['en'],
+      plugins: [NimvelloNotificationsPlugin()],
+    ),
+  );
   tearDown(() async => Nimvello.reset());
 
-  testWidgets('the notifications page shows Nimvello.notify', (tester) async {
+  testWidgets('the notifications page shows NimvelloNotifications.notify', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: NotificationsPage()));
     await tester.pumpAndSettle();
     expect(find.text('No notifications yet.'), findsOneWidget);
 
-    Nimvello.notify.notifications.add(
+    NimvelloNotifications.notify.notifications.add(
       AppNotification(
         id: '1',
         type: 'in_app',
@@ -21,7 +27,7 @@ void main() {
         createdAt: DateTime(2026),
       ),
     );
-    Nimvello.notify.unreadCount.value = 1;
+    NimvelloNotifications.notify.unreadCount.value = 1;
     await tester.pumpAndSettle();
     expect(find.text('Invoice paid'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);

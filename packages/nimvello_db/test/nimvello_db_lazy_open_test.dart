@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:get/get.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +40,44 @@ void main() {
     await Get.find<AppDatabase>().close();
   });
 
+  test('a reset while eagerOpen opens closes the database', () async {
+    final folder = Directory.systemTemp.createTempSync('db');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final directory = Completer<String>();
+    final asked = Completer<void>();
+    final scope = NimvelloScope();
+    final registered = expectLater(
+      NimvelloDbPlugin(
+        eagerOpen: true,
+        migrations: [_Migration()],
+        directoryResolver: (_) {
+          asked.complete();
+          return directory.future;
+        },
+      ).register(NimvelloContext(null, scope: scope)),
+      throwsStateError,
+    );
+    await asked.future;
+
+    final disposed = scope.dispose();
+    var done = false;
+    unawaited(disposed.then((_) => done = true));
+    await pumpEventQueue();
+    expect(done, isFalse, reason: 'disposal waits for the open');
+    directory.complete(folder.path);
+    await disposed;
+    await registered;
+
+    // Linux only: no descriptor of the file is left.
+    if (Platform.isLinux) {
+      final open = [
+        for (final link in Directory('/proc/self/fd').listSync())
+          if (link is Link) _target(link),
+      ];
+      expect(open.where((path) => path.startsWith(folder.path)), isEmpty);
+    }
+  });
+
   test('a failed migration fails every query, not the register', () async {
     await NimvelloDbPlugin(
       executor: NativeDatabase.memory(),
@@ -51,6 +92,14 @@ void main() {
       );
     }
   });
+}
+
+String _target(Link link) {
+  try {
+    return link.targetSync();
+  } on FileSystemException {
+    return '';
+  }
 }
 
 class _Migration extends DbMigration {

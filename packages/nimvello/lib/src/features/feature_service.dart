@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
-import '../core/lifecycle.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 
 class NimvelloFeature {
   final String id;
@@ -33,7 +33,9 @@ class NimvelloMenuItem {
   });
 }
 
-class FeatureService extends GetxService with LogoutAwareDefaults {
+class FeatureService extends GetxService
+    with LogoutAwareDefaults
+    implements FeatureCheck {
   final Map<String, NimvelloFeature> _registered = {};
   final RxSet<String> _enabled = <String>{}.obs;
 
@@ -85,6 +87,7 @@ class FeatureService extends GetxService with LogoutAwareDefaults {
     _enabled.assignAll({..._byApp.keys, ..._byUser});
   }
 
+  @override
   bool enabled(String featureId) => _enabled.contains(featureId);
 
   bool canAccess(String featureId) {

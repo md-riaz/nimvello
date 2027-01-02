@@ -35,45 +35,27 @@ void main() {
     expect(Nimvello.feature.canAccess('users'), isTrue);
   });
 
-  test('boot replaces the service of an earlier boot', () async {
-    await Nimvello.testBoot();
-    Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
-    Nimvello.feature
-      ..register(
-        const NimvelloFeature(id: 'users', name: 'Users', permission: 'view'),
-      )
-      ..enable('users');
-    final permission = FakePermissionService(permissions: ['view']);
-
-    await _bootAgain(permission);
-
-    expect(Nimvello.permission, same(permission));
-    expect(Nimvello.feature.canAccess('users'), isTrue);
-    expect(
-      Nimvello.notify.canHandleNotification(
-        AppNotification(
-          id: '1',
-          type: 't',
-          createdAt: DateTime(2026),
-          title: 't',
-          body: 'b',
-          permission: 'view',
-        ),
-      ),
-      isTrue,
-    );
-  });
-
-  test('a later boot that fails keeps the earlier service', () async {
+  test('a second boot throws and leaves the running app alone', () async {
     final first = FakePermissionService();
     await Nimvello.testBoot(permission: first);
 
-    await expectLater(
-      _bootAgain(FakePermissionService(), plugins: [_FailingPlugin()]),
-      throwsStateError,
-    );
+    await expectLater(_boot(FakePermissionService()), throwsStateError);
 
     expect(Nimvello.permission, same(first));
+    expect(Get.find<PermissionService>(), same(first));
+  });
+
+  test('a boot after reset uses the new service', () async {
+    await Nimvello.testBoot();
+    await Nimvello.reset();
+    final permission = FakePermissionService(permissions: ['view']);
+
+    Get.testMode = true;
+    await _boot(permission);
+    Nimvello.actingAs(const AuthUser(id: 1, name: 'Ada'));
+
+    expect(Nimvello.permission, same(permission));
+    expect(Nimvello.permission.can('view'), isTrue);
   });
 
   testWidgets('an Obx follows the fake', (tester) async {
@@ -93,26 +75,12 @@ void main() {
   });
 }
 
-Future<void> _bootAgain(
-  PermissionService permission, {
-  List<NimvelloPlugin> plugins = const [],
-}) => Nimvello.boot(
+Future<void> _boot(PermissionService permission) => Nimvello.boot(
   config: const NimvelloConfig(
     appName: 'Again',
     apiBaseUrl: 'http://localhost',
-    notifications: NotificationConfig(enabled: false),
   ),
   storage: FakeStorage(),
   permission: permission,
-  plugins: plugins,
   deferStartup: false,
 );
-
-class _FailingPlugin extends NimvelloPlugin {
-  @override
-  String get name => 'failing';
-
-  @override
-  Future<void> register(NimvelloContext context) async =>
-      throw StateError('no');
-}

@@ -437,7 +437,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 97dc466d7c70a316  .ai/architecture.md
 22e0d0bf7a390c3c  .ai/conventions.md
 7b487f67ccaab789  .ai/module-map.json
-372a05537690d46e  .ai/notifications.md
+3172de1783b455fe  .ai/notifications.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
@@ -453,7 +453,7 @@ e3da9e21db3e3121  lib/app/modules/auth/auth_module.dart
 e89e695dfac7ed2e  lib/app/modules/dashboard/pages/dashboard_page.dart
 26e9e0678996aa15  lib/app/routes/app_router.dart
 e711150b14e44868  lib/app/routes/app_routes.dart
-3dad4bc80f3629d4  lib/main.dart
+bb7f7ef4af489cbd  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
 7d931ee99aff398a  test/modules/auth/auth_flow_test.dart

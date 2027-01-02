@@ -1,5 +1,5 @@
 name: nimvello_notifications
-description: Transport-agnostic notification contracts for Nimvello adapters.
+description: "Notifications plugin for Nimvello: service, server calls and adapter contracts."
 version: 0.1.0
 publish_to: none
 
@@ -10,8 +10,18 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  get: ^4.7.2
+  nimvello_auth:
+    path: ../nimvello_auth
+  nimvello_core:
+    path: ../nimvello_core
+  nimvello_http:
+    path: ../nimvello_http
 
 dev_dependencies:
+  dio: ^5.9.0
+  flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
-  flutter_lints: ^6.0.0
+  nimvello:
+    path: ../nimvello

@@ -64,7 +64,6 @@ void main() {
     final config = NimvelloConfig(
       appName: 'Test',
       apiBaseUrl: 'https://api.example.test',
-      notifications: const NotificationConfig(enabled: false),
     );
     Future<void> attempt(List<NimvelloPlugin> plugins) => Nimvello.boot(
       config: config,

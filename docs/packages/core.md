@@ -5,7 +5,9 @@ Nimvello packages. The Nimvello umbrella re-exports these APIs and provides the
 composed application configuration and HTTP interceptor integration.
 
 Plugins implement `NimvelloPlugin` and register services through
-`NimvelloContext`. Logout participants implement `LogoutAware`, with a stable
+`NimvelloContext`, which keeps them in the boot's `NimvelloScope` until every
+plugin has registered ([plugins](../plugins.md#nimvellocontext-api)). A context
+made without a scope, as in a plugin's own test, uses GetX directly. Logout participants implement `LogoutAware`, with a stable
 `id`, and register with `LifecycleRegistry`. `LifecycleRegistry.cleanup()` runs
 them once; its `finish()` answers a `CleanupResult`: `Clean`, or `Pending` with
 the ids of the hooks that did not finish. See
@@ -55,7 +57,6 @@ Future<void> main() async {
 | `auth` | `auth` | Restoring the saved session |
 | `plugin` | The plugin's name | Each plugin's `register` |
 | `auth` | `resume` | Asking the auth driver to reconnect, after the first frame |
-| `notifications` | `notifications` | Notification setup, after the first frame, when notifications are enabled |
 | `plugin` | `after_first_frame`, with the plugin as `parent` | Each plugin's `afterFirstFrame` |
 | `app` | `translations`, `app_task` | The other languages, and each of boot's `afterFirstFrame` tasks |
 | `app` | Your own name | Steps you pass to `timer.measure` and milestones you pass to `timer.mark` |

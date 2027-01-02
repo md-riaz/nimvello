@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
 import 'boot_timer.dart';
 import 'config_extension.dart';
 import 'lifecycle.dart';
+import 'scope.dart';
 
 /// Implement this to package a self-contained Nimvello extension (an official
 /// `nimvello_*` package or your own). Register it via `Nimvello.boot(plugins: [...])`;
-/// [register] runs after core services are wired, so the plugin can add its own
+/// [register] runs after core services are built, so the plugin can add its own
 /// services, HTTP interceptors, and logout hooks.
 abstract class NimvelloPlugin {
   const NimvelloPlugin();
@@ -27,27 +30,30 @@ abstract class NimvelloPlugin {
 }
 
 /// The surface a [NimvelloPlugin] uses to wire itself into the composition root,
-/// so plugins never touch GetX or the facade directly.
+/// so plugins never touch GetX or the facade while they register.
 class NimvelloContext {
   final dynamic config;
+
+  /// Every plugin given to the boot, also the ones that register later. For a
+  /// plugin that works with others of a kind, such as notifications with its
+  /// adapters.
+  final List<NimvelloPlugin> plugins;
   final BootTimer? _timer;
   final String? _component;
-  final void Function(void Function() undo)? _onRegister;
+  final NimvelloScope? _scope;
 
-  /// Types whose [lazyPut] builder stayed behind after an undo.
-  static final Set<Type> _undone = {};
-
-  /// [onRegister] receives, for each dependency that [put] or [lazyPut] newly
-  /// registers, a callback that removes it again. `Nimvello.boot()` runs them
-  /// when it fails.
+  /// `Nimvello.boot()` passes its [scope], so that nothing reaches GetX until
+  /// every plugin has registered. Without one, as in a plugin's own test, the
+  /// context reads and writes GetX directly.
   const NimvelloContext(
     this.config, {
     BootTimer? timer,
     String? component,
-    void Function(void Function() undo)? onRegister,
+    NimvelloScope? scope,
+    this.plugins = const [],
   }) : _timer = timer, // ignore: prefer_initializing_formals
        _component = component, // ignore: prefer_initializing_formals
-       _onRegister = onRegister; // ignore: prefer_initializing_formals
+       _scope = scope; // ignore: prefer_initializing_formals
 
   /// Runs [body] and, when the app passed a `BootTimer` to `Nimvello.boot()`,
   /// records it as a step inside this plugin's own boot measurement.
@@ -65,32 +71,47 @@ class NimvelloContext {
     );
   }
 
-  /// Register a permanent singleton, resolvable elsewhere via Get.find / a facade.
+  /// Register a permanent singleton. App code resolves it with `Get.find` or a
+  /// facade once boot returns; a plugin resolves it with [find].
   void put<T>(T dependency) {
-    _recordUndo<T>();
-    Get.put<T>(dependency, permanent: true);
+    final scope = _scope;
+    if (scope == null) {
+      Get.put<T>(dependency, permanent: true);
+    } else {
+      scope.put<T>(dependency);
+    }
   }
 
   /// Register a lazy singleton, instantiated only when first resolved.
   void lazyPut<T>(T Function() builder) {
-    _recordUndo<T>();
-    Get.lazyPut<T>(builder, fenix: true);
+    final scope = _scope;
+    if (scope == null) {
+      Get.lazyPut<T>(builder, fenix: true);
+    } else {
+      scope.lazyPut<T>(builder);
+    }
   }
 
-  void _recordUndo<T>() {
-    final record = _onRegister;
-    if (record == null || (Get.isRegistered<T>() && !_undone.remove(T))) return;
-    record(() {
-      Get.delete<T>(force: true);
-      if (!Get.isRegistered<T>()) return;
-      // GetX keeps a lazy builder after a delete. Let the next one replace it.
-      GetInstance().markAsDirty<T>();
-      _undone.add(T);
-    });
+  /// A framework service or one of an earlier plugin. Use this instead of
+  /// `Get.find` in [NimvelloPlugin.register], where GetX holds none of them yet.
+  T find<T>() {
+    final scope = _scope;
+    return scope == null ? Get.find<T>() : scope.find<T>();
   }
 
-  T find<T>() => Get.find<T>();
-  bool isRegistered<T>() => Get.isRegistered<T>();
+  bool isRegistered<T>() => _scope?.isRegistered<T>() ?? Get.isRegistered<T>();
+
+  /// Runs [dispose] when a boot fails or on `Nimvello.reset()`, to close what
+  /// the plugin opened. A `GetxService` that was [put] gets its `onClose`
+  /// without this. Does nothing in a context without a scope.
+  void onDispose(FutureOr<void> Function() dispose) =>
+      _scope?.onDispose(dispose);
+
+  /// Runs [stop] as soon as a boot is taken down, by a failure or by
+  /// `Nimvello.reset()`, and before any [onDispose] function, whatever the order
+  /// of the plugins. Use it to end work that uses what another plugin closes.
+  /// See [NimvelloScope.onStop]. Does nothing in a context without a scope.
+  void onStop(FutureOr<void> Function() stop) => _scope?.onStop(stop);
 
   /// Register a logout lifecycle participant.
   void onLogout(LogoutAware participant) =>
@@ -100,6 +121,10 @@ class NimvelloContext {
   /// [LogoutAware.id].
   void onBeforeLogout(String id, Future<void> Function() hook) =>
       onLogout(LogoutHook(id: id, onBeforeLogout: hook));
+
+  /// Register what runs on sign-in, see [SessionHook].
+  void onSession(SessionHook hook) =>
+      find<LifecycleRegistry>().addSessionHook(hook);
 
   /// Retrieve a typed config extension the app registered on [NimvelloConfig].
   T? configExtension<T extends NimvelloConfigExtension>() =>

@@ -7,5 +7,5 @@ export 'src/laravel_media_adapter.dart';
 export 'src/media_exceptions.dart';
 export 'src/media_picker.dart';
 export 'src/media_service.dart';
-export 'src/plugin.dart' hide registerMediaPicker;
+export 'src/plugin.dart';
 export 'src/upload_adapter.dart';

@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:nimvello/nimvello.dart' hide NotificationConfig;
-import 'package:nimvello_notifications/nimvello_notifications.dart';
+import 'package:nimvello/nimvello.dart';
 
 class _CounterController extends NimvelloController {
   final count = 0.obs;
@@ -39,7 +38,7 @@ class _RecordingFeedbackPresenter implements FeedbackPresenter {
 }
 
 void main() {
-  tearDown(Get.reset);
+  tearDown(Nimvello.reset);
 
   Future<void> bootWithPresenter(
     WidgetTester tester,
@@ -47,13 +46,11 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
-    Get.reset();
     await tester.runAsync(
       () => Nimvello.boot(
         config: const NimvelloConfig(
           appName: 'RecipeApp',
           apiBaseUrl: 'https://example.test',
-          notifications: NotificationConfig(enabled: false),
         ),
         feedback: presenter,
       ),

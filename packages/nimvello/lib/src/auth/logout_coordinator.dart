@@ -1,10 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
-import '../core/lifecycle.dart';
-import '../routing/nav.dart';
-
 import 'package:nimvello_auth/nimvello_auth.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 
 import 'session_expired.dart';
 

@@ -116,8 +116,6 @@ Future<void> main() async {
         defaultValue: 'https://api.example.com/api',
       ),
       locales: ['en'],
-      // `nimvello make:notifications` and the push packages turn this on.
-      notifications: NotificationConfig(enabled: false),
     ),
    plugins: [NimvelloOfflinePlugin(), NimvelloDbPlugin(location: DbLocation.applicationSupport)]);
   runApp(const AppApp());
@@ -213,6 +211,123 @@ exit: 64
 --- stderr
 nimvello_env is not on pub.dev yet. It can only be installed in an app that takes Nimvello from Git.
 
+$ nimvello install nimvello_notifications --no-pub-get
+exit: 0
+--- stdout
+Added nimvello_notifications to pubspec.yaml.
+Wired NimvelloNotificationsPlugin() into Nimvello.boot().
+Read it with NimvelloNotifications.notify, such as `await NimvelloNotifications.notify.fetch()`.
+Endpoints and routes: pass config: NotificationConfig(...) to NimvelloNotificationsPlugin.
+For push or local display, run `nimvello install nimvello_fcm` or `nimvello install nimvello_local_notifications`.
+Installed nimvello_notifications.
+--- changed lib/main.dart
+import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
+import 'package:material_ui/material_ui.dart';
+import 'package:nimvello/material.dart';
+import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_db/nimvello_db.dart';
+import 'package:nimvello_offline/nimvello_offline.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
+
+import 'app/routes/app_router.dart';
+import 'app/routes/app_routes.dart';
+import 'resources/theme/app_theme.dart';
+
+// Everything awaited before runApp delays the first frame. Don't add awaits
+// here: put slow work in boot's `afterFirstFrame`, or in the
+// `afterFirstFrame` of a NimvelloPlugin.
+Future<void> main() async {
+  // Prints startup timings in debug and profile builds.
+  final timer = kReleaseMode ? null : BootTimer(observer: const PrintStartup());
+  WidgetsFlutterBinding.ensureInitialized();
+  await Nimvello.boot(
+    timer: timer,
+    feedback: const MaterialFeedbackPresenter(),
+    config: const NimvelloConfig(
+      appName: 'App',
+      apiBaseUrl: String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'https://api.example.com/api',
+      ),
+      locales: ['en'],
+    ),
+   plugins: [NimvelloNotificationsPlugin(), NimvelloOfflinePlugin(), NimvelloDbPlugin(location: DbLocation.applicationSupport)]);
+  runApp(const AppApp());
+  if (timer != null) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => timer.mark('first_frame'),
+    );
+  }
+}
+
+class PrintStartup extends BootObserver {
+  const PrintStartup();
+
+  @override
+  void onMeasurement(BootMeasurement measurement) =>
+      debugPrint('$measurement');
+}
+
+class AppApp extends StatelessWidget {
+  const AppApp({this.initialRoute = AppRoutes.dashboard, super.key});
+
+  final String initialRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      navigatorKey: Get.key,
+      // Feeds Get.currentRoute and Get.arguments, so that Nimvello.nav
+      // doesn't push the route that is already open.
+      navigatorObservers: [GetObserver(null, Get.routing)],
+      title: 'App',
+      debugShowCheckedModeBanner: false,
+      locale: Nimvello.locale,
+      supportedLocales: Nimvello.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      initialRoute: initialRoute,
+      onGenerateInitialRoutes: (name) => [
+        AppRouter.onGenerateRoute(RouteSettings(name: name)),
+      ],
+      onGenerateRoute: AppRouter.onGenerateRoute,
+    );
+  }
+}
+--- changed pubspec.yaml
+name: app
+description: Nimvello generated app.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^<min-dart>
+  flutter: '>=<min-flutter>'
+
+dependencies:
+  nimvello_notifications: <nimvello-constraint>
+  nimvello_offline: <nimvello-constraint>
+  nimvello_db: <nimvello-constraint>
+  nimvello_auth: <nimvello-constraint>
+  nimvello_core: <nimvello-constraint>
+  flutter:
+    sdk: flutter
+  nimvello: <nimvello-constraint>
+  nimvello_flutter_ui: <nimvello-constraint>
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  nimvello_cli: <nimvello-constraint>
+
+flutter:
+  uses-material-design: true
+  assets:
+    - lang/
+
 $ nimvello install nimvello_fcm --no-pub-get
 exit: 64
 --- stderr
@@ -248,6 +363,7 @@ environment:
 
 dependencies:
   nimvello_http: <nimvello-constraint>
+  nimvello_notifications: <nimvello-constraint>
   nimvello_offline: <nimvello-constraint>
   nimvello_db: <nimvello-constraint>
   nimvello_auth: <nimvello-constraint>
@@ -287,6 +403,7 @@ import 'package:nimvello/material.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
 import 'package:nimvello_media/nimvello_media.dart';
 
 import 'app/routes/app_router.dart';
@@ -310,10 +427,8 @@ Future<void> main() async {
         defaultValue: 'https://api.example.com/api',
       ),
       locales: ['en'],
-      // `nimvello make:notifications` and the push packages turn this on.
-      notifications: NotificationConfig(enabled: false),
     ),
-   plugins: [NimvelloMediaPlugin(), NimvelloOfflinePlugin(), NimvelloDbPlugin(location: DbLocation.applicationSupport)]);
+   plugins: [NimvelloMediaPlugin(), NimvelloNotificationsPlugin(), NimvelloOfflinePlugin(), NimvelloDbPlugin(location: DbLocation.applicationSupport)]);
   runApp(const AppApp());
   if (timer != null) {
     WidgetsBinding.instance.addPostFrameCallback(
@@ -370,6 +485,7 @@ environment:
 dependencies:
   nimvello_media: <nimvello-constraint>
   nimvello_http: <nimvello-constraint>
+  nimvello_notifications: <nimvello-constraint>
   nimvello_offline: <nimvello-constraint>
   nimvello_db: <nimvello-constraint>
   nimvello_auth: <nimvello-constraint>
@@ -412,7 +528,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 97dc466d7c70a316  .ai/architecture.md
 22e0d0bf7a390c3c  .ai/conventions.md
 03d5a4caae0f5479  .ai/module-map.json
-372a05537690d46e  .ai/notifications.md
+3172de1783b455fe  .ai/notifications.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
@@ -424,7 +540,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-8ed88d35c7f8ce50  lib/main.dart
+60d268b46d376515  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
-f2cfdfc38884ea3d  pubspec.yaml
+54f603a1f3bffa6c  pubspec.yaml
 f4c9b572e952b078  test/widget_test.dart

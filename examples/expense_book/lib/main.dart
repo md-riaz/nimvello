@@ -20,8 +20,6 @@ Future<void> main() async {
         defaultValue: 'https://api.example.com/api',
       ),
       locales: ['en', 'bn'],
-      // `nimvello make:notifications` and the push packages turn this on.
-      notifications: NotificationConfig(enabled: false),
     ),
     plugins: [NimvelloDbPlugin.fromSchema(appSchema), NimvelloOfflinePlugin()],
   );

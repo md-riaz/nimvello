@@ -3,6 +3,7 @@ export 'package:nimvello_core/nimvello_core.dart'
         LogoutAware,
         LogoutAwareDefaults,
         LogoutHook,
+        SessionHook,
         LifecycleRegistry,
         LogoutCleanup,
         CleanupResult,

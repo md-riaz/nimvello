@@ -10,7 +10,8 @@ import 'package:desktop_readiness/src/services/realtime_readiness_scenario.dart'
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
-import 'package:nimvello/testing.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
+import 'package:nimvello_notifications/testing.dart';
 import 'package:nimvello_db/nimvello_db.dart';
 import 'package:nimvello_desktop/nimvello_desktop.dart';
 import 'package:nimvello_desktop/testing.dart';

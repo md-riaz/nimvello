@@ -1,6 +1,6 @@
 # nimvello_fcm
 
-**What you'll do:** Install `nimvello_fcm`, complete the Firebase setup, and use `Nimvello.notify` to request permission, read the device token, and react to incoming push messages.
+**What you'll do:** Install `nimvello_fcm`, complete the Firebase setup, and use `NimvelloNotifications.notify` to request permission, read the device token, and react to incoming push messages.
 
 ---
 
@@ -11,11 +11,11 @@
 ```dart
 await Nimvello.boot(
   config: myConfig,
-  plugins: [FcmAdapter()],
+  plugins: [NimvelloNotificationsPlugin(), FcmAdapter()],
 );
 ```
 
-`Nimvello.boot()` hands it to `NimvelloNotify`, so the core package never depends on Firebase. An app that passes `pushAdapter: FcmAdapter()` works as before.
+[`NimvelloNotificationsPlugin`](notifications.md) uses it as its push adapter, so the core package never depends on Firebase. Installing this package installs `nimvello_notifications` first.
 
 The package is intentionally small:
 
@@ -39,6 +39,7 @@ The first command adds the dependency and puts `FcmAdapter()` into `plugins: [..
     import 'package:firebase_core/firebase_core.dart';
     import 'package:nimvello/nimvello.dart';
     import 'package:nimvello_fcm/nimvello_fcm.dart';
+    import 'package:nimvello_notifications/nimvello_notifications.dart';
 
     import 'firebase_options.dart';
 
@@ -52,9 +53,13 @@ The first command adds the dependency and puts `FcmAdapter()` into `plugins: [..
         config: const NimvelloConfig(
           appName: 'My App',
           apiBaseUrl: 'https://api.example.com/api',
-          notifications: NotificationConfig(provider: PushProvider.fcm),
         ),
-        plugins: [FcmAdapter()],
+        plugins: [
+          NimvelloNotificationsPlugin(
+            config: const NotificationConfig(provider: PushProvider.fcm),
+          ),
+          FcmAdapter(),
+        ],
       );
 
       runApp(const MyApp());
@@ -63,22 +68,22 @@ The first command adds the dependency and puts `FcmAdapter()` into `plugins: [..
 
 3. **Set `provider: PushProvider.fcm`** on `NotificationConfig` (this is already the default, but make it explicit alongside a real adapter).
 
-Without `Firebase.initializeApp()`, or on a platform that Firebase Messaging doesn't support, push does not start. `Nimvello.notify.lastFailure` says why (see [Failures](../notifications.md#failures)), and the rest of the app works.
+Without `Firebase.initializeApp()`, or on a platform that Firebase Messaging doesn't support, push does not start. `NimvelloNotifications.notify.lastFailure` says why (see [Failures](../notifications.md#failures)), and the rest of the app works.
 
 ## Usage
 
-Once booted, drive everything through `Nimvello.notify` — never reach for `FirebaseMessaging` directly from app code:
+Once booted, drive everything through `NimvelloNotifications.notify` — never reach for `FirebaseMessaging` directly from app code:
 
 ```dart
 // Ask the user for permission (also triggered automatically after login if
 // NotificationConfig.requestPermissionAfterLogin is true, the default). Once
 // granted, the device token is registered with your backend.
-final granted = await Nimvello.notify.requestPermission();
+final granted = await NimvelloNotifications.notify.requestPermission();
 
 // React to a message that arrived while the app was foregrounded, or that
 // the user tapped to open the app — go through NotificationService's own
 // handling (initForUser() wires this up), not FirebaseMessaging streams.
-await Nimvello.notify.initForUser();
+await NimvelloNotifications.notify.initForUser();
 ```
 
 A token that Firebase replaces is registered again, as long as the permission is granted. The tap that launched the app is routed once a navigator is on screen.
@@ -115,4 +120,4 @@ test('adapter reports fcm as its provider', () {
 
 ---
 
-**See also:** [Notifications →](../notifications.md) for `NotificationService`/`Nimvello.notify`, [Plugins →](../plugins.md) for writing your own adapter, and [nimvello_local_notifications →](local-notifications.md) for the matching local-notification adapter.
+**See also:** [Notifications →](../notifications.md) for `NotificationService`/`NimvelloNotifications.notify`, [Plugins →](../plugins.md) for writing your own adapter, and [nimvello_local_notifications →](local-notifications.md) for the matching local-notification adapter.

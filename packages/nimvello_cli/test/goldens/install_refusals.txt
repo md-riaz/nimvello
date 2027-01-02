@@ -1,12 +1,12 @@
 $ nimvello install
 exit: 64
 --- stderr
-Missing package name. Available packages: nimvello_core, nimvello_realtime, nimvello_auth, nimvello_offline, nimvello_db, nimvello_env, nimvello_fcm, nimvello_local_notifications, nimvello_desktop, nimvello_http, nimvello_media, nimvello_app_updates, nimvello_flutter_ui
+Missing package name. Available packages: nimvello_core, nimvello_realtime, nimvello_auth, nimvello_offline, nimvello_db, nimvello_env, nimvello_notifications, nimvello_fcm, nimvello_local_notifications, nimvello_desktop, nimvello_http, nimvello_media, nimvello_app_updates, nimvello_flutter_ui
 
 $ nimvello install nope
 exit: 64
 --- stderr
-Unknown package 'nope'. Available packages: nimvello_core, nimvello_realtime, nimvello_auth, nimvello_offline, nimvello_db, nimvello_env, nimvello_fcm, nimvello_local_notifications, nimvello_desktop, nimvello_http, nimvello_media, nimvello_app_updates, nimvello_flutter_ui
+Unknown package 'nope'. Available packages: nimvello_core, nimvello_realtime, nimvello_auth, nimvello_offline, nimvello_db, nimvello_env, nimvello_notifications, nimvello_fcm, nimvello_local_notifications, nimvello_desktop, nimvello_http, nimvello_media, nimvello_app_updates, nimvello_flutter_ui
 
 $ nimvello install nimvello_db nimvello_env
 exit: 64
@@ -29,7 +29,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 97dc466d7c70a316  .ai/architecture.md
 22e0d0bf7a390c3c  .ai/conventions.md
 03d5a4caae0f5479  .ai/module-map.json
-372a05537690d46e  .ai/notifications.md
+3172de1783b455fe  .ai/notifications.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
@@ -41,6 +41,6 @@ fc264d6505ac1ab7  .ai/api-contract.md
 15f462ac433f5068  lib/app/modules/dashboard/pages/dashboard_page.dart
 6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-3dad4bc80f3629d4  lib/main.dart
+bb7f7ef4af489cbd  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 f4c9b572e952b078  test/widget_test.dart

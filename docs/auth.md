@@ -330,7 +330,6 @@ An app that doesn't sign in to a token API passes its own `AuthDriver`. A softph
 await Nimvello.boot(
   config: const NimvelloConfig(
     appName: 'Phone',
-    notifications: NotificationConfig(enabled: false), // they load over HTTP
   ),
   authDriver: SipAuthDriver(stack),
 );
@@ -464,7 +463,7 @@ switch (await Nimvello.auth.signIn(credentials)) {
 
 ### Cancel a sign-in
 
-`logout()` and a newer `signIn()` cancel the sign-in that runs and the challenge that waits. The cancelled call throws an `AuthCancelledException`, which `run()` doesn't report, and `AuthDriver.cancel` is told. A session that the driver returns anyway is signed out. A session that is already being stored is past that: a `logout()` ends it, and a newer `signIn()` waits and then throws `AlreadySignedInException`.
+`logout()` and a newer `signIn()` cancel the sign-in that runs and the challenge that waits. The cancelled call throws an `AuthCancelledException`, which `run()` doesn't report, and `AuthDriver.cancel` is told. A session that the driver returns anyway is signed out. A session that is already being stored is past that: a `logout()` ends it, and a newer `signIn()` waits and then throws `AlreadySignedInException`. `Nimvello.reset()` cancels the sign-in at once, and an `AuthService` that you still hold refuses new ones with the same exception.
 
 A sign-in also fails when its session can't be stored. The driver then signs the new session out.
 

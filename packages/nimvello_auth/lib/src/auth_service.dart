@@ -267,9 +267,9 @@ class AuthService extends GetxService {
   /// sign in.
   Future<CleanupResult> logout() => _machine.logout();
 
-  /// Leaves this service behind: cancels its sign-ins and ignores what the
-  /// [driver] still reports. Nothing stored changes. `Nimvello.reset()` calls
-  /// this.
+  /// Leaves this service behind: cancels its sign-ins, refuses new ones with an
+  /// [AuthCancelledException] and ignores what the [driver] still reports.
+  /// Nothing stored changes. `Nimvello.reset()` calls this.
   void abandon() => _machine.abandon();
 
   /// Signs [user] in without the [driver] and stores nothing. Only for tests:

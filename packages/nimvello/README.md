@@ -4,7 +4,7 @@ Laravel-inspired productivity for Flutter apps — works with **any JSON API**.
 
 Nimvello is a batteries-included DX framework that gives Flutter apps the same
 convention-over-configuration feel that makes Laravel enjoyable on the backend.
-It wires up auth, routing, storage, permissions, notifications, and HTTP
+It wires up auth, routing, storage, permissions, and HTTP
 with sensible defaults — but every default is overridable.
 
 ---
@@ -23,8 +23,8 @@ with sensible defaults — but every default is overridable.
   server returns in the user payload
 - **Features** — runtime feature-flag toggling, permission-gated menu items,
   per-user scope flushing on logout
-- **Notifications** — push (FCM or custom adapter), local, and in-app
-  notification centre with a no-op adapter for dev/testing
+- **Notifications** — an optional plugin, `nimvello_notifications`: push (FCM
+  or custom adapter), local, and in-app notification centre
 - **Media attachments** — in the optional
   [nimvello_media](../../docs/packages/media.md) package
 - **Feedback** — app-injected `FeedbackPresenter` for messages and confirmations, with `MaterialFeedbackPresenter` in `package:nimvello/material.dart` and `FakeFeedback` in `package:nimvello/testing.dart`
@@ -88,7 +88,7 @@ the current user is not an `AuthUser`. The reactive `currentUser` retains the
 custom model.
 
 For tests, `await Nimvello.testBoot()` resets the service locator and uses
-a `FakeStorage`, no-op feedback and disabled notifications by default. Pass
+a `FakeStorage` and no-op feedback by default. Pass
 `config`, `locales`, `storage`, `feedback`, `nav`, `api` or `plugins` to customize it, and call
 `await Nimvello.reset()` during teardown. `Nimvello.actingAs(user)` signs a user
 in without a request. A controller's `errorMessage` is `null` until one of its

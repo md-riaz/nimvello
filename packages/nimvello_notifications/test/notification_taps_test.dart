@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello/testing.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
+import 'package:nimvello_notifications/testing.dart';
 
 void main() {
   tearDown(Nimvello.reset);
@@ -339,13 +341,23 @@ void main() {
         apiBaseUrl: 'http://localhost:1',
       ),
       storage: FakeStorage(),
-      localAdapter: local,
-      onNotificationTap: (notification) async => opened.add(notification),
+      plugins: [
+        NimvelloNotificationsPlugin(
+          localAdapter: local,
+          onTap: (notification) async => opened.add(notification),
+        ),
+      ],
       deferStartup: false,
     );
-    final subscription = Nimvello.notify.localActions.listen(actions.add);
+    final subscription = NimvelloNotifications.notify.localActions.listen(
+      actions.add,
+    );
     addTearDown(subscription.cancel);
-    await Nimvello.notify.showLocal(id: 'a', title: 'T', body: 'B');
+    await NimvelloNotifications.notify.showLocal(
+      id: 'a',
+      title: 'T',
+      body: 'B',
+    );
     local.tap(local.shown.single);
     await Future<void>.delayed(Duration.zero);
 
@@ -397,12 +409,15 @@ void main() {
       config: const NimvelloConfig(
         appName: 'Test',
         apiBaseUrl: 'http://localhost:1',
-        notifications: NotificationConfig(requestPermissionAfterLogin: false),
       ),
       storage: storage,
-      pushAdapter: push,
-      onNotificationTap: (notification) async =>
-          opened.complete(notification.id),
+      plugins: [
+        NimvelloNotificationsPlugin(
+          config: const NotificationConfig(requestPermissionAfterLogin: false),
+          pushAdapter: push,
+          onTap: (notification) async => opened.complete(notification.id),
+        ),
+      ],
       deferStartup: false,
     );
     push.emitOpenedApp(const PushMessage(id: 'warm'));
@@ -413,9 +428,9 @@ void main() {
     expect(push.prompts, 0);
 
     // The app asks at a moment of its own.
-    await Nimvello.notify.requestPermission();
+    await NimvelloNotifications.notify.requestPermission();
     expect(push.prompts, 1);
-    expect(Nimvello.notify.pushToken.value, 'push-token');
+    expect(NimvelloNotifications.notify.pushToken.value, 'push-token');
   });
 }
 

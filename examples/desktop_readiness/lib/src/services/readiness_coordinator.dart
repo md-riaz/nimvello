@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:nimvello/nimvello.dart'
+import 'package:nimvello_notifications/nimvello_notifications.dart'
     show LocalNotificationActivation, LocalNotificationActivationSource;
 import 'package:nimvello_desktop/nimvello_desktop.dart';
 import 'package:nimvello_offline/nimvello_offline.dart';

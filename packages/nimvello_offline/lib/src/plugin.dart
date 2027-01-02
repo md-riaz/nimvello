@@ -57,6 +57,7 @@ class NimvelloOfflinePlugin extends NimvelloPlugin {
       isOnline: () => connectivity.isOnline.value,
     );
     context.put<Outbox>(outbox);
+    context.onStop(outbox.stop);
 
     connectivity.onOnline(() => outbox.flush());
     context.onBeforeLogout(name, outbox.clearForLogout);

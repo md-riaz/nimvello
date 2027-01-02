@@ -1,5 +1,7 @@
 import 'package:nimvello_http/nimvello_http.dart';
-import 'package:nimvello_notifications/nimvello_notifications.dart';
+
+import 'notification_config.dart';
+import 'notification_payload.dart';
 
 class NotificationRemoteDataSource {
   final ApiClient api;

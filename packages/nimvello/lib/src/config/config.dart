@@ -1,7 +1,6 @@
 import 'package:nimvello_core/nimvello_core.dart';
 
 import 'package:nimvello_http/nimvello_http.dart';
-import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 import 'package:nimvello_auth/nimvello_auth.dart';
 
@@ -14,7 +13,6 @@ class NimvelloConfig implements NimvelloCoreConfig {
   /// The base URL of the app's API. Leave it out for an app without one.
   final String apiBaseUrl;
   final AuthConfig auth;
-  final NotificationConfig notifications;
 
   /// Controls how API responses are unwrapped. Override when your backend
   /// uses different envelope keys than the defaults.
@@ -52,7 +50,6 @@ class NimvelloConfig implements NimvelloCoreConfig {
     required this.appName,
     this.apiBaseUrl = '',
     this.auth = const AuthConfig(),
-    this.notifications = const NotificationConfig(),
     this.response = const ResponseConfig(),
     this.locales = const [],
     this.connectTimeout = const Duration(seconds: 15),

@@ -459,7 +459,11 @@ void _checkPermissionExports() {
     return;
   }
   final exported = _read('$lib/nimvello.dart').contains("export '$service';");
-  final declarations = exported ? _read('$lib/$service') : '';
+  // The contracts are in nimvello_core, which the umbrella re-exports.
+  final declarations = exported
+      ? _read('$lib/$service') +
+            _read('packages/nimvello_core/lib/src/contracts.dart')
+      : '';
   for (final match in RegExp(r'`([^`]+)`').allMatches(row)) {
     final name = match.group(1)!;
     final declaration = RegExp(

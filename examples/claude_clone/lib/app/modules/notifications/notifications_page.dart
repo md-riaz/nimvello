@@ -2,6 +2,7 @@ import '../../shared/empty_state.dart';
 
 import 'package:nimvello_flutter_ui/nimvello_flutter_ui.dart';
 import 'package:nimvello/nimvello.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 import 'notifications_controller.dart';
 
@@ -22,7 +23,8 @@ class NotificationsPage extends GetView<NotificationsController> {
         title: const Text('Notifications'),
         actions: [
           Obx(() {
-            final hasUnread = Nimvello.notify.unreadCount.value > 0;
+            final hasUnread =
+                NimvelloNotifications.notify.unreadCount.value > 0;
             return TextButton(
               onPressed: hasUnread ? controller.markAllAsRead : null,
               child: const Text('Mark all read'),
@@ -31,7 +33,7 @@ class NotificationsPage extends GetView<NotificationsController> {
         ],
       ),
       body: Obx(() {
-        final notifications = Nimvello.notify.notifications;
+        final notifications = NimvelloNotifications.notify.notifications;
         if (notifications.isEmpty) {
           return const Center(
             child: AppEmptyState(
@@ -43,7 +45,7 @@ class NotificationsPage extends GetView<NotificationsController> {
         }
         return RefreshIndicator(
           onRefresh: () async {
-            // In a real app: await Nimvello.notify.fetch();
+            // In a real app: await NimvelloNotifications.notify.fetch();
           },
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),

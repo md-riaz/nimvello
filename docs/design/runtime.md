@@ -1,6 +1,6 @@
 # Design: runtime and notifications plugin (WP 4.3)
 
-Status: approved by the owner on 2027-01-01, including the two recommendations at the end. Not implemented.
+Status: implemented. Approved by the owner on 2027-01-01, including the two recommendations at the end.
 
 ## Problem
 
@@ -34,6 +34,7 @@ final class NimvelloRuntime {
 - The facade holds one `NimvelloRuntime?`. `Nimvello.x` reads it; before boot it throws a `StateError` that says to call `boot`.
 - Boot builds the services with constructor arguments. Nothing is visible in GetX until every plugin has registered.
 - Each service and plugin registration records how to dispose it in the runtime being built. A failed boot and `reset()` run the same `dispose()`. There is no second teardown path.
+- `dispose()` first runs the stop functions (`onStop`), all before it returns, and waits for them: sign-ins and notifications end at once, and the outbox finishes the write it is sending before the database closes, in any plugin order. Then the disposers run.
 - Plugins resolve and publish through `NimvelloContext` (`find`, `put`). `Get.find<T>()` works for app code once boot returns.
 - `boot()` on a booted app throws `StateError`. A boot that failed can be retried.
 
@@ -47,7 +48,7 @@ await Nimvello.boot(
       config: const NotificationConfig(),
       onTap: openNotification,
     ),
-    NimvelloFcmPlugin(),
+    FcmAdapter(),
   ],
 );
 

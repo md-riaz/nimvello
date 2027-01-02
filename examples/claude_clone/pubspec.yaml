@@ -19,6 +19,8 @@ dependencies:
     path: ../../packages/nimvello_flutter_ui
   nimvello_media:
     path: ../../packages/nimvello_media
+  nimvello_notifications:
+    path: ../../packages/nimvello_notifications
 
 dev_dependencies:
   flutter_test:

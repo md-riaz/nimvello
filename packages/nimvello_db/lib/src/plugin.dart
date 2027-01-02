@@ -140,6 +140,9 @@ class NimvelloDbPlugin extends NimvelloPlugin {
       location: location,
       directoryResolver: directoryResolver,
     );
+    // An executor that was passed in belongs to the caller, who may boot with
+    // it again.
+    if (executor == null) context.onDispose(db.close);
     if (eagerOpen) {
       await db.open();
     } else {

@@ -212,7 +212,7 @@ fc264d6505ac1ab7  .ai/api-contract.md
 97dc466d7c70a316  .ai/architecture.md
 22e0d0bf7a390c3c  .ai/conventions.md
 dc7e431fccd9d6ba  .ai/module-map.json
-372a05537690d46e  .ai/notifications.md
+3172de1783b455fe  .ai/notifications.md
 293f36699074458e  .ai/project-context.md
 11d1fc2c065399fa  .ai/tasks.md
 2517e498644ea385  AGENTS.md
@@ -229,7 +229,7 @@ a43ea595cdc9d1c0  lib/app/modules/posts/posts_module.dart
 e69b4d1b84e53310  lib/app/modules/posts/posts_repository.dart
 6ec0b11d4e3b3c42  lib/app/routes/app_router.dart
 b648333196d0d272  lib/app/routes/app_routes.dart
-3dad4bc80f3629d4  lib/main.dart
+bb7f7ef4af489cbd  lib/main.dart
 d27d9ebcf9f8c8bd  lib/resources/theme/app_theme.dart
 c5906891a0f0ba21  pubspec.yaml
 c5b55620900a17ee  test/modules/posts/posts_controller_test.dart

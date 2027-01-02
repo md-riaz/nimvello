@@ -57,6 +57,32 @@ Map<String, String> _flatten(Map<String, dynamic> json, [String prefix = '']) {
   };
 }
 
+/// What `Nimvello.locale` returns. `null` without a booted, translated app.
+final activeLocale = Rxn<Locale>();
+
+/// Loads the locale to start with, and the fallback, and makes it the app's.
+/// Leaves the app as it is when [isStale] after loading.
+Future<void> startLocale(
+  List<String> locales,
+  String? saved, {
+  required bool Function() isStale,
+}) async {
+  final current = pickLocale(locales, saved);
+  await loadTranslations({locales.first, current}.toList());
+  if (isStale()) return;
+  Get.fallbackLocale = toLocale(locales.first);
+  Get.locale = toLocale(current);
+  activeLocale.value = Get.locale;
+}
+
+/// Undoes [startLocale].
+void forgetLocale() {
+  activeLocale.value = null;
+  Get.locale = null;
+  Get.fallbackLocale = null;
+  Get.clearTranslations();
+}
+
 /// [saved], else the first language of the device that is in [locales], else
 /// the first of [locales].
 String pickLocale(List<String> locales, String? saved) {

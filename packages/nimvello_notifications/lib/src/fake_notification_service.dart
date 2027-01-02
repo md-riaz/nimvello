@@ -3,10 +3,13 @@ import 'dart:convert';
 import 'package:get/get.dart';
 import 'package:nimvello_auth/nimvello_auth.dart';
 import 'package:nimvello_core/nimvello_core.dart';
-import 'package:nimvello_notifications/nimvello_notifications.dart';
 
+import 'adapters/local_notification_adapter.dart';
+import 'local_notification_activation.dart';
 import 'local_notification_owner.dart';
+import 'notification_event.dart';
 import 'notification_failure.dart';
+import 'notification_payload.dart';
 import 'notification_service.dart';
 
 /// A [NotificationService] that keeps everything in memory and records what
@@ -14,14 +17,15 @@ import 'notification_service.dart';
 ///
 /// ```dart
 /// final notify = FakeNotificationService(notifications: [notification]);
-/// await Nimvello.testBoot(notify: notify);
-/// await Nimvello.notify.markAllAsRead();
+/// await Nimvello.testBoot(
+///   plugins: [NimvelloNotificationsPlugin(service: notify)],
+/// );
+/// await NimvelloNotifications.notify.markAllAsRead();
 /// expect(notify.unreadCount.value, 0);
 /// ```
 ///
-/// `boot` and the login call [initForUser] only when
-/// `NotificationConfig.enabled` is true, which it is not in the config of
-/// `testBoot`.
+/// The plugin calls [initForUser] at startup and at a login only when its
+/// `NotificationConfig.enabled` is true.
 class FakeNotificationService implements NotificationService {
   FakeNotificationService({
     Iterable<NotificationPayload> notifications = const [],

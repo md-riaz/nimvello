@@ -1,5 +1,4 @@
-import 'package:nimvello_notifications/nimvello_notifications.dart';
-
+import 'notification_payload.dart';
 import 'notification_repository.dart';
 
 /// A [NotificationRepository] without a server, for tests. It keeps [items] in

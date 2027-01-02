@@ -1,6 +1,5 @@
+import 'notification_payload.dart';
 import 'notification_remote_datasource.dart';
-
-import 'package:nimvello_notifications/nimvello_notifications.dart';
 
 abstract class NotificationRepository {
   Future<List<NotificationPayload>> index();

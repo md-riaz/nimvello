@@ -455,13 +455,6 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  nimvello_notifications:
-    dependency: transitive
-    description:
-      path: "../../packages/nimvello_notifications"
-      relative: true
-    source: path
-    version: "0.1.0"
   nimvello_offline:
     dependency: "direct main"
     description:

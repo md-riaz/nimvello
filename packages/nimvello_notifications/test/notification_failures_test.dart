@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nimvello/nimvello.dart';
 import 'package:nimvello/testing.dart';
+import 'package:nimvello_notifications/nimvello_notifications.dart';
+import 'package:nimvello_notifications/testing.dart';
 
 void main() {
   tearDown(Nimvello.reset);
@@ -131,7 +133,7 @@ void main() {
     final errors = <FlutterErrorDetails>[];
     final previous = FlutterError.onError;
     await Nimvello.testBoot(
-      notify: _ThrowingNotify(),
+      plugins: [NimvelloNotificationsPlugin(service: _ThrowingNotify())],
       authDriver: FakeAuthDriver(),
       config: const NimvelloConfig(
         appName: 'Test',

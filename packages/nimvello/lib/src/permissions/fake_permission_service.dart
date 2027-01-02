@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
 
-import 'permission_service.dart';
+import 'package:nimvello_core/nimvello_core.dart';
 
 /// A [PermissionService] that grants what a test gives it, whoever is signed in.
 ///

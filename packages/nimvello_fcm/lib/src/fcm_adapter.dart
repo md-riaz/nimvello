@@ -22,12 +22,12 @@ import 'push_message_mapper.dart';
 ///
 /// await Nimvello.boot(
 ///   config: config,
-///   plugins: [FcmAdapter()],
+///   plugins: [NimvelloNotificationsPlugin(), FcmAdapter()],
 /// );
 /// ```
 ///
 /// Without Firebase the app still starts, but gets no push messages.
-/// `Nimvello.notify.lastFailure` says why.
+/// `NimvelloNotifications.notify.lastFailure` says why.
 ///
 /// All firebase-specific types are confined to [FcmClient] (the injectable
 /// seam) and [pushMessageFromRemoteMessage] (the pure mapping function) — the

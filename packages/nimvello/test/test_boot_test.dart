@@ -29,7 +29,6 @@ void main() {
   test('test boot provides isolated storage and default services', () async {
     await Nimvello.testBoot(plugins: [TestPlugin()]);
     expect(Get.testMode, isTrue);
-    expect(Nimvello.config.notifications.enabled, isFalse);
     expect(Nimvello.storage, isA<FakeStorage>());
     expect(Get.find<String>(), 'plugin');
     await Nimvello.storage.setToken('token');
