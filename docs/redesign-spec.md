@@ -81,7 +81,7 @@ Run in order. WPs marked ∥ in the same phase may run in parallel.
 | 1.1 (done) | Put this spec and the convention in `docs/`, link it from `AGENTS.md` and `docs/architecture.md` | `tool/check_docs.sh` passes |
 | 1.2 (done) | Ship `MaterialFeedbackPresenter` and `FakeFeedback` | The generator and all examples drop their own presenters |
 | 1.3 (done) | Fix generated routing: `Get.currentRoute` and `Get.arguments` stay empty, and `authOnly`/`guestOnly` cannot run under the generated `MaterialApp` | A widget test on a generated app covers route, arguments, duplicate push and a guard. The CLI prints no advice that cannot work |
-| 1.4 (done) | Generators and examples use `Nimvello.nav` and `Nimvello.feedback` | No `Navigator`, `showDialog` or `Get.to` in generated output (`bin/nimvello_cli.dart`, `bin/offline_module.dart`) |
+| 1.4 (done) | Generators and examples use `Nimvello.nav` and `Nimvello.feedback` | No `Navigator`, `showDialog` or `Get.to` in generated output (`lib/src/generators/` of `nimvello_cli`) |
 | 1.5 (done) | CLI tells the truth | `make:module` refuses outside an app; `install` reports wiring only when it wired; `make:module --crud` leaves language files alone when it keeps a module; a malformed language file changes nothing; `make:agents --dry-run` writes nothing |
 | 1.6 (done) | First-run guidance | Generated README covers run, `API_BASE_URL`, commands and platform needs; `--offline` prints the server contract (client IDs, `Idempotency-Key`, CORS, full-list `pull`); `doctor` checks Linux build tools; docs say `nimvello`, not `nimvello_cli`, and promise no mock mode |
 
@@ -123,7 +123,7 @@ Keep from today: `AuthDriver`, `AuthSink`, link health, offline restore, time-li
 
 | WP | Goal | Done when |
 |---|---|---|
-| 5.1 | Split `bin/nimvello_cli.dart`: one file per command, pure generators, one writer that validates before changing anything | Goldens unchanged in pure moves |
+| 5.1 (done) | Split `bin/nimvello_cli.dart`: one file per command, pure generators, one writer that validates before changing anything | Goldens unchanged in pure moves |
 | 5.2 | Templates as files, embedded at build time | CI checks the generated file is current |
 | 5.3 | Split `DesktopCoordinator` into window, tray and session controllers | Existing desktop tests and the Windows exit check pass |
 | 5.4 | Facades for realtime, updates and theme mode | Convention holds; no new features |

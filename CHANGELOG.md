@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- A CLI command that refuses, or that cannot write one of its files, no longer leaves the project half changed. It checks every target before it writes the first, so for example `nimvello install nimvello_fcm` in an app with hosted packages no longer adds `nimvello_notifications` before it refuses. External commands such as `flutter pub get` and `flutter create` are not rolled back. A target that a link leads outside the project is refused. The two database files for the web are the exception: when `web/` cannot take them, the command says which file to copy and goes on.
 - A session that another instance over the same stores replaced is left when it ends: the app opens the logout route, cancels the user's requests and resets feature flags and notification state, without running logout hooks or deleting stored data.
 - A logout and a sign-in no longer throw `StorageException` when another instance rewrites the session record during a logout hook, and don't record over a session stored meanwhile.
 - Reading the session record no longer reloads the preference cache, which could revert another preference that was being written.
